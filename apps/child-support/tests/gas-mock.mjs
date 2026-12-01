@@ -59,6 +59,7 @@ export function makeGas(src) {
     },
     folder: n => {
       const id = 'folder' + drive.seq++, f = drive.wrap(id, () => n);
+      f.createFile = blob => { const fid = 'PH' + drive.seq++; const o = { getId: () => fid, blob, setTrashed: v => { o.trashed = v; }, getBlob: () => ({ getContentType: () => blob.type, getBytes: () => blob.bytes }) }; (drive.icons ||= {})[fid] = o; return o; };
       f._files = []; f.getFiles = () => drive.iter(f._files.filter(c => !drive.m(c).trashed).map(c => drive.file(c)));
       return (drive.folders[id] = f);
     },
@@ -88,7 +89,7 @@ export function makeGas(src) {
     Utilities: {
       formatDate: d => d.toISOString().slice(0, 10),
       getUuid: () => crypto.randomUUID(),
-      base64Decode: b => Array.from(Buffer.from(b, 'base64')), newBlob: (bytes, type, name) => ({ bytes, type, name }),
+      base64Decode: b => Array.from(Buffer.from(b, 'base64')), base64Encode: a => Buffer.from(a.map(x => x & 255)).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(crypto.createHash('sha256').update(String(s), 'utf8').digest()).map(b => b > 127 ? b - 256 : b)
     },

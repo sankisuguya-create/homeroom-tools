@@ -311,9 +311,19 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.inputValue('#rw-s1-sd-0') === C_STEP1, '指導の手順のチェックで行に文が入る');
   await p.check('[data-step="0"]');
   ok(await p.locator('[data-rw^="s1:sd:"][data-rw$=":t"]').count() === 1 && (await p.inputValue('#rw-s1-sd-0')).startsWith(C_STEP1), '2つ目の手順も同じ行の続きに入り、新しい行には進まない');
+  // 写真を選ぶと端末で縮めて手元に置き、保存で送る。動画・音声はリンクを貼る
+  { const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8DwnxEIGP7//8/AAAAvtgT7tKSbDgAAAABJRU5ErkJggg==', 'base64');
+    await p.setInputFiles('#fPhoto', { name: 'a.png', mimeType: 'image/png', buffer: png });
+    await p.waitForFunction(() => { const el = document.querySelector('img[data-phnew]'); return el && el.src.startsWith('data:image/jpeg'); }, null, { timeout: 5000 });
+    ok(true, '写真を選ぶと、縮めた見本が出る');
+    await p.fill('#fLinks', 'https://drive.google.com/file/d/abc\nhttps://drive.google.com/file/d/def'); }
   await p.click('#incForm button.primary');
   ok(await p.locator('#toast', { hasText: '保護者への連絡' }).count() === 1, '保護者への連絡が無いと一度だけ知らせる');
   await p.click('#incForm button.primary'); await p.waitForSelector('#iadd2');
+  await p.waitForFunction(() => { const el = document.querySelector('.imedia img[data-phid]'); return el && el.src.startsWith('data:'); }, null, { timeout: 8000 });
+  ok(await p.locator('.imedia .ilink').count() === 2, '保存すると、事案の画面に写真とリンク（2本）が出る');
+  await p.click('.imedia img[data-phid]'); await p.waitForSelector('#phbigimg');
+  ok((await p.getAttribute('#phbigimg', 'src')).startsWith('data:'), '写真を押すと大きく出る'); await p.keyboard.press('Escape');
   await p.click('#ihome'); ok(await p.locator('.icard').count() === n0 + 1, '事案が一覧に足される'); await p.click('.icard');
   await p.click('#iadd2'); await p.fill('#rw-s2-vi-0', '元気に過ごしている'); await p.click('#inc2Form button.primary'); await p.waitForSelector('#iadd2');
   ok(await p.locator('.ipane', { hasText: '元気に過ごしている' }).count() === 1, '様式Ⅱ用の追記が残る');

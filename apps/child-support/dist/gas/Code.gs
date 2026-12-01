@@ -1082,7 +1082,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_e55b3d3ac843';
+var SERVER_BUILD = 'BUILD_3df064ea4b59';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1291,7 +1291,7 @@ var TABLES_ = [
   { name: 'decisions', head: ['fy', 'grade', 'plan', 'by', 'at', 'undone', 'names'] }, // names：A組から順の組の番号（例 2,1,3）。空＝仮（A組＝1組…）
   { name: 'pairs_carry', head: ['fy', 'type', 'a', 'b', 'memo', 'tags', 'incs', 'since'] },
   // diagram：関係図（児童IDとグループの記号だけ。氏名は入れない）。role：関係図から決めた役割（harm・victim・mutual・related）
-  { name: 'incidents', head: ['inc_id', 'date', 'type', 'url', 'file_id', 'title', 'by', 'at', 'deleted', 'diagram', 'date_end', 'detail', 'report'] },
+  { name: 'incidents', head: ['inc_id', 'date', 'type', 'url', 'file_id', 'title', 'by', 'at', 'deleted', 'diagram', 'date_end', 'detail', 'report', 'photos', 'links'] }, // photos：添付した写真（所有者のドライブのファイルIDの並び）。links：動画・音声などのリンク
   { name: 'incident_kids', head: ['inc_id', 'id8', 'role'] },
   { name: 'log', head: ['at', 'by', 'action', 'n'] },
   // 新年度の転入生：クラス分けに加え、決定で来年度の名簿に入れる。grade は今年度の学年（その学年のクラス分けに入る）
@@ -1898,6 +1898,7 @@ var apiEmptyTrash_ = api_('apiEmptyTrash', function (ids) {
   var by = requireAdmin_();
   return withLock_(function () {
     var set = {}; trashRows_().forEach(function (r) { if (!ids || !ids.length || ids.map(Number).indexOf(+r.inc_id) >= 0) set[+r.inc_id] = 1; });
+    read_('incidents').rows.forEach(function (r) { if (set[+r.inc_id]) jsonList_(r.photos).forEach(function (fid) { try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { /* 消えていてもよい */ } }); }); // 写真も消す
     var n = removeRows_('incidents', function (r) { return set[+r.inc_id]; });
     removeRows_('incident_kids', function (r) { return set[+r.inc_id]; });
     log_(by, 'emptyTrash', n);
@@ -1905,6 +1906,43 @@ var apiEmptyTrash_ = api_('apiEmptyTrash', function (ids) {
   });
 });
 
+// ===== 事案の写真：端末で縮めた写真を、所有者のドライブの「CSS（添付）」フォルダに置く（共有しない）。事案にはファイルIDだけを持つ =====
+var PHOTO_FOLDER = 'CSS（添付）', PHOTO_MAX = 10;
+function jsonList_(v) { try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+function photoFolder_() { var it = DriveApp.getFoldersByName(PHOTO_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER); }
+var apiAddPhoto_ = api_('apiAddPhoto', function (incId, b64, mime) {
+  var by = requireTeacher_(); incId = +incId; mime = String(mime || '');
+  if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw userError_('写真（JPEG・PNG）を選んでください');
+  b64 = String(b64 || ''); if (!b64 || b64.length > 4000000) throw userError_('写真が大きすぎます（端末で縮めてから送ります。もう一度選んでください）');
+  return withLock_(function () {
+    var t = read_('incidents'), row = t.rows.filter(function (r) { return +r.inc_id === incId && !r.deleted; })[0];
+    if (!row) throw userError_('事案が見つかりません');
+    var list = jsonList_(row.photos); if (list.length >= PHOTO_MAX) throw userError_('写真は1つの事案に' + PHOTO_MAX + '枚までです');
+    var f = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), mime, 'inc' + incId + '_' + Date.now() + (mime === 'image/png' ? '.png' : '.jpg')));
+    list.push(f.getId()); ensureCols_('incidents', TABLES_[3].head); t = read_('incidents'); row = t.rows.filter(function (r) { return +r.inc_id === incId; })[0];
+    writeCell_(t, row, 'photos', JSON.stringify(list)); log_(by, 'addPhoto', incId);
+    return { photos: list };
+  });
+});
+var apiRemovePhoto_ = api_('apiRemovePhoto', function (incId, fid) {
+  var by = requireTeacher_(); incId = +incId; fid = String(fid);
+  return withLock_(function () {
+    var t = read_('incidents'), row = t.rows.filter(function (r) { return +r.inc_id === incId && !r.deleted; })[0];
+    if (!row) throw userError_('事案が見つかりません');
+    var list = jsonList_(row.photos).filter(function (x) { return x !== fid; });
+    writeCell_(t, row, 'photos', JSON.stringify(list)); log_(by, 'removePhoto', incId);
+    try { DriveApp.getFileById(fid).setTrashed(true); } catch (e) { /* 消えていてもよい */ }
+    return { photos: list };
+  });
+});
+// 写真を見る：どれかの事案に付いている写真だけを返す（ほかのファイルを読まない）
+var apiPhoto_ = api_('apiPhoto', function (fid) {
+  requireTeacher_(); fid = String(fid);
+  var ok = read_('incidents').rows.some(function (r) { return !r.deleted && jsonList_(r.photos).indexOf(fid) >= 0; });
+  if (!ok) throw userError_('写真が見つかりません');
+  var b = DriveApp.getFileById(fid).getBlob();
+  return { data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+});
 // 事案の版：最後に直した時刻。直す時に読んだ時の版と比べ、ほかの先生が先に直していたら上書きしない
 function revOf_(at) { return at instanceof Date ? at.toISOString() : String(at || ''); }
 function incidents_() {
@@ -1918,7 +1956,7 @@ function incidents_() {
     if (r.diagram) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
     var rp = null;
     if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
-    return { id: +r.inc_id, rev: revOf_(r.at), by: String(r.by || ''), date: isoDate_(r.date), dateEnd: r.date_end ? isoDate_(r.date_end) : '', detail: String(r.detail || ''), type: String(r.type), title: String(r.title), url: String(r.url), ids: kids[r.inc_id] || [], roles: roles[r.inc_id] || {}, diagram: dg, report: rp };
+    return { id: +r.inc_id, rev: revOf_(r.at), by: String(r.by || ''), date: isoDate_(r.date), dateEnd: r.date_end ? isoDate_(r.date_end) : '', detail: String(r.detail || ''), type: String(r.type), title: String(r.title), url: String(r.url), ids: kids[r.inc_id] || [], roles: roles[r.inc_id] || {}, diagram: dg, report: rp, photos: jsonList_(r.photos), links: jsonList_(r.links) };
   });
 }
 // 事案の入力を確かめる：関係図があれば、関係する児童と役割は関係図から決める
@@ -1940,9 +1978,11 @@ function incidentInput_(x) {
   var date = String(x.date || ''), end = String(x.dateEnd || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw userError_('始まりの日を入れてください');
   if (end && (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end < date)) throw userError_('終わりの日は始まりの日より後にしてください');
+  // 動画・音声などのリンク：http(s) だけ、10本まで（中身はリンク先に置き、ここには置かない）
+  var links = (x.links || []).map(function (u) { return String(u || '').trim().slice(0, 500); }).filter(function (u) { return /^https?:\/\//.test(u); }).slice(0, 10);
   var rp = x.report ? reportInput_(x.report) : null, rjson = rp ? JSON.stringify(rp) : '';
   if (rjson.length > 45000) throw userError_('記録が長すぎます。分けて書いてください');
-  return { ids: ids, roles: roles, diagram: dg, json: json, date: date, dateEnd: end, detail: plainText_(String(x.detail || '').trim(), 5000), type: plainText_(String(x.type), 60), url: String(x.url || ''), report: rp, rjson: rjson };
+  return { ids: ids, roles: roles, diagram: dg, json: json, date: date, dateEnd: end, detail: plainText_(String(x.detail || '').trim(), 5000), type: plainText_(String(x.type), 60), url: String(x.url || ''), links: links, report: rp, rjson: rjson };
 }
 // 報告書の記録（発覚・経緯・指導、様式Ⅱの追記）を確かめる。文字数と行数に上限を置く
 function reportInput_(r) {
@@ -2084,11 +2124,11 @@ var apiAddIncident_ = api_('apiAddIncident', function (x) {
     ensureCols_('incidents', TABLES_[3].head); ensureCols_('incident_kids', TABLES_[4].head);
     var t = read_('incidents'), next = 1;
     t.rows.forEach(function (r) { if (+r.inc_id >= next) next = +r.inc_id + 1; });
-    var inc = { inc_id: next, date: v.date, date_end: v.dateEnd, detail: v.detail, type: v.type, url: v.url, file_id: fileIdOf_(v.url), title: title, by: by, at: new Date(), deleted: '', diagram: v.json, report: v.rjson };
+    var inc = { links: v.links.length ? JSON.stringify(v.links) : '', inc_id: next, date: v.date, date_end: v.dateEnd, detail: v.detail, type: v.type, url: v.url, file_id: fileIdOf_(v.url), title: title, by: by, at: new Date(), deleted: '', diagram: v.json, report: v.rjson };
     append_('incidents', TABLES_[3].head, [inc]);
     append_('incident_kids', TABLES_[4].head, v.ids.map(function (id) { return { inc_id: next, id8: id, role: v.roles[id] || '' }; }));
     log_(by, 'addIncident', v.ids.length);
-    return { id: next, rev: revOf_(inc.at), date: inc.date, dateEnd: v.dateEnd, detail: v.detail, type: inc.type, title: title, url: inc.url, ids: v.ids, roles: v.roles, diagram: v.diagram, report: v.report };
+    return { photos: [], links: v.links, id: next, rev: revOf_(inc.at), date: inc.date, dateEnd: v.dateEnd, detail: v.detail, type: inc.type, title: title, url: inc.url, ids: v.ids, roles: v.roles, diagram: v.diagram, report: v.report };
   });
 });
 
@@ -2105,11 +2145,11 @@ var apiUpdateIncident_ = api_('apiUpdateIncident', function (id, x, baseRev) {
     if (baseRev && revOf_(row.at) !== String(baseRev)) return { conflict: true, by: String(row.by || '') };
     var now = new Date();
     writeCell_(t, row, 'by', by); writeCell_(t, row, 'at', now);
-    [['date', v.date], ['date_end', v.dateEnd], ['detail', v.detail], ['type', v.type], ['url', v.url], ['file_id', fileIdOf_(v.url)], ['title', title], ['diagram', v.json], ['report', v.rjson]].forEach(function (c) { writeCell_(t, row, c[0], c[1]); });
+    [['links', v.links.length ? JSON.stringify(v.links) : ''], ['date', v.date], ['date_end', v.dateEnd], ['detail', v.detail], ['type', v.type], ['url', v.url], ['file_id', fileIdOf_(v.url)], ['title', title], ['diagram', v.json], ['report', v.rjson]].forEach(function (c) { writeCell_(t, row, c[0], c[1]); });
     removeRows_('incident_kids', function (r) { return +r.inc_id === id; });
     append_('incident_kids', TABLES_[4].head, v.ids.map(function (k) { return { inc_id: id, id8: k, role: v.roles[k] || '' }; }));
     log_(by, 'updateIncident', v.ids.length);
-    return { id: id, rev: revOf_(now), date: v.date, dateEnd: v.dateEnd, detail: v.detail, type: v.type, title: title, url: v.url, ids: v.ids, roles: v.roles, diagram: v.diagram, report: v.report };
+    return { photos: jsonList_(row.photos), links: v.links, id: id, rev: revOf_(now), date: v.date, dateEnd: v.dateEnd, detail: v.detail, type: v.type, title: title, url: v.url, ids: v.ids, roles: v.roles, diagram: v.diagram, report: v.report };
   });
 });
 
@@ -2709,3 +2749,6 @@ function apiUpdateKids() { return apiUpdateKids_.apply(null, arguments); }
 function apiGaijiFound() { return apiGaijiFound_.apply(null, arguments); }
 function apiMenu() { return apiMenu_.apply(null, arguments); }
 function apiPerf() { return apiPerf_.apply(null, arguments); }
+function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
+function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
+function apiPhoto() { return apiPhoto_.apply(null, arguments); }

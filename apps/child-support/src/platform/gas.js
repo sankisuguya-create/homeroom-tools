@@ -81,6 +81,9 @@
         return r;
       });
     },
+    addPhoto: function (id, b64, mime) { return call('apiAddPhoto', id, b64, mime); },
+    removePhoto: function (id, fid) { return call('apiRemovePhoto', id, fid); },
+    photo: function (fid) { return call('apiPhoto', fid); },
     addIncident: function (x) { return call('apiAddIncident', x).then(keepRev); },
     updateIncident: function (id, x) { return call('apiUpdateIncident', id, x, incRev[id] || '').then(function (r) { if (r.conflict) throw conflict(r.by, 'この事案'); return keepRev(r); }); },
     fetchTitle: function (url) { return call('apiFetchTitle', url); },

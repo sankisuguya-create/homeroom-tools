@@ -152,6 +152,13 @@
         var n = 1; while (I.form.dg.d.nodes.some(function (nd) { return nd.id === '?' + n; })) n++;
         App.Diagram.add(I.form.dg, '?' + n); mountDg(); saveDraftSoon(); return true;
       }
+      if ((x = t.closest('[data-phx]')) && I.form) { I.form.newPhotos.splice(+x.dataset.phx, 1); rerenderPane(); return true; }
+      if ((x = t.closest('img[data-phid]'))) { App.photoBig(x.dataset.phid); return true; }
+      if ((x = t.closest('[data-phdel]')) && I.sel != null) {
+        var pid = x.dataset.phdel, ix = incOf(I.sel); if (!ix || !confirm('この写真を消します。よろしいですか？')) return true;
+        App.save(function () { return App.pf().removePhoto(ix.id, pid); }).then(function (r) { ix.photos = r.photos; render(); App.toast('写真を消しました'); });
+        return true;
+      }
       if ((x = t.closest('[data-pick]'))) { snap();
         App.Diagram.add(I.form.dg, x.dataset.pick); App.$('fQ').value = ''; App.$('fSugg').innerHTML = '';
         if (onlyDamage(I.form.type)) rerenderPane(); else mountDg();
@@ -192,6 +199,8 @@
         case 'iq': return;
         case 'fQ': App.$('fSugg').innerHTML = suggHtml(t.value); return;
         case 'fUrl': f.url = t.value.trim(); break;
+        case 'fLinks': f.links = t.value.split('\n').map(function (u) { return u.trim(); }).filter(Boolean); break;
+        case 'fPhoto': App.addPhotoFiles(t.files, f); t.value = ''; return;
         case 'fTitle': f.title = t.value; break;
         case 'fDetail': f.detail = t.value; break;
         case 'fFound': f.rep.found = t.value; break;
@@ -216,7 +225,10 @@
       if (!f.warned && sdTxt.indexOf('保護者') < 0) { f.warned = true; App.toast('指導の欄に、保護者への連絡が書かれていません。このままでよければ、もう一度「' + (f.edit != null ? '直す' : '登録する') + '」を押します'); return; }
       var x = f.edit != null ? incOf(f.edit) : {};
       var b = body(x, f);
+      var staged = (f.newPhotos || []).slice();
       App.save(function () { return f.edit != null ? App.pf().updateIncident(f.edit, b) : App.pf().addIncident(b); }).then(function (inc) {
+        return App.uploadPhotos(inc, staged); // 選んだ写真は、事案を保存してから1枚ずつ送る
+      }).then(function (inc) {
         dropDraft(); saved(inc, f.edit != null ? '事案を直しました' : '事案を登録しました');
       });
     },

@@ -502,6 +502,17 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
 
     // 事案のゴミ箱：移すと一覧から消え、戻すと戻る。完全に消すのは管理者だけ。アプリの名前（既定 SSS）
     const incT = call('apiAddIncident', { url: '', title: 'ゴミ箱の試し', date: '2026-05-02', type: '対人', ids: ['40000011'] }).v.id;
+    // 写真・リンク：写真は所有者のドライブに置いて事案にはIDだけ。見る時はIDで読む。リンクは http(s) だけ
+    const php = call('apiAddPhoto', incT, Buffer.from('JPEGDATA').toString('base64'), 'image/jpeg'); assert.ok(php.ok, php.err);
+    const pfid = php.v.photos[0]; assert.ok(pfid);
+    assert.equal(call('apiPhoto', pfid).v.data, 'data:image/jpeg;base64,' + Buffer.from('JPEGDATA').toString('base64'));
+    assert.equal(call('apiPhoto', 'ほかのファイル').ok, false, '事案に付いていないファイルは読まない');
+    assert.equal(call('apiAddPhoto', incT, 'AAAA', 'application/pdf').ok, false, '写真でないものは断る');
+    assert.deepEqual([...call('apiBoot', 4).v.incidents.find(x => x.id === incT).photos], [pfid]);
+    const lk = call('apiUpdateIncident', incT, { url: '', title: 'ゴミ箱の試し', date: '2026-05-02', type: '対人', ids: ['40000011'], links: ['https://drive.google.com/file/d/xyz', 'javascript:alert(1)'] });
+    assert.ok(lk.ok, lk.err); assert.deepEqual([...call('apiBoot', 4).v.incidents.find(x => x.id === incT).links], ['https://drive.google.com/file/d/xyz'], 'リンクは http(s) だけ残す');
+    const php2 = call('apiAddPhoto', incT, 'QUJD', 'image/jpeg').v.photos[1];
+    assert.deepEqual([...call('apiRemovePhoto', incT, php2).v.photos], [pfid], '写真を外せる');
     assert.ok(call('apiTrashIncident', incT).ok);
     assert.ok(!call('apiBoot', 4).v.incidents.some(x => x.id === incT) && call('apiTrashList').v.some(x => x.id === incT && x.title === 'ゴミ箱の試し'), 'ゴミ箱へ移すと一覧から消え、ゴミ箱に出る');
     assert.ok(call('apiRestoreIncident', incT).ok && call('apiBoot', 4).v.incidents.some(x => x.id === incT), '戻すと一覧に戻る');
@@ -509,6 +520,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     env.user = 'sato@edu.nishi.or.jp'; const et = call('apiEmptyTrash', [incT]); env.user = 'tanaka@edu.nishi.or.jp';
     assert.equal(et.ok, false, '完全に消すのは管理者だけ');
     assert.ok(call('apiEmptyTrash', [incT]).v.n === 1 && !call('apiTrashList').v.length, '管理者は完全に消せる');
+    assert.equal(env.DriveApp.getFileById(pfid).trashed, true, '事案を完全に消すと写真もゴミ箱へ');
     assert.equal(call('apiSettings').v.settings.appName, 'CSS', 'アプリの名前の既定は CSS');
     assert.ok(call('apiSaveSettings', Object.assign(call('apiSettings').v.settings, { appName: 'SSS' })).ok);
     assert.equal(call('apiSettings').v.settings.appName, 'CSS', '前の既定の SSS のままなら CSS にする');

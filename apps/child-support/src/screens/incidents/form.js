@@ -92,6 +92,13 @@
         '<label>その他の内容<input id="fOther" value="' + esc(rp.other) + '" maxlength="200"' + (rp.modes[C.MODES.length - 1] ? '' : ' disabled') + '></label></fieldset>';
     }
     ['hk', 'kk', 'sd'].forEach(function (k) { h += secHtml('s1', k, rp.s1[k]); });
+    // 写真・動画・音声：写真はここで選ぶ（端末で縮めて、保存の時にドライブへ）。動画・音声はドライブに置いてリンクを貼る
+    var ph = (f.newPhotos || []), had = f.edit != null ? ((incOf(f.edit) || {}).photos || []).length : 0;
+    h += '<div class="iphoto"><label>写真（1つの事案に10枚まで。' + (had ? '今 ' + had + '枚。' : '') + '保存すると学校のドライブに置き、所有者だけが開けます）</label>' +
+      '<div class="iphrow">' + ph.map(function (p, i) { return '<span class="iphoto1"><img data-phnew="' + i + '" alt="選んだ写真"><button type="button" class="iphx" data-phx="' + i + '" aria-label="外す">×</button></span>'; }).join('') +
+      (ph.length ? (setTimeout(function () { document.querySelectorAll('img[data-phnew]').forEach(function (el) { var q = (I.form && I.form.newPhotos || [])[+el.dataset.phnew]; if (q) el.src = q.data; }); }, 0), '') : '') +
+      '<label class="btn iphadd">＋ 写真を選ぶ<input id="fPhoto" type="file" accept="image/*" multiple hidden></label></div>' +
+      '<label>動画・音声などのリンク（ドライブに置いたファイルのリンクを、1行に1つ）<textarea id="fLinks" rows="2" placeholder="drive.google.com/… を貼る">' + esc((f.links != null ? f.links : (f.edit != null ? (incOf(f.edit) || {}).links || [] : [])).join('\n')) + '</textarea></label></div>';
     h += '<details class="iopt"><summary>文書のURL・題名（任意）</summary><label>文書のURL<input id="fUrl" value="' + esc(f.url || '') + '" placeholder="docs.google.com/… を貼る"></label>' +
       '<label>題名（空なら「種別の事案」）<input id="fTitle" value="' + esc(f.title || '') + '" maxlength="80" placeholder="児童の氏名は入れない"></label></details>' +
       (f.detail ? '<label>詳細（以前の記録）<textarea id="fDetail" rows="4" maxlength="5000">' + esc(f.detail) + '</textarea></label>' : '') +
@@ -310,9 +317,33 @@
   }
   function body(x, f) {
     var dg = f.dg ? f.dg.d : x.diagram, sp = f.dg ? spanOf(f.rep, x.date) : { date: x.date, dateEnd: x.dateEnd || '' };
-    return { url: f.url != null ? f.url : x.url, title: f.title != null ? f.title : x.title, date: sp.date, dateEnd: sp.dateEnd, detail: f.detail != null ? f.detail : x.detail || '',
+    return { url: f.url != null ? f.url : x.url, links: f.links != null ? f.links : (x.links || []), title: f.title != null ? f.title : x.title, date: sp.date, dateEnd: sp.dateEnd, detail: f.detail != null ? f.detail : x.detail || '',
       type: f.type || x.type, ids: dg ? dg.nodes.map(function (n) { return n.id; }) : x.ids, diagram: f.dg && onlyDamage(f.type) ? null : dg, report: f.rep };
   }
+  // 写真を選んだら、端末で縮めて（長い辺1600px・JPEG）、保存まで手元に置く
+  App.addPhotoFiles = function (files, f) {
+    var had = f.edit != null ? ((incOf(f.edit) || {}).photos || []).length : 0;
+    Array.from(files || []).forEach(function (file) {
+      if (!/^image\//.test(file.type)) { App.toast('写真を選んでください'); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = document.createElement('img');
+        img.onload = function () {
+          if (had + (f.newPhotos || []).length >= 10) { App.toast('写真は1つの事案に10枚までです'); return; }
+          var sc = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          (f.newPhotos = f.newPhotos || []).push({ data: cv.toDataURL('image/jpeg', 0.82) }); rerenderPane();
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    });
+  };
+  App.uploadPhotos = function (inc, staged) {
+    return staged.reduce(function (pr, p) {
+      return pr.then(function () { return App.save(function () { return App.pf().addPhoto(inc.id, p.data.split(',')[1], 'image/jpeg'); }).then(function (r) { inc.photos = r.photos; }); });
+    }, Promise.resolve()).then(function () { return inc; });
+  };
   function saved(inc, msg) {
     var list = D().incidents, i = list.map(function (y) { return y.id; }).indexOf(inc.id);
     if (i >= 0) list[i] = inc; else list.push(inc);

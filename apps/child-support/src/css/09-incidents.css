@@ -128,3 +128,13 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 .itg ruby rt,.lv ruby rt,.meta ruby rt{font-size:.55em;line-height:1}
 .itg ruby{ruby-position:over}
 .inoterow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* 事案の写真・動画音声のリンク */
+.iphoto{margin:6px 0}
+.iphrow,.imedia{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.iphoto1{position:relative;display:inline-block}
+.iphoto1 img{width:96px;height:72px;object-fit:cover;border:1px solid var(--line);border-radius:6px;background:var(--soft);cursor:zoom-in;display:block}
+.iphx{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;line-height:20px;padding:0}
+.iphadd{cursor:pointer;min-height:34px;display:inline-flex;align-items:center}
+.ilink{font-size:.9rem}
+.phbig{max-width:96vw}
+.phbig img{max-width:100%;max-height:78vh;display:block;margin:0 auto}
