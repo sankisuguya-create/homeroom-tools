@@ -176,7 +176,7 @@
   function demoIncident(x) {
     var dg = x.diagram ? E.normDiagram(x.diagram) : null;
     if (dg && !dg.nodes.length) dg = null;
-    return { date: x.date, dateEnd: x.dateEnd || '', detail: String(x.detail || '').slice(0, 5000), type: x.type, title: x.title || '', url: x.url || '', report: x.report ? E_REPORT().norm(x.report) : null, ids: dg ? dg.nodes.map(function (n) { return n.id; }).filter(function (id) { return !E.isUnknown(id); }) : (x.ids || []).slice(), roles: dg ? (function (all) { var o = {}; Object.keys(all).forEach(function (id) { if (!E.isUnknown(id)) o[id] = all[id]; }); return o; })(E.diagramRoles(dg)) : {}, diagram: dg };
+    return { date: x.date, dateEnd: x.dateEnd || '', detail: String(x.detail || '').slice(0, 5000), type: x.type, title: x.title || '', url: x.url || '', links: (x.links || []).slice(0, 10), report: x.report ? E_REPORT().norm(x.report) : null, ids: dg ? dg.nodes.map(function (n) { return n.id; }).filter(function (id) { return !E.isUnknown(id); }) : (x.ids || []).slice(), roles: dg ? (function (all) { var o = {}; Object.keys(all).forEach(function (id) { if (!E.isUnknown(id)) o[id] = all[id]; }); return o; })(E.diagramRoles(dg)) : {}, diagram: dg };
   }
   // 事案の関係図の見本：2人以上なら、1人目→2人目の加害の矢印。3人なら2人目と3人目を1つのまとまりにする
   function demoDiagram(ids, R) {
@@ -318,6 +318,9 @@
       return later({ ok: true });
     },
     savePlans: function (grade, plans) { gen(); S.plans[grade] = clone(plans); return later({ ok: true }); },
+    addPhoto: function (id, b64, mime) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = x.photos || []; if (x.photos.length >= 10) return Promise.reject(Object.assign(new Error('写真は1つの事案に10枚までです'), { noRetry: true })); var fid = 'P' + Date.now() + Math.random().toString(36).slice(2, 6); (S.photos = S.photos || {})[fid] = 'data:' + mime + ';base64,' + b64; x.photos.push(fid); return later({ photos: x.photos.slice() }); },
+    removePhoto: function (id, fid) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = (x.photos || []).filter(function (f) { return f !== fid; }); return later({ photos: x.photos.slice() }); },
+    photo: function (fid) { var d = (S.photos || {})[fid]; return d ? later({ data: d }) : Promise.reject(new Error('写真が見つかりません')); },
     addIncident: function (x) { gen();
       // 本番は所有者の権限で文書の名前を取る。取れない時は title を空で返し、画面が入力を求める
       var inc = Object.assign({ id: S.nextInc++ }, demoIncident(x), { by: 'demo@' + C.TEACHER_DOMAIN, rev: new Date().toISOString() });

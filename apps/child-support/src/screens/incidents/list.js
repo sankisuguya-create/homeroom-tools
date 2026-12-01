@@ -110,9 +110,26 @@
     if (!rows.length) return '<div class="note">（記入なし）</div>';
     return '<table class="irv">' + rows.map(function (r) { return '<tr><th>' + esc(Rp.md(r.d) + (r.p || '')) + '</th><td>' + esc(r.t) + '</td></tr>'; }).join('') + '</table>';
   }
+  // 写真（押すと大きく）と、動画・音声などのリンク。写真は開いた時に1枚ずつ読む（読んだものは覚える）
+  var PHOTO = {};
+  function mediaHtml(x) {
+    var ph = x.photos || [], ln = x.links || [];
+    if (!ph.length && !ln.length) return '';
+    if (ph.length) setTimeout(function () { App.loadPhotos(); }, 0); // 描いた後に写真を読む
+    return '<div class="imedia">' + ph.map(function (fid) { return '<span class="iphoto1"><img data-phid="' + esc(fid) + '" alt="写真" role="button" tabindex="0"><button type="button" class="iphx" data-phdel="' + esc(fid) + '" aria-label="写真を消す">×</button></span>'; }).join('') +
+      ln.map(function (u, i) { return '<a class="ilink" href="' + esc(u) + '" target="_blank" rel="noopener">リンク' + (i + 1) + ' ↗</a>'; }).join('') + '</div>';
+  }
+  App.loadPhotos = function () {
+    document.querySelectorAll('img[data-phid]:not([src])').forEach(function (img) {
+      var fid = img.dataset.phid;
+      if (PHOTO[fid]) { img.src = PHOTO[fid]; return; } // 読んだ写真は覚えている
+      App.pf().photo(fid).then(function (r) { PHOTO[fid] = r.data; document.querySelectorAll('img[data-phid="' + fid + '"]').forEach(function (el) { el.src = r.data; }); }, function () { img.alt = '写真を読めません'; });
+    });
+  };
+  App.photoBig = function (fid) { if (!PHOTO[fid]) return; App.openDlg({ html: function () { return '<div class="pop" data-close="1"><div class="dlg phbig" role="dialog" aria-modal="true" aria-label="写真"><img id="phbigimg" alt="写真"><div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>'; } }); var el = App.$('phbigimg'); if (el) el.src = PHOTO[fid]; };
   function viewHtml(x) {
     var rp = x.report || Rp.emptyReport(), b = isBully(x.type);
-    var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + '</div>' +
+    var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + '</div>' + mediaHtml(x) +
       '<div class="iacts"><button class="btn ib" id="iedit">' + IC.edit + '直す</button><button class="btn ib" id="iadd2">' + IC.addNote + 'その後の経緯を追記（様式Ⅱ用）</button><span class="sp"></span><span class="lab">出力</span>' +
       '<button class="btn ib" data-iout="light">' + IC.file + '簡易報告書</button><button class="btn ib" data-iout="f1">' + IC.file + '様式Ⅰ</button><button class="btn ib" data-iout="f2">' + IC.file + '様式Ⅱ</button><button class="btn" id="itrash" title="この事案をゴミ箱へ（あとで戻せる）">🗑 ゴミ箱へ</button></div>' +
       // 対応の状況と、いじめの報告の段階（押すとすぐ保存）
