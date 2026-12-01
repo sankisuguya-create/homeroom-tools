@@ -56,6 +56,7 @@
   /* @include screens/incidents/list.js */
   /* @include screens/incidents/form.js */
   /* @include screens/incidents/output.js */
+  /* @include screens/incidents/aiexport.js */
 
   // ゴミ箱：戻す（誰でも）・完全に消す（管理者だけ）
   function trashDialog() {
@@ -118,6 +119,7 @@
         return true;
       }
       if (t.closest('#itrashbox')) { trashDialog(); return true; }
+      if (t.closest('#iaix')) { aiDialog(); return true; }
       if (t.closest('#iadd2nd')) { newForm(null); render(); refocus('fQ'); return true; }
       if ((x = t.closest('[data-ist],[data-ilv],[data-irep]'))) {
         var xi = incOf(I.sel), rp0 = Rp.norm(xi.report);

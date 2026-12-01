@@ -1,0 +1,5 @@
+/* AI用の書き出し（管理者だけ） */
+.aix .aiinc{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto;padding:4px 0}
+.aix .aipre{white-space:pre-wrap;font:inherit;font-size:.88rem;line-height:1.6;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--bg,#fff)}
+.aix .aipre mark{background:#FFE08A;color:#1A1A1A;border-radius:3px;padding:0 2px}
+.aix #aians{width:100%;box-sizing:border-box;font:inherit}
