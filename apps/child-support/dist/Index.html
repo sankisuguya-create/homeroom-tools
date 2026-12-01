@@ -977,6 +977,14 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .aix .aipre{white-space:pre-wrap;font:inherit;font-size:.88rem;line-height:1.6;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--bg,#fff)}
 .aix .aipre mark{background:#FFE08A;color:#1A1A1A;border-radius:3px;padding:0 2px}
 .aix #aians{width:100%;box-sizing:border-box;font:inherit}
+/* 事案画面の右下に固定（スクロールしても同じ位置）。トーストより下の層 */
+.aifab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:12;min-height:48px;padding:0 20px;border-radius:24px;border:0;background:var(--accent,#1E6FD9);color:#fff;font:inherit;font-weight:700;box-shadow:0 4px 14px #0004;cursor:pointer}
+.aifab:hover{filter:brightness(1.08)}
+.aix .aikey{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+.aix .aikey summary{cursor:pointer;font-weight:700}
+.aix .aikey dl{margin:8px 0 0}
+.aix .aikey dt{font-weight:700;margin-top:6px}
+.aix .aikey dd{margin:2px 0 0 1em;line-height:1.6}
 /* ▲ css/18-aiexport.css ここまで ▲ */
 /* ▲ src/css/app.css ここまで ▲ */
 </style>
@@ -2287,6 +2295,81 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   g.Zip = { read: read, write: write, crc32: crc32 };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 /* ▲ src/core/zip.js ここまで ▲ */
+/* ▼ src/platform/demo-story.js から。直すのは src のほう ▼ */
+/* 試行用：AI指導サジェストを試すための、5年の児童3人の筋書きと事案（すべて架空。実在の児童・事例に基づかない）。
+   記録の文には特性名を書かず、担任が書きそうな事実だけを書く。key は「設定（正解）」として、AIの答えと並べて見る。
+   文の中の {A} は本人の氏名、{a} は本人の名だけ、{B}{C} は相手の氏名（相手は5年の名簿から決まった順で選ぶ）。
+   ev：[学年, '月-日', 種別, 矢印（'AB'＝本人→B、'BA'＝B→本人、'AC'・'CA' も同じ、''＝なし）, 状況, 行の並び]。行：[欄（hk 発覚・kk 経緯・sd 指導・s2sd 指導の経過・vi 被害の様子・ha 加害の様子）, 時間帯, 本文] */
+(function (g) {
+  'use strict';
+  g.DemoStory = [
+    {
+      slot: 20, male: true,
+      key: {
+        title: '衝動性と不注意が強く、トラブルが多い児童',
+        traits: '衝動性（順番を待てない、言われるとすぐ手や言葉が出る）と不注意（忘れ物・なくし物、指示の聞き落とし）。負けや注意への反応が強い。叱責より、具体的な称賛と見通しに反応がよい。',
+        background: '家庭は協力的。母は早くから困りを感じていた。4年の夏に保護者が医療機関を受診し、服薬を始めた（学校は保護者からの連絡で知る）。',
+        history: '1・2年は離席・割り込み・負けた時の手出し。3年で忘れ物と物の貸し借りの口論が増える。4年の1学期に、注意への暴言と窓ガラスの破損がピーク。受診後の4年2学期から手が出る回数が減る。5年は下級生へのからかい（いじめとして対応）があったが、指導を受け入れて謝罪できた。係の仕事で認められる場面が増えている。',
+        guide: '活動の前に「終わりの合図」と「負けた時の言い方」を決めておく。席は刺激の少ない前方にする。できた時にすぐ短くほめる。家庭とは連絡帳で、よかった行動を毎日1つ共有する。'
+      },
+      attrs: [{ k3: 1 }, { k3: 1 }, { k3: 2 }, { k3: 2, k4: 1 }, { k3: 1, k8: 1 }],
+      ev: [
+        [1, '05-14', '対人', 'AB', 'closed', [['hk', '3校時', '担任が現認した。'], ['kk', '3校時', '{A}が順番を待てず、すべり台の列に割り込んだ。{B}が注意すると、{A}が{B}の背中を押した。'], ['sd', '昼休み', '{A}と並び方を確かめ、押したことを{B}に謝った。'], ['sd', '放課後', '保護者に電話で伝えた。母から「家でも順番を待つのが難しい」と話があった。']]],
+        [1, '10-02', 'その他', '', 'closed', [['hk', '2校時', '担任が現認した。'], ['kk', '2校時', '授業中に何度も席を立ち、廊下に出ようとした。席に戻るよう声をかけると、机の中の物を床に落とした。'], ['sd', '中休み', '{a}くんと「立ちたくなったら手を挙げて、配り係をする」と約束した。'], ['sd', '放課後', '学年で情報を共有した。']]],
+        [2, '06-20', '対人', 'AB', 'closed', [['hk', '昼休み', '他の児童から担任に報告があった。'], ['kk', '昼休み', 'ドッジボールで当てられた{A}が、ボールを投げた{B}の腕をたたいた。「今のは当たってない」と大声で言い続けた。'], ['sd', '5校時', '落ち着いてから話を聞くと、{A}は「負けるのがいやだった」と話した。'], ['sd', '5校時', '{B}に謝った。次の遊びの前に、当たった時の言い方を練習した。']]],
+        [3, '05-27', '対人', 'AB', 'closed', [['hk', '朝休み', '本人から担任に訴えがあった。'], ['kk', '朝休み', '{A}が{B}の消しゴムを黙って使い、返すのを忘れた。{B}が「どろぼう」と言い、口論になった。'], ['kk', '1校時', '{A}はこの週、連絡帳・体操服・宿題を忘れていた。'], ['sd', '中休み', '借りる時の言い方を確かめた。持ち物を朝に確かめるカードを机に貼った。'], ['sd', '放課後', '母に連絡した。家でも前の晩に一緒に準備すると話があった。']]],
+        [3, '11-11', '物損', 'A', 'closed', [['hk', '掃除', '他の教職員が現認し、担任に伝えた。'], ['kk', '掃除', 'ほうきを振り回して遊び、教室の掲示物を破った。'], ['sd', '掃除', 'その場で止め、一緒に掲示物を直した。'], ['sd', '放課後', '掃除の分担を、動きの少ない机ふきに変えた。']]],
+        [4, '05-19', '対人', 'AB', 'closed', [['hk', '3校時', '担任が現認した。'], ['kk', '3校時', '授業中に話を続ける{A}を担任が注意すると、「うるさい」と大声で言い、隣の{B}の筆箱を床に払い落とした。'], ['sd', '4校時', '別室で話を聞いた。{A}は「みんなの前で言われたのがいやだった」と話した。'], ['sd', '放課後', '注意は近くで小さな声ですることを、学年で申し合わせた。']]],
+        [4, '06-30', '物損', 'A', 'closed', [['hk', '昼休み', '担任が現認した。'], ['kk', '昼休み', '鬼ごっこで負けたあと、教室の戸を強く閉め、戸のガラスにひびが入った。けが人はいなかった。'], ['sd', '昼休み', '管理職に報告した。'], ['sd', '放課後', '保護者に来校してもらい、経緯を伝えた。母から「夏休みに病院で相談してみる」と話があった。']]],
+        [4, '11-08', '対人', 'BA', 'closed', [['hk', '中休み', '本人から担任に訴えがあった。'], ['kk', '中休み', '{B}に「また怒るぞ」とからかわれたが、{A}は手を出さずに担任に言いに来た。'], ['sd', '3校時', '{B}に指導した。{A}が手を出さずに相談できたことを、本人と保護者に伝えた。'], ['s2sd', '朝休み', '母から「夏から病院に通い、薬を飲み始めた」と連絡があった。']]],
+        [5, '06-12', 'いじめ', 'AB', 'closed', [['hk', '放課後', '保護者から電話で相談があった。'], ['kk', '昼休み', '{A}が{B}に、ボールを取り上げて「取ってみろ」と何度も言っていた。{B}は泣いて帰宅した。'], ['sd', '朝休み', '{A}から話を聞いた。「遊んでいるつもりだった」と話したが、{B}の気持ちを伝えると「悪かった」と言った。'], ['sd', '中休み', '{A}が{B}に謝った。'], ['s2sd', '放課後', '2週間、昼休みの様子を見守った。同じことは起きていない。'], ['ha', '放課後', '{A}は図書係の仕事を毎日続けており、学級で感謝される場面が増えた。']]]
+      ]
+    },
+    {
+      slot: 40, male: false,
+      key: {
+        title: '対人の読み取りが苦手で、こだわりと感覚の過敏がある児童',
+        traits: '場面や冗談の意図の読み取りが苦手。ルールや手順への強いこだわりがあり、予定の変更に弱い。大きな音への過敏。興味のある分野（昆虫・図鑑）の知識が豊富。',
+        background: '保護者は学校に協力的だが、家では困りが目立たないと感じている。4年から通級指導教室に通う。',
+        history: '1年は献立や席の変更で泣く。2年は遊びのルールを厳密に主張して孤立。3年は冗談を真に受けて、からかいの標的になる。4年は運動会の練習の音で教室を出る。物を取られたと思い込み、手を出す。5年はグループ活動で一方的に話し、周りから無視される（いじめ被害として対応）。一方で、昆虫の発表で認められた。',
+        guide: '予定の変更は前日に、文字で予告する。冗談・比喩は、その場で意味を言葉にして伝える。音の大きい活動では、耳栓と避難場所を用意する。グループでは話す順番と時間を見える形にする。得意分野を発表する場を計画的に作る。'
+      },
+      attrs: [{}, {}, { k4: 1 }, { k10: 1, k4: 1 }, { k10: 1, k7: 1 }],
+      ev: [
+        [1, '06-08', 'その他', '', 'closed', [['hk', '給食', '担任が現認した。'], ['kk', '給食', '献立が変わり、カレーがシチューになったことを知ると、泣き出して席を立てなくなった。'], ['sd', '給食', '別の机で落ち着くまで待った。'], ['sd', '放課後', '母に伝えた。献立の変更は、前日に知らせると落ち着きやすいと話があった。']]],
+        [2, '10-15', '対人', 'BA', 'closed', [['hk', '昼休み', '本人から担任に訴えがあった。'], ['kk', '昼休み', '鬼ごっこで{A}が「タッチは両手でないとだめ」と言い続け、{B}たちが「もう入れない」と言った。'], ['sd', '5校時', '{A}にルールは遊ぶ人で決めることを、絵にかいて説明した。{B}たちにも話した。']]],
+        [3, '05-21', 'いじめ', 'BA', 'closed', [['hk', '朝休み', '保護者から連絡帳で訴えがあった。'], ['kk', '中休み', '{B}が冗談で「先生が{a}さんを呼んでたよ」と言い、{A}が職員室まで何度も行かされていた。'], ['sd', '昼休み', '{B}から話を聞き、指導した。{B}が謝った。'], ['vi', '放課後', '{A}は「なぜ笑われたのか分からない」と話した。']]],
+        [3, '12-03', 'その他', '', 'closed', [['hk', '3校時', '担任が現認した。'], ['kk', '3校時', '時間割の変更で理科が体育になると、教科書を出したまま固まり、着替えに行けなかった。'], ['sd', '4校時', '変更を黒板の端に書いてから伝えると、動けた。']]],
+        [4, '09-17', 'その他', '', 'closed', [['hk', '2校時', '他の教職員が現認し、担任に伝えた。'], ['kk', '2校時', '運動会の練習で、スタートのピストルの音が鳴ると耳をふさいで校舎に走って戻った。'], ['sd', '2校時', '保健室で休んだ。'], ['sd', '放課後', '保護者と相談し、耳栓と、つらい時に行く場所を決めた。通級の先生にも伝えた。']]],
+        [4, '11-25', '対人', 'AB', 'closed', [['hk', '朝休み', '担任が現認した。'], ['kk', '朝休み', '{A}が「鉛筆を取った」と言って{B}の腕をたたいた。鉛筆は{A}の机の奥にあった。'], ['sd', '1校時', '一緒に机の中を確かめ、{A}は{B}に謝った。'], ['sd', '放課後', '困った時は先に先生に言う、と約束した。']]],
+        [5, '05-30', 'いじめ', 'CA', 'closed', [['hk', '朝休み', '生活アンケートの記述から分かった。'], ['kk', '5校時', '総合の班活動で、{A}が昆虫の話を長く続けると、{C}たちが返事をしなくなった。2週間続いていた。'], ['sd', '昼休み', '班の児童から1人ずつ話を聞いた。'], ['sd', '放課後', '班で話す順番と時間を決めるカードを作った。'], ['s2sd', '放課後', '班での無視はなくなった。'], ['vi', '放課後', '{A}は「話を聞いてもらえるようになった」と話した。']]],
+        [5, '10-21', 'その他', '', 'watch', [['hk', '3校時', '担任が現認した。'], ['kk', '3校時', '昆虫の調べ学習の発表で、{A}の資料が詳しく、学級から拍手が起きた。{a}さんは「もっと話したい」と話した。'], ['sd', '放課後', '学習発表会で、昆虫の展示の係を任せることにした。']]]
+      ]
+    },
+    {
+      slot: 60, male: false,
+      key: {
+        title: '3年で家庭の環境が大きく変わった児童',
+        traits: '本来は穏やかで、友達との関係もよい。環境の変化の後、疲れやすさ・いらだち・体の訴えが増えた。',
+        background: '3年の秋に両親が離婚し、母と弟と転居。母は夜勤のある仕事に就いた。朝の支度や食事が十分でない日がある。弟の世話を任されている。',
+        history: '1・2年は大きな事案がない。3年の2学期から遅刻・忘れ物、同じ服が続く。4年は給食のパンの持ち帰り、友達の文房具を持っていた件、欠席の増加。5年は弟の送りで遅刻し、友達に強く当たる。保健室によく行く。スクールソーシャルワーカーとの連携が始まった。',
+        guide: '遅刻や忘れ物を責めず、朝の居場所と学習の補充を用意する。母とは責めない形で生活の困りを聞き、スクールソーシャルワーカー・福祉と連携する。弟の学校とも情報を合わせる。いらだちには理由を聞き、保健室・相談室を使える形にする。'
+      },
+      attrs: [{}, {}, { k2: 1, k4: 1 }, { k2: 2, k4: 1, k1: 1 }, { k2: 2, k4: 2, k1: 1 }],
+      ev: [
+        [2, '07-09', '対人', 'AB', 'closed', [['hk', '中休み', '担任が現認した。'], ['kk', '中休み', '{A}と{B}が、ブランコの順番で言い合いになった。'], ['sd', '中休み', '2人で話し、交代の数を決めた。すぐに仲直りした。']]],
+        [3, '11-16', 'その他', '', 'closed', [['hk', '朝休み', '保護者から電話で相談があった。'], ['kk', '朝休み', '母から「離婚し、今月から母と弟の3人で隣の町に引っ越した。住所が変わる」と連絡があった。'], ['sd', '放課後', '学年と管理職に共有した。']]],
+        [3, '01-27', 'その他', '', 'closed', [['hk', '1校時', '担任が現認した。'], ['kk', '1校時', 'この2週間で遅刻が6回あった。3日続けて同じ服で、体操服も持ってきていない。'], ['sd', '中休み', '{a}さんから話を聞くと、「朝はお母さんが寝ているので、自分で起きている」と話した。'], ['sd', '放課後', '養護教諭と共有した。']]],
+        [4, '06-04', 'その他', '', 'closed', [['hk', '給食', '他の教職員が現認し、担任に伝えた。'], ['kk', '給食', '給食の残ったパンを、ランドセルに入れて持ち帰ろうとした。'], ['sd', '昼休み', '責めずに話を聞いた。「弟の分」と話した。'], ['sd', '放課後', '管理職・養護教諭と協議し、家庭への連絡のしかたを相談した。']]],
+        [4, '07-07', '対人', 'AB', 'closed', [['hk', '放課後', '保護者から電話で相談があった。'], ['kk', '放課後', '{B}の母から、{B}の色鉛筆を{A}が持っていると連絡があった。'], ['sd', '朝休み', '{A}から話を聞いた。「家に色鉛筆がなくて、借りたまま返せなかった」と話した。'], ['sd', '中休み', '{B}に返して謝った。学級の貸し出し用の文房具を用意した。']]],
+        [4, '10-12', 'その他', '', 'closed', [['hk', '朝休み', '担任が現認した。'], ['kk', '朝休み', '9月の欠席が7日あった。連絡のない欠席が3日あった。'], ['sd', '放課後', '家庭訪問をした。母は夜勤が続いて朝起きられないと話した。'], ['sd', '放課後', '学校からスクールソーシャルワーカーに相談した。']]],
+        [5, '05-22', '対人', 'AC', 'closed', [['hk', '1校時', '担任が現認した。'], ['kk', '1校時', '弟を保育園に送って遅れて来た{A}に、{C}が「また遅刻」と言うと、{A}は{C}の机をけった。'], ['sd', '中休み', '{A}から話を聞いた。「好きで遅れているんじゃない」と泣いた。'], ['sd', '中休み', '{C}に謝った。{C}にも、言われた側の気持ちを話した。']]],
+        [5, '09-29', 'その他', '', 'open', [['hk', '3校時', '養護教諭が保健室で話を聞いて分かった。'], ['kk', '3校時', 'この月、頭痛・腹痛で保健室に9回来た。朝ご飯を食べていない日が多い。'], ['sd', '放課後', 'スクールソーシャルワーカーと母の面談を設定した。'], ['s2sd', '放課後', '面談で、市の子育て支援の窓口につなぐことになった。']]]
+      ]
+    }
+  ];
+})(typeof window !== 'undefined' ? window : globalThis);
+/* ▲ src/platform/demo-story.js ここまで ▲ */
 /* ▼ src/platform/demo.js から。直すのは src のほう ▼ */
 // Platform層（見本用）。本番の GAS と同じ形の非同期 API を、メモリ上の架空データで返す。
 // 画面はこの API だけを呼ぶ。PR② で同じ形の platform/gas.js（google.script.run）を足して差し替える。
@@ -2390,6 +2473,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         var x3 = demoIncident({ date: iso3, type: 'いじめ', title: '', url: '', ids: t3, diagram: dg3, report: rp3 });
         x3.id = S.nextInc++; incFy[x3.id] = FY; S.inc.push(x3);
       }
+      if (grade === 5) applyStory(ids, entry, incFy);
       // 学・欠・問・保：経緯の文と、その年度までの本人の事案の紐付け（問は事案があれば紐付ける）
       var incBy = {};
       S.inc.forEach(function (x) { x.ids.forEach(function (id) { (incBy[id] = incBy[id] || []).push(x); }); });
@@ -2467,6 +2551,38 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var dg = x.diagram ? E.normDiagram(x.diagram) : null;
     if (dg && !dg.nodes.length) dg = null;
     return { date: x.date, dateEnd: x.dateEnd || '', detail: String(x.detail || '').slice(0, 5000), type: x.type, title: x.title || '', url: x.url || '', links: (x.links || []).slice(0, 10), report: x.report ? E_REPORT().norm(x.report) : null, ids: dg ? dg.nodes.map(function (n) { return n.id; }).filter(function (id) { return !E.isUnknown(id); }) : (x.ids || []).slice(), roles: dg ? (function (all) { var o = {}; Object.keys(all).forEach(function (id) { if (!E.isUnknown(id)) o[id] = all[id]; }); return o; })(E.diagramRoles(dg)) : {}, diagram: dg };
+  }
+  // 試行用：AI指導サジェストの筋書き（platform/demo-story.js）。5年の決まった3人に、配慮項目と事案を足す
+  function applyStory(ids, entry, incFy) {
+    S.story = {};
+    (g.DemoStory || []).forEach(function (st) {
+      var A = ids[st.slot], B = ids[st.slot + 1], Cc = ids[st.slot + 2], who = { A: A, B: B, C: Cc };
+      S.story[A] = st.key; S.kids[A].male = st.male;
+      st.attrs.forEach(function (at, y) {
+        var r = yearRows(entry + y, y + 1).filter(function (q) { return q.id === A; })[0]; if (!r) return;
+        C.ATTRS.forEach(function (x) { r.a[x.k] = at[x.k] | 0; delete r.a[x.k + '_t']; delete r.a[x.k + '_i']; });
+      });
+      var nm = function (id) { return S.kids[id].name; }, given = S.kids[A].name.split(/[\s\u3000]+/).pop();
+      var fill = function (t) { return t.replace(/\{A\}/g, nm(A)).replace(/\{B\}/g, nm(B)).replace(/\{C\}/g, nm(Cc)).replace(/\{a\}/g, given); };
+      st.ev.forEach(function (e) {
+        var fy = entry + e[0] - 1, mo = +e[1].slice(0, 2), yr = mo >= 4 ? fy : fy + 1, date = yr + '-' + e[1];
+        if (new Date(date) > new Date()) return;
+        var text = e[5].map(function (r) { return r[2]; }).join(''), kids = [A];
+        if (/\{B\}/.test(text) || /B/.test(e[3])) kids.push(B);
+        if (/\{C\}/.test(text) || /C/.test(e[3])) kids.push(Cc);
+        var dg = { nodes: kids.map(function (id, i) { return { id: id, x: 120 + i * 200, y: 120 }; }), groups: [], edges: e[3].length === 2 ? [{ f: 'k:' + who[e[3][0]], t: 'k:' + who[e[3][1]] }] : [] };
+        var rp = g.Report.emptyReport(); rp.status = e[4];
+        if (e[2] === 'いじめ') { rp.level = 'light'; rp.found = C.FOUND_LIST[0]; rp.reported = date; }
+        e[5].forEach(function (r) {
+          var row = { d: date, p: r[1], t: fill(r[2]) }, k = r[0];
+          if (k === 'hk' || k === 'kk' || k === 'sd') rp.s1[k].push(row); else rp.s2[k === 's2sd' ? 'sd' : k].push(row);
+        });
+        var x = demoIncident({ date: date, type: e[2], title: mo + '月' + (+e[1].slice(3)) + '日 ' + e[2] + 'の件', ids: kids, diagram: kids.length > 1 ? dg : null, report: rp });
+        if (kids.length === 1) x.ids = [A];
+        x.id = S.nextInc++; incFy[x.id] = fy; x.by = 'sato@' + C.TEACHER_DOMAIN; x.rev = date + 'T09:00:00.000Z';
+        S.inc.push(x);
+      });
+    });
   }
   // 事案の関係図の見本：2人以上なら、1人目→2人目の加害の矢印。3人なら2人目と3人目を1つのまとまりにする
   function demoDiagram(ids, R) {
@@ -2696,6 +2812,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     suggest: function (text, screen) { gen(); var hits = C.piiHits(text, Object.keys(S.kids).map(function (id) { return S.kids[id].name; }), Object.keys(S.kids)); if (hits.length) return later({ blocked: hits.slice(0, 10) }); (S.sugg = S.sugg || []).push({ at: new Date().toISOString(), screen: screen, text: String(text).trim() }); return later({ ok: true }); },
     suggestions: function () { return later(S.sugg || []); },
     aiExportSave: function (rec) { S.aix = S.aix || []; var id = S.aix.reduce(function (m, r) { return Math.max(m, r.id); }, 0) + 1, at = new Date().toISOString(); S.aix.push({ id: id, at: at, by: 'demo', target: rec.target, incs: rec.incs.slice(), map: JSON.parse(JSON.stringify(rec.map)) }); return later({ id: id, at: at }); },
+    storyKey: function (id) { gen(); return (S.story || {})[id] || null; },
     aiExportList: function () { return later((S.aix || []).slice().reverse()); },
     aiExportDelete: function (id) { var n = (S.aix || []).length; S.aix = id ? (S.aix || []).filter(function (r) { return r.id !== +id; }) : []; return later({ n: n - S.aix.length }); },
     clearSuggestions: function () { var n = (S.sugg || []).length; S.sugg = []; return later({ n: n }); },
@@ -4677,13 +4794,15 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     return '<div class="ihead"><button class="ifold" id="ilistT" title="事案の一覧を畳む" aria-label="事案の一覧を畳む">' + IC.listClose + '</button></div>' +
       '<div class="note">' + esc(homeNote(homeList(), list, q)) + '</div><div class="icards one" id="icards">' + cardsHtml(list) + '</div>';
   }
+  // 右下に固定するAI指導サジェストのボタン（管理者だけ）
+  function aiFab() { return App.me && App.me.admin ? '<button class="aifab" id="iaix" title="児童の事案を、氏名を記号に変えてAIに渡し、指導のアイデアをもらう">AI指導サジェスト</button>' : ''; }
   function render() {
-    if (!sided()) { App.$('main').innerHTML = '<div class="iwrap solo"><div class="ipane" id="ipane">' + pane() + '</div></div>'; mountDg(); autosizeAll(); showExtra(); return; }
+    if (!sided()) { App.$('main').innerHTML = '<div class="iwrap solo"><div class="ipane" id="ipane">' + pane() + '</div></div>' + aiFab(); mountDg(); autosizeAll(); showExtra(); return; }
     var h = '<div class="iwrap' + (FOLD.list ? ' lc' : '') + (FOLD.assist ? ' ac' : '') + '"><div class="ilist">';
     if (FOLD.list) h += '<button class="ifold" id="ilistT" title="事案の一覧を開く" aria-label="事案の一覧を開く">' + IC.listOpen + '</button><button class="ivlab" id="ilistT2" tabindex="-1">事案の一覧</button>';
     else h += sideList();
     h += '</div><div class="ipane" id="ipane">' + pane() + '</div><aside class="iassist" id="iassist">' + assistHtml() + '</aside></div>';
-    App.$('main').innerHTML = h;
+    App.$('main').innerHTML = h + aiFab();
     mountDg(); autosizeAll(); showExtra();
   }
   function pane() {
@@ -4762,7 +4881,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       '<label class="big ihb ihs">' + SVG('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>') + '<input id="iq" value="' + esc(I.q || '') + '" placeholder="事案を検索（名前・種別・内容）" autocomplete="off">' +
       '<button type="button" class="iqc' + (dflt ? '' : ' on') + '" id="ihset" title="検索の設定（学年・種別・いじめの段階・対応の状況）" aria-label="検索の設定"></button></label>' +
       '<label class="big ihb ihsort">' + SVG('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>') + '<span>並び替え</span><select id="isort">' + SORTS.map(function (s0) { return '<option value="' + s0.k + '"' + ((HOME.sort || 'imp') === s0.k ? ' selected' : '') + '>' + esc(s0.label) + '</option>'; }).join('') + '</select></label></div>';
-    h += '<div class="inoterow"><div class="note" id="inote">' + homeNote(list, shown, q) + '</div>' + (App.me && App.me.admin ? '<button class="linkbtn" id="iaix">AI用に書き出す</button>' : '') + '<button class="linkbtn" id="itrashbox">🗑 ゴミ箱を見る</button></div>'; // 件数の文は検索のたびに書き換わるので、ゴミ箱のボタンは外に置く
+    h += '<div class="inoterow"><div class="note" id="inote">' + homeNote(list, shown, q) + '</div><button class="linkbtn" id="itrashbox">🗑 ゴミ箱を見る</button></div>'; // 件数の文は検索のたびに書き換わるので、ゴミ箱のボタンは外に置く
     h += '<div class="icards" id="icards">' + cardsHtml(shown) + '</div>';
     return h;
   }
@@ -5391,7 +5510,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     return C.ATTRS.filter(function (at) { return a[at.k] | 0; }).map(function (at) { return at.label + ((a[at.k] | 0) >= 2 ? '（大）' : ''); }); // 程度だけ。理由の文（_t）は出さない
   }
   // 文の中の氏名：名簿の全員の氏名・姓・名・かなを記号に置き換える。同じ語を持つ児童が複数いれば、関わった児童で絞り、絞れなければ〔氏名〕にする
-  function aiNameTable(code) {
+  function aiHas(s, t) { t.re.lastIndex = 0; var r = t.re.test(s); t.re.lastIndex = 0; return r; }
+  function aiNameTable() {
     var tok = {}, add = function (w, id) { w = String(w || '').trim(); if (w.length < 2) return; (tok[w] = tok[w] || {})[id] = 1; };
     Object.keys(D().kids).forEach(function (id) {
       var s = D().kids[id]; if (!s || E.isUnknown(id)) return;
@@ -5401,7 +5521,12 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       });
     });
     return Object.keys(tok).sort(function (a, b) { return b.length - a.length; }).map(function (w) {
-      var ids = Object.keys(tok[w]); return { w: w, id: ids.length === 1 ? ids[0] : null, ids: ids };
+      var ids = Object.keys(tok[w]), esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // かなだけの語は、ふつうの語の一部に当たらないようにする。カタカナ：前後がカタカナでない時。ひらがな（ふりがな・ひらがなの名前）：敬称が続く時か、前が漢字・かなでなく後ろがかなでない時（「確かめ」の「かめ」に当てない）
+      var KA = '\u30A1-\u30FA\u30FC', HI = '\u3041-\u3096', KJ = '\u4E00-\u9FFF\u3005', HON = '(?=くん|君|さん|ちゃん)';
+      var re = new RegExp(/^[\u30A1-\u30FA\u30FC\s\u3000]+$/.test(w) ? '(?<![' + KA + '])' + esc + '(?![' + KA + '])' :
+        /^[\u3041-\u3096\u30A1-\u30FA\u30FC\s\u3000]+$/.test(w) ? '(?:' + esc + HON + '|(?<![' + HI + KA + KJ + '])' + esc + '(?![' + HI + KA + ']))' : esc, 'g');
+      return { w: w, re: re, id: ids.length === 1 ? ids[0] : null, ids: ids };
     });
   }
   // 残った氏名らしい語（敬称の前）。確かめる画面で色を付ける
@@ -5413,21 +5538,28 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     // 本文を先に集めて、関わっていない児童の名前が出ていれば記号を足す
     var texts = []; incs.forEach(function (x) { var rp = Rp.norm(x.report); AI_SEC.forEach(function (s) { rp[s[0]][s[1]].forEach(function (r) { texts.push(r.t); }); }); if (x.title) texts.push(x.title); });
     var all = texts.join('\n');
-    table.forEach(function (t) { if (t.id && ids.indexOf(t.id) < 0 && mentioned.indexOf(t.id) < 0 && all.indexOf(t.w) >= 0) mentioned.push(t.id); });
+    table.forEach(function (t) { if (t.id && ids.indexOf(t.id) < 0 && mentioned.indexOf(t.id) < 0 && aiHas(all, t)) mentioned.push(t.id); });
     var every = ids.concat(mentioned), codes = aiCodes(every.length), codeOf = {}, map = {};
     every.forEach(function (id, i) { codeOf[id] = codes[i]; map[codes[i]] = id; });
     // 同じ語を持つ児童が複数いる時は、その事案に関わった児童（無ければ書き出しに出る児童）のうち1人だけなら、その児童とみなす
     var mask = function (s, here) {
       s = String(s || '');
       table.forEach(function (t) {
-        if (s.indexOf(t.w) < 0) return;
+        if (!aiHas(s, t)) return;
         var id = t.id, c1, c2;
         if (!id) { c1 = t.ids.filter(function (i) { return here.indexOf(i) >= 0; }); c2 = t.ids.filter(function (i) { return codeOf[i]; }); id = c1.length === 1 ? c1[0] : c2.length === 1 ? c2[0] : null; }
-        s = s.split(t.w).join(id && codeOf[id] ? codeOf[id] : '〔氏名〕');
+        s = s.replace(t.re, id && codeOf[id] ? codeOf[id] : '〔氏名〕');
       });
       return s;
     };
     var L = [];
+    L.push('# 依頼');
+    L.push('あなたは小学校の生徒指導・特別支援教育に詳しい助言者です。下の「対象の児童」（記号 ' + codeOf[st.kid] + '）について、学校の事案の記録を読み、次の3つを答えてください。');
+    L.push('1. 推定：記録から読み取れる (a) 行動の特性、(b) 家庭や環境の背景、(c) 学年ごとの経過（何が増え、何が減ったか、その転機）。それぞれに、根拠にした事案の番号と、確かさ（高い・中くらい・低い）を添えてください。');
+    L.push('2. 指導のアイデア：(a) 明日からできる手、(b) 数週間かけて続ける手、(c) 家庭・関係機関との連携。それぞれ、ねらいと、うまくいかなかった時の次の手を添えてください。');
+    L.push('3. 記録に足りない情報：推定を確かめるために、担任が次に観察・記録するとよいこと。');
+    L.push('守ること：診断名を断定しない（推定は指導を考えるための仮説として書く）。児童は記号のまま書き、名前を推測しない。記録に無いことは「記録なし」と書く。');
+    L.push('');
     L.push('# 児童の事案の記録（氏名は記号に置き換えてあります）');
     L.push('記号はこの書き出しの中だけで使う仮の名前です。答えでも同じ記号で児童を指してください。');
     L.push('');
@@ -5442,7 +5574,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     if (pr.length) { L.push(''); L.push('## クラス分けで「つける・離す」にしている組'); pr.forEach(function (p) { L.push('- ' + codeOf[p.a] + ' と ' + codeOf[p.b] + '：' + (p.t === 'far' ? '離す' : 'つける')); }); }
     incs.forEach(function (x, i) {
       var rp = Rp.norm(x.report), lv = C.BULLY_LEVELS.filter(function (b) { return b.k === rp.level; })[0], stt = C.STATUS.filter(function (s0) { return s0.k === rp.status; })[0];
-      L.push(''); L.push('## 事案' + (i + 1) + '（' + aiYm(x.date) + '・' + x.type + (lv && isBully(x.type) ? '・段階：' + lv.label : '') + (stt ? '・' + stt.label : '') + '）');
+      L.push(''); L.push('## 事案' + (i + 1) + '（' + aiYm(x.date) + '・対象の児童は当時' + aiClsOf(st.kid, x.date) + '・' + x.type + (lv && isBully(x.type) ? '・段階：' + lv.label : '') + (stt ? '・' + stt.label : '') + '）');
       L.push('関わった児童：' + x.ids.filter(function (id) { return codeOf[id]; }).map(function (id) { return codeOf[id] + '（' + (AI_ROLE[x.roles && x.roles[id]] || '関係') + '）'; }).join('、'));
       var ed = x.diagram && x.diagram.edges ? x.diagram.edges.filter(function (e) { return codeOf[e.f] && codeOf[e.t]; }) : [];
       if (ed.length) L.push('関係図の矢印（する側→される側）：' + ed.map(function (e) { return codeOf[e.f] + '→' + codeOf[e.t]; }).join('、'));
@@ -5470,6 +5602,13 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var hits = Object.keys(D().kids).filter(function (id) { var s = D().kids[id]; return s && !E.isUnknown(id) && (s.name.indexOf(q) >= 0 || String(s.kana || '').indexOf(q) >= 0); }).slice(0, 12);
     return hits.length ? '<div class="sugg">' + hits.map(function (id) { return '<button type="button" data-aikid="' + App.esc(id) + '">' + aiKidRow(id) + '（事案 ' + aiIncsOf(id).length + '件）</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>';
   }
+  // 試行版だけ：筋書きの設定（正解）を、AIの答えと並べて見る
+  function aiKeyHtml(id) {
+    var k = App.mode === 'demo' && App.pf().storyKey ? App.pf().storyKey(id) : null; if (!k) return '';
+    var esc = App.esc;
+    return '<details class="aikey"><summary>試行用の設定（正解）と比べる：' + esc(k.title) + '</summary><dl>' +
+      [['特性', k.traits], ['背景', k.background], ['経過', k.history], ['指導の例', k.guide]].map(function (q) { return '<dt>' + q[0] + '</dt><dd>' + esc(q[1]) + '</dd>'; }).join('') + '</dl></details>';
+  }
   function aiDialog() {
     AIX = { step: 'kid', q: '', kid: null, pick: {}, text: '', map: {}, saved: null, hist: null, back: null, ans: '' };
     var esc = App.esc;
@@ -5477,8 +5616,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     App.openDlg({
       aix: true, noEnter: true, focus: 'aiq',
       html: function () {
-        var st = AIX, h = '<div class="pop" data-close="1"><div class="dlg aix" role="dialog" aria-modal="true" aria-label="AI用の書き出し" style="max-width:760px"><h2>AI用の書き出し</h2>';
-        var tabs = '<div class="lvs"><button class="lv" data-aitab="kid" aria-pressed="' + (st.step !== 'hist') + '">書き出す</button><button class="lv" data-aitab="hist" aria-pressed="' + (st.step === 'hist') + '">書き出しの記録・AIの答えを戻す</button></div>';
+        var st = AIX, h = '<div class="pop" data-close="1"><div class="dlg aix" role="dialog" aria-modal="true" aria-label="AI指導サジェスト" style="max-width:760px"><h2>AI指導サジェスト</h2>';
+        var tabs = '<div class="lvs"><button class="lv" data-aitab="kid" aria-pressed="' + (st.step !== 'hist') + '">依頼文を書き出す</button><button class="lv" data-aitab="hist" aria-pressed="' + (st.step === 'hist') + '">AIの答えを取り込む</button></div>';
         h += tabs;
         if (st.step === 'kid') {
           h += '<div class="lab">1．児童を選ぶ</div><input id="aiq" type="text" placeholder="氏名・ふりがなで探す" value="' + esc(st.q) + '" autocomplete="off"><div id="aires">' + aiHits() + '</div>' +
@@ -5501,6 +5640,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
             h += '<div class="lab">AIの答えを貼り付ける（' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + ' の書き出し・' + esc(kidName(r.target)) + '）</div>' +
               '<textarea id="aians" rows="6" placeholder="AIの答えをここに貼り付けると、記号を氏名に戻して下に出します（保存はしません）">' + esc(st.ans) + '</textarea>' +
               '<div class="aipre" id="aiout">' + (st.ans ? aiDecode(st.ans, r.map) : '<span class="note">ここに氏名に戻した答えが出ます</span>') + '</div>' +
+              aiKeyHtml(r.target) +
               '<p class="note">この書き出しの記号：' + Object.keys(r.map).map(function (c) { return esc(c) + '＝' + esc(kidName(r.map[c])); }).join('、') + '</p>' +
               '<div class="acts"><button class="btn" id="aiback">記録の一覧に戻る</button></div>';
           } else if (st.hist === null) h += '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>';

@@ -31,7 +31,8 @@
     return C.ATTRS.filter(function (at) { return a[at.k] | 0; }).map(function (at) { return at.label + ((a[at.k] | 0) >= 2 ? '（大）' : ''); }); // 程度だけ。理由の文（_t）は出さない
   }
   // 文の中の氏名：名簿の全員の氏名・姓・名・かなを記号に置き換える。同じ語を持つ児童が複数いれば、関わった児童で絞り、絞れなければ〔氏名〕にする
-  function aiNameTable(code) {
+  function aiHas(s, t) { t.re.lastIndex = 0; var r = t.re.test(s); t.re.lastIndex = 0; return r; }
+  function aiNameTable() {
     var tok = {}, add = function (w, id) { w = String(w || '').trim(); if (w.length < 2) return; (tok[w] = tok[w] || {})[id] = 1; };
     Object.keys(D().kids).forEach(function (id) {
       var s = D().kids[id]; if (!s || E.isUnknown(id)) return;
@@ -41,7 +42,12 @@
       });
     });
     return Object.keys(tok).sort(function (a, b) { return b.length - a.length; }).map(function (w) {
-      var ids = Object.keys(tok[w]); return { w: w, id: ids.length === 1 ? ids[0] : null, ids: ids };
+      var ids = Object.keys(tok[w]), esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // かなだけの語は、ふつうの語の一部に当たらないようにする。カタカナ：前後がカタカナでない時。ひらがな（ふりがな・ひらがなの名前）：敬称が続く時か、前が漢字・かなでなく後ろがかなでない時（「確かめ」の「かめ」に当てない）
+      var KA = '\u30A1-\u30FA\u30FC', HI = '\u3041-\u3096', KJ = '\u4E00-\u9FFF\u3005', HON = '(?=くん|君|さん|ちゃん)';
+      var re = new RegExp(/^[\u30A1-\u30FA\u30FC\s\u3000]+$/.test(w) ? '(?<![' + KA + '])' + esc + '(?![' + KA + '])' :
+        /^[\u3041-\u3096\u30A1-\u30FA\u30FC\s\u3000]+$/.test(w) ? '(?:' + esc + HON + '|(?<![' + HI + KA + KJ + '])' + esc + '(?![' + HI + KA + ']))' : esc, 'g');
+      return { w: w, re: re, id: ids.length === 1 ? ids[0] : null, ids: ids };
     });
   }
   // 残った氏名らしい語（敬称の前）。確かめる画面で色を付ける
@@ -53,21 +59,28 @@
     // 本文を先に集めて、関わっていない児童の名前が出ていれば記号を足す
     var texts = []; incs.forEach(function (x) { var rp = Rp.norm(x.report); AI_SEC.forEach(function (s) { rp[s[0]][s[1]].forEach(function (r) { texts.push(r.t); }); }); if (x.title) texts.push(x.title); });
     var all = texts.join('\n');
-    table.forEach(function (t) { if (t.id && ids.indexOf(t.id) < 0 && mentioned.indexOf(t.id) < 0 && all.indexOf(t.w) >= 0) mentioned.push(t.id); });
+    table.forEach(function (t) { if (t.id && ids.indexOf(t.id) < 0 && mentioned.indexOf(t.id) < 0 && aiHas(all, t)) mentioned.push(t.id); });
     var every = ids.concat(mentioned), codes = aiCodes(every.length), codeOf = {}, map = {};
     every.forEach(function (id, i) { codeOf[id] = codes[i]; map[codes[i]] = id; });
     // 同じ語を持つ児童が複数いる時は、その事案に関わった児童（無ければ書き出しに出る児童）のうち1人だけなら、その児童とみなす
     var mask = function (s, here) {
       s = String(s || '');
       table.forEach(function (t) {
-        if (s.indexOf(t.w) < 0) return;
+        if (!aiHas(s, t)) return;
         var id = t.id, c1, c2;
         if (!id) { c1 = t.ids.filter(function (i) { return here.indexOf(i) >= 0; }); c2 = t.ids.filter(function (i) { return codeOf[i]; }); id = c1.length === 1 ? c1[0] : c2.length === 1 ? c2[0] : null; }
-        s = s.split(t.w).join(id && codeOf[id] ? codeOf[id] : '〔氏名〕');
+        s = s.replace(t.re, id && codeOf[id] ? codeOf[id] : '〔氏名〕');
       });
       return s;
     };
     var L = [];
+    L.push('# 依頼');
+    L.push('あなたは小学校の生徒指導・特別支援教育に詳しい助言者です。下の「対象の児童」（記号 ' + codeOf[st.kid] + '）について、学校の事案の記録を読み、次の3つを答えてください。');
+    L.push('1. 推定：記録から読み取れる (a) 行動の特性、(b) 家庭や環境の背景、(c) 学年ごとの経過（何が増え、何が減ったか、その転機）。それぞれに、根拠にした事案の番号と、確かさ（高い・中くらい・低い）を添えてください。');
+    L.push('2. 指導のアイデア：(a) 明日からできる手、(b) 数週間かけて続ける手、(c) 家庭・関係機関との連携。それぞれ、ねらいと、うまくいかなかった時の次の手を添えてください。');
+    L.push('3. 記録に足りない情報：推定を確かめるために、担任が次に観察・記録するとよいこと。');
+    L.push('守ること：診断名を断定しない（推定は指導を考えるための仮説として書く）。児童は記号のまま書き、名前を推測しない。記録に無いことは「記録なし」と書く。');
+    L.push('');
     L.push('# 児童の事案の記録（氏名は記号に置き換えてあります）');
     L.push('記号はこの書き出しの中だけで使う仮の名前です。答えでも同じ記号で児童を指してください。');
     L.push('');
@@ -82,7 +95,7 @@
     if (pr.length) { L.push(''); L.push('## クラス分けで「つける・離す」にしている組'); pr.forEach(function (p) { L.push('- ' + codeOf[p.a] + ' と ' + codeOf[p.b] + '：' + (p.t === 'far' ? '離す' : 'つける')); }); }
     incs.forEach(function (x, i) {
       var rp = Rp.norm(x.report), lv = C.BULLY_LEVELS.filter(function (b) { return b.k === rp.level; })[0], stt = C.STATUS.filter(function (s0) { return s0.k === rp.status; })[0];
-      L.push(''); L.push('## 事案' + (i + 1) + '（' + aiYm(x.date) + '・' + x.type + (lv && isBully(x.type) ? '・段階：' + lv.label : '') + (stt ? '・' + stt.label : '') + '）');
+      L.push(''); L.push('## 事案' + (i + 1) + '（' + aiYm(x.date) + '・対象の児童は当時' + aiClsOf(st.kid, x.date) + '・' + x.type + (lv && isBully(x.type) ? '・段階：' + lv.label : '') + (stt ? '・' + stt.label : '') + '）');
       L.push('関わった児童：' + x.ids.filter(function (id) { return codeOf[id]; }).map(function (id) { return codeOf[id] + '（' + (AI_ROLE[x.roles && x.roles[id]] || '関係') + '）'; }).join('、'));
       var ed = x.diagram && x.diagram.edges ? x.diagram.edges.filter(function (e) { return codeOf[e.f] && codeOf[e.t]; }) : [];
       if (ed.length) L.push('関係図の矢印（する側→される側）：' + ed.map(function (e) { return codeOf[e.f] + '→' + codeOf[e.t]; }).join('、'));
@@ -110,6 +123,13 @@
     var hits = Object.keys(D().kids).filter(function (id) { var s = D().kids[id]; return s && !E.isUnknown(id) && (s.name.indexOf(q) >= 0 || String(s.kana || '').indexOf(q) >= 0); }).slice(0, 12);
     return hits.length ? '<div class="sugg">' + hits.map(function (id) { return '<button type="button" data-aikid="' + App.esc(id) + '">' + aiKidRow(id) + '（事案 ' + aiIncsOf(id).length + '件）</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>';
   }
+  // 試行版だけ：筋書きの設定（正解）を、AIの答えと並べて見る
+  function aiKeyHtml(id) {
+    var k = App.mode === 'demo' && App.pf().storyKey ? App.pf().storyKey(id) : null; if (!k) return '';
+    var esc = App.esc;
+    return '<details class="aikey"><summary>試行用の設定（正解）と比べる：' + esc(k.title) + '</summary><dl>' +
+      [['特性', k.traits], ['背景', k.background], ['経過', k.history], ['指導の例', k.guide]].map(function (q) { return '<dt>' + q[0] + '</dt><dd>' + esc(q[1]) + '</dd>'; }).join('') + '</dl></details>';
+  }
   function aiDialog() {
     AIX = { step: 'kid', q: '', kid: null, pick: {}, text: '', map: {}, saved: null, hist: null, back: null, ans: '' };
     var esc = App.esc;
@@ -117,8 +137,8 @@
     App.openDlg({
       aix: true, noEnter: true, focus: 'aiq',
       html: function () {
-        var st = AIX, h = '<div class="pop" data-close="1"><div class="dlg aix" role="dialog" aria-modal="true" aria-label="AI用の書き出し" style="max-width:760px"><h2>AI用の書き出し</h2>';
-        var tabs = '<div class="lvs"><button class="lv" data-aitab="kid" aria-pressed="' + (st.step !== 'hist') + '">書き出す</button><button class="lv" data-aitab="hist" aria-pressed="' + (st.step === 'hist') + '">書き出しの記録・AIの答えを戻す</button></div>';
+        var st = AIX, h = '<div class="pop" data-close="1"><div class="dlg aix" role="dialog" aria-modal="true" aria-label="AI指導サジェスト" style="max-width:760px"><h2>AI指導サジェスト</h2>';
+        var tabs = '<div class="lvs"><button class="lv" data-aitab="kid" aria-pressed="' + (st.step !== 'hist') + '">依頼文を書き出す</button><button class="lv" data-aitab="hist" aria-pressed="' + (st.step === 'hist') + '">AIの答えを取り込む</button></div>';
         h += tabs;
         if (st.step === 'kid') {
           h += '<div class="lab">1．児童を選ぶ</div><input id="aiq" type="text" placeholder="氏名・ふりがなで探す" value="' + esc(st.q) + '" autocomplete="off"><div id="aires">' + aiHits() + '</div>' +
@@ -141,6 +161,7 @@
             h += '<div class="lab">AIの答えを貼り付ける（' + esc(String(r.at).slice(0, 16).replace('T', ' ')) + ' の書き出し・' + esc(kidName(r.target)) + '）</div>' +
               '<textarea id="aians" rows="6" placeholder="AIの答えをここに貼り付けると、記号を氏名に戻して下に出します（保存はしません）">' + esc(st.ans) + '</textarea>' +
               '<div class="aipre" id="aiout">' + (st.ans ? aiDecode(st.ans, r.map) : '<span class="note">ここに氏名に戻した答えが出ます</span>') + '</div>' +
+              aiKeyHtml(r.target) +
               '<p class="note">この書き出しの記号：' + Object.keys(r.map).map(function (c) { return esc(c) + '＝' + esc(kidName(r.map[c])); }).join('、') + '</p>' +
               '<div class="acts"><button class="btn" id="aiback">記録の一覧に戻る</button></div>';
           } else if (st.hist === null) h += '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>';
