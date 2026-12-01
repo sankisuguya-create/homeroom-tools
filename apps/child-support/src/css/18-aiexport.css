@@ -1,0 +1,13 @@
+/* AI用の書き出し（管理者だけ） */
+.aix .aiinc{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto;padding:4px 0}
+.aix .aipre{white-space:pre-wrap;font:inherit;font-size:.88rem;line-height:1.6;max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;background:var(--bg,#fff)}
+.aix .aipre mark{background:#FFE08A;color:#1A1A1A;border-radius:3px;padding:0 2px}
+.aix #aians{width:100%;box-sizing:border-box;font:inherit}
+/* 事案画面の右下に固定（スクロールしても同じ位置）。トーストより下の層 */
+.aifab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:12;min-height:48px;padding:0 20px;border-radius:24px;border:0;background:var(--accent,#1E6FD9);color:#fff;font:inherit;font-weight:700;box-shadow:0 4px 14px #0004;cursor:pointer}
+.aifab:hover{filter:brightness(1.08)}
+.aix .aikey{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:8px 0}
+.aix .aikey summary{cursor:pointer;font-weight:700}
+.aix .aikey dl{margin:8px 0 0}
+.aix .aikey dt{font-weight:700;margin-top:6px}
+.aix .aikey dd{margin:2px 0 0 1em;line-height:1.6}

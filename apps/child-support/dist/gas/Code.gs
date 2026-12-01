@@ -1082,7 +1082,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_3df064ea4b59';
+var SERVER_BUILD = 'BUILD_89d4b2c55c93';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1299,7 +1299,9 @@ var TABLES_ = [
   // 目安箱：アプリへの意見。送った人は残さない（at・開いていた画面・本文だけ）
   { name: 'suggestions', head: ['at', 'screen', 'text'] },
   // 転出児童：出戻りに備えて残す（転出した年度・その時の学年と組）。年度替わりの削除で消える
-  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth'] }
+  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth'] },
+  // AI用の書き出し（管理者だけ）：対象の児童・使った事案・記号と児童IDの対応表。氏名は入れない（戻す時に名簿から引く）。年度替わりの削除で、消した児童が入る行ごと消える
+  { name: 'ai_exports', head: ['exp_id', 'at', 'by', 'target', 'incs', 'map'] }
 ];
 // side の項目（ア・身・通）は内容の文字も持つ（列名は k5_t など）
 function attrsHead_() {
@@ -2677,9 +2679,35 @@ var apiPurge_ = api_('apiPurge', function (ids) {
         if (Object.keys(set).some(function (id) { return js.indexOf('"' + id + '"') >= 0; })) setSetting_(key, null);
       }
     });
+    removeRows_('ai_exports', function (r) { var m = jsonObj_(r.map); return Object.keys(m).some(function (c) { return set[m[c]]; }); });
     log_(by, 'purge', ids.length);
     return { kids: ids.length, rows: n };
   });
+});
+
+// ===== AI用の書き出し（管理者だけ）=====
+function jsonObj_(v) { try { var o = JSON.parse(String(v || '{}')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+var apiAiExportSave_ = api_('apiAiExportSave', function (rec) {
+  var by = requireAdmin_();
+  rec = rec || {};
+  var map = {}; Object.keys(rec.map || {}).slice(0, 300).forEach(function (c) { if (/^[A-Z]{2,3}$/.test(c) && /^[0-9A-Za-z_-]{1,20}$/.test(String(rec.map[c]))) map[c] = String(rec.map[c]); });
+  var incs = (rec.incs || []).map(Number).filter(function (n) { return n > 0; }).slice(0, 500);
+  return withLock_(function () {
+    var t = read_('ai_exports'), next = 1;
+    t.rows.forEach(function (r) { next = Math.max(next, (+r.exp_id || 0) + 1); });
+    var at = new Date().toISOString();
+    append_('ai_exports', TABLES_[9].head, [{ exp_id: next, at: at, by: by, target: String(rec.target || '').slice(0, 20), incs: JSON.stringify(incs), map: JSON.stringify(map) }]);
+    log_(by, 'aiExport', incs.length);
+    return { id: next, at: at };
+  });
+});
+var apiAiExportList_ = api_('apiAiExportList', function () {
+  requireAdmin_();
+  return read_('ai_exports').rows.map(function (r) { return { id: +r.exp_id, at: String(r.at), by: String(r.by), target: String(r.target), incs: jsonList_(r.incs).map(Number), map: jsonObj_(r.map) }; }).reverse();
+});
+var apiAiExportDelete_ = api_('apiAiExportDelete', function (id) {
+  var by = requireAdmin_(); id = +id;
+  return withLock_(function () { var n = removeRows_('ai_exports', function (r) { return !id || +r.exp_id === id; }); log_(by, 'aiExportDelete', n); return { n: n }; });
 });
 
 // 名簿を入れる（PR③で画面を作るまでの間、所有者がスクリプトエディタから呼ぶ）
@@ -2752,3 +2780,6 @@ function apiPerf() { return apiPerf_.apply(null, arguments); }
 function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
 function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
 function apiPhoto() { return apiPhoto_.apply(null, arguments); }
+function apiAiExportSave() { return apiAiExportSave_.apply(null, arguments); }
+function apiAiExportList() { return apiAiExportList_.apply(null, arguments); }
+function apiAiExportDelete() { return apiAiExportDelete_.apply(null, arguments); }

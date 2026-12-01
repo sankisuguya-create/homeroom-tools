@@ -7,13 +7,15 @@
     return '<div class="ihead"><button class="ifold" id="ilistT" title="事案の一覧を畳む" aria-label="事案の一覧を畳む">' + IC.listClose + '</button></div>' +
       '<div class="note">' + esc(homeNote(homeList(), list, q)) + '</div><div class="icards one" id="icards">' + cardsHtml(list) + '</div>';
   }
+  // 右下に固定するAI指導サジェストのボタン（管理者だけ）
+  function aiFab() { return App.me && App.me.admin ? '<button class="aifab" id="iaix" title="児童の事案を、氏名を記号に変えてAIに渡し、指導のアイデアをもらう">AI指導サジェスト</button>' : ''; }
   function render() {
-    if (!sided()) { App.$('main').innerHTML = '<div class="iwrap solo"><div class="ipane" id="ipane">' + pane() + '</div></div>'; mountDg(); autosizeAll(); showExtra(); return; }
+    if (!sided()) { App.$('main').innerHTML = '<div class="iwrap solo"><div class="ipane" id="ipane">' + pane() + '</div></div>' + aiFab(); mountDg(); autosizeAll(); showExtra(); return; }
     var h = '<div class="iwrap' + (FOLD.list ? ' lc' : '') + (FOLD.assist ? ' ac' : '') + '"><div class="ilist">';
     if (FOLD.list) h += '<button class="ifold" id="ilistT" title="事案の一覧を開く" aria-label="事案の一覧を開く">' + IC.listOpen + '</button><button class="ivlab" id="ilistT2" tabindex="-1">事案の一覧</button>';
     else h += sideList();
     h += '</div><div class="ipane" id="ipane">' + pane() + '</div><aside class="iassist" id="iassist">' + assistHtml() + '</aside></div>';
-    App.$('main').innerHTML = h;
+    App.$('main').innerHTML = h + aiFab();
     mountDg(); autosizeAll(); showExtra();
   }
   function pane() {
