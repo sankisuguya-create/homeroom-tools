@@ -969,6 +969,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     ok(b0.y === b1.y && b0.x + b0.width > 1300 && b0.y + b0.height > 700, 'ボタンは右下に固定で、スクロールしても動かない'); }
   const kid = await p.evaluate(() => { const d = App.st.data, id = Object.keys(d.kids).find(i => App.pf().storyKey(i)), x = d.incidents.find(y => y.ids[0] === id && y.ids.length >= 2); return { id, name: d.kids[id].name, other: d.kids[x.ids[1]].name, given: d.kids[id].name.split(/[\s　]/).pop() }; });
   await p.click('#iaix'); await p.waitForSelector('#aiq');
+  ok(await p.locator('[data-aikid]').count() === 3 && await p.evaluate(() => [...document.querySelectorAll('[data-aikid]')].every(b => App.pf().storyKey(b.dataset.aikid))), '試行では、筋書きの3人だけが探さなくても並ぶ');
   await p.fill('#aiq', kid.name.split(/[\s　]/)[0]); await p.waitForSelector('[data-aikid="' + kid.id + '"]');
   await p.click('[data-aikid="' + kid.id + '"]'); await p.waitForSelector('#aigo');
   ok(await p.locator('[data-aiinc]:checked').count() >= 1, 'その児童の事案が選んだ状態で並ぶ');

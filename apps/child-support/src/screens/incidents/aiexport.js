@@ -119,8 +119,10 @@
   }
   function aiKidRow(id) { return App.esc(aiClsOf(id, today())) + '　' + App.esc(kidName(id)); }
   function aiHits() {
-    var q = AIX.q.trim(); if (!q) return '';
-    var hits = Object.keys(D().kids).filter(function (id) { var s = D().kids[id]; return s && !E.isUnknown(id) && (s.name.indexOf(q) >= 0 || String(s.kana || '').indexOf(q) >= 0); }).slice(0, 12);
+    // 試行版は、筋書きを作った児童（platform/demo-story.js）だけを、探さなくても並べる
+    var demo = App.mode === 'demo' && App.pf().storyKey, q = AIX.q.trim(); if (!q && !demo) return '';
+    var hits = Object.keys(D().kids).filter(function (id) { var s = D().kids[id]; return s && !E.isUnknown(id) && (!demo || App.pf().storyKey(id)) && (!q || s.name.indexOf(q) >= 0 || String(s.kana || '').indexOf(q) >= 0); }).slice(0, 12);
+    if (demo) return (hits.length ? '<div class="sugg">' + hits.map(function (id) { return '<button type="button" data-aikid="' + App.esc(id) + '">' + aiKidRow(id) + '（事案 ' + aiIncsOf(id).length + '件）</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>') + '<p class="note">試行では、AI指導サジェスト用に筋書きを作った3人だけを選べます。</p>';
     return hits.length ? '<div class="sugg">' + hits.map(function (id) { return '<button type="button" data-aikid="' + App.esc(id) + '">' + aiKidRow(id) + '（事案 ' + aiIncsOf(id).length + '件）</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>';
   }
   // 試行版だけ：筋書きの設定（正解）を、AIの答えと並べて見る
