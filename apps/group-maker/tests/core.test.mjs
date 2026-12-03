@@ -53,3 +53,22 @@ test('名前の出し方', () => {
   assert.deepEqual(C.labels(R, 'full'), { a: '佐藤 健太', b: '佐藤 美咲', c: '鈴木 一郎', d: '田中花子' });
   assert.equal(C.noSpaceCount(R), 1);
 });
+test('名簿の貼り付け：いろいろな形の表を読む', () => {
+  const P = t => C.parseRoster(t).rows.map(x => [x.cls, x.no, x.name]);
+  const two = [['', 1, '佐藤 健太'], ['', 2, '鈴木 美咲']];
+  assert.deepEqual(P('番号\t氏名\n1\t佐藤 健太\n2\t鈴木 美咲'), two);
+  assert.deepEqual(P('No.\t氏名\n1\t佐藤 健太\n2\t鈴木 美咲'), two);
+  assert.deepEqual(P('出席番号\t児童氏名\n1\t佐藤 健太\n2\t鈴木 美咲'), two);
+  assert.deepEqual(P('氏名\n佐藤 健太\n鈴木 美咲'), two);
+  assert.deepEqual(P('佐藤 健太\n鈴木 美咲'), two);
+  assert.deepEqual(P('1\t佐藤 健太\n2\t鈴木 美咲'), two);
+  assert.deepEqual(P('番号\t姓\t名\n1\t佐藤\t健太\n2\t鈴木\t美咲'), two);
+  assert.deepEqual(P('番号\t氏名\tふりがな\t性別\n1\t佐藤 健太\tさとう けんた\t男\n2\t鈴木 美咲\tすずき みさき\t女'), two);
+  assert.deepEqual(P('1\tさとう けんた\t佐藤 健太\n2\tすずき みさき\t鈴木 美咲'), two); // 見出しなし・よみの列が先
+  assert.deepEqual(P('メールアドレス\t番号\t氏名\n12345678@kyoiku.edu.nishi.or.jp\t1\t佐藤 健太\n12345679@kyoiku.edu.nishi.or.jp\t2\t鈴木 美咲'), two);
+  assert.deepEqual(P('\t番号\t氏名\n\t1\t佐藤 健太\n\t2\t鈴木 美咲\n\t\t\n'), two); // 空の列・空の行
+  assert.deepEqual(P('学級\t番号\t氏名\n3年1組\t1\t佐藤 健太\n3年2組\t1\t鈴木 美咲'), [['1', 1, '佐藤 健太'], ['2', 1, '鈴木 美咲']]);
+  assert.deepEqual(P('"番号"\t"氏名"\r\n"1"\t"佐藤　健太"\r\n'), [['', 1, '佐藤 健太']]);
+  assert.match(C.parseRoster('No.\t氏名\n1\t佐藤 健太').cols, /番号＝A列、氏名＝B列/);
+  assert.ok(C.parseRoster('1\n2\n3').errors.length > 0);
+});

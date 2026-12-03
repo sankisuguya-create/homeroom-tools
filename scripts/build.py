@@ -9,7 +9,7 @@
   apps/collection-check/src/
   apps/class-split/src/
   apps/classroom-clock/src/
-  apps/group-maker/src/       （名簿の読み取りは class-split/src/paste.js を共有）
+  apps/group-maker/src/
 
 生成物:
   apps/note-assessment/gas/generated/
@@ -60,7 +60,7 @@ PAGES = [
     (CLASS_SRC / "Index.html", CLASS_DIST / "Index.html", [CLASS_SRC], True),
     (CLOCK_SRC / "Index.html", CLOCK_DIST / "Index.html", [CLOCK_SRC], True),
     (CLOCK_SRC / "sounds.html", CLOCK_DIST / "sounds.html", [CLOCK_SRC], True),
-    (GROUP_SRC / "Index.html", GROUP_DIST / "Index.html", [GROUP_SRC, CLASS_SRC], True),
+    (GROUP_SRC / "Index.html", GROUP_DIST / "Index.html", [GROUP_SRC], True),
 ]
 
 # 「外部通信なし」ページの禁止パターン。発信・読み込みどちらの形も拾う。
