@@ -1055,6 +1055,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .sxw .lv{width:80px;min-height:48px;padding:0}
 .sxw .sxar .lv{width:48px}
 .sxw [data-dopen]{width:288px}
+.sxck{display:inline-grid;place-items:center;width:48px;height:48px;cursor:pointer} /* チェックボックスは包む label を48pxにして当たり判定にする */
+.sxck input{width:24px;height:24px;margin:0}
 /* ▲ css/18-settings.css ここまで ▲ */
 /* ▲ src/css/app.css ここまで ▲ */
 </style>
@@ -2871,7 +2873,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_577c05312e56';
+  var PAGE_BUILD = 'BUILD_54b158a68958';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who || 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -7100,9 +7102,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       '<section class="sxdanger"><h3>⚠ 卒業・転出した児童の記録を消す</h3>' +
       '<p class="sxalways"><b>元に戻せません。</b>名簿・配慮項目・つける離す・事案との結び付きから、その児童の行が消えます。結び付く児童がいなくなった事案は、名前とURLを消します。スプレッドシートの版の履歴と、ドライブの事案の文書そのものは残ります。</p>' +
       (dirty ? '<p class="sxalways warn">保存していない変更があります。先に右下の「保存する」を押してください（残す年数は保存すると候補に効きます）。</p>' : '') +
-      (T.cand.length ? '<table class="r"><thead><tr><th><input type="checkbox" id="pall"' + (n === T.cand.length ? ' checked' : '') + ' aria-label="すべて"></th><th>理由</th><th>最後の年度</th><th>学年-組-番</th><th style="text-align:left">名前</th><th>事案</th></tr></thead><tbody>' +
+      (T.cand.length ? '<table class="r"><thead><tr><th><label class="sxck"><input type="checkbox" id="pall"' + (n === T.cand.length ? ' checked' : '') + ' aria-label="すべて"></label></th><th>理由</th><th>最後の年度</th><th>学年-組-番</th><th style="text-align:left">名前</th><th>事案</th></tr></thead><tbody>' +
         T.cand.map(function (x) {
-          return '<tr><td><input type="checkbox" data-pp="' + x.id + '"' + (T.pick[x.id] ? ' checked' : '') + '></td><td>' + x.reason + '</td><td>' + x.fy + '</td><td>' + x.grade + '-' + (x.cls + 1) + '-' + x.no + '</td><td style="text-align:left">' + esc(x.name) + '</td><td>' + (x.incidents || '') + '</td></tr>';
+          return '<tr><td><label class="sxck"><input type="checkbox" data-pp="' + x.id + '"' + (T.pick[x.id] ? ' checked' : '') + ' aria-label="選ぶ"></label></td><td>' + x.reason + '</td><td>' + x.fy + '</td><td>' + x.grade + '-' + (x.cls + 1) + '-' + x.no + '</td><td style="text-align:left">' + esc(x.name) + '</td><td>' + (x.incidents || '') + '</td></tr>';
         }).join('') + '</tbody></table><div class="rbar sxacts"><button class="btn danger" id="purge"' + (n && !dirty ? '' : ' disabled') + '>選んだ' + n + '人の記録を消す…</button></div>' :
         '<div class="empty">消す候補はありません</div>') + '</section>';
   }

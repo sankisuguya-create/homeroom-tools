@@ -81,3 +81,5 @@
 .sxw .lv{width:80px;min-height:48px;padding:0}
 .sxw .sxar .lv{width:48px}
 .sxw [data-dopen]{width:288px}
+.sxck{display:inline-grid;place-items:center;width:48px;height:48px;cursor:pointer} /* チェックボックスは包む label を48pxにして当たり判定にする */
+.sxck input{width:24px;height:24px;margin:0}
