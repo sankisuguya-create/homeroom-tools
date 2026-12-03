@@ -958,38 +958,6 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
-// AI用の書き出し（管理者だけ）：児童を選ぶ → 事案を選ぶ → 氏名を記号に → 記録 → 答えを氏名に戻す
-{
-  const p = await newPage({ viewport: { width: 1366, height: 768 } });
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
-  await p.click('[data-g="5"]'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
-  ok(await p.locator('#iaix').count() === 1, '管理者には右下に「AI指導サジェスト」が出る');
-  { const b0 = await p.locator('#iaix').boundingBox(); await p.mouse.wheel(0, 1500); await p.waitForTimeout(200); const b1 = await p.locator('#iaix').boundingBox();
-    ok(b0.y === b1.y && b0.x + b0.width > 1300 && b0.y + b0.height > 700, 'ボタンは右下に固定で、スクロールしても動かない'); }
-  const kid = await p.evaluate(() => { const d = App.st.data, id = Object.keys(d.kids).find(i => App.pf().storyKey(i)), x = d.incidents.find(y => y.ids[0] === id && y.ids.length >= 2); return { id, name: d.kids[id].name, other: d.kids[x.ids[1]].name, given: d.kids[id].name.split(/[\s　]/).pop() }; });
-  await p.click('#iaix'); await p.waitForSelector('#aiq');
-  ok(await p.locator('[data-aikid]').count() === 3 && await p.evaluate(() => [...document.querySelectorAll('[data-aikid]')].every(b => App.pf().storyKey(b.dataset.aikid))), '試行では、筋書きの3人だけが探さなくても並ぶ');
-  await p.fill('#aiq', kid.name.split(/[\s　]/)[0]); await p.waitForSelector('[data-aikid="' + kid.id + '"]');
-  await p.click('[data-aikid="' + kid.id + '"]'); await p.waitForSelector('#aigo');
-  ok(await p.locator('[data-aiinc]:checked').count() >= 1, 'その児童の事案が選んだ状態で並ぶ');
-  await p.click('#aigo'); await p.waitForSelector('.aipre');
-  const txt = await p.locator('.aipre').textContent();
-  ok(txt.indexOf(kid.name) < 0 && txt.indexOf(kid.other) < 0 && /^- [A-Z]{2}（/m.test(txt), '書き出しに氏名が無く、記号で児童を指す');
-  ok(txt.indexOf(kid.given) < 0 && /^# 依頼/.test(txt) && /診断名を断定しない/.test(txt), '名だけの呼び方も消え、先頭にAIへの依頼文が付く');
-  await p.click('#aicopy'); await p.waitForFunction(() => /記録しました/.test(document.querySelector('.aix').textContent));
-  await p.click('[data-aitab="hist"]'); await p.waitForSelector('[data-aiopen]');
-  await p.click('[data-aiopen]'); await p.waitForSelector('#aians');
-  const code = (txt.match(/^- ([A-Z]{2})（/m) || [])[1];
-  await p.fill('#aians', code + 'さんには個別の声かけを。'); await p.waitForSelector('#aiout mark');
-  ok((await p.locator('#aiout mark').first().textContent()) === kid.name, 'AIの答えの記号を氏名に戻して見せる');
-  ok(await p.locator('.aikey summary').count() === 1, '試行版では、筋書きの設定（正解）と比べられる');
-  await p.click('#aiback'); p.once('dialog', d => d.accept()); await p.click('[data-aidel]');
-  await p.waitForFunction(() => /書き出しの記録はありません/.test(document.querySelector('.aix').textContent));
-  ok(true, '書き出しの記録を消せる');
-  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
-  await p.close();
-}
 await browser.close();
 console.log(fails ? `\n${fails}件 NG` : '\nすべて ok');
 process.exit(fails ? 1 : 0);

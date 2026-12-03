@@ -100,7 +100,6 @@
         var x3 = demoIncident({ date: iso3, type: 'いじめ', title: '', url: '', ids: t3, diagram: dg3, report: rp3 });
         x3.id = S.nextInc++; incFy[x3.id] = FY; S.inc.push(x3);
       }
-      if (grade === 5) applyStory(ids, entry, incFy);
       // 学・欠・問・保：経緯の文と、その年度までの本人の事案の紐付け（問は事案があれば紐付ける）
       var incBy = {};
       S.inc.forEach(function (x) { x.ids.forEach(function (id) { (incBy[id] = incBy[id] || []).push(x); }); });
@@ -178,38 +177,6 @@
     var dg = x.diagram ? E.normDiagram(x.diagram) : null;
     if (dg && !dg.nodes.length) dg = null;
     return { date: x.date, dateEnd: x.dateEnd || '', detail: String(x.detail || '').slice(0, 5000), type: x.type, title: x.title || '', url: x.url || '', links: (x.links || []).slice(0, 10), report: x.report ? E_REPORT().norm(x.report) : null, ids: dg ? dg.nodes.map(function (n) { return n.id; }).filter(function (id) { return !E.isUnknown(id); }) : (x.ids || []).slice(), roles: dg ? (function (all) { var o = {}; Object.keys(all).forEach(function (id) { if (!E.isUnknown(id)) o[id] = all[id]; }); return o; })(E.diagramRoles(dg)) : {}, diagram: dg };
-  }
-  // 試行用：AI指導サジェストの筋書き（platform/demo-story.js）。5年の決まった3人に、配慮項目と事案を足す
-  function applyStory(ids, entry, incFy) {
-    S.story = {};
-    (g.DemoStory || []).forEach(function (st) {
-      var A = ids[st.slot], B = ids[st.slot + 1], Cc = ids[st.slot + 2], who = { A: A, B: B, C: Cc };
-      S.story[A] = st.key; S.kids[A].male = st.male;
-      st.attrs.forEach(function (at, y) {
-        var r = yearRows(entry + y, y + 1).filter(function (q) { return q.id === A; })[0]; if (!r) return;
-        C.ATTRS.forEach(function (x) { r.a[x.k] = at[x.k] | 0; delete r.a[x.k + '_t']; delete r.a[x.k + '_i']; });
-      });
-      var nm = function (id) { return S.kids[id].name; }, given = S.kids[A].name.split(/[\s\u3000]+/).pop();
-      var fill = function (t) { return t.replace(/\{A\}/g, nm(A)).replace(/\{B\}/g, nm(B)).replace(/\{C\}/g, nm(Cc)).replace(/\{a\}/g, given); };
-      st.ev.forEach(function (e) {
-        var fy = entry + e[0] - 1, mo = +e[1].slice(0, 2), yr = mo >= 4 ? fy : fy + 1, date = yr + '-' + e[1];
-        if (new Date(date) > new Date()) return;
-        var text = e[5].map(function (r) { return r[2]; }).join(''), kids = [A];
-        if (/\{B\}/.test(text) || /B/.test(e[3])) kids.push(B);
-        if (/\{C\}/.test(text) || /C/.test(e[3])) kids.push(Cc);
-        var dg = { nodes: kids.map(function (id, i) { return { id: id, x: 120 + i * 200, y: 120 }; }), groups: [], edges: e[3].length === 2 ? [{ f: 'k:' + who[e[3][0]], t: 'k:' + who[e[3][1]] }] : [] };
-        var rp = g.Report.emptyReport(); rp.status = e[4];
-        if (e[2] === 'いじめ') { rp.level = 'light'; rp.found = C.FOUND_LIST[0]; rp.reported = date; }
-        e[5].forEach(function (r) {
-          var row = { d: date, p: r[1], t: fill(r[2]) }, k = r[0];
-          if (k === 'hk' || k === 'kk' || k === 'sd') rp.s1[k].push(row); else rp.s2[k === 's2sd' ? 'sd' : k].push(row);
-        });
-        var x = demoIncident({ date: date, type: e[2], title: mo + '月' + (+e[1].slice(3)) + '日 ' + e[2] + 'の件', ids: kids, diagram: kids.length > 1 ? dg : null, report: rp });
-        if (kids.length === 1) x.ids = [A];
-        x.id = S.nextInc++; incFy[x.id] = fy; x.by = 'sato@' + C.TEACHER_DOMAIN; x.rev = date + 'T09:00:00.000Z';
-        S.inc.push(x);
-      });
-    });
   }
   // 事案の関係図の見本：2人以上なら、1人目→2人目の加害の矢印。3人なら2人目と3人目を1つのまとまりにする
   function demoDiagram(ids, R) {
@@ -438,10 +405,6 @@
     emptyTrash: function (ids) { var n = (S.trash || []).length; S.trash = (ids && ids.length) ? S.trash.filter(function (t) { return ids.indexOf(t.x.id) < 0; }) : []; return later({ n: n - S.trash.length }); },
     suggest: function (text, screen) { gen(); var hits = C.piiHits(text, Object.keys(S.kids).map(function (id) { return S.kids[id].name; }), Object.keys(S.kids)); if (hits.length) return later({ blocked: hits.slice(0, 10) }); (S.sugg = S.sugg || []).push({ at: new Date().toISOString(), screen: screen, text: String(text).trim() }); return later({ ok: true }); },
     suggestions: function () { return later(S.sugg || []); },
-    aiExportSave: function (rec) { S.aix = S.aix || []; var id = S.aix.reduce(function (m, r) { return Math.max(m, r.id); }, 0) + 1, at = new Date().toISOString(); S.aix.push({ id: id, at: at, by: 'demo', target: rec.target, incs: rec.incs.slice(), map: JSON.parse(JSON.stringify(rec.map)) }); return later({ id: id, at: at }); },
-    storyKey: function (id) { gen(); return (S.story || {})[id] || null; },
-    aiExportList: function () { return later((S.aix || []).slice().reverse()); },
-    aiExportDelete: function (id) { var n = (S.aix || []).length; S.aix = id ? (S.aix || []).filter(function (r) { return r.id !== +id; }) : []; return later({ n: n - S.aix.length }); },
     clearSuggestions: function () { var n = (S.sugg || []).length; S.sugg = []; return later({ n: n }); },
     pruneLog: function () { return later({ n: 0 }); },
     devices: function () { return later({ list: [], window: null, mine: '', demo: true }); },
