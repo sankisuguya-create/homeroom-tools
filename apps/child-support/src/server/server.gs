@@ -201,6 +201,9 @@ function setup() {
   var fy = CONFIG.fiscalYear();
   sheet_(ss, 'roster_' + fy, ROSTER_HEAD);
   sheet_(ss, 'attrs_' + fy, attrsHead_());
+  // 配慮項目の表の見出しを k1 などから項目名に移す（一度だけ。書き直す前に控えを取る）
+  SS_ = ss;
+  if (relabelAttrSheets_(attrLogicMap_(), true)) { tryBackup_('見出しを項目名に移す前'); withLock_(function () { relabelAttrSheets_(attrLogicMap_()); }); }
   ensureWeeklyTrigger_();
   try { ensureIcon_(); } catch (e) { /* アイコンは selfTest で確かめる */ }
   return ss.getUrl();
@@ -231,6 +234,39 @@ function attrsHead_() {
   h.push('sib'); // 兄弟（JSON の並び。CONFIG.normSibs の形）。決定で来年度に写す時は学年を1つ上げる
   return h;
 }
+// 配慮項目の列の見出しは、その時の項目名にする（中立のキー k1〜k10 をやめた。利用者の判断 2026-12）。
+// アプリの中は k1〜k10 のまま扱い、シートとの読み書きの境目（sheet_・readNow_・ensureCols_・append_）でだけ付け替える。
+// 見出し：k1 → 「学力」、k5_t → 「アレルギー_内容」、k3_i → 「問題行動_事案番号」。ほかの列（id8・sp・memo など）はそのまま
+var ATTR_SUFFIX_ = { '_t': '_内容', '_i': '_事案番号' };
+function isAttrsSheet_(name) { return /^attrs_\d{4}$/.test(name); }
+function attrPhysOf_(labels, key) {
+  var m = /^(k\d+)(_t|_i)?$/.exec(key);
+  if (!m || !labels[m[1]]) return key;
+  return labels[m[1]] + (m[2] ? ATTR_SUFFIX_[m[2]] : '');
+}
+function attrLabels_() { var a = settings_().attrs, o = {}; CONFIG.ATTRS.forEach(function (at) { o[at.k] = String(a[at.k] && a[at.k].label || at.label); }); return o; }
+// 見出しの文字 → 中のキー。今の項目名を先に、次に改名の前の名前（attr_hist）、k1 などの古い見出し（控えから戻した表）もそのまま読む
+function attrLogicMap_() {
+  var map = {}, cur = attrLabels_(), hist = getSetting_('attr_hist', {});
+  CONFIG.ATTRS.forEach(function (at) { (hist[at.k] || []).forEach(function (l) { ['', '_t', '_i'].forEach(function (sx) { map[attrPhysOf_(lab1_(at.k, l), at.k + sx)] = at.k + sx; }); }); });
+  CONFIG.ATTRS.forEach(function (at) { ['', '_t', '_i'].forEach(function (sx) { map[attrPhysOf_(cur, at.k + sx)] = at.k + sx; }); });
+  return map;
+}
+function lab1_(k, l) { var o = {}; o[k] = l; return o; }
+function physHead_(name, head) { if (!isAttrsSheet_(name)) return head; var lb = attrLabels_(); return head.map(function (h) { return attrPhysOf_(lb, h); }); }
+function logicHead_(name, cur) { if (!isAttrsSheet_(name)) return cur; var m = attrLogicMap_(); return cur.map(function (h) { return m.hasOwnProperty(h) ? m[h] : h; }); }
+// 全年度の配慮項目の表の見出しを、今の項目名に書き直す（改名の時・setup の時）。mapBefore：書き直す前の見出し → 中のキー
+function relabelAttrSheets_(mapBefore, dry) { // dry：書かずに、書き直す表の数だけ返す
+  var lb = attrLabels_(), n = 0;
+  db_().getSheets().forEach(function (sh) {
+    if (!isAttrsSheet_(sh.getName()) || sh.getLastColumn() < 1) return;
+    var cur = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    var next = cur.map(function (h) { var k = mapBefore.hasOwnProperty(h) ? mapBefore[h] : h; return attrPhysOf_(lb, k); });
+    if (next.join('\u0001') !== cur.join('\u0001')) { n++; if (dry) return; sh.getRange(1, 1, 1, next.length).setValues([next]); }
+  });
+  forget_();
+  return n;
+}
 // シートに書く文字：= + - @ で始まると式として読まれるので、先頭に ' を付けて文字のまま残す
 function plainText_(s, max) { s = String(s == null ? '' : s).slice(0, max || 200); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; }
 
@@ -246,7 +282,7 @@ function sheet_(ss, name, head) {
   var sh = ss.getSheetByName(name);
   if (!sh) {
     forget_(); sh = ss.insertSheet(name);
-    if (head) sh.getRange(1, 1, 1, head.length).setValues([head]);
+    if (head) { head = physHead_(name, head); sh.getRange(1, 1, 1, head.length).setValues([head]); }
   }
   return sh;
 }
@@ -264,7 +300,7 @@ function readNow_(name) {
   if (!sh) return { sh: null, head: [], rows: [] };
   var v = sh.getDataRange().getValues();
   if (!v.length) return { sh: sh, head: [], rows: [] };
-  var head = v[0].map(String), rows = [];
+  var head = logicHead_(name, v[0].map(String)), rows = []; // 配慮項目の表は、項目名の見出しを中のキー（k1 など）に読み替える
   for (var r = 1; r < v.length; r++) {
     var o = { _r: r + 1 };
     for (var c = 0; c < head.length; c++) o[head[c]] = v[r][c];
@@ -275,9 +311,9 @@ function readNow_(name) {
 // 項目を足した時、既存のシートの見出しに無い列を右端に足す（古いシートでも書けるように）
 function ensureCols_(name, head) {
   var sh = sheet_(db_(), name, head);
-  var w = Math.max(1, sh.getLastColumn()), cur = sh.getRange(1, 1, 1, w).getValues()[0].map(String);
+  var w = Math.max(1, sh.getLastColumn()), cur = logicHead_(name, sh.getRange(1, 1, 1, w).getValues()[0].map(String));
   var miss = head.filter(function (h) { return cur.indexOf(h) < 0; });
-  if (miss.length) { forget_(); sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([miss]); }
+  if (miss.length) { forget_(); sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([physHead_(name, miss)]); }
   return sh;
 }
 function rowOf_(head, o) { return head.map(function (h) { return o[h] === undefined ? '' : o[h]; }); }
@@ -290,7 +326,7 @@ function textCols_(sh, cols, r0, n) {
 function append_(name, head, objs) {
   if (!objs.length) return;
   var sh = sheet_(db_(), name, head);
-  var cur = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
+  var cur = logicHead_(name, sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String));
   if (!cur[0]) cur = head;
   textCols_(sh, cur, sh.getLastRow() + 1, objs.length);
   forget_(); sh.getRange(sh.getLastRow() + 1, 1, objs.length, cur.length).setValues(objs.map(function (o) { return rowOf_(cur, o); }));
@@ -1434,12 +1470,12 @@ var apiAdminStatus_ = api_('apiAdminStatus', function () {
 function defaultSettings_() {
   var attrs = {};
   CONFIG.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
-  return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
+  return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, incKeepYears: CONFIG.INC_KEEP_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
 }
 function settings_() {
   var d = defaultSettings_(), s = getSetting_('app', {});
   return { attrs: Object.assign(d.attrs, s.attrs || {}), types: s.types && s.types.length ? s.types : d.types,
-    teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0,
+    teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0, incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: s.slots && s.slots.length ? s.slots : d.slots, school: String(s.school || ''), template: String(s.template || ''), appName: String(s.appName && s.appName !== 'SSS' ? s.appName : 'CSS'), formalName: String(s.formalName || '児童理解支援システム'), gaiji: s.gaiji || {} };
 }
 var apiSettings_ = api_('apiSettings', function () {
@@ -1484,7 +1520,7 @@ function safeText_(v, n) { return String(v == null ? '' : v).replace(/[<>&"'`]/g
 var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   var by = requireAdmin_();
   if (!s || !s.attrs) throw userError_('設定が読めません');
-  var clean = { attrs: {}, types: [], teachers: [], keepYears: Math.max(0, Math.min(6, +s.keepYears || 0)),
+  var clean = { attrs: {}, types: [], teachers: [], keepYears: Math.max(0, Math.min(6, +s.keepYears || 0)), incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: (s.slots || []).map(function (t) { return safeText_(t, 20); }).filter(Boolean).slice(0, 30),
     school: String(s.school || '').trim().slice(0, 40), template: String(s.template || '').trim().slice(0, 300), appName: safeText_(s.appName, 12) || 'CSS', formalName: safeText_(s.formalName, 30) || '児童理解支援システム', gaiji: gaijiMap_(s.gaiji) };
   if (!clean.slots.length) clean.slots = CONFIG.TIME_SLOTS.slice();
@@ -1506,7 +1542,26 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   }).map(function (t) {
     return { email: String(t.email).trim().toLowerCase(), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
   });
-  withLock_(function () { setSetting_('app', clean); log_(by, 'saveSettings', 0); });
+  // 項目名はシートの見出しになるので、重ならないこと・ほかの列名と紛れないことを確かめる
+  var seen = {};
+  CONFIG.ATTRS.forEach(function (at) {
+    var l = clean.attrs[at.k].label;
+    if (seen[l]) throw userError_('項目の名前が重なっています：' + l);
+    if (/^(id8|sp|spn|memo|sib|k\d+)$/i.test(l) || /_(内容|事案番号)$/.test(l)) throw userError_('この項目の名前は使えません：' + l);
+    seen[l] = 1;
+  });
+  var incBefore = settings_().incKeepYears; // 事案の年数を変えた時は、記録に新しい年数を残す（短くすると消せる児童が増えるため）
+  withLock_(function () {
+    var before = attrLabels_(), mapBefore = attrLogicMap_(), hist = getSetting_('attr_hist', {}), renamed = false;
+    CONFIG.ATTRS.forEach(function (at) {
+      if (before[at.k] === clean.attrs[at.k].label) return;
+      renamed = true; var h = hist[at.k] = hist[at.k] || [];
+      if (h.indexOf(before[at.k]) < 0) h.push(before[at.k]); // 改名の前の名前を残す（控えから戻した表の見出しも読めるように）
+    });
+    setSetting_('app', clean); log_(by, 'saveSettings', 0);
+    if (renamed) { setSetting_('attr_hist', hist); relabelAttrSheets_(mapBefore); log_(by, 'renameAttrs', 0); } // 全年度の見出しを新しい名前に
+    if (clean.incKeepYears !== incBefore) log_(by, 'incKeepYears', clean.incKeepYears);
+  });
   return clean;
 });
 
@@ -1518,7 +1573,7 @@ function rosterSheets_() {
 // 今年度（と来年度）の名簿にいない児童。最後にいた年度から keepYears 年度を過ぎたものだけ
 var apiLeaveCandidates_ = api_('apiLeaveCandidates', function () { requireAdmin_(); return leaveCandidates_(); });
 function leaveCandidates_() {
-  var FY = CONFIG.fiscalYear(), keep = settings_().keepYears, now = {}, last = {};
+  var FY = CONFIG.fiscalYear(), st = settings_(), keep = st.keepYears, incKeep = st.incKeepYears, now = {}, last = {};
   [FY, FY + 1].forEach(function (fy) { rosterRows_(fy).forEach(function (r) { now[r.id] = 1; }); });
   rosterSheets_().forEach(function (fy) {
     if (fy >= FY) return;
@@ -1526,7 +1581,7 @@ function leaveCandidates_() {
   });
   var cnt = {};
   incidents_().forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
-  return Object.keys(last).filter(function (id) { return !now[id] && CONFIG.purgeable(last[id].fy, FY, keep, !!cnt[id]); }).map(function (id) {
+  return Object.keys(last).filter(function (id) { return !now[id] && CONFIG.purgeable(last[id].fy, FY, keep, !!cnt[id], incKeep); }).map(function (id) {
     var x = last[id]; x.reason = x.grade === 6 ? '卒業' : x.grade === 0 ? '入学せず' : '転出'; x.incidents = cnt[id] || 0; return x;
   }).sort(function (a, b) { return a.fy - b.fy || a.grade - b.grade || a.cls - b.cls || a.no - b.no; });
 }
@@ -1539,13 +1594,13 @@ var apiPurge_ = api_('apiPurge', function (ids) {
   var FY = CONFIG.fiscalYear(), set = {}, now = {};
   [FY, FY + 1].forEach(function (fy) { rosterRows_(fy).forEach(function (r) { now[r.id] = 1; }); });
   ids.forEach(function (id) { if (now[id]) throw userError_('今年度の名簿にいる児童は消せません'); set[String(id)] = 1; });
-  // 画面の候補と同じ規則をサーバーでも確かめる（事案に関わった児童は5年度より前に消さない）
-  var keep = settings_().keepYears, lastFy = {}, inc = {};
+  // 画面の候補と同じ規則をサーバーでも確かめる（事案に関わった児童は設定の事案の年数より前に消さない）
+  var st = settings_(), keep = st.keepYears, incKeep = st.incKeepYears, lastFy = {}, inc = {};
   rosterSheets_().forEach(function (fy) { if (fy < FY) rosterRows_(fy).forEach(function (r) { if (set[r.id]) lastFy[r.id] = fy; }); });
   incidents_().forEach(function (x) { x.ids.forEach(function (id) { inc[id] = 1; }); });
   ids.forEach(function (id) {
     if (lastFy[id] == null) throw userError_('過去の名簿にいない児童は消せません（' + id + '）');
-    if (!CONFIG.purgeable(lastFy[id], FY, keep, !!inc[id])) throw userError_('残す年数を過ぎていない児童は消せません（事案に関わった児童は卒業・転出から' + CONFIG.INCIDENT_KEEP_YEARS + '年度）');
+    if (!CONFIG.purgeable(lastFy[id], FY, keep, !!inc[id], incKeep)) throw userError_('残す年数を過ぎていない児童は消せません（事案に関わった児童は卒業・転出から' + Math.max(keep, incKeep) + '年度）');
   });
   return withLock_(function () {
     var n = 0;

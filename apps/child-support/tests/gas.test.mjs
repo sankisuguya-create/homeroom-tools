@@ -57,10 +57,28 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(b.v.years.length, 1); assert.equal(b.v.years[0].rows.length, 8);
 
     // 項目を足す前に作ったシート（通の列が無い）でも、足した項目を書ける
-    const asd = db().getSheetByName('attrs_' + FY).data, ki = asd[0].indexOf('k10');
+    const asd = db().getSheetByName('attrs_' + FY).data, ki = asd[0].indexOf('通級・要支援');
     assert.ok(ki > 0); asd.forEach(r => r.splice(ki, 1));
     assert.ok(call('apiSetAttr', FY, 4, '40000012', 'k10', 1).ok);
     assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1);
+    // 配慮項目の列の見出しは項目名（中立のキーはやめた）。改名すると全年度の見出しが書き変わり、値はそのまま読める
+    const hd = () => db().getSheetByName('attrs_' + FY).data[0];
+    assert.ok(hd().includes('通級・要支援_内容') && !hd().some(h => /^k\d+/.test(h)), '見出しは項目名');
+    const s0 = call('apiSettings').v.settings, lab3 = s0.attrs.k3.label;
+    const sv = l => call('apiSaveSettings', Object.assign(JSON.parse(JSON.stringify(s0)), { attrs: Object.assign({}, s0.attrs, { k10: Object.assign({}, s0.attrs.k10, { label: l }) }) }));
+    assert.ok(sv('通級').ok);
+    assert.ok(hd().includes('通級') && hd().includes('通級_内容') && !hd().includes('通級・要支援'), '改名で見出しが書き変わる');
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, '改名しても値は残る');
+    assert.equal(sv(lab3).ok, false, '項目の名前の重なりは断る');
+    assert.equal(sv('memo').ok, false, 'ほかの列名と同じ名前は断る');
+    // 改名の前の名前の見出し（控えから戻した表）と、k1 などの古い見出しも読める
+    hd()[hd().indexOf('通級')] = '通級・要支援';
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, '改名の前の名前で読める');
+    hd()[hd().indexOf('通級・要支援')] = 'k10';
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, 'k10 の見出しでも読める');
+    ctx.setup();
+    assert.ok(hd().includes('通級') && !hd().includes('k10'), 'setup で古い見出しを項目名に移す');
+    assert.ok(sv('通級・要支援').ok);
 
     // 配慮項目：今年度は直せる
     assert.ok(call('apiSetAttr', FY, 4, '40000011', 'k3', 2).ok);
@@ -592,6 +610,16 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.ok(inc1.ok, inc1.err);
     let cand = call('apiLeaveCandidates').v;
     assert.deepEqual(cand.map(x => [x.id, x.reason, x.incidents]), [['60000009', '卒業', 1]], '今年度にいる児童と、事案のある5年度以内の卒業生は出ない');
+    // 事案の年数は設定で3〜30年度。長くすると6年度前の卒業生も候補から外れ、サーバーも消すのを断る
+    const setInc = y => call('apiSaveSettings', Object.assign(call('apiSettings').v.settings, { incKeepYears: y }));
+    assert.equal(setInc(99).v.incKeepYears, 30, '30年度より長くできない'); assert.equal(setInc(1).v.incKeepYears, 3, '3年度より短くできない');
+    assert.equal(setInc(10).v.incKeepYears, 10);
+    assert.ok(db().getSheetByName('log').data.some(r => r[2] === 'incKeepYears' && +r[3] === 10), '事案の年数を変えたら記録に残す');
+    assert.deepEqual(call('apiLeaveCandidates').v, [], '事案の年数10年度：6年度前の卒業生も出ない');
+    assert.equal(call('apiPurge', ['60000009']).ok, false, '事案の年数を過ぎていない児童は消せない');
+    setInc(3);
+    assert.deepEqual(call('apiLeaveCandidates').v.map(x => x.id), ['60000009'], '事案の年数3年度：前年度の卒業生はまだ出ない');
+    setInc(5);
     assert.equal(call('apiPurge', ['40000011']).ok, false, '今年度の名簿にいる児童は消せない');
     assert.equal(call('apiPurge', ['60000001']).ok, false, '事案のある5年度以内の卒業生は消せない');
     // 事案の結び付きを外すと、残す年数（0）どおり候補に出る

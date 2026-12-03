@@ -1,0 +1,85 @@
+/* 設定の画面：左の列（アイコン＋今の状態）と右の中身。保存は右下の帯でまとめて（docs/design.md「設定の画面」）
+ * 寸法は ui-layout の規則：押す物は 48px 以上、余白は 8px 刻み、グループの中 ≦ グループの間 ÷1.5 */
+.sxw{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start;padding:0 0 96px}
+.sxnav{position:sticky;top:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 0}
+.sxgrp{padding:16px 16px 4px;font-size:.75rem;color:#5b6472;letter-spacing:.05em}
+.sxgrp:first-child{padding-top:8px}
+.sxnv{display:grid;grid-template-columns:24px 1fr;column-gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 16px 8px 12px;border:0;border-left:4px solid transparent;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.sxnv:hover{background:var(--soft)}
+.sxnv[aria-current="true"]{background:var(--fill);border-left-color:var(--link)}
+.sxi{width:24px;height:24px;grid-row:span 2;fill:none;stroke:#5b6472;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sxnv[aria-current="true"] .sxi{stroke:var(--link)}
+.sxt{font-weight:700}
+.sxs{font-size:.75rem;color:#5b6472;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sxs.warn{color:var(--alert);font-weight:700}
+.sxmain{max-width:880px;min-width:0}
+.sxh{margin:0 0 4px;font-size:1.25rem}
+.sxlead{margin:0 0 16px;color:#5b6472;font-size:.85rem}
+.sxbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin:0 0 24px}
+.sxbox h3{margin:0 0 8px;font-size:1rem;display:flex;align-items:center;gap:8px}
+.sxq{width:48px;height:48px;margin:-12px 0;border:0;background:none;color:#5b6472;font:inherit;font-size:.85rem;cursor:pointer;padding:0;display:grid;place-items:center} /* 押せる範囲は48px、見た目の丸は28px */
+.sxq::before{content:'?';width:28px;height:28px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;grid-area:1/1}
+.sxq[aria-expanded="true"]::before{background:var(--fill);border-color:var(--link);color:var(--link)}
+.sxhelp{background:var(--soft);border-radius:8px;padding:8px 12px;font-size:.85rem;margin:0 0 12px;line-height:1.6}
+/* 配慮項目：1項目1行 */
+.sxar{display:grid;grid-template-columns:40px minmax(0,1fr) auto 120px;gap:16px;align-items:center;min-height:56px;border-top:1px solid var(--line)}
+.sxbox h3+.sxar,.sxhelp+.sxar{border-top:0}
+.sxmk{font-size:20px;display:flex;justify-content:center}
+.sxnm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sxar .lv{min-height:48px;min-width:48px}
+.sxar .lv.must{margin-left:8px}
+.sxopen{min-height:48px;width:120px}
+.sxdet{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px 16px;align-items:center;padding:0 0 16px 56px;font-size:.85rem}
+.sxdet label{color:#5b6472;display:flex;align-items:center;gap:4px}
+.sxdet input,.sxrow input,.sxmail{min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.sxdet .sxone{width:56px;text-align:center}
+/* 利用者 */
+.sxstats{display:flex;gap:16px;margin:0 0 24px}
+.sxstat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px;min-width:144px;display:flex;flex-direction:column}
+.sxstat b{font-size:1.5rem}.sxstat span{font-size:.75rem;color:#5b6472}
+.sxmail{width:20em}
+.sxtab select{min-height:48px;min-width:72px;font:inherit}
+.sxtab .lv{min-height:40px}
+.sxrole{display:inline-block;padding:2px 8px;border-radius:12px;background:#fff4d6;font-size:.8rem}
+.sxacts{margin-top:8px}
+/* 事案と報告書・名前と外字 */
+.sxcols{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.sxcols textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px}
+.sxrow{display:flex;align-items:center;gap:16px;margin:0 0 12px;flex-wrap:wrap}
+.sxrow>span:first-child{min-width:192px;font-size:.9rem}
+.sxrow select{min-height:40px;font:inherit;padding:0 8px}
+.sxrow .lv{min-height:48px;min-width:48px}
+.sxwide{flex:1;min-width:240px}.sxmid{width:16em}
+.sxmore{margin-top:8px}.sxmore summary{cursor:pointer;font-size:.85rem;min-height:40px;display:flex;align-items:center}
+.sxmore textarea{width:100%;box-sizing:border-box;font:inherit}
+/* 端末 */
+.sxstatus{display:flex;align-items:center;gap:16px;margin:0 0 24px}
+.sxbig{font-size:2rem}
+.sxpill{padding:4px 12px;border-radius:16px;background:#e7f4ec;color:#1d6b3f;font-weight:700}
+.sxpill.on{background:var(--fill);color:var(--link)}
+/* 年度替わり：月の順の流れ（左→右）と、下の端の取り返せない操作 */
+.sxflow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0 0 8px}
+.sxflow li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.8rem;display:flex;flex-direction:column;gap:4px}
+.sxflow .m{color:#5b6472}.sxflow b{font-size:.9rem}
+.sxflow li.done{background:#f0f8f3;border-color:#b9dcc6}
+.sxflow li.now{border:2px solid var(--link);padding:11px}
+.sxflow .d.warn,.sxalways.warn{color:var(--alert);font-weight:700}
+.sxdanger{border:2px solid var(--alert);border-radius:8px;padding:16px;background:var(--panel);margin:24px 0 0}
+.sxdanger h3{color:var(--alert);margin:0 0 8px;font-size:1rem}
+.sxalways{font-size:.85rem;margin:0 0 12px}
+/* 保存の帯（右下に固定）：変更の数・元に戻す・保存する */
+.sxsave{position:fixed;right:24px;bottom:24px;z-index:30;display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 8px 8px 16px;box-shadow:0 4px 16px rgba(0,0,0,.15)}
+.sxsave .btn{min-height:48px;min-width:96px;padding:0 12px}
+.sxw .lvs{gap:4px}
+.sxsave .sxcount b{color:var(--link)}
+.sxsave.clean .sxcount{color:#5b6472}
+.sxver{margin-top:24px}
+@media (max-width:1100px){.sxw{grid-template-columns:200px minmax(0,1fr)}.sxflow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sxbox .btn,.sxdanger .btn{min-height:48px}
+/* 押す物は48px（教師の画面の下限）。同じ並びの区切りボタンは文字の量で幅を変えない */
+.sxw input:not([type="checkbox"]),.sxw select,.sxmore summary,#plog{min-height:48px;box-sizing:border-box}
+.sxw .lv{width:80px;min-height:48px;padding:0}
+.sxw .sxar .lv{width:48px}
+.sxw [data-dopen]{width:288px}
+.sxck{display:inline-grid;place-items:center;width:48px;height:48px;cursor:pointer} /* チェックボックスは包む label を48pxにして当たり判定にする */
+.sxck input{width:24px;height:24px;margin:0}

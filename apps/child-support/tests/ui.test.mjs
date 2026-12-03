@@ -209,8 +209,11 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
-  await p.click('[data-go="settings"]'); await p.waitForSelector('[data-al="k1"]');
+  await p.click('[data-go="settings"]'); await p.waitForSelector('[data-aopen="k1"]');
+  ok(await p.locator('[data-al="k1"]').count() === 0, '配慮項目は1項目1行で、名前・頭文字は「くわしく」の中');
+  await p.click('[data-aopen="k1"]');
   await p.fill('[data-al="k1"]', '学習の支援'); await p.fill('[data-as="k1"]', '援');
+  ok(/保存していない変更 2件/.test(await p.textContent('#sxsave')), '右下の帯に保存していない変更の数');
   await p.click('#ssave');
   await p.waitForFunction(() => /設定を保存/.test(document.getElementById('toast').textContent));
   await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
@@ -218,7 +221,9 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[data-go="menu"]:visible'); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-stab="year"]');
   await p.click('[data-stab="year"]'); await p.waitForSelector('.empty:has-text("候補はありません")');
   ok(await p.locator('[data-keep="5"][aria-pressed="true"]').count() === 1, '残す年数の既定は5年度（昨年度の卒業生は候補に出ない）');
-  await p.click('[data-keep="0"]'); await p.waitForSelector('#purge');
+  await p.click('[data-keep="0"]');
+  ok(await p.locator('#purge').count() === 0 && /保存していない変更/.test(await p.textContent('.sxdanger')), '残す年数は保存するまで候補に効かず、削除の枠に保存を促す');
+  await p.click('#ssave'); await p.waitForSelector('#purge');
   const n = await p.locator('[data-pp]').count();
   const incN = await p.locator('tbody tr').evaluateAll(rs => rs.filter(r => r.cells[5] && r.cells[5].textContent.trim()).length);
   ok(n > 0 && n < 25 && incN === 0, `残さないにしても、事案に関わった児童は候補に出ない：${n}人（全25人）`);
@@ -793,8 +798,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.fill('#keno', ''); await p.type('#keno', '12');
   ok(await p.inputValue('#keno') === '12', '出席番号に2桁を続けて打てる（打つたびに窓を作り直さない）');
   await p.locator('.dlg [data-act="close"]').click();
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-al="k1"]');
-  await p.fill('[data-al="k1"]', '学習の支援X');
+  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-aopen="k1"]');
+  await p.click('[data-aopen="k1"]'); await p.fill('[data-al="k1"]', '学習の支援X');
   p.once('dialog', d => d.dismiss()); await p.click('[data-go="menu"]:visible'); await p.waitForTimeout(200);
   ok(await p.locator('[data-al="k1"]').count() === 1, '設定を保存せずに離れようとすると確かめ、「キャンセル」なら残る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
@@ -886,7 +891,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   await p.evaluate(() => { App.pf().gaijiFound = () => Promise.resolve([{ ch: '\uE001', code: 'U+E001', n: 2, who: [{ name: '\uE001木 ハナ', fy: 2026, grade: 3, cls: 1 }] }]); });
-  await p.click('[data-go="settings"]'); await p.click('[data-stab="types"]'); await p.waitForSelector('.gjfound');
+  await p.click('[data-go="settings"]'); await p.click('[data-stab="names"]'); await p.waitForSelector('.gjfound');
   ok(/〓木 ハナ（2026年度 3年2組）/.test(await p.textContent('.gjfound')), '外字の一覧に、使っている児童と学年・組が出る');
   await p.fill('[data-gj="U+E001"]', '髙'); await p.click('#ssave');
   await p.waitForFunction(() => App.settings && App.settings.gaiji && App.settings.gaiji['\uE001'] === '髙', null, { timeout: 5000 });
