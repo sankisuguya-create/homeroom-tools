@@ -166,13 +166,21 @@
   };
   CONFIG.newClass = function (k) { return String.fromCharCode(65 + k) + '組'; };
 
-  // 卒業・転出の後に残す年数。既定は5年度（利用者の方針）。事案に関わった児童は、設定にかかわらず5年度は消さない
-  // （いじめ等の記録の保存の目安。正本は教育委員会の文書管理規程。docs/design.md §4）
+  // 卒業・転出の後に残す年数。既定は5年度（利用者の方針）。
+  // 事案に関わった児童は別の年数（incKeepYears）で、3〜30年度から管理者が設定で選ぶ。既定は5年度。
+  // 年数の正本は教育委員会の文書管理規程で、未確認のため設定にした（利用者の判断 2026-12。docs/design.md §4）
   CONFIG.KEEP_YEARS_DEFAULT = 5;
-  CONFIG.INCIDENT_KEEP_YEARS = 5;
-  // 最後に名簿にいた年度 lastFy の児童を、今年度 FY に消してよいか
-  CONFIG.purgeable = function (lastFy, FY, keep, hasIncident) {
-    return FY > lastFy + (hasIncident ? Math.max(keep, CONFIG.INCIDENT_KEEP_YEARS) : keep);
+  CONFIG.INC_KEEP_DEFAULT = 5;
+  CONFIG.INC_KEEP_MIN = 3;
+  CONFIG.INC_KEEP_MAX = 30;
+  // 設定の値を3〜30に収める（空・読めない値は既定）
+  CONFIG.incKeep = function (v) {
+    if (v == null || v === '' || isNaN(+v)) return CONFIG.INC_KEEP_DEFAULT;
+    return Math.max(CONFIG.INC_KEEP_MIN, Math.min(CONFIG.INC_KEEP_MAX, Math.round(+v)));
+  };
+  // 最後に名簿にいた年度 lastFy の児童を、今年度 FY に消してよいか。事案に関わった児童は、一般の年数と事案の年数の長い方
+  CONFIG.purgeable = function (lastFy, FY, keep, hasIncident, incKeep) {
+    return FY > lastFy + (hasIncident ? Math.max(keep, CONFIG.incKeep(incKeep)) : keep);
   };
 
   // 端末の判定（仮実装）：ブラウザが自己申告する値から、登録してよい種類かを決める。画面とサーバーで同じ規則

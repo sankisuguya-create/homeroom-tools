@@ -186,7 +186,11 @@
       '<p class="note">今年度の名簿にいない児童です。消すと、名簿・配慮項目・つける離す・事案との結び付きから、その児童の行が消えます。結び付く児童がいなくなった事案は、名前とURLを消します。<b>元に戻せません。</b>スプレッドシートの版の履歴と、ドライブの事案の文書そのものは残ります。</p>' +
       '<div class="rbar"><span class="lab">卒業・転出した後も残す年数</span>' + [0, 1, 2, 3, 4, 5, 6].map(function (y) {
         return '<button class="lv" data-keep="' + y + '" aria-pressed="' + (+s.keepYears === y) + '">' + (y ? y + '年度' : '残さない') + (y === C.KEEP_YEARS_DEFAULT ? '（既定）' : '') + '</button>';
-      }).join('') + '</div><p class="note">事案に関わった児童は、この設定にかかわらず卒業・転出から' + C.INCIDENT_KEEP_YEARS + '年度は候補に出しません（いじめ等の記録の保存の目安。年数の正本は教育委員会の文書管理規程）。</p>' +
+      }).join('') + '</div>' +
+      '<div class="rbar"><label class="lab" for="inckeep">事案に関わった児童を残す年数</label><select id="inckeep">' + (function () {
+        var o = ''; for (var y = C.INC_KEEP_MIN; y <= C.INC_KEEP_MAX; y++) o += '<option value="' + y + '"' + (C.incKeep(s.incKeepYears) === y ? ' selected' : '') + '>' + y + '年度' + (y === C.INC_KEEP_DEFAULT ? '（既定）' : '') + '</option>';
+        return o;
+      })() + '</select></div><p class="note">事案に関わった児童は、上の年数とこの年数の長い方まで候補に出しません。年数の正本は教育委員会の文書管理規程です。分からない間は短くしないでください（消した記録は戻せません）。</p>' +
       (T.cand.length ? '<table class="r"><thead><tr><th><input type="checkbox" id="pall"' + (n === T.cand.length ? ' checked' : '') + ' aria-label="すべて"></th><th>理由</th><th>最後の年度</th><th>学年-組-番</th><th style="text-align:left">名前</th><th>事案</th></tr></thead><tbody>' +
         T.cand.map(function (x) {
           return '<tr><td><input type="checkbox" data-pp="' + x.id + '"' + (T.pick[x.id] ? ' checked' : '') + '></td><td>' + x.reason + '</td><td>' + x.fy + '</td><td>' + x.grade + '-' + (x.cls + 1) + '-' + x.no + '</td><td style="text-align:left">' + esc(x.name) + '</td><td>' + (x.incidents || '') + '</td></tr>';
@@ -288,6 +292,13 @@
       else if (t.id === 'appfn') set(function () { s.formalName = t.value.trim(); });
       else if (t.dataset.gj) set(function () { var ch = String.fromCodePoint(parseInt(t.dataset.gj.slice(2), 16)), v = t.value.trim(); s.gaiji = s.gaiji || {}; if (v) s.gaiji[ch] = v; else delete s.gaiji[ch]; });
       else if (t.id === 'gaiji') set(function () { var m = {}; t.value.split('\n').forEach(function (ln) { var i = ln.indexOf('='); if (i < 1) return; var k = ln.slice(0, i).trim(), v = ln.slice(i + 1).trim(); if (Array.from(k).length === 1 && v) m[k] = v; }); s.gaiji = m; });
+      else if (t.id === 'inckeep') {
+        var nv = +t.value, ov = C.incKeep(s.incKeepYears);
+        if (nv < ov && !confirm('事案に関わった児童を残す年数を ' + ov + '年度 から ' + nv + '年度 に短くします。短くすると、消せる児童が増えます（消した記録は戻せません）。よろしいですか？')) { t.value = String(ov); return; }
+        s.incKeepYears = nv; T.cand = null;
+        App.save(function () { return App.pf().saveSettings(s); }).then(function () { render(); App.toast('事案に関わった児童を残す年数を' + nv + '年度にしました'); });
+        return;
+      }
       else if (t.id === 'pall') { T.cand.forEach(function (x) { T.pick[x.id] = t.checked; }); render(); return; }
       else if (t.dataset.pp) { T.pick[t.dataset.pp] = t.checked; render(); return; }
       else return;

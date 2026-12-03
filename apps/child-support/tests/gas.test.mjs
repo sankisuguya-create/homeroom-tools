@@ -592,6 +592,16 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.ok(inc1.ok, inc1.err);
     let cand = call('apiLeaveCandidates').v;
     assert.deepEqual(cand.map(x => [x.id, x.reason, x.incidents]), [['60000009', '卒業', 1]], '今年度にいる児童と、事案のある5年度以内の卒業生は出ない');
+    // 事案の年数は設定で3〜30年度。長くすると6年度前の卒業生も候補から外れ、サーバーも消すのを断る
+    const setInc = y => call('apiSaveSettings', Object.assign(call('apiSettings').v.settings, { incKeepYears: y }));
+    assert.equal(setInc(99).v.incKeepYears, 30, '30年度より長くできない'); assert.equal(setInc(1).v.incKeepYears, 3, '3年度より短くできない');
+    assert.equal(setInc(10).v.incKeepYears, 10);
+    assert.ok(db().getSheetByName('log').data.some(r => r[2] === 'incKeepYears' && +r[3] === 10), '事案の年数を変えたら記録に残す');
+    assert.deepEqual(call('apiLeaveCandidates').v, [], '事案の年数10年度：6年度前の卒業生も出ない');
+    assert.equal(call('apiPurge', ['60000009']).ok, false, '事案の年数を過ぎていない児童は消せない');
+    setInc(3);
+    assert.deepEqual(call('apiLeaveCandidates').v.map(x => x.id), ['60000009'], '事案の年数3年度：前年度の卒業生はまだ出ない');
+    setInc(5);
     assert.equal(call('apiPurge', ['40000011']).ok, false, '今年度の名簿にいる児童は消せない');
     assert.equal(call('apiPurge', ['60000001']).ok, false, '事案のある5年度以内の卒業生は消せない');
     // 事案の結び付きを外すと、残す年数（0）どおり候補に出る

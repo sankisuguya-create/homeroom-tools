@@ -170,13 +170,21 @@
   };
   CONFIG.newClass = function (k) { return String.fromCharCode(65 + k) + '組'; };
 
-  // 卒業・転出の後に残す年数。既定は5年度（利用者の方針）。事案に関わった児童は、設定にかかわらず5年度は消さない
-  // （いじめ等の記録の保存の目安。正本は教育委員会の文書管理規程。docs/design.md §4）
+  // 卒業・転出の後に残す年数。既定は5年度（利用者の方針）。
+  // 事案に関わった児童は別の年数（incKeepYears）で、3〜30年度から管理者が設定で選ぶ。既定は5年度。
+  // 年数の正本は教育委員会の文書管理規程で、未確認のため設定にした（利用者の判断 2026-12。docs/design.md §4）
   CONFIG.KEEP_YEARS_DEFAULT = 5;
-  CONFIG.INCIDENT_KEEP_YEARS = 5;
-  // 最後に名簿にいた年度 lastFy の児童を、今年度 FY に消してよいか
-  CONFIG.purgeable = function (lastFy, FY, keep, hasIncident) {
-    return FY > lastFy + (hasIncident ? Math.max(keep, CONFIG.INCIDENT_KEEP_YEARS) : keep);
+  CONFIG.INC_KEEP_DEFAULT = 5;
+  CONFIG.INC_KEEP_MIN = 3;
+  CONFIG.INC_KEEP_MAX = 30;
+  // 設定の値を3〜30に収める（空・読めない値は既定）
+  CONFIG.incKeep = function (v) {
+    if (v == null || v === '' || isNaN(+v)) return CONFIG.INC_KEEP_DEFAULT;
+    return Math.max(CONFIG.INC_KEEP_MIN, Math.min(CONFIG.INC_KEEP_MAX, Math.round(+v)));
+  };
+  // 最後に名簿にいた年度 lastFy の児童を、今年度 FY に消してよいか。事案に関わった児童は、一般の年数と事案の年数の長い方
+  CONFIG.purgeable = function (lastFy, FY, keep, hasIncident, incKeep) {
+    return FY > lastFy + (hasIncident ? Math.max(keep, CONFIG.incKeep(incKeep)) : keep);
   };
 
   // 端末の判定（仮実装）：ブラウザが自己申告する値から、登録してよい種類かを決める。画面とサーバーで同じ規則
@@ -1082,7 +1090,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_7cc3a983ea49';
+var SERVER_BUILD = 'BUILD_e2ee0685980a';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2514,12 +2522,12 @@ var apiAdminStatus_ = api_('apiAdminStatus', function () {
 function defaultSettings_() {
   var attrs = {};
   CONFIG.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
-  return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
+  return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, incKeepYears: CONFIG.INC_KEEP_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
 }
 function settings_() {
   var d = defaultSettings_(), s = getSetting_('app', {});
   return { attrs: Object.assign(d.attrs, s.attrs || {}), types: s.types && s.types.length ? s.types : d.types,
-    teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0,
+    teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0, incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: s.slots && s.slots.length ? s.slots : d.slots, school: String(s.school || ''), template: String(s.template || ''), appName: String(s.appName && s.appName !== 'SSS' ? s.appName : 'CSS'), formalName: String(s.formalName || '児童理解支援システム'), gaiji: s.gaiji || {} };
 }
 var apiSettings_ = api_('apiSettings', function () {
@@ -2564,7 +2572,7 @@ function safeText_(v, n) { return String(v == null ? '' : v).replace(/[<>&"'`]/g
 var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   var by = requireAdmin_();
   if (!s || !s.attrs) throw userError_('設定が読めません');
-  var clean = { attrs: {}, types: [], teachers: [], keepYears: Math.max(0, Math.min(6, +s.keepYears || 0)),
+  var clean = { attrs: {}, types: [], teachers: [], keepYears: Math.max(0, Math.min(6, +s.keepYears || 0)), incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: (s.slots || []).map(function (t) { return safeText_(t, 20); }).filter(Boolean).slice(0, 30),
     school: String(s.school || '').trim().slice(0, 40), template: String(s.template || '').trim().slice(0, 300), appName: safeText_(s.appName, 12) || 'CSS', formalName: safeText_(s.formalName, 30) || '児童理解支援システム', gaiji: gaijiMap_(s.gaiji) };
   if (!clean.slots.length) clean.slots = CONFIG.TIME_SLOTS.slice();
@@ -2586,7 +2594,8 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   }).map(function (t) {
     return { email: String(t.email).trim().toLowerCase(), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
   });
-  withLock_(function () { setSetting_('app', clean); log_(by, 'saveSettings', 0); });
+  var incBefore = settings_().incKeepYears; // 事案の年数を変えた時は、記録に新しい年数を残す（短くすると消せる児童が増えるため）
+  withLock_(function () { setSetting_('app', clean); log_(by, 'saveSettings', 0); if (clean.incKeepYears !== incBefore) log_(by, 'incKeepYears', clean.incKeepYears); });
   return clean;
 });
 
@@ -2598,7 +2607,7 @@ function rosterSheets_() {
 // 今年度（と来年度）の名簿にいない児童。最後にいた年度から keepYears 年度を過ぎたものだけ
 var apiLeaveCandidates_ = api_('apiLeaveCandidates', function () { requireAdmin_(); return leaveCandidates_(); });
 function leaveCandidates_() {
-  var FY = CONFIG.fiscalYear(), keep = settings_().keepYears, now = {}, last = {};
+  var FY = CONFIG.fiscalYear(), st = settings_(), keep = st.keepYears, incKeep = st.incKeepYears, now = {}, last = {};
   [FY, FY + 1].forEach(function (fy) { rosterRows_(fy).forEach(function (r) { now[r.id] = 1; }); });
   rosterSheets_().forEach(function (fy) {
     if (fy >= FY) return;
@@ -2606,7 +2615,7 @@ function leaveCandidates_() {
   });
   var cnt = {};
   incidents_().forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
-  return Object.keys(last).filter(function (id) { return !now[id] && CONFIG.purgeable(last[id].fy, FY, keep, !!cnt[id]); }).map(function (id) {
+  return Object.keys(last).filter(function (id) { return !now[id] && CONFIG.purgeable(last[id].fy, FY, keep, !!cnt[id], incKeep); }).map(function (id) {
     var x = last[id]; x.reason = x.grade === 6 ? '卒業' : x.grade === 0 ? '入学せず' : '転出'; x.incidents = cnt[id] || 0; return x;
   }).sort(function (a, b) { return a.fy - b.fy || a.grade - b.grade || a.cls - b.cls || a.no - b.no; });
 }
@@ -2619,13 +2628,13 @@ var apiPurge_ = api_('apiPurge', function (ids) {
   var FY = CONFIG.fiscalYear(), set = {}, now = {};
   [FY, FY + 1].forEach(function (fy) { rosterRows_(fy).forEach(function (r) { now[r.id] = 1; }); });
   ids.forEach(function (id) { if (now[id]) throw userError_('今年度の名簿にいる児童は消せません'); set[String(id)] = 1; });
-  // 画面の候補と同じ規則をサーバーでも確かめる（事案に関わった児童は5年度より前に消さない）
-  var keep = settings_().keepYears, lastFy = {}, inc = {};
+  // 画面の候補と同じ規則をサーバーでも確かめる（事案に関わった児童は設定の事案の年数より前に消さない）
+  var st = settings_(), keep = st.keepYears, incKeep = st.incKeepYears, lastFy = {}, inc = {};
   rosterSheets_().forEach(function (fy) { if (fy < FY) rosterRows_(fy).forEach(function (r) { if (set[r.id]) lastFy[r.id] = fy; }); });
   incidents_().forEach(function (x) { x.ids.forEach(function (id) { inc[id] = 1; }); });
   ids.forEach(function (id) {
     if (lastFy[id] == null) throw userError_('過去の名簿にいない児童は消せません（' + id + '）');
-    if (!CONFIG.purgeable(lastFy[id], FY, keep, !!inc[id])) throw userError_('残す年数を過ぎていない児童は消せません（事案に関わった児童は卒業・転出から' + CONFIG.INCIDENT_KEEP_YEARS + '年度）');
+    if (!CONFIG.purgeable(lastFy[id], FY, keep, !!inc[id], incKeep)) throw userError_('残す年数を過ぎていない児童は消せません（事案に関わった児童は卒業・転出から' + Math.max(keep, incKeep) + '年度）');
   });
   return withLock_(function () {
     var n = 0;
