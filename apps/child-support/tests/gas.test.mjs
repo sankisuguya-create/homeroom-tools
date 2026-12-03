@@ -57,10 +57,28 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(b.v.years.length, 1); assert.equal(b.v.years[0].rows.length, 8);
 
     // 項目を足す前に作ったシート（通の列が無い）でも、足した項目を書ける
-    const asd = db().getSheetByName('attrs_' + FY).data, ki = asd[0].indexOf('k10');
+    const asd = db().getSheetByName('attrs_' + FY).data, ki = asd[0].indexOf('通級・要支援');
     assert.ok(ki > 0); asd.forEach(r => r.splice(ki, 1));
     assert.ok(call('apiSetAttr', FY, 4, '40000012', 'k10', 1).ok);
     assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1);
+    // 配慮項目の列の見出しは項目名（中立のキーはやめた）。改名すると全年度の見出しが書き変わり、値はそのまま読める
+    const hd = () => db().getSheetByName('attrs_' + FY).data[0];
+    assert.ok(hd().includes('通級・要支援_内容') && !hd().some(h => /^k\d+/.test(h)), '見出しは項目名');
+    const s0 = call('apiSettings').v.settings, lab3 = s0.attrs.k3.label;
+    const sv = l => call('apiSaveSettings', Object.assign(JSON.parse(JSON.stringify(s0)), { attrs: Object.assign({}, s0.attrs, { k10: Object.assign({}, s0.attrs.k10, { label: l }) }) }));
+    assert.ok(sv('通級').ok);
+    assert.ok(hd().includes('通級') && hd().includes('通級_内容') && !hd().includes('通級・要支援'), '改名で見出しが書き変わる');
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, '改名しても値は残る');
+    assert.equal(sv(lab3).ok, false, '項目の名前の重なりは断る');
+    assert.equal(sv('memo').ok, false, 'ほかの列名と同じ名前は断る');
+    // 改名の前の名前の見出し（控えから戻した表）と、k1 などの古い見出しも読める
+    hd()[hd().indexOf('通級')] = '通級・要支援';
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, '改名の前の名前で読める');
+    hd()[hd().indexOf('通級・要支援')] = 'k10';
+    assert.equal(call('apiBoot', 4).v.years[0].rows.find(r => r.id === '40000012').a.k10, 1, 'k10 の見出しでも読める');
+    ctx.setup();
+    assert.ok(hd().includes('通級') && !hd().includes('k10'), 'setup で古い見出しを項目名に移す');
+    assert.ok(sv('通級・要支援').ok);
 
     // 配慮項目：今年度は直せる
     assert.ok(call('apiSetAttr', FY, 4, '40000011', 'k3', 2).ok);
