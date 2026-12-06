@@ -1,0 +1,39 @@
+<!DOCTYPE html><html><head><base target="_top"><style>
+body{font-family:sans-serif;margin:12px;font-size:16px}
+button{font-size:18px;min-height:48px;width:100%;margin:4px 0;border-radius:8px;border:1px solid #888;background:#fff}
+#play{background:#1a73e8;color:#fff;border:none}
+.row{display:flex;gap:6px}.row button{flex:1}
+#now{font-size:28px;font-weight:bold;text-align:center;margin:12px 0;min-height:40px}
+#msg{color:#555;font-size:14px}
+</style></head><body>
+<div id="msg">読ませたい列のセルを選んでから▶</div>
+<div id="now"></div>
+<button id="play">▶ 読み上げ</button>
+<div class="row"><button id="back">⏮ 1つ戻る</button><button id="pause">⏸ 一時停止</button></div>
+<button id="stop">⏹ 止める</button>
+<label>速さ <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1.0"></label>
+<script>
+const $=id=>document.getElementById(id), syn=speechSynthesis;
+let items=[], col=0, i=0, running=false;
+function say(t){return new Promise(r=>{const u=new SpeechSynthesisUtterance(t);
+  u.lang='ja-JP';u.rate=+$('rate').value;u.onend=u.onerror=r;syn.speak(u);});}
+async function loop(){
+  while(running && i<items.length){
+    const it=items[i], v=it.val===''?'空欄':it.val;
+    $('now').textContent=it.num+'番　'+v;
+    google.script.run.mark(it.row,col);
+    await say(it.num+'番、'+v);
+    if(running) i++;
+  }
+  if(i>=items.length){running=false;$('msg').textContent='最後まで読みました';}
+}
+$('play').onclick=()=>{syn.cancel();running=false;$('msg').textContent='読み込み中…';
+  google.script.run.withSuccessHandler(d=>{items=d.items;col=d.col;i=0;
+    $('msg').textContent='「'+d.header+'」を読み上げ中';running=true;loop();})
+  .withFailureHandler(e=>$('msg').textContent=e.message).getData();};
+$('pause').onclick=()=>{if(syn.paused){syn.resume();$('pause').textContent='⏸ 一時停止';}
+  else{syn.pause();$('pause').textContent='▶ 再開';}};
+$('stop').onclick=()=>{running=false;syn.cancel();$('msg').textContent='止めました';};
+$('back').onclick=()=>{if(!items.length)return;running=false;syn.cancel();
+  i=Math.max(0,i-1);setTimeout(()=>{running=true;loop();},100);};
+</script></body></html>
