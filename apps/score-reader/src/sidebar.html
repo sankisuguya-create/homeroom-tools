@@ -19,6 +19,7 @@ label{display:block;padding:6px 0}
 <label><input type="radio" name="mode" value="ten"> 1と10の倍数だけ（1番、90。95。…10番、80）</label>
 </fieldset>
 <label>速さ <span id="rv"></span><br><input type="range" id="rate" min="0.8" max="3" step="0.1" style="width:100%"></label>
+<label>黄色を早める <span id="ov"></span><br><input type="range" id="off" min="-0.5" max="1.5" step="0.1" style="width:100%"></label>
 <label>間の空白 <span id="gv"></span><br><input type="range" id="gap" min="0" max="1.5" step="0.1" style="width:100%"></label>
 <script>
 const $=id=>document.getElementById(id), syn=speechSynthesis, ls=localStorage;
@@ -31,7 +32,10 @@ const showRate=()=>$('rv').textContent='×'+(+$('rate').value).toFixed(1);showRa
 $('gap').value=ls.getItem('sr_gap')||'0';
 const showGap=()=>$('gv').textContent=(+$('gap').value).toFixed(1)+'秒';showGap();
 $('gap').oninput=()=>{ls.setItem('sr_gap',$('gap').value);showGap();};
-$('rate').oninput=()=>{ls.setItem('sr_rate',$('rate').value);showRate();};
+$('off').value=ls.getItem('sr_off')||'0';
+const showOff=()=>$('ov').textContent=(+$('off').value>0?'+':'')+(+$('off').value).toFixed(1)+'秒（自動の先回りに足す）';showOff();
+$('off').oninput=()=>{ls.setItem('sr_off',$('off').value);showOff();};
+$('rate').oninput=()=>{lastStart=null;ls.setItem('sr_rate',$('rate').value);showRate();};
 document.querySelectorAll('input[name=mode]').forEach(e=>e.onchange=()=>ls.setItem('sr_mode',e.value));
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
 
@@ -39,27 +43,45 @@ const mode=()=>document.querySelector('input[name=mode]:checked').value;
 let want=null, shown=null, busy=false;
 function sync(){
   if(busy||want===shown) return;
-  busy=true; const t=want, p=shown;
-  google.script.run.withSuccessHandler(()=>{shown=t;busy=false;sync();})
+  busy=true; const t=want, p=shown, t0=performance.now();
+  google.script.run.withSuccessHandler(()=>{rtt=rtt*0.7+(performance.now()-t0)*0.3;shown=t;busy=false;sync();})
     .withFailureHandler(()=>{busy=false;})
     .hl(p?p.row:0, p?p.col:0, p?p.bg:null, t?t.row:0, t?t.col:0);
 }
 function setHL(it){want=it?{row:it.row,col:col,bg:it.bg}:null;sync();}
 
+// 先回り：通信の往復時間(rtt)と、1文字あたりの発声時間(kMs、速さ1換算)を実測し、
+// 色が届く時刻に読んでいるはずの行へ塗る
+let rtt=600, kMs=null, lastStart=null, lastIdx=-1, lastLen=0, lastGap=0;
+function dur(j){return text(items[j]).length*(kMs||130)/(+$('rate').value)+(+$('gap').value)*1000;}
+function ahead(idx){
+  const lead=rtt+(+$('off').value)*1000; let t=0, j=idx;
+  while(j<items.length-1){const d=dur(j); if(t+d>lead) break; t+=d; j++;}
+  return items[j];
+}
+function onStart(idx){
+  const now=performance.now(), r=+$('rate').value;
+  if(lastStart!==null&&lastIdx===idx-1&&lastLen){
+    const obs=(now-lastStart-lastGap)/lastLen*r;
+    if(obs>20&&obs<1000) kMs=kMs?kMs*0.7+obs*0.3:obs;
+  }
+  lastStart=now; lastIdx=idx; lastLen=text(items[idx]).length; lastGap=(+$('gap').value)*1000;
+  setHL(ahead(idx));
+}
 function text(it){
   const v=it.val===''?'空欄':it.val, n=parseInt(it.num,10);
   return (mode()==='all'||n===1||n%10===0)?it.num+'番、'+v:v;
 }
 // 発声が実際に始まった時点で表示と色を動かす
-function say(it,g){return new Promise(r=>{
+function say(it,g,idx){return new Promise(r=>{
   const u=new SpeechSynthesisUtterance(text(it));
   u.lang='ja-JP';u.rate=+$('rate').value;
-  u.onstart=()=>{if(g!==gen)return;$('now').textContent=it.num+'番　'+(it.val===''?'空欄':it.val);setHL(it);};
+  u.onstart=()=>{if(g!==gen)return;$('now').textContent=it.num+'番　'+(it.val===''?'空欄':it.val);onStart(idx);};
   u.onend=u.onerror=r;syn.speak(u);});}
 async function loop(){
   const g=++gen;
   while(running&&g===gen&&i<items.length){
-    await say(items[i],g);
+    await say(items[i],g,i);
     if(!(running&&g===gen)) break;
     i++;
     const w=+$('gap').value*1000;
@@ -67,13 +89,13 @@ async function loop(){
   }
   if(g===gen&&i>=items.length){running=false;$('msg').textContent='最後まで読みました';setHL(null);}
 }
-function halt(){running=false;gen++;syn.cancel();$('pause').textContent='⏸ 一時停止';}
+function halt(){running=false;gen++;syn.cancel();lastStart=null;$('pause').textContent='⏸ 一時停止';}
 $('play').onclick=()=>{halt();setHL(null);$('msg').textContent='読み込み中…';
   google.script.run.withSuccessHandler(d=>{items=d.items;col=d.col;i=0;
     $('msg').textContent='「'+d.header+'」を読み上げ中';running=true;loop();})
   .withFailureHandler(e=>$('msg').textContent=e.message).getData();};
 $('pause').onclick=()=>{if(!items.length)return;
-  if(running){halt();$('pause').textContent='▶ 再開';}
+  if(running){halt();$('pause').textContent='▶ 再開';setHL(items[i]);}
   else{running=true;$('pause').textContent='⏸ 一時停止';loop();}};
 $('stop').onclick=()=>{halt();setHL(null);$('now').textContent='';$('msg').textContent='止めました';};
 $('back').onclick=()=>{if(!items.length)return;halt();i=Math.max(0,i-1);running=true;loop();};
