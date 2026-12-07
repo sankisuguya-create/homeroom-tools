@@ -19,6 +19,7 @@ label{display:block;padding:6px 0}
 <label><input type="radio" name="mode" value="ten"> 1と10の倍数だけ（1番、90。95。…10番、80）</label>
 </fieldset>
 <label>速さ <span id="rv"></span><br><input type="range" id="rate" min="0.8" max="3" step="0.1" style="width:100%"></label>
+<label>間の空白 <span id="gv"></span><br><input type="range" id="gap" min="0" max="1.5" step="0.1" style="width:100%"></label>
 <script>
 const $=id=>document.getElementById(id), syn=speechSynthesis, ls=localStorage;
 let items=[], col=0, i=0, running=false, gen=0;
@@ -27,6 +28,9 @@ const mode0=ls.getItem('sr_mode')||'all';
 document.querySelector('input[name=mode][value='+mode0+']').checked=true;
 $('rate').value=ls.getItem('sr_rate')||'1.4';
 const showRate=()=>$('rv').textContent='×'+(+$('rate').value).toFixed(1);showRate();
+$('gap').value=ls.getItem('sr_gap')||'0';
+const showGap=()=>$('gv').textContent=(+$('gap').value).toFixed(1)+'秒';showGap();
+$('gap').oninput=()=>{ls.setItem('sr_gap',$('gap').value);showGap();};
 $('rate').oninput=()=>{ls.setItem('sr_rate',$('rate').value);showRate();};
 document.querySelectorAll('input[name=mode]').forEach(e=>e.onchange=()=>ls.setItem('sr_mode',e.value));
 const mode=()=>document.querySelector('input[name=mode]:checked').value;
@@ -56,7 +60,10 @@ async function loop(){
   const g=++gen;
   while(running&&g===gen&&i<items.length){
     await say(items[i],g);
-    if(running&&g===gen) i++;
+    if(!(running&&g===gen)) break;
+    i++;
+    const w=+$('gap').value*1000;
+    if(w&&i<items.length) await new Promise(r=>setTimeout(r,w));
   }
   if(g===gen&&i>=items.length){running=false;$('msg').textContent='最後まで読みました';setHL(null);}
 }
