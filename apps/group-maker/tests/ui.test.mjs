@@ -64,6 +64,24 @@ let together = 0;
 for (let i = 0; i < 30; i++) { await p.click('#shuffle'); if ((await names()).some(g => g.includes('鈴木') && g.includes('高橋'))) together++; }
 ok(together === 0, '離す2人は同じ組にならない（30回）');
 
+// 名簿を直す
+await p.$eval('#dSet', d => { d.open = true; });
+const nm = p.locator('#rosterEdit div >> nth=2').locator('.nm');
+await nm.fill('高橋 たろう');
+await p.click('#segMode [data-v=full]');
+ok((await names()).flat().includes('高橋 たろう'), '氏名を直すと見本に出る');
+ok(await p.locator('#apartList > div').count() === 1, '氏名を直しても離す組合せは残る');
+await p.click('#segMode [data-v=sei]');
+const n0 = (await names()).flat().length;
+await p.click('#rosterAdd');
+await p.keyboard.type('新井 陽');
+ok((await names()).flat().length === n0 + 1, '1人足すと組に入る');
+await p.click('#segMode [data-v=full]');
+ok((await names()).flat().includes('新井 陽'), '足した児童の名前');
+await p.click('#segMode [data-v=sei]');
+await p.click('#rosterEdit div:last-child button');
+ok((await names()).flat().length === n0, '外すと組から消える');
+
 // 読み込み直しても続き
 const before = JSON.stringify(await names());
 await p.reload();

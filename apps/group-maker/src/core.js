@@ -85,11 +85,70 @@
   // 組の名前（グループ名をつける時）
   function groupName(i) { return (i + 1) + '班'; }
 
-  // 名簿の児童の鍵：組＋番号（貼り直しても同じ児童を同じ鍵で指す。欠席・離す組合せを引き継ぐ）
-  function studentKey(s) { return (s.cls >= 0 ? s.cls + 1 : 0) + '-' + s.no; }
+
+
+  // ---- 名簿の貼り付けを読む ----
+  // グループ分けに要るのは番号・氏名（と組）だけなので、ここで読む。class-split の paste.js は見出しが2つ以上
+  // 名前どおりでないと見出しを児童として読み、「No.」「児童氏名」「氏名」1列の表で失敗した（2026-12 の報告）。
+  // 見出しは「含む」で緩く照らし、見出しが1つだけの表・見出しの無い表も読む。
+  var RE_NAME = /氏名|名前|なまえ|児童名|^名$|^姓$/, RE_KANA = /ふりがな|フリガナ|よみ|ヨミ|かな|カナ/, RE_NO = /番号|^番$|^no\.?$|^ｎｏ|^#$|出席/i, RE_CLS = /^(組|学級|クラス|組名)$/;
+  function half(v) { return String(v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim(); }
+  function cellsOf(text) {
+    return String(text).replace(/\r\n?/g, '\n').split('\n').map(function (l) {
+      return l.split('\t').map(function (c) { c = c.trim(); return /^".*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"').trim() : c; });
+    }).filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+  }
+  function isNo(v) { var s = half(v); return /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 60; }
+  function isKanaOnly(v) { return /^[ぁ-んァ-ヶー\s　・]+$/.test(v); }
+  function isNameLike(v) { return v !== '' && !/^[\d\s.\-@A-Za-z_]+$/.test(half(v)) && !/@/.test(v) && !/^(男|女|男子|女子)$/.test(v); }
+  function clsOfText(v) { var s = half(v), m = s.match(/(\d+)\s*組/) || s.match(/^(\d+)$/); return m ? m[1] : s; }
+  function colLetter(i) { return String.fromCharCode(65 + i % 26) + '列'; }
+  function parseRoster(text) {
+    var rows = cellsOf(text), out = { rows: [], errors: [], cols: '' };
+    if (!rows.length) return out;
+    var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    var h = rows[0], col = { name: -1, sei: -1, mei: -1, no: -1, cls: -1 };
+    h.forEach(function (c, i) {
+      var n = c.replace(/[\s　]/g, '');
+      if (RE_KANA.test(n)) return;
+      if (n === '姓' && col.sei < 0) col.sei = i;
+      else if (n === '名' && col.mei < 0) col.mei = i;
+      else if (RE_NAME.test(n) && col.name < 0) col.name = i;
+      else if (RE_NO.test(n) && col.no < 0) col.no = i;
+      else if (RE_CLS.test(n) && col.cls < 0) col.cls = i;
+    });
+    var header = (col.name >= 0 || col.sei >= 0 || col.no >= 0) && !h.some(isNo);
+    var body = header ? rows.slice(1) : rows;
+    if (!header) col = { name: -1, sei: -1, mei: -1, no: -1, cls: -1 };
+    var share = function (c, f) { var n = 0, all = 0; body.forEach(function (r) { if ((r[c] || '') !== '') { all++; if (f(r[c])) n++; } }); return all ? n / all : 0; };
+    if (col.no < 0) for (var c = 0; c < w; c++) if (c !== col.name && c !== col.cls && share(c, isNo) > .8 && body.some(function (r) { return half(r[c]) === '1' || half(r[c]) === '01'; })) { col.no = c; break; }
+    if (col.name < 0 && col.sei < 0) for (c = 0; c < w; c++) if (c !== col.no && share(c, isNameLike) > .8 && share(c, isKanaOnly) < .5) { col.name = c; break; }
+    if (col.name < 0 && col.sei < 0) for (c = 0; c < w; c++) if (c !== col.no && share(c, isNameLike) > .8) { col.name = c; break; }
+    if (col.name < 0 && col.sei < 0) { out.errors.push('氏名の列が見つかりません。見出しに「氏名」と書いた列を入れて貼ってください'); return out; }
+    var seen = {};
+    body.forEach(function (r, i) {
+      var name = col.name >= 0 ? (r[col.name] || '') : ((r[col.sei] || '') + ' ' + (col.mei >= 0 ? r[col.mei] || '' : '')).trim();
+      name = name.replace(/[\s　]+/g, ' ').trim();
+      if (!name) return; // 空の行・集計の行は読み飛ばす
+      var no = col.no >= 0 ? +half(r[col.no]) || 0 : 0, cls = col.cls >= 0 ? clsOfText(r[col.cls] || '') : '';
+      out.rows.push({ no: no, name: name, cls: cls, line: (header ? i + 2 : i + 1) });
+    });
+    // 番号が無い・読めない児童は、組ごとに貼った順で振る
+    var next = {};
+    out.rows.forEach(function (x) { if (x.no) next[x.cls] = Math.max(next[x.cls] || 0, x.no); });
+    out.rows.forEach(function (x) { if (!x.no) x.no = next[x.cls] = (next[x.cls] || 0) + 1; });
+    out.rows.forEach(function (x) { var k = x.cls + '-' + x.no; if (seen[k]) out.errors.push(x.line + '行目：番号 ' + x.no + ' が重なっています（あとの行は外しました）'); seen[k] = (seen[k] || 0) + 1; });
+    var dup = {}; out.rows = out.rows.filter(function (x) { var k = x.cls + '-' + x.no; if (dup[k]) return false; dup[k] = 1; return true; });
+    var d = [];
+    if (col.cls >= 0) d.push('組＝' + colLetter(col.cls));
+    d.push('番号＝' + (col.no >= 0 ? colLetter(col.no) : 'なし（貼った順に振る）'));
+    d.push('氏名＝' + (col.name >= 0 ? colLetter(col.name) : colLetter(col.sei) + (col.mei >= 0 ? '＋' + colLetter(col.mei) : '')));
+    out.cols = (header ? '見出しから読んだ列：' : '見出しが無いので値の形から決めた列：') + d.join('、');
+    return out;
+  }
 
   var api = { MIN: MIN, MAX: MAX, sizes: sizes, make: make, pairsOf: pairsOf, labels: labels, splitName: splitName,
-    noSpaceCount: noSpaceCount, groupName: groupName, studentKey: studentKey, key: key };
+    noSpaceCount: noSpaceCount, parseRoster: parseRoster, groupName: groupName, key: key };
   g.GroupCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

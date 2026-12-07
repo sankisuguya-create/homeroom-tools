@@ -77,6 +77,12 @@ select{height:48px;border:1px solid var(--rule);border-radius:10px;background:va
 .note.bad{color:var(--alert)}
 table.peek{border-collapse:collapse;font-size:12px;width:100%}
 table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
+/* 名簿を直す：番号・氏名・外す */
+.redit{display:flex;flex-direction:column;gap:var(--s1);max-height:360px;overflow:auto}
+.redit div{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:var(--s1);align-items:center}
+.redit input{height:48px;border:1px solid var(--rule);border-radius:10px;background:var(--surf);padding:0 var(--s2);min-width:0;width:100%}
+.redit input.no{text-align:center}
+.redit .btn{box-shadow:none;background:transparent;color:var(--alert);padding:0}
 .pairs{display:flex;flex-direction:column;gap:var(--s1)}
 .pairs div{display:flex;align-items:center;gap:var(--s2);min-height:48px;padding-left:var(--s2);background:var(--surf);border-radius:10px}
 .pairs div span{flex:1}
@@ -133,8 +139,13 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     <details id="dSet">
       <summary>設定</summary>
       <div class="body">
-        <div class="lbl"><b>名簿を貼る</b><span id="rosterCnt"></span></div>
-        <div class="note">スプレッドシートの名簿の範囲（見出しの行ごと）をコピーして、下に貼ってください。番号と氏名があれば読めます。姓と名の間に空白があると「名字だけ」で出せます。</div>
+        <div class="lbl"><b>名簿を直す</b><span id="rosterCnt"></span></div>
+        <div class="note">番号・氏名は書くとすぐ保存します。姓と名の間に空白を入れると「名字だけ」で出せます。</div>
+        <div class="redit" id="rosterEdit"></div>
+        <button class="btn" id="rosterAdd">＋ 1人足す</button>
+
+        <div class="lbl" style="margin-top:var(--s3)"><b>名簿を貼る（入れ替え）</b></div>
+        <div class="note">スプレッドシートの名簿の範囲（見出しの行ごと）をコピーして、下に貼ってください。氏名の列があれば読めます（番号が無ければ貼った順に振ります）。姓と名の間に空白があると「名字だけ」で出せます。</div>
         <textarea id="pasteBox" placeholder="ここに貼る（Ctrl＋V）"></textarea>
         <div id="pasteResult"></div>
         <button class="btn" id="pasteOk" hidden>この名簿にする</button>
@@ -153,7 +164,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
 </div>
 
 <script>
-/* @include core/paste.js */
 /* @include core.js */
 /* @include view.js */
 (function () {
@@ -290,26 +300,57 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   };
   $('apartList').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.apart.splice(+b.dataset.i, 1); save(); renderApart(); } };
 
+  /* ---- 名簿を直す ----
+     児童の鍵（key）は直しても変えない：欠席・離す組合せ・今の案が同じ児童に付いたまま残る。
+     番号・氏名の書き換えでは組み直さない（見た目だけ）。足す・外すは人数が変わるので組み直す。 */
+  function renderEdit() {
+    var box = $('rosterEdit'); box.textContent = '';
+    S.roster.forEach(function (s) {
+      var d = document.createElement('div'); d.dataset.k = s.key;
+      d.innerHTML = '<input class="no" inputmode="numeric" aria-label="番号" value="' + esc(s.disp) + '"><input class="nm" aria-label="氏名" value="' + esc(s.name) + '"><button class="btn" aria-label="外す" title="名簿から外す">×</button>';
+      box.appendChild(d);
+    });
+  }
+  function rosterChanged() { save(); renderAbsent(); renderApart(); render(); }
+  $('rosterEdit').addEventListener('input', function (e) {
+    var row = e.target.closest('div[data-k]'); if (!row) return;
+    var s = byKey()[row.dataset.k]; if (!s) return;
+    if (e.target.classList.contains('nm')) s.name = e.target.value.replace(/[\s　]+/g, ' ').trim() || s.name;
+    else { var v = e.target.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim(); if (v) { s.disp = v; s.no = +v.split('-').pop() || s.no; } }
+    rosterChanged();
+  });
+  $('rosterEdit').addEventListener('click', function (e) {
+    var b = e.target.closest('button'), row = e.target.closest('div[data-k]'); if (!b || !row) return;
+    var k = row.dataset.k;
+    S.roster = S.roster.filter(function (s) { return s.key !== k; });
+    S.absent.keys = S.absent.keys.filter(function (x) { return x !== k; });
+    S.apart = S.apart.filter(function (p) { return p[0] !== k && p[1] !== k; });
+    renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
+  });
+  $('rosterAdd').onclick = function () {
+    var max = S.roster.reduce(function (m, s) { return Math.max(m, s.no || 0); }, 0);
+    var s = { key: 'add-' + Date.now(), no: max + 1, name: '新しい児童', disp: String(max + 1) };
+    S.roster.push(s); renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
+    var inp = $('rosterEdit').lastElementChild.querySelector('.nm'); inp.focus(); inp.select();
+    inp.scrollIntoView({ block: 'nearest' });
+  };
+
   /* ---- 名簿を貼る ---- */
   var parsed = null;
   $('pasteBox').addEventListener('input', function () {
     var t = this.value, out = $('pasteResult');
     parsed = null; $('pasteOk').hidden = true; out.textContent = '';
     if (!t.trim()) return;
-    var r = Paste.parseRoster(t, 0, { tempId: true });
-    var rows = r.rows.filter(function (x) { return x.name; });
-    if (r.errors.length && !rows.length) { out.innerHTML = '<div class="note bad">' + esc(r.errors.slice(0, 3).join('／')) + '</div>'; return; }
-    var clsSet = {}; rows.forEach(function (x) { clsSet[x.sp || x.cls] = 1; });
+    var r = C.parseRoster(t), rows = r.rows;
+    if (!rows.length) { out.innerHTML = '<div class="note bad">' + esc(r.errors[0] || '名前が1人も読めませんでした') + '</div>'; return; }
+    var clsSet = {}; rows.forEach(function (x) { clsSet[x.cls] = 1; });
     var multi = Object.keys(clsSet).length > 1;
-    parsed = rows.map(function (x) {
-      var s = { key: C.studentKey(x), no: x.no, name: x.name, disp: multi ? (x.sp || (x.cls + 1)) + '-' + x.no : String(x.no) };
-      if (x.sp) s.key = x.sp + '-' + x.no;
-      return s;
-    });
-    out.innerHTML = '<div class="note">' + rows.length + '人を読みました' + (multi ? '（' + Object.keys(clsSet).length + 'つの組。番号は「組-番号」で出します）' : '') + '。先頭の5人：</div>'
+    // 児童の鍵は「組-番号」：名簿を貼り直しても欠席・離す組合せが同じ児童に付いたまま残る
+    parsed = rows.map(function (x) { return { key: x.cls + '-' + x.no, no: x.no, name: x.name, disp: multi ? x.cls + '-' + x.no : String(x.no) }; });
+    out.innerHTML = '<div class="note">' + rows.length + '人を読みました' + (multi ? '（' + Object.keys(clsSet).length + 'つの組。番号は「組-番号」で出します）' : '') + '。<br>' + esc(r.cols) + '</div>'
       + '<table class="peek">' + parsed.slice(0, 5).map(function (s) { return '<tr><td>' + esc(s.disp) + '</td><td>' + esc(s.name) + '</td></tr>'; }).join('') + '</table>'
-      + (r.errors.length ? '<div class="note bad">読めなかった行：' + esc(r.errors.slice(0, 3).join('／')) + '</div>' : '');
-    $('pasteOk').hidden = !rows.length;
+      + (r.errors.length ? '<div class="note bad">' + esc(r.errors.slice(0, 3).join('／')) + '</div>' : '');
+    $('pasteOk').hidden = false; $('pasteOk').scrollIntoView({ block: 'nearest' });
   });
   $('pasteOk').onclick = function () {
     if (!parsed) return;
@@ -318,7 +359,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     S.absent.keys = S.absent.keys.filter(function (k) { return m[k]; }); // 欠席・離す組合せは同じ鍵（組＋番号）の児童に引き継ぐ
     S.hist = []; S.used = null;
     $('pasteBox').value = ''; $('pasteResult').textContent = ''; $('pasteOk').hidden = true; parsed = null;
-    save(); renderAbsent(); renderApart(); shuffle();
+    save(); renderEdit(); renderAbsent(); renderApart(); shuffle();
   };
 
   /* ---- モニターに出す（教室の時計と同じ方式：拡張でつなぎ、映す面だけの窓をモニター側に開く） ---- */
@@ -353,7 +394,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   setInterval(function () { if (mon && mon.win.closed) { mon = null; syncUi(); } }, 1000);
 
   /* ---- はじめ ---- */
-  renderAbsent(); renderApart(); renderPrevNote();
+  renderEdit(); renderAbsent(); renderApart(); renderPrevNote();
   if (!S.roster.length) $('dSet').open = true;
   if (S.roster.length && !cur()) shuffle(); else render();
   window.__gm = { S: S, shuffle: shuffle }; // テスト用
