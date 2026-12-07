@@ -3,37 +3,72 @@ body{font-family:sans-serif;margin:12px;font-size:16px}
 button{font-size:18px;min-height:48px;width:100%;margin:4px 0;border-radius:8px;border:1px solid #888;background:#fff}
 #play{background:#1a73e8;color:#fff;border:none}
 .row{display:flex;gap:6px}.row button{flex:1}
-#now{font-size:28px;font-weight:bold;text-align:center;margin:12px 0;min-height:40px}
+#now{font-size:32px;font-weight:bold;text-align:center;margin:12px 0;min-height:44px;background:#ffd54f;border-radius:8px}
+#now:empty{background:none}
 #msg{color:#555;font-size:14px}
+fieldset{border:1px solid #ccc;border-radius:8px;margin:10px 0;padding:6px 10px}
+label{display:block;padding:6px 0}
 </style></head><body>
 <div id="msg">読ませたい列のセルを選んでから▶</div>
 <div id="now"></div>
 <button id="play">▶ 読み上げ</button>
 <div class="row"><button id="back">⏮ 1つ戻る</button><button id="pause">⏸ 一時停止</button></div>
 <button id="stop">⏹ 止める</button>
-<label>速さ <input type="range" id="rate" min="0.6" max="1.6" step="0.1" value="1.0"></label>
+<fieldset><legend>番号を読む</legend>
+<label><input type="radio" name="mode" value="all"> 毎回（1番、90。2番、95…）</label>
+<label><input type="radio" name="mode" value="ten"> 1と10の倍数だけ（1番、90。95。…10番、80）</label>
+</fieldset>
+<label>速さ <span id="rv"></span><br><input type="range" id="rate" min="0.8" max="3" step="0.1" style="width:100%"></label>
 <script>
-const $=id=>document.getElementById(id), syn=speechSynthesis;
-let items=[], col=0, i=0, running=false;
-function say(t){return new Promise(r=>{const u=new SpeechSynthesisUtterance(t);
-  u.lang='ja-JP';u.rate=+$('rate').value;u.onend=u.onerror=r;syn.speak(u);});}
-async function loop(){
-  while(running && i<items.length){
-    const it=items[i], v=it.val===''?'空欄':it.val;
-    $('now').textContent=it.num+'番　'+v;
-    google.script.run.mark(it.row,col);
-    await say(it.num+'番、'+v);
-    if(running) i++;
-  }
-  if(i>=items.length){running=false;$('msg').textContent='最後まで読みました';}
+const $=id=>document.getElementById(id), syn=speechSynthesis, ls=localStorage;
+let items=[], col=0, i=0, running=false, gen=0;
+// 設定の復元
+const mode0=ls.getItem('sr_mode')||'all';
+document.querySelector('input[name=mode][value='+mode0+']').checked=true;
+$('rate').value=ls.getItem('sr_rate')||'1.4';
+const showRate=()=>$('rv').textContent='×'+(+$('rate').value).toFixed(1);showRate();
+$('rate').oninput=()=>{ls.setItem('sr_rate',$('rate').value);showRate();};
+document.querySelectorAll('input[name=mode]').forEach(e=>e.onchange=()=>ls.setItem('sr_mode',e.value));
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+
+// シートの色付け：通信中は次を送らず、最新の1件だけ送る（行が溜まって遅れないように）
+let want=null, shown=null, busy=false;
+function sync(){
+  if(busy||want===shown) return;
+  busy=true; const t=want, p=shown;
+  google.script.run.withSuccessHandler(()=>{shown=t;busy=false;sync();})
+    .withFailureHandler(()=>{busy=false;})
+    .hl(p?p.row:0, p?p.col:0, p?p.bg:null, t?t.row:0, t?t.col:0);
 }
-$('play').onclick=()=>{syn.cancel();running=false;$('msg').textContent='読み込み中…';
+function setHL(it){want=it?{row:it.row,col:col,bg:it.bg}:null;sync();}
+
+function text(it){
+  const v=it.val===''?'空欄':it.val, n=parseInt(it.num,10);
+  return (mode()==='all'||n===1||n%10===0)?it.num+'番、'+v:v;
+}
+// 発声が実際に始まった時点で表示と色を動かす
+function say(it,g){return new Promise(r=>{
+  const u=new SpeechSynthesisUtterance(text(it));
+  u.lang='ja-JP';u.rate=+$('rate').value;
+  u.onstart=()=>{if(g!==gen)return;$('now').textContent=it.num+'番　'+(it.val===''?'空欄':it.val);setHL(it);};
+  u.onend=u.onerror=r;syn.speak(u);});}
+async function loop(){
+  const g=++gen;
+  while(running&&g===gen&&i<items.length){
+    await say(items[i],g);
+    if(running&&g===gen) i++;
+  }
+  if(g===gen&&i>=items.length){running=false;$('msg').textContent='最後まで読みました';setHL(null);}
+}
+function halt(){running=false;gen++;syn.cancel();$('pause').textContent='⏸ 一時停止';}
+$('play').onclick=()=>{halt();setHL(null);$('msg').textContent='読み込み中…';
   google.script.run.withSuccessHandler(d=>{items=d.items;col=d.col;i=0;
     $('msg').textContent='「'+d.header+'」を読み上げ中';running=true;loop();})
   .withFailureHandler(e=>$('msg').textContent=e.message).getData();};
-$('pause').onclick=()=>{if(syn.paused){syn.resume();$('pause').textContent='⏸ 一時停止';}
-  else{syn.pause();$('pause').textContent='▶ 再開';}};
-$('stop').onclick=()=>{running=false;syn.cancel();$('msg').textContent='止めました';};
-$('back').onclick=()=>{if(!items.length)return;running=false;syn.cancel();
-  i=Math.max(0,i-1);setTimeout(()=>{running=true;loop();},100);};
+$('pause').onclick=()=>{if(!items.length)return;
+  if(running){halt();$('pause').textContent='▶ 再開';}
+  else{running=true;$('pause').textContent='⏸ 一時停止';loop();}};
+$('stop').onclick=()=>{halt();setHL(null);$('now').textContent='';$('msg').textContent='止めました';};
+$('back').onclick=()=>{if(!items.length)return;halt();i=Math.max(0,i-1);running=true;loop();};
+window.addEventListener('beforeunload',()=>{syn.cancel();});
 </script></body></html>
