@@ -14,6 +14,7 @@
 | [グループ分け](apps/group-maker/) | 名簿からランダムに2〜30人組を作り、モニターに枠で大きく映す。欠席・離す組合せ・前回の相手を避ける | [概要](apps/group-maker/README.md) | `dist/Index.html` を開く |
 | [CSS（児童理解支援システム）](apps/child-support/) | 学年の名簿（配慮項目・事案・経年の記録）・事案と報告書・クラス替えの案づくりと決定 | [概要](apps/child-support/README.md) | GAS：`dist/gas/` の3つ（`dist/Index.html` は見本） |
 | [スライドまとめ印刷](apps/slide-print/) | Classroomで提出されたGoogleスライドの指定した枚目を一括で画像化して印刷する（GAS） | [概要](apps/slide-print/README.md) | GAS：`src/` の2つ（ビルドなし） |
+| [点数読み上げ](apps/score-reader/) | 成績のスプレッドシートで出席番号と指定列の値を「1番、90…」と読み上げ、紙との照合を耳で行う（GAS・シートに紐づけ） | [概要](apps/score-reader/README.md) | GAS：`src/` の2つ（ビルドなし） |
 
 「本番で使うもの」以外は貼らない。GAS は同じコミットのものを一式で貼る（一部だけ貼り直さない）。手順の詳細は各「概要」。
 
