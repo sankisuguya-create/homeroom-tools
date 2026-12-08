@@ -24,7 +24,7 @@
     var me = String((App.me && App.me.email) || '').toLowerCase(), md = function (s) { var m = String(s || '').match(/^\d{4}-(\d{2})-(\d{2})/); return '<span class="md"><i>' + (m ? +m[1] : '') + '</i>/<i>' + (m ? +m[2] : '') + '</i></span>'; }, // 月と日の間の / を縦に揃える
       day = function (s) { return String(s || '').slice(5, 10).split('-').map(Number).join('/'); }; // 11/1 の形（0 を付けない）
     var items = (d.incidents || []).filter(function (x) { return v.others || String(x.by || '').toLowerCase() === me; }).map(function (x) {
-      return { at: String(x.rev || ''), h: '<button class="mrow" data-rinc="' + x.id + '"><span class="tg t3">事案</span>' + md(x.date) + '<span class="mt">' + esc(String(x.title || '（題なし）').replace(/^\s*\d{1,2}月\d{1,2}日\s*/, '') || '（題なし）') + '</span>' + '<span class="note">' + esc(day(x.rev) + (String(x.by || '').toLowerCase() === me ? ' 自分' : ' ' + String(x.by || '').split('@')[0])) + '</span></button>' };
+      return { at: String(x.rev || ''), h: '<button class="mrow" data-rinc="' + x.id + '"><span class="tg t3">事案</span>' + md(x.date) + '<span class="mt">' + esc(String(x.title || '（題なし）').replace(/^\s*\d{1,2}月\d{1,2}日\s*/, '') || '（題なし）') + '</span>' + '<span class="note">' + esc(day(x.rev) + (String(x.by || '').toLowerCase() === me ? ' 自分' : ' ' + App.who(x.by))) + '</span></button>' };
     });
     if (d.decision && v.others) items.push({ at: String(d.decision.at), h: '<button class="mrow" data-go="split"><span class="tg t1">クラス分け</span>' + md(String(d.decision.at).slice(0, 10)) + '<span class="mt">決定した</span><span class="note">' + esc(day(d.decision.at)) + '</span></button>' });
     items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
@@ -43,7 +43,9 @@
       var EMPTY = '<div class="big bslot" aria-hidden="true"></div>'; // 無い機能の場所は空けておく（ほかのボタンの幅と位置を変えない）
       var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { rost: NOCHIP, inc: NOCHIP, split: NOCHIP };
       var recent = sm && v.recent ? '<section class="mrecent"><h2>最近の記録</h2>' + (sm.recent.length ? sm.recent.join('') : '<p class="note">まだありません</p>') + '</section>' : '';
-      App.$('main').innerHTML = '<div class="menu">' + warn +
+      // 名前が登録されていない先生には、記録に出す名前を1回だけ聞く（あとで設定の「利用者と担任」でも直せる）
+      var askName = App.me && !App.me.name && !App.st.nameLater ? '<div class="notebox mname"><label for="mnm">記録に出すあなたの名前（事案の「最後に書いた人」などに出ます）</label><input id="mnm" maxlength="20" placeholder="例：山田" autocomplete="off" value="' + App.esc(App.$('mnm') ? App.$('mnm').value : '') + '"><button class="btn primary" id="mnmok">登録</button><button class="btn" id="mnmno">あとで</button></div>' : '';
+      App.$('main').innerHTML = '<div class="menu">' + warn + askName +
         '<section><h2>学年を選ぶ ' + yearSel + '</h2>' + (now ? '' : '<p class="note">' + vfy + '年度の名簿を見ています。' + (off > 0 ? 'クラス替えを決定した学年だけが入っています。' : '') + 'クラス分けは今年度だけです。</p>') + '<div class="grades">' + st.grades.map(function (x) {
           return '<button class="gbtn" data-g="' + x.grade + '" aria-pressed="' + (x.grade === dg) + '">' + g.CONFIG.gradeLabel(x.grade) + '<small>' + (x.count ? x.count + '人' + (x.grade === 0 ? '' : '・' + x.classes + '学級') : '名簿なし') + (x.decided ? '・決定済み' : '') + '</small></button>';
         }).join('') + '</div></section>' +
@@ -63,6 +65,12 @@
     },
     input: function (t) { if (t.id === 'mfy') { App.st.viewFy = +t.value; App.$('main').innerHTML = '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>'; App.go('menu'); } }, // 読み直す間は古い一覧を押させない // 年度を変えたら、その年度の学年の一覧を読み直す
     click: function (t) {
+      if (t.closest('#mnmno')) { App.st.nameLater = true; App.screens.menu.render(); return true; }
+      if (t.closest('#mnmok')) {
+        var nm = (App.$('mnm').value || '').trim(); if (!nm) { App.$('mnm').focus(); return true; }
+        App.save(function () { return App.pf().setMyName(nm); }).then(function (r) { App.me.name = r.name; App.toast('名前を登録しました'); App.screens.menu.render(); });
+        return true;
+      }
       var gb = t.closest('[data-g]');
       var mv = t.closest('[id^="mv-"]');
       if (mv) { var k = mv.id.slice(3), vv = App.myView(); vv[k] = !vv[k]; App.saveMyView(vv); App.screens.menu.render(); return true; }

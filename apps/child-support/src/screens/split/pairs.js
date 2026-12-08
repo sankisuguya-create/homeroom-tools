@@ -49,7 +49,7 @@
     App.pairsDialog({
       kids: S.P.kids.map(function (s) { return { id: s.id, name: s.name, kana: s.kana, no: s.no, cls: s.old, tr: !!s.tr }; }), nc: S.P.nc, pre: '旧',
       // 案を先に保存してから読み込み直す（案は残る）
-      save: function (list) { var grade = App.st.grade, data = serialize(); pend = null; PN = 0; return App.pf().savePlans(grade, data).then(function () { return App.pf().savePairs(grade, list); }); }
+      save: function (list) { var grade = App.st.grade, data = serialize(), meta = serializeMeta(); pend = null; PN = 0; KEEP = { view: S.view, letter: S.plans[S.active] && S.plans[S.active].letter }; return App.pf().savePlans(grade, data, meta).then(function () { return App.pf().savePairs(grade, list); }); }
     });
   }
 

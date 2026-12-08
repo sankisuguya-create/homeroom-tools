@@ -42,7 +42,7 @@
   }
   // 案を消す：確かめてから消し、通知欄の「戻す」で元の位置に戻せる
   function delDialog(pi) {
-    if (S.plans.length < 2 || S.decision) return;
+    if ((S.plans.length < 2 && S.view !== 'tree') || S.decision) return;
     var p = S.plans[pi], nm = '案' + p.letter;
     App.openDlg({
       html: function () {
@@ -54,6 +54,7 @@
         var at = S.plans.indexOf(p); if (at < 0) return;
         S.plans.splice(at, 1);
         if (S.active >= S.plans.length) S.active = S.plans.length - 1; else if (S.active > at) S.active--;
+        if (S.adopt === p.letter) S.adopt = null;
         S.sel = -1; S.follow = null; render(); persist(); flush(); // 案の削除・複製・作成・名前はボタンで決めるので、すぐ保存する
         App.toast(nm + 'を削除しました', function () {
           if (S.decision || S.plans.indexOf(p) >= 0) return;
@@ -63,10 +64,11 @@
     });
   }
   function dup() {
-    if (S.view !== 'plan' || S.decision) return;
+    if (S.view === 'cmp' || S.decision) return;
+    if (S.plans.length >= MAX_PLANS) { App.toast('案は' + MAX_PLANS + 'までです。いらない案を消してから写してください'); return; }
     var p = S.plans[S.active];
-    var q = { letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '案' + p.letter };
-    S.plans.push(q); S.active = S.plans.length - 1; S.sel = -1; S.follow = null; render(); persist(); flush();
+    var q = { make: p.make, nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '案' + p.letter };
+    S.plans.push(q); S.active = S.plans.length - 1; if (S.view === 'tree') TSEL = 'p' + q.letter; S.sel = -1; S.follow = null; render(); persist(); flush();
     App.toast('案' + p.letter + 'を複製して案' + q.letter + 'を作りました');
   }
   function fullscreen() {

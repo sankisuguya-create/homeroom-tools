@@ -26,9 +26,21 @@ let fails = 0;
 const C_STEP1 = '管理職に報告した。';
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); if (!c) fails++; };
 // クラス分けに入る：案がまだ無ければ、設定の窓で作り、並べる動きを飛ばす
+// 決定：仮決めの案だけ決定できる。盤面から全体図に戻り、開いていた案を仮決めにして「決定する…」
+const adoptDecide = async (p) => {
+  await p.click('#totree'); await p.waitForSelector('.tree #tadopt'); await p.click('#tadopt');
+  await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  await p.click('#tdecide');
+};
+// メニューへ：クラス分けの盤面は「← 全体図」から全体図へ戻り、全体図の「← n年」でメニューへ
+const toMenu = async (p) => { if (await p.locator('#totree:visible').count()) { await p.click('#totree'); await p.waitForSelector('.tree'); } await p.click('[data-go="menu"]:visible'); };
 const intoSplit = async (p) => {
-  await p.waitForSelector('.board .chip, #okbtn');
-  if (await p.locator('#okbtn').count()) { await p.click('#okbtn'); await p.waitForSelector('.board .chip'); }
+  await p.waitForSelector('.board .chip, .tree');
+  if (await p.locator('.tree').count()) { // 全体図：案が無ければ作り、最初の案の「修正する」で盤面へ
+    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
+    await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+    await p.click('.tree [data-tn^="p"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
+  }
   await p.waitForFunction(() => !document.body.classList.contains('busywait')); // 作った案の保存が終わるまで待つ
 };
 
@@ -82,9 +94,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
 
   // 案を作る：G → Enter で前回の設定のまま作る。名前に方針が付く
   const before = await p.locator('.tab[data-p]').count();
-  await p.keyboard.press('g'); await p.waitForSelector('.dlg.gen');
-  await p.click('[data-w="k4"][data-lv="3"]');
-  await p.keyboard.press('Enter');
+  await p.keyboard.press('g'); await p.waitForSelector('.tpanel #tmk'); // 盤面の「案を作る」は全体図の作り方の欄を開く
+  await p.click('.tpanel .tw2 > summary >> nth=0'); await p.click('[data-mw="k4:3"]'); await p.click('#tmk');
+  await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  await p.click('#tedit'); await p.waitForSelector('.board .chip');
   await p.waitForFunction(n => document.querySelectorAll('.tab[data-p]').length === n + 1, before);
   const name = await p.locator('.tab[data-p]').last().getAttribute('title'), lab = (await p.locator('.tab[data-p]').last().textContent()).trim();
   ok(/保の分散重視/.test(name), `${w}x${h} 案の名前に方針が付く（カーソルで出る）：${name.trim().slice(0, 30)}`);
@@ -118,7 +131,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('table.cmp').count() === 1, `${w}x${h} 比較の表`);
 
   // 名簿：年度タブ・児童の経年の記録
-  await p.click('[data-go="menu"]:visible'); ok(await p.locator('.gbtn').count() > 0, 'メニューへ戻ると、待たずにすぐメニューが出る（前に読んだ一覧で描く）');
+  await toMenu(p); ok(await p.locator('.gbtn').count() > 0, 'メニューへ戻ると、待たずにすぐメニューが出る（前に読んだ一覧で描く）');
   await p.waitForSelector('.gbtn'); await p.waitForFunction(() => !document.getElementById('busy')); ok(true, '移動中の表示は読み終えると消える');
   await p.click('[data-g="6"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
   ok(await p.locator('#main .rbar').count() === 1 && await p.locator('#rmore').count() === 0 && await p.locator('#rfy').count() === 1, `${w}x${h} 「その他」の窓は無く、年度・全校の事案・絞り込みは上の帯`);
@@ -216,9 +229,9 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/保存していない変更 2件/.test(await p.textContent('#sxsave')), '右下の帯に保存していない変更の数');
   await p.click('#ssave');
   await p.waitForFunction(() => /設定を保存/.test(document.getElementById('toast').textContent));
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
+  await toMenu(p); await p.click('[data-go="split"]'); await intoSplit(p);
   ok((await p.locator('.legend').textContent()).includes('学習の支援'), '設定した項目の名前が凡例に出る');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-stab="year"]');
+  await toMenu(p); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-stab="year"]');
   await p.click('[data-stab="year"]'); await p.waitForSelector('.empty:has-text("候補はありません")');
   ok(await p.locator('[data-keep="5"][aria-pressed="true"]').count() === 1, '残す年数の既定は5年度（昨年度の卒業生は候補に出ない）');
   await p.click('[data-keep="0"]');
@@ -241,9 +254,13 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   await p.click('[data-g="4"]'); await p.click('[data-go="split"]'); await intoSplit(p);
-  await p.click('#decide');
+  ok(await p.locator('#decide[disabled]').count() === 1, '仮決めしていない案は決定できない');
+  await adoptDecide(p);
   await p.fill('#cword', '4年のクラス替えを決定'); await p.click('[data-act="ok"]');
+  await p.waitForFunction(() => /来年度の名簿を作成しています/.test(document.body.innerText));
+  ok(true, '決定の間は「来年度の名簿を作成しています…」を出す');
   await p.waitForSelector('.decided');
+  ok(/来年度の名簿を作りました/.test(await p.textContent('#toast')), '決定し終えたら、来年度の名簿を作ったと知らせる');
   ok(true, '決定すると決定済みの表示');
   { const tt = await p.locator('.decided').getAttribute('title'); ok(tt.includes('A組＝1組') && tt.includes('（仮）'), '決定の直後は組の番号が仮（帯の説明に組の対応）'); }
   {
@@ -256,15 +273,24 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.waitForSelector('.decided[title*="A組＝2組"]');
   { const tt = await p.locator('.decided').getAttribute('title'); ok(tt.includes('B組＝1組') && !tt.includes('（仮）'), '組の番号を決めると入れ替わり、仮が外れる'); }
   ok(await p.locator('.ncl').first().textContent() === 'A組', 'クラス分けの枠は A組…');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
+  await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
+  ok(await p.locator('#rnames').count() === 1 && !/仮/.test(await p.textContent('#rnames')), '来年度の名簿の帯に「組の番号を決める」（決めた後は仮が外れる）');
+  await p.click('#rnames'); await p.click('[data-cn="0:1"]'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => /A組＝1組/.test(document.getElementById('toast').textContent));
+  ok(true, '名簿の帯からも組の番号を決められる');
+  await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.decided');
+  await p.click('#totree'); await p.waitForSelector('.tree'); await p.click('[data-tn="d"]'); await p.click('#tfix');
+  await p.waitForSelector('table.bulk'); ok(await p.locator('table.bulk tr[data-bkr]').count() > 100, '本決定のノードの「来年度の名簿で直す」で、来年度の名簿の一覧表（学年）が開く');
+  await p.keyboard.press('Escape');
+  await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
   { const fy = await p.evaluate(() => App.st.data.fy); ok(await p.locator('#rfy option[value="' + (fy + 1) + '"]').count() === 1, '名簿に準備中の年度（来年度）が出る'); await p.selectOption('#rfy', String(fy)); }
   ok(await p.locator('table.r.ro').count() === 1, '決定後の今年度は凍結（見るだけ）');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await p.waitForSelector('.decided');
+  await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.decided');
   await p.click('#undoDecide'); await p.fill('#cword', '4年の決定を取り消す'); await p.click('[data-act="ok"]');
-  await p.waitForSelector('#gen');
-  ok(true, '決定を取り消せる');
+  await p.waitForSelector('.tree');
+  ok(true, '決定を取り消せる（全体図に戻る）');
   // 事案管理：登録（発覚・経緯・指導の行、いじめの報告書の項目）→ 追記 → 出力のコピー用の表
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.iwrap');
+  await toMenu(p); await p.click('[data-go="incidents"]'); await p.waitForSelector('.iwrap');
   const n0 = await p.locator('.icard').count();
   ok(n0 > 0 && await p.locator('.ilist').count() === 0 && await p.locator('.iassist').count() === 0 && await p.locator('#iadd2nd').count() === 1 && await p.locator('#iq').count() === 1, '初めの画面は新規作成・検索と事案カードだけ（左右の欄は出さない）');
   await p.fill('#iq', 'いじめ');
@@ -395,10 +421,20 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('td.cell[data-k="k1"] .mk, td.cell[data-k="k1"] svg').count() === k1Before, '学力しんどさは点数と連動しない');
   const tiers = await p.evaluate(() => { const d = App.st.data, y = d.years.filter(y => y.fy === d.fy)[0], c = {}; y.rows.forEach(r => { if (r.a.tier) c[r.a.tier] = (c[r.a.tier] || 0) + 1; }); const P = { kids: y.rows.map(r => ({ id: r.id, male: d.kids[r.id].male, old: r.cls, a: r.a, area: '' })), pairs: [], inc: [], nc: 4 }; return { c, met: Engine.prepare(P, Engine.defaultGen()).MET.filter(m => m.grp === 'acad').length }; });
   ok(tiers.c[1] > 0 && tiers.c[2] > 0 && tiers.c[5] > 0 && tiers.met >= 4, `点数を10％刻みの段に分け、2段から下もクラス分けでそろえる（段ごとの人数 ${JSON.stringify(tiers.c)}・そろえる段 ${tiers.met}）`);
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await p.waitForSelector('#okbtn');
-  ok(await p.locator('.board .chip').count() === 0 && await p.locator('.ordbox [data-gord^="0:plus"]').count() === 1, '案はいきなり作らず、重み付けと並び順（＋付きが先を含む）の窓を先に出す');
-  await p.click('[data-gord="0:plus"]'); await p.click('#okbtn'); await p.waitForSelector('.board .chip');
-  ok(await p.locator('.board .chip.plusin').count() > 0, '作るとカードを一度に出し、＋付きのカードを目立たせる');
+  await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.tree');
+  ok(await p.locator('.board .chip').count() === 0 && await p.locator('.tree .tn').count() === 1 && await p.locator('.tree .tn.go[data-tn="rule"]').count() === 1, '初めは全体図の1層目（学年の決まり）だけを光らせる');
+  await p.click('[data-tn="rule"]');
+  ok(await p.locator('.tree .tn').count() === 3 && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '学年の決まりを押すと、分け方と「案を作る」が出て、次に押す1つだけを光らせる');
+  await p.click('.tpanel [data-ksort]'); ok(/問題行動の多い順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() === 0, '一覧の見出しを押すと問題行動の多い順になる');
+  { const ord = await p.evaluate(() => { const S = App.screens.split.state(); return [...document.querySelectorAll('.tpanel [data-rfx]')].map(e => { const s = S.P.kids[S.idx[e.dataset.rfx]]; return [s.a.k3 | 0, s.old < 0 ? 99 : s.old, s.no || 999]; }); });
+    ok(ord.every((x, i) => !i || ord[i - 1][0] > x[0] || (ord[i - 1][0] === x[0] && (ord[i - 1][1] < x[1] || (ord[i - 1][1] === x[1] && ord[i - 1][2] <= x[2])))), '問題行動 → 現組 → 出席番号の順に並ぶ'); }
+  for (let i = 0; i < 4; i++) await p.click('.tpanel [data-ksort]');
+  ok(/現組の順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() > 0, '5回押すと現組の順に戻る');
+  await p.hover('.tpanel [data-kc] >> nth=0'); await p.waitForFunction(() => { const t = document.querySelector('.tip'); return t && !t.hidden && t.querySelector('.kcard'); });
+  ok(true, '名前の左のマスにカーソルを合わせると児童カードが出る');
+  await p.click('[data-tn="ms"]'); await p.waitForSelector('[data-mps="lh"]');
+  ok(await p.locator('.tpanel [data-mps]').count() === 6 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形6つから選び、重みは閉じた詳細設定に入れる');
+  await intoSplit(p);
   ok(await p.locator('.bar #order').count() === 1, '並び順は上の帯の「その他」にある');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
@@ -549,12 +585,12 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[aria-label="取り込む前の確認"] [data-act="ok"]');
   await p.waitForFunction(() => /取り込みました/.test(document.getElementById('toast').textContent));
   ok(await p.locator('table.r tbody tr').count() === 40, '児童IDなしで40人が名簿に入る');
-  await p.click('[data-go="menu"]:visible');
+  await toMenu(p);
   await p.waitForFunction(() => /40人/.test(document.querySelector('[data-g="0"]').textContent), null, { timeout: 5000 }).catch(() => {}); // すぐ出したメニューを、届いた一覧で描き直す
   ok((await p.locator('[data-g="0"]').textContent()).includes('40人'), 'メニューに人数が出る');
   await p.click('[data-go="split"]'); await intoSplit(p);
   ok(await p.locator('.board .chip').count() === 40, '新1年のクラス分けの盤面に40人');
-  ok((await p.locator('[data-go="menu"]:visible').first().textContent()).includes('新1年'), '盤面の戻るボタンに「新1年」');
+  await p.click('#totree'); await p.waitForSelector('.tree'); ok((await p.locator('[data-go="menu"]:visible').first().textContent()).includes('新1年'), '全体図の戻るボタンに「新1年」');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
@@ -575,7 +611,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('#okbtn'); await p.waitForSelector('[aria-label="取り込む前の確認"]');
   await p.click('[aria-label="取り込む前の確認"] [data-act="ok"]');
   await p.waitForFunction(() => /取り込みました/.test(document.getElementById('toast').textContent));
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
+  await toMenu(p); await p.click('[data-go="split"]'); await intoSplit(p);
   ok(await p.locator('.spstrip .spk').count() === 1 && await p.locator('.board .chip').count() === 30, '盤面の組には通常の30人、特別支援学級の児童は別の欄');
   const before = await p.locator('.spstrip [aria-pressed="true"]').textContent();
   await p.click('.spstrip .lv[aria-pressed="false"]');
@@ -685,10 +721,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   await p.evaluate(() => { const pf = App.pf(), b = pf.boot; window.__boots = 0; pf.boot = g => { window.__boots++; return b.call(pf, g); }; App.saveGen++; });
   await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
+  await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
   ok(await p.evaluate(() => window.__boots) === 1, '保存が無ければ、開き直しても読み直さない（先読みを含めて1回）');
   await p.evaluate(() => App.save(() => Promise.resolve({ ok: true })));
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
+  await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
   ok(await p.evaluate(() => window.__boots) === 2, '保存した後は読み直す');
   await p.close();
 }
@@ -720,12 +756,12 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('[data-go="split"]').count() === 0, '過去の年度ではクラス分けを出さない');
   await p.click('[data-g="6"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
   ok((await p.locator('#crumb').textContent()).includes((FY - 1) + '年度 6年') && await p.inputValue('#rfy') === String(FY - 1), '過去の年度の6年（卒業した学年）の名簿を開ける');
-  await p.click('[data-go="menu"]:visible'); await p.waitForSelector('#mfy');
+  await toMenu(p); await p.waitForSelector('#mfy');
   await p.selectOption('#mfy', String(FY)); await p.waitForSelector('[data-go="split"]');
   await p.click('[data-g="4"]'); await p.click('[data-go="split"]'); await intoSplit(p);
-  await p.click('#decide'); await p.waitForSelector('.dlg input[type=text]');
+  await adoptDecide(p); await p.waitForSelector('.dlg input[type=text]');
   await p.fill('.dlg input[type=text]', await p.evaluate(() => document.querySelector('.dlg b').textContent)); await p.click('.dlg [data-act="ok"]'); await p.waitForSelector('.decided');
-  await p.click('[data-go="menu"]:visible'); await p.waitForSelector('#mfy');
+  await toMenu(p); await p.waitForSelector('#mfy');
   await p.selectOption('#mfy', String(FY + 1)); await p.waitForSelector('.menu .note:has-text("' + (FY + 1) + '年度の名簿を見ています")');
   ok(/5年1[0-9]{2}人/.test(await p.locator('[data-g="5"]').textContent()), '来年度のメニューに、決定した学年（4年→来年度5年）の名簿が出る：' + await p.locator('[data-g="5"]').textContent());
   await p.click('[data-g="5"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm');
@@ -753,10 +789,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const tk = await p.evaluate(() => { const d = App.st.data, y = d.years.find(y => y.fy === d.fy), r = y.rows.find(r => d.kids[r.id].name === '転入 ハナコ'); return r && [r.cls, d.kids[r.id].birth, d.kids[r.id].addr]; });
   ok(tk && tk[0] === 1 && tk[1] === '2016/6/1' && /中央一丁目/.test(tk[2]), '転入児童を今年度の2組に、生年月日・住所つきで足せ、続けて備考・兄弟の窓が開く');
   await p.keyboard.press('Escape');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
+  await toMenu(p); await p.click('[data-go="split"]'); await intoSplit(p);
   ok(await oneRow('.bar') && await p.locator('#trans').count() === 0, '1093px でもクラス分けの帯は1段・「転入生」のボタンは無い');
   ok(await p.locator('.board .chip', { hasText: '転入 タロウ' }).count() === 1, '「クラスなし」で足した転入予定の児童が盤面に入る');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-school]'); await p.waitForSelector('#main .state:has-text("全校の事案")');
+  await toMenu(p); await p.click('[data-school]'); await p.waitForSelector('#main .state:has-text("全校の事案")');
   ok(true, 'メニュー画面から全校の事案を開ける');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
@@ -778,7 +814,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const kept = await p.evaluate(id => { const d = App.st.data, r = d.years.find(y => y.fy === d.fy).rows.find(x => x.id === id); return r.a.k2 | 0; }, id);
   const L = await p.evaluate(() => window.__list);
   ok(await p.evaluate(() => window.__calls) === 1 && L.length === 1 && L[0].v === kept && /保存済み/.test(await p.textContent('#rsave')), '3回押しても1回で、最後の値を送る');
-  await cell.click(); p.once('dialog', d => d.dismiss()); await p.click('[data-go="menu"]:visible');
+  await cell.click(); p.once('dialog', d => d.dismiss()); await toMenu(p);
   ok(await p.locator('#rsave').count() === 1, '保存していない変更があると、離れる前に確かめる（キャンセルで残る）');
   await p.close();
 }
@@ -798,9 +834,9 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.fill('#keno', ''); await p.type('#keno', '12');
   ok(await p.inputValue('#keno') === '12', '出席番号に2桁を続けて打てる（打つたびに窓を作り直さない）');
   await p.locator('.dlg [data-act="close"]').click();
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-aopen="k1"]');
+  await toMenu(p); await p.click('[data-go="settings"]'); await p.waitForSelector('[data-aopen="k1"]');
   await p.click('[data-aopen="k1"]'); await p.fill('[data-al="k1"]', '学習の支援X');
-  p.once('dialog', d => d.dismiss()); await p.click('[data-go="menu"]:visible'); await p.waitForTimeout(200);
+  p.once('dialog', d => d.dismiss()); await toMenu(p); await p.waitForTimeout(200);
   ok(await p.locator('[data-al="k1"]').count() === 1, '設定を保存せずに離れようとすると確かめ、「キャンセル」なら残る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
@@ -831,17 +867,31 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(true, '空の最後の組は減らせる');
   ok(await p.evaluate(() => document.getElementById('ncMinus').disabled), '児童のいる組は減らせない（ボタンが押せない）');
   await mclick(p, '#ncPlus'); await p.waitForFunction(() => /組にしました/.test(document.getElementById('toast').textContent));
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await p.waitForSelector('[data-gnc]');
-  ok((await p.textContent('#gncv')) === '4組', '案を作る窓の組の数は、名簿の組の数（4組）から始まる');
-  await p.click('[data-gnc="3"]'); await p.click('#okbtn'); await p.waitForSelector('.board .chip');
-  await p.waitForFunction(() => !document.body.classList.contains('busywait'));
-  ok(await p.locator('.board .col').count() === 3, '3組の案を作れる');
-  await p.click('#gen'); await p.waitForSelector('[data-gnc]'); await p.click('[data-gnc="4"]'); await p.click('#okbtn');
-  await p.waitForFunction(() => !document.body.classList.contains('busywait') && document.querySelectorAll('.board .col').length === 4);
+  await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.tree');
+  ok(/4クラスの場合/.test(await p.textContent('[data-tn="rule"]')), '最初の大枠の組の数は、名簿の組の数（4組）から始まる');
+  await p.click('[data-tn="rule"]'); await p.click('#trcopy'); await p.fill('#tnm', '3組にした場合'); await p.keyboard.press('Enter');
+  await p.click('[data-rnc="-1"]'); await p.waitForFunction(() => /3クラス・/.test(document.querySelector('.tree .tn[data-tn^="rx"]').textContent));
+  ok(await p.locator('.tree .tn[data-tn^="rx"]').count() === 1 && await p.locator('.tplus[data-tplus="R"]').count() === 0, '大枠を写すと1層目に2つ並ぶ（案が無い間は＋を出さない）');
+  await p.click('.tree .tn[data-tn^="m"]:not([data-tn="ms"])'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  await p.click('#tedit'); await p.waitForSelector('.board .chip');
+  ok(await p.locator('.board .col').count() === 3, '3組の作り方で3組の案を作れる');
+  await p.click('#totree'); await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  await p.click('#tedit'); await p.waitForFunction(() => document.querySelectorAll('.board .col').length === 4);
   ok(true, '4組の案も作れ、案ごとに組の数を持つ');
   await p.keyboard.press('Control+ArrowLeft').catch(() => {});
   const ncs = await p.evaluate(() => App.screens.split.state().plans.map(q => q.nc));
   ok(ncs.join(',') === '3,4', '案の組の数：' + ncs.join(','));
+  await p.click('#totree'); await p.waitForSelector('.tree');
+  ok(await p.locator('.tree .tn[data-tn^="m"]').count() === 2, '全体図に作り方が2つ並ぶ');
+  for (let i = 0; i < 8; i++) { await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait')); }
+  await p.click('[data-tn="ms"]');
+  ok(await p.locator('#tmk[disabled]').count() === 1 && /（10\/10）/.test(await p.textContent('.tband.b2 .tbh')), '案は10まで：10あると作るボタンが押せず、数を出す');
+  // 学年の決まり：一覧で組を選んで保存すると、合わない案に違反が出る
+  await p.click('[data-tn="rule"]');
+  const kid = await p.evaluate(() => { const S = App.screens.split.state(), p0 = S.plans[0], i = S.P.kids.findIndex((s, j) => !s.tr && !S.ctx.SP[j]); return { id: S.P.kids[i].id, k: (p0.asg[i] + 1) % p0.nc }; });
+  await p.selectOption('[data-rfx="' + kid.id + '"]', String(kid.k)); await p.click('#truleSave');
+  await p.waitForFunction(() => !document.body.classList.contains('busywait') && document.querySelector('.tree'));
+  ok(await p.locator('.tree .tn.plan.bad').count() >= 1, '学年の決まりを変えると、合わない案に違反が出る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
@@ -925,7 +975,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/対応中 \d+件/.test(await p.locator('[data-go="incidents"] .mchips').textContent()), '事案のボタンに対応中の件数');
   const bx = await p.locator('.bigs3 > .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(bx[1].left < bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは同じ高さで少し重なる');
   const w5 = (await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width;
-  await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' });
+  await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' }); await p.waitForSelector('.bigs3 [data-go="roster"]'); // 描き直しの途中で測らない
   ok(await p.locator('.bigs3 [data-go="split"]').count() === 0 && Math.abs((await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width - w5) < 1, '6年はクラス分けの場所を空け、名簿のボタンの幅は変えない');
   { const hs = await p.locator('.bigs3 > *').evaluateAll(es => es.map(e => e.getBoundingClientRect().height)); ok(hs.every(h => Math.abs(h - bx[0].height) < 1), '6年でもボタンの高さは5年と同じ（' + hs.map(Math.round).join('・') + '）'); }
   await p.click('[data-g="5"]'); await p.waitForSelector('.mrecent .mrow');
@@ -939,7 +989,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await mclick(p, '#mv-recent'); await mclick(p, '#mv-inc'); await p.waitForSelector('.mrecent .mrow');
   await p.locator('.mrecent .mrow').first().click(); await p.waitForSelector('#itrash');
   ok(true, '最近の記録を押すとその事案が開く');
-  await p.click('[data-go="menu"]:visible'); await p.waitForSelector('.gbtn');
+  await toMenu(p); await p.waitForSelector('.gbtn');
   await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.pr');
   const q = await p.locator('td.pr').first().boundingBox(); await p.mouse.click(q.x + q.width - 4, q.y + q.height - 4);
   await p.waitForSelector('.dlg[aria-label="つける・離す"]');
@@ -949,7 +999,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('#printbox .pp').count() >= 1 && /年度 3年 1組/.test(await p.locator('#printbox .pp-h').first().textContent()), '名簿の画面から、その組の個人票を印刷できる');
   ok(await p.evaluate(() => { const f = document.querySelector('#printbox .pc.f .pc-name'), m = document.querySelector('#printbox .pc.m .pc-name'); return f && m && getComputedStyle(f).color === 'rgb(200, 16, 46)' && getComputedStyle(m).color === 'rgb(0, 0, 0)'; }), '個人票の名前は、女子は赤・男子は黒');
   await p.click('#pclose');
-  await p.click('[data-go="menu"]:visible'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
+  await toMenu(p); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
   const n0 = await p.locator('.icard').count();
   await p.locator('.icard').first().click(); await p.waitForSelector('#itrash');
   p.once('dialog', d => d.accept()); await p.click('#itrash');
@@ -960,6 +1010,29 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[data-trs]'); await p.waitForFunction(() => /ゴミ箱から戻しました/.test(document.getElementById('toast').textContent));
   await p.keyboard.press('Escape'); await p.waitForSelector('.icard');
   ok(await p.locator('.icard').count() === n0, 'ゴミ箱から戻すと一覧に戻る');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
+// 先生の意見：絞り込みのボタン・記録に出す名前・個人票の学年ごとの事案数
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  ok(await p.locator('.mname #mnm').count() === 1, '名前の無い先生には、メニューで名前を聞く');
+  await p.fill('#mnm', '山田'); await p.click('#mnmok'); await p.waitForFunction(() => App.me.name === '山田' && !document.querySelector('.mname')); // 知らせの文は遅い端末で消えた後に見ることがあるので、登録の結果で待つ
+  ok(await p.locator('.mname').count() === 0 && await p.evaluate(() => App.who(App.me.email)) === '山田', '登録すると欄が消え、記録に名前が出る');
+  ok(await p.evaluate(() => App.who('sato@' + CONFIG.TEACHER_DOMAIN)) === '佐藤' && await p.evaluate(() => App.who('nobody@' + CONFIG.TEACHER_DOMAIN)) === 'nobody', '一覧の名前を使い、無ければメールの@より前');
+  await p.click('[data-g="5"]'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
+  ok((await p.textContent('#ihset')).trim() === '絞り込み', '検索欄の横に「絞り込み」のボタン');
+  await p.click('#ihset'); await p.click('[data-hf="rep:yes"]'); await p.keyboard.press('Escape');
+  ok(/絞り込み中（1）/.test(await p.textContent('#ihset')), '絞り込むと、ボタンに選んだ数が出る');
+  await p.click('#ihset'); await p.click('[data-hgr]'); await p.keyboard.press('Escape');
+  await p.locator('.icard').first().click(); await p.waitForSelector('#iedit');
+  ok(/最後に書いた人：(山田|佐藤)/.test(await p.textContent('.meta')), '事案に、最後に書いた人を名前で出す');
+  await toMenu(p); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.pr');
+  await mclick(p, '#rprint'); await p.waitForSelector('#printbox .pc');
+  ok(await p.locator('#printbox .pc-jy').count() > 0 && /^\d年\d+/.test(await p.locator('#printbox .pc-jy').first().textContent()), '個人票に、学年ごとの事案の件数が出る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }

@@ -248,6 +248,14 @@
     };
   }
 
+  // 重い組・軽い組の指定を組ごとの配列にする（無ければ null）
+  function resolveTilt(gen, nc) {
+    var t = gen && gen.tilt; if (!t) return null;
+    var out = []; for (var c = 0; c < nc; c++) out.push({});
+    var any = false;
+    Object.keys(t).forEach(function (ks) { var c = +ks; c = c < 0 ? nc + c : c; if (c < 0 || c >= nc) return; Object.keys(t[ks]).forEach(function (k) { var v = t[ks][k] | 0; if (v) { out[c][k] = v > 0 ? 1 : -1; any = true; } }); });
+    return any ? out : null;
+  }
   // 案を作る設定の既定値。重みは段階（0〜3）、必ず守る条件は真偽
   function defaultGen() {
     var w = {};
@@ -305,9 +313,24 @@
     // 「必」の段階の指標（＋の別枠は除く）。各組を平均±1に収めることを必ず守る
     var MU = [];
     MET.forEach(function (m, mi) { if (m.grp !== 'heavy' && (gen.w[m.grp || m.k] | 0) === C.MUST) MU.push(mi); });
+    // 組ごとの目標：ふつうは平均。重い組・軽い組（gen.tilt = { 組の番号（負は後ろから。-1＝最後の組）: { 負担の項目: 1 重く | -1 軽く } }, gen.tiltR = 倍率）の時は、
+    // 重くする組は平均×r、軽くする組は平均÷r を目標にし、残りの組で残りを等分する。項目の＋もその項目に従い、「＋の児童」は組の向きの多数に従う
+    var tl = resolveTilt(gen, nc), r0 = gen.tiltR || 1.6, hvA = C.ATTRS.filter(function (at) { return at.heavy; }).map(function (at) { return at.k; });
+    var TGT = []; for (var tk = 0; tk < nc; tk++) TGT.push(MEAN.slice());
+    if (tl) MET.forEach(function (m, mi) {
+      var key = m.at && m.at.heavy ? m.at.k : m.grp === 'heavy' && m.k !== 'heavy' ? m.k.replace('++', '') : m.k === 'heavy' ? '*' : null; if (!key) return;
+      var dir = tl.map(function (t) { if (key !== '*') return t[key] | 0; var sm = hvA.reduce(function (a, k) { return a + (t[k] | 0); }, 0); return sm > 0 ? 1 : sm < 0 ? -1 : 0; });
+      if (!dir.some(Boolean)) return;
+      var mv = MEAN[mi], T = mv * nc, fixed = 0, free = 0;
+      dir.forEach(function (d) { if (d) fixed += d > 0 ? mv * r0 : mv / r0; else free++; });
+      var rest = free ? Math.max(0, (T - fixed) / free) : 0, lo = mv / r0, nLo = dir.filter(function (d) { return d < 0; }).length;
+      if (free && rest < lo) { var nHi = dir.filter(function (d) { return d > 0; }).length; lo = rest = Math.max(0, (T - nHi * mv * r0) / (free + nLo)); } // 重くする組が多くて残りが軽い組より少なくなる時は、軽い組と残りの組を同じにする
+      for (var c = 0; c < nc; c++) TGT[c][mi] = dir[c] > 0 ? mv * r0 : dir[c] < 0 ? lo : rest;
+    });
+    if (tl) MU = MU.filter(function (mi) { return !(MET[mi].at && MET[mi].at.heavy); });
     var HV = [];
-    MET.forEach(function (m, mi) { if (m.grp === 'heavy') HV.push({ m: mi, max: Math.ceil(MEAN[mi] - 1e-9) }); });
-    return { P: P, N: N, nc: nc, cap: P.cap || C.CAP, M: M, MET: MET, VAL: VAL, MEAN: MEAN, SIZE_MEAN: (N - nSp) / nc, HV: HV, MU: MU, SP: SP,
+    MET.forEach(function (m, mi) { if (m.grp === 'heavy') HV.push({ m: mi, max: Math.ceil(MEAN[mi] - 1e-9), mx: TGT.map(function (t) { return Math.ceil(t[mi] - 1e-9); }) }); });
+    return { P: P, N: N, nc: nc, cap: P.cap || C.CAP, M: M, MET: MET, VAL: VAL, MEAN: MEAN, TGT: TGT, SIZE_MEAN: (N - nSp) / nc, HV: HV, MU: MU, SP: SP,
       relOf: relOf, incOfKid: incOfKid, gen: gen, wInc: C.LEVEL_W[gen.w.inc | 0] };
   }
 
@@ -357,12 +380,13 @@
     var t = 0, h = ctx.gen.hard, k, m;
     for (k = 0; k < ctx.nc; k++) {
       var r = c[k];
-      for (m = 0; m < ctx.M; m++) { var d = r[m] - ctx.MEAN[m]; t += ctx.MET[m].w * d * d; }
+      var tg = ctx.TGT[k];
+      for (m = 0; m < ctx.M; m++) { var d = r[m] - tg[m]; t += ctx.MET[m].w * d * d; }
       var ds = r[ctx.M] - ctx.SIZE_MEAN; t += W_SIZE * ds * ds;
       if (h.cap && r[ctx.M] > ctx.cap) t += W_CAP * (r[ctx.M] - ctx.cap);
       if (h.sex) { var ex = Math.abs(r[0] - ctx.MEAN[0]) - 1; if (ex > 0) t += W_HARD * ex; }
       for (var u = 0; u < ctx.MU.length; u++) { var eu = Math.abs(r[ctx.MU[u]] - ctx.MEAN[ctx.MU[u]]) - 1; if (eu > 0) t += W_HARD * eu; }
-      if (h.heavy) for (var q = 0; q < ctx.HV.length; q++) { var eh = r[ctx.HV[q].m] - ctx.HV[q].max; if (eh > 0) t += W_HARD * eh; }
+      if (h.heavy) for (var q = 0; q < ctx.HV.length; q++) { var eh = r[ctx.HV[q].m] - ctx.HV[q].mx[k]; if (eh > 0) t += W_HARD * eh; }
     }
     return t;
   }
@@ -432,14 +456,14 @@
       if (c[k][ctx.M] > ctx.cap) { flag[k][ctx.M] = true; bad.push({ t: 'cap', txt: C.newClass(k) + ' ' + c[k][ctx.M] + '人（上限' + ctx.cap + '人）', ids: [] }); }
       else if (Math.abs(c[k][ctx.M] - ctx.SIZE_MEAN) > 1) { flag[k][ctx.M] = true; warn.push({ txt: C.newClass(k) + ' 人数 ' + c[k][ctx.M] + '（平均' + ctx.SIZE_MEAN.toFixed(1) + '）', k: k, m: ctx.M }); }
       ctx.HV.forEach(function (hv) {
-        if (c[k][hv.m] > hv.max) { flag[k][hv.m] = true; bad.push({ t: 'heavy', txt: C.newClass(k) + ' ' + ctx.MET[hv.m].label + ' ' + c[k][hv.m] + '人（各組' + hv.max + '人まで）', ids: [] }); }
+        if (c[k][hv.m] > hv.mx[k]) { flag[k][hv.m] = true; bad.push({ t: 'heavy', txt: C.newClass(k) + ' ' + ctx.MET[hv.m].label + ' ' + c[k][hv.m] + '人（' + (hv.mx[k] === hv.max ? '各組' : 'この組は') + hv.mx[k] + '人まで）', ids: [] }); }
       });
       ctx.MU.forEach(function (mi) {
         if (Math.abs(c[k][mi] - ctx.MEAN[mi]) > 1) { flag[k][mi] = true; bad.push({ t: 'must', txt: C.newClass(k) + ' ' + ctx.MET[mi].label + ' ' + c[k][mi] + '人（必：平均' + ctx.MEAN[mi].toFixed(1) + '±1）', ids: [] }); }
       });
-      for (m = 0; m < ctx.M; m++) if (ctx.MET[m].grp !== 'heavy' && ctx.MU.indexOf(m) < 0 && Math.abs(c[k][m] - ctx.MEAN[m]) > ctx.MET[m].tol) {
+      for (m = 0; m < ctx.M; m++) if (ctx.MET[m].grp !== 'heavy' && ctx.MU.indexOf(m) < 0 && Math.abs(c[k][m] - ctx.TGT[k][m]) > ctx.MET[m].tol) {
         flag[k][m] = true;
-        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（平均' + ctx.MEAN[m].toFixed(1) + '）', k: k, m: m });
+        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（' + (Math.abs(ctx.TGT[k][m] - ctx.MEAN[m]) > 1e-9 ? '目標' + ctx.TGT[k][m].toFixed(1) : '平均' + ctx.MEAN[m].toFixed(1)) + '）', k: k, m: m });
       }
     }
     return { c: c, bad: bad, warn: warn, flag: flag, inc: incByClass(ctx, asg) };
@@ -561,6 +585,8 @@
       if (dv > 0) ups.push({ s: x.s, dv: dv, lv: gen.w[x.k] | 0 });
     });
     ups.sort(function (a, b) { return b.dv - a.dv || b.lv - a.lv; });
+    var tv = gen.tilt ? Object.keys(gen.tilt).map(function (c) { return gen.tilt[c]; }) : [], hi = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] > 0; }); }), lo = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] < 0; }); });
+    if (hi || lo) parts.push(hi && lo ? '重い組と軽い組' : hi ? '重い組' : '軽い組');
     if (ups.length) parts.push(ups.slice(0, 2).map(function (u) { return u.s; }).join('・') + 'の分散重視');
     var off = C.HARD.filter(function (h) { return !gen.hard[h.k]; }).map(function (h) { return h.label; });
     if (off.length) parts.push(off.join('・') + 'を外す');
@@ -818,7 +844,7 @@
   }
 
   g.Engine = {
-    rngOf: rngOf, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
+    rngOf: rngOf, resolveTilt: resolveTilt, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
     hardPairViol: hardPairViol, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
     spread: spread, diffCount: diffCount, nearGroup: nearGroup, farBreaks: farBreaks, farTargets: farTargets,
     sizeOf: sizeOf, buildSwap: buildSwap, swapChanges: swapChanges, nextCandidate: nextCandidate,
@@ -1090,7 +1116,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_54b158a68958';
+var SERVER_BUILD = 'BUILD_30bbd2652eef';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1953,7 +1979,16 @@ var apiEmptyTrash_ = api_('apiEmptyTrash', function (ids) {
 // ===== 事案の写真：端末で縮めた写真を、所有者のドライブの「CSS（添付）」フォルダに置く（共有しない）。事案にはファイルIDだけを持つ =====
 var PHOTO_FOLDER = 'CSS（添付）', PHOTO_MAX = 10;
 function jsonList_(v) { try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
-function photoFolder_() { var it = DriveApp.getFoldersByName(PHOTO_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER); }
+// ドライブのフォルダは ID で覚える（オーナーの譲渡・置き場所の移動・名前の変更でも同じフォルダを使う）。
+// ID が無い時（導入した最初・以前の版）だけ名前で探し、見つけた／作ったフォルダの ID を覚える
+function folderByProp_(prop, name) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(prop);
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!(f.isTrashed && f.isTrashed())) return f; } catch (e) { /* 消えた・見られない：名前で探し直す */ } }
+  var it = DriveApp.getFoldersByName(name), g = it.hasNext() ? it.next() : DriveApp.createFolder(name);
+  props.setProperty(prop, g.getId());
+  return g;
+}
+function photoFolder_() { return folderByProp_('PHOTO_FOLDER_ID', PHOTO_FOLDER); }
 var apiAddPhoto_ = api_('apiAddPhoto', function (incId, b64, mime) {
   var by = requireTeacher_(); incId = +incId; mime = String(mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw userError_('写真（JPEG・PNG）を選んでください');
@@ -2135,13 +2170,15 @@ var apiSetClassCount_ = api_('apiSetClassCount', function (fy, grade, n) {
   });
 });
 // 案は学年ごとに1つの値（版つき）。他の人が先に保存していたら上書きせずに知らせる
-var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer) {
+// meta：作り方（重み・組の数・その作り方だけの固定）と仮決めの案。古い画面から meta 無しで来た時は、今の値を残す
+var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer, meta) {
   var by = requireTeacher_();
   var key = 'plans_' + CONFIG.fiscalYear() + '_' + (+grade);
   return withLock_(function () {
     var cur = getSetting_(key, { ver: 0, plans: [] });
     if ((+baseVer || 0) !== (+cur.ver || 0)) return { conflict: true, ver: cur.ver, by: cur.by || '' };
-    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans };
+    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans,
+      makes: meta ? (Array.isArray(meta.makes) ? meta.makes : []) : (cur.makes || []), roots: meta ? (Array.isArray(meta.roots) ? meta.roots : []) : (cur.roots || []), adopt: meta ? (meta.adopt ? String(meta.adopt).slice(0, 2) : null) : (cur.adopt || null) };
     if (JSON.stringify(next).length > 45000) throw userError_('案が多すぎて保存できません。使わない案を削除してください');
     setSetting_(key, next);
     return { ver: next.ver };
@@ -2463,10 +2500,7 @@ function sharedWith_(file) {
   return out;
 }
 var BACKUP_FOLDER = 'クラス替え（控え）', BACKUP_KEEP = 6;
-function backupFolder_() {
-  var it = DriveApp.getFoldersByName(BACKUP_FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
-}
+function backupFolder_() { return folderByProp_('BACKUP_FOLDER_ID', BACKUP_FOLDER); }
 // データの控え：スプレッドシートを丸ごと複製し、新しい順に BACKUP_KEEP 個だけ残す（個人情報の複製を増やしすぎない）
 function backup_(why) {
   var id = PropertiesService.getScriptProperties().getProperty(DB_PROP);
@@ -2538,7 +2572,8 @@ var apiAdminStatus_ = api_('apiAdminStatus', function () {
   var chk = function (label, file) { var s = sharedWith_(file); if (s.length) w.push({ kind: 'share', text: label + 'が所有者以外にも見える状態です：' + s.slice(0, 5).join('、') + (s.length > 5 ? ' ほか' : '') + '。共有をやめてください（アプリの利用者の制限が効かなくなります）' }); };
   try { if (id) chk('データのスプレッドシート', DriveApp.getFileById(id)); } catch (e) { w.push({ kind: 'share', text: 'データのスプレッドシートの共有の状態を確かめられませんでした' }); }
   try { chk('このアプリのスクリプト', DriveApp.getFileById(ScriptApp.getScriptId())); } catch (e) { /* スクリプトの所在によっては読めない */ }
-  try { var it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) chk('控えのフォルダ', it.next()); } catch (e) { }
+  try { var bid = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID'); if (bid) chk('控えのフォルダ', DriveApp.getFolderById(bid)); } catch (e) { }
+  try { var pid = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID'); if (pid) chk('添付のフォルダ', DriveApp.getFolderById(pid)); } catch (e) { }
   var be = PropertiesService.getScriptProperties().getProperty('BACKUP_ERR');
   if (be) w.push({ kind: 'backup', text: 'データの控えが取れていません。所有者がスクリプトのエディタで selfTest を実行し、権限を承認してください（' + be.slice(0, 120) + '）' });
   var m = +Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M');
@@ -2568,9 +2603,22 @@ function settings_() {
 }
 var apiSettings_ = api_('apiSettings', function () {
   var email = requireTeacher_(), s = settings_(), ac = accessOf_(email), me = { email: email, grade: 0, cls: -1, admin: ac.admin, owner: ac.owner, ownerEmail: ac.admin ? ownerEmail_() : '' };
-  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; } });
+  me.name = '';
+  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; me.name = String(t.name || ''); } });
   me.view = getSetting_('view_' + email, {});
   return { settings: s, me: me };
+});
+// 自分の名前（記録に出す）を登録する。利用者の一覧に自分の行が無ければ（所有者）、名前だけの行を足す
+var apiSetMyName_ = api_('apiSetMyName', function (name) {
+  var email = requireTeacher_(); name = safeText_(String(name || '').trim(), 20);
+  if (!name) throw userError_('名前を入れてください');
+  return withLock_(function () {
+    var s = getSetting_('app', {}), list = s.teachers || [], hit = null;
+    list.forEach(function (t) { if (String(t.email || '').toLowerCase() === email) hit = t; });
+    if (hit) hit.name = name; else list.push({ email: email, name: name, grade: 0, cls: 0, admin: false });
+    s.teachers = list; setSetting_('app', s);
+    return { name: name };
+  });
 });
 // 先生ごとのメニューの表示（出す・出さないだけ）
 var apiSaveMyView_ = api_('apiSaveMyView', function (v) {
@@ -2628,7 +2676,7 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
     if (at <= 0 || e.slice(at + 1) !== CONFIG.TEACHER_DOMAIN || /^\d{8}$/.test(e.slice(0, at))) throw userError_('教員のメールではありません：' + e.slice(0, 60));
     return t;
   }).map(function (t) {
-    return { email: String(t.email).trim().toLowerCase(), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
+    return { email: String(t.email).trim().toLowerCase(), name: safeText_(t.name || '', 20), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
   });
   // 項目名はシートの見出しになるので、重ならないこと・ほかの列名と紛れないことを確かめる
   var seen = {};
@@ -2731,6 +2779,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
           Object.keys(p.assign || {}).forEach(function (id) { if (set[id]) { delete p.assign[id]; ch = true; } });
           var l0 = (p.locks || []).length; p.locks = (p.locks || []).filter(function (id) { return !set[id]; }); if (p.locks.length !== l0) ch = true;
         });
+        (v.makes || []).concat(v.roots || []).forEach(function (m) { Object.keys(m.fix || {}).forEach(function (id) { if (set[id]) { delete m.fix[id]; ch = true; } }); }); // 作り方だけの固定
         if (ch) setSetting_(key, v);
       } else if (/^scores_/.test(key)) {
         Object.keys(v.s || {}).forEach(function (id) { if (set[id]) { delete v.s[id]; ch = true; } });
@@ -2817,3 +2866,4 @@ function apiPerf() { return apiPerf_.apply(null, arguments); }
 function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
 function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
 function apiPhoto() { return apiPhoto_.apply(null, arguments); }
+function apiSetMyName() { return apiSetMyName_.apply(null, arguments); }

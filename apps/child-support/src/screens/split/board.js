@@ -26,13 +26,13 @@
   }
 
   function renderBar() {
-    var h = '<button class="btn trial"></button><button class="btn" data-go="menu" title="メニューに戻る">← ' + g.CONFIG.gradeLabel(App.st.grade) + '</button><div class="tabs" role="tablist">';
+    var h = '<button class="btn trial"></button><button class="btn" id="totree" title="学年の決まり・作り方・案の全体図に戻る">← 全体図</button><div class="tabs" role="tablist">';
     S.plans.forEach(function (p, pi) {
       var a = E.analyze(ctxOf(p), p.asg), v = a.bad.length;
       // タブは「案A」だけ。名前・違反と偏りの数・近道はカーソルで出す（違反がある案は字を赤く）
       var tip = planName(p) + '\n違反 ' + v + '・偏り△ ' + a.warn.length + (pi < 9 ? '\n切り替え：' + (pi + 1) + ' キー' : '') + '\nダブルクリックで名前を変える';
       h += '<span class="tab' + (v ? ' vbad' : '') + '" role="tab" tabindex="0" data-p="' + pi + '" aria-selected="' + (S.view === 'plan' && pi === S.active) + '" title="' + App.esc(tip) + '" aria-label="' + App.esc(planName(p) + '。違反' + v + '・偏り' + a.warn.length) + '">' +
-        '案' + App.esc(p.letter) +
+        '案' + App.esc(p.letter) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') +
         (S.plans.length > 1 && !S.decision ? '<button class="x" data-del="' + pi + '" aria-label="' + p.letter + 'を削除">×</button>' : '') + '</span>';
     });
     h += '<span class="tab cmp" role="tab" tabindex="0" data-cmp="1" aria-selected="' + (S.view === 'cmp') + '" title="' + S.plans.length + '案を比べる（0 キー）">比較</span></div>';
@@ -54,7 +54,7 @@
     else h += b('undo', '↶', '戻す（Ctrl+Z）', 'bsm', np || !p.hist.length) + b('redo', '↷', 'やり直す（Ctrl+Y）', 'bsm', np || !p.fut.length) +
       b('pairs', 'つける離す', 'つける・離す・組に固定（P）') +
       App.ddMenu('smenu', 'その他', IT('dup', 'この案を複製（D）', '', np) + IT('order', '組の中の並び順…', '', np) + IT('prt', '個人票を印刷…', '', np) + IT('fs', '全画面（F）', '') + IT('hbtn', '使い方・ショートカット（?）', '')) +
-      '<span class="bgap"></span>' + b('decide', '決定…', App.st.grade >= 6 ? '6年は決定しません' : !adm ? '決定は' + ADM : 'この案でクラス替えを決める（来年度の名簿を作る）', 'warnbtn', np || App.st.grade >= 6 || !adm) + b('gen', '案を作る', '（G）', 'primary bmain');
+      '<span class="bgap"></span>' + b('decide', '決定…', App.st.grade >= 6 ? '6年は決定しません' : !adm ? '決定は' + ADM : S.adopt !== (p && p.letter) ? '仮決めの案だけ決定できます（全体図で案を押して「仮決めにする」）' : 'この案でクラス替えを決める（来年度の名簿を作る）', 'warnbtn', np || App.st.grade >= 6 || !adm || S.adopt !== (p && p.letter)) + b('gen', '案を作る', '（G）', 'primary bmain');
     return '<div class="bar">' + h + '</span></div>';
   }
 
@@ -66,7 +66,7 @@
   }
   function render() {
     syncNc(); // 開いている案の組の数に合わせる
-    if (!S.plans.length) { renderSetup(); return; }
+    if (S.view === 'tree' || !S.plans.length) { S.view = 'tree'; renderTree(); return; }
     App.$('main').innerHTML = renderBar() + '<div id="spstrip"></div><div id="board" class="board"></div><div class="legend" id="legend"></div>';
     App.saveState(); App.paintTrial();
     if (S.view === 'cmp') { renderCmp(); return; }

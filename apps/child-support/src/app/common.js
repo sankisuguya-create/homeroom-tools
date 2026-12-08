@@ -152,6 +152,13 @@
     if (!stay) toastT = setTimeout(function () { t.hidden = true; }, undoFn ? 8000 : 3500); // 戻せる通知は読んで押す間を残す。誤りの知らせは閉じるまで残す
   };
 
+  // 記録に出す人の名前：利用者の一覧の名前。無ければメールの@より前（自分は「自分」を添えない。呼ぶ側で決める）
+  App.who = function (email) {
+    var e = String(email || '').trim().toLowerCase(); if (!e) return '';
+    if (App.me && App.me.email === e && App.me.name) return App.me.name;
+    var t = ((App.settings && App.settings.teachers) || []).filter(function (x) { return String(x.email || '').toLowerCase() === e; })[0];
+    return t && t.name ? t.name : e.split('@')[0];
+  };
   // 浮く枠。dlg は {html, onOk, onKey}。Enter で onOk、Esc で閉じる
   App.dlg = null;
   // 窓を開いたら、入力欄にはすぐ書けるようにする（カーソルは書いてある文の最後）
@@ -186,7 +193,7 @@
   App.saveGen = 0; // 保存のたびに進める（読んだ学年のデータを使い回してよいかの印。main.js の bootFor）
   // 同じ key の保存は順に送る（速く何度も押した時、後の値が先に届いて古い値で上書きされないように）。順番が来た時に、もっと新しい保存が待っていれば、古い方は送らない
   var QUEUE = {};
-  App.save = function (fn, key) {
+  App.save = function (fn, key, label) { // label：画面の中央に出す言葉（省くと「保存中」）
     var id = ++SEQ; if (key) LATEST[key] = id; App.saveGen++; App.dlgDirty = false; // 保存したら、窓の中の内容は保存済み
     if (key) {
       PENDING++; App.saveState('saving');
@@ -196,7 +203,7 @@
       return run;
     }
     // 名前の無い保存（ボタンで決める保存）は、終わるまで画面の中央に「保存中」を重ね、押させない。名前つきの保存（盤面・下書きの裏の保存）は重ねない
-    var off = App.busyOn('保存中');
+    var off = App.busyOn(label || '保存中');
     return App.saveNow(fn, key, id, off).then(function (r) { off(); return r; }, function (e) { off(); throw e; });
   };
   App.saveNow = function (fn, key, id, offBusy) {

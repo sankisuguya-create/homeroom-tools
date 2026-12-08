@@ -865,7 +865,16 @@ var apiEmptyTrash_ = api_('apiEmptyTrash', function (ids) {
 // ===== 事案の写真：端末で縮めた写真を、所有者のドライブの「CSS（添付）」フォルダに置く（共有しない）。事案にはファイルIDだけを持つ =====
 var PHOTO_FOLDER = 'CSS（添付）', PHOTO_MAX = 10;
 function jsonList_(v) { try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
-function photoFolder_() { var it = DriveApp.getFoldersByName(PHOTO_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER); }
+// ドライブのフォルダは ID で覚える（オーナーの譲渡・置き場所の移動・名前の変更でも同じフォルダを使う）。
+// ID が無い時（導入した最初・以前の版）だけ名前で探し、見つけた／作ったフォルダの ID を覚える
+function folderByProp_(prop, name) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(prop);
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!(f.isTrashed && f.isTrashed())) return f; } catch (e) { /* 消えた・見られない：名前で探し直す */ } }
+  var it = DriveApp.getFoldersByName(name), g = it.hasNext() ? it.next() : DriveApp.createFolder(name);
+  props.setProperty(prop, g.getId());
+  return g;
+}
+function photoFolder_() { return folderByProp_('PHOTO_FOLDER_ID', PHOTO_FOLDER); }
 var apiAddPhoto_ = api_('apiAddPhoto', function (incId, b64, mime) {
   var by = requireTeacher_(); incId = +incId; mime = String(mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw userError_('写真（JPEG・PNG）を選んでください');
@@ -1047,13 +1056,15 @@ var apiSetClassCount_ = api_('apiSetClassCount', function (fy, grade, n) {
   });
 });
 // 案は学年ごとに1つの値（版つき）。他の人が先に保存していたら上書きせずに知らせる
-var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer) {
+// meta：作り方（重み・組の数・その作り方だけの固定）と仮決めの案。古い画面から meta 無しで来た時は、今の値を残す
+var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer, meta) {
   var by = requireTeacher_();
   var key = 'plans_' + CONFIG.fiscalYear() + '_' + (+grade);
   return withLock_(function () {
     var cur = getSetting_(key, { ver: 0, plans: [] });
     if ((+baseVer || 0) !== (+cur.ver || 0)) return { conflict: true, ver: cur.ver, by: cur.by || '' };
-    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans };
+    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans,
+      makes: meta ? (Array.isArray(meta.makes) ? meta.makes : []) : (cur.makes || []), roots: meta ? (Array.isArray(meta.roots) ? meta.roots : []) : (cur.roots || []), adopt: meta ? (meta.adopt ? String(meta.adopt).slice(0, 2) : null) : (cur.adopt || null) };
     if (JSON.stringify(next).length > 45000) throw userError_('案が多すぎて保存できません。使わない案を削除してください');
     setSetting_(key, next);
     return { ver: next.ver };
@@ -1375,10 +1386,7 @@ function sharedWith_(file) {
   return out;
 }
 var BACKUP_FOLDER = 'クラス替え（控え）', BACKUP_KEEP = 6;
-function backupFolder_() {
-  var it = DriveApp.getFoldersByName(BACKUP_FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
-}
+function backupFolder_() { return folderByProp_('BACKUP_FOLDER_ID', BACKUP_FOLDER); }
 // データの控え：スプレッドシートを丸ごと複製し、新しい順に BACKUP_KEEP 個だけ残す（個人情報の複製を増やしすぎない）
 function backup_(why) {
   var id = PropertiesService.getScriptProperties().getProperty(DB_PROP);
@@ -1450,7 +1458,8 @@ var apiAdminStatus_ = api_('apiAdminStatus', function () {
   var chk = function (label, file) { var s = sharedWith_(file); if (s.length) w.push({ kind: 'share', text: label + 'が所有者以外にも見える状態です：' + s.slice(0, 5).join('、') + (s.length > 5 ? ' ほか' : '') + '。共有をやめてください（アプリの利用者の制限が効かなくなります）' }); };
   try { if (id) chk('データのスプレッドシート', DriveApp.getFileById(id)); } catch (e) { w.push({ kind: 'share', text: 'データのスプレッドシートの共有の状態を確かめられませんでした' }); }
   try { chk('このアプリのスクリプト', DriveApp.getFileById(ScriptApp.getScriptId())); } catch (e) { /* スクリプトの所在によっては読めない */ }
-  try { var it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) chk('控えのフォルダ', it.next()); } catch (e) { }
+  try { var bid = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID'); if (bid) chk('控えのフォルダ', DriveApp.getFolderById(bid)); } catch (e) { }
+  try { var pid = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID'); if (pid) chk('添付のフォルダ', DriveApp.getFolderById(pid)); } catch (e) { }
   var be = PropertiesService.getScriptProperties().getProperty('BACKUP_ERR');
   if (be) w.push({ kind: 'backup', text: 'データの控えが取れていません。所有者がスクリプトのエディタで selfTest を実行し、権限を承認してください（' + be.slice(0, 120) + '）' });
   var m = +Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M');
@@ -1480,9 +1489,22 @@ function settings_() {
 }
 var apiSettings_ = api_('apiSettings', function () {
   var email = requireTeacher_(), s = settings_(), ac = accessOf_(email), me = { email: email, grade: 0, cls: -1, admin: ac.admin, owner: ac.owner, ownerEmail: ac.admin ? ownerEmail_() : '' };
-  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; } });
+  me.name = '';
+  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; me.name = String(t.name || ''); } });
   me.view = getSetting_('view_' + email, {});
   return { settings: s, me: me };
+});
+// 自分の名前（記録に出す）を登録する。利用者の一覧に自分の行が無ければ（所有者）、名前だけの行を足す
+var apiSetMyName_ = api_('apiSetMyName', function (name) {
+  var email = requireTeacher_(); name = safeText_(String(name || '').trim(), 20);
+  if (!name) throw userError_('名前を入れてください');
+  return withLock_(function () {
+    var s = getSetting_('app', {}), list = s.teachers || [], hit = null;
+    list.forEach(function (t) { if (String(t.email || '').toLowerCase() === email) hit = t; });
+    if (hit) hit.name = name; else list.push({ email: email, name: name, grade: 0, cls: 0, admin: false });
+    s.teachers = list; setSetting_('app', s);
+    return { name: name };
+  });
 });
 // 先生ごとのメニューの表示（出す・出さないだけ）
 var apiSaveMyView_ = api_('apiSaveMyView', function (v) {
@@ -1540,7 +1562,7 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
     if (at <= 0 || e.slice(at + 1) !== CONFIG.TEACHER_DOMAIN || /^\d{8}$/.test(e.slice(0, at))) throw userError_('教員のメールではありません：' + e.slice(0, 60));
     return t;
   }).map(function (t) {
-    return { email: String(t.email).trim().toLowerCase(), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
+    return { email: String(t.email).trim().toLowerCase(), name: safeText_(t.name || '', 20), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
   });
   // 項目名はシートの見出しになるので、重ならないこと・ほかの列名と紛れないことを確かめる
   var seen = {};
@@ -1643,6 +1665,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
           Object.keys(p.assign || {}).forEach(function (id) { if (set[id]) { delete p.assign[id]; ch = true; } });
           var l0 = (p.locks || []).length; p.locks = (p.locks || []).filter(function (id) { return !set[id]; }); if (p.locks.length !== l0) ch = true;
         });
+        (v.makes || []).concat(v.roots || []).forEach(function (m) { Object.keys(m.fix || {}).forEach(function (id) { if (set[id]) { delete m.fix[id]; ch = true; } }); }); // 作り方だけの固定
         if (ch) setSetting_(key, v);
       } else if (/^scores_/.test(key)) {
         Object.keys(v.s || {}).forEach(function (id) { if (set[id]) { delete v.s[id]; ch = true; } });
@@ -1729,3 +1752,4 @@ function apiPerf() { return apiPerf_.apply(null, arguments); }
 function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
 function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
 function apiPhoto() { return apiPhoto_.apply(null, arguments); }
+function apiSetMyName() { return apiSetMyName_.apply(null, arguments); }

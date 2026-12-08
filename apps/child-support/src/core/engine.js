@@ -16,6 +16,14 @@
     };
   }
 
+  // 重い組・軽い組の指定を組ごとの配列にする（無ければ null）
+  function resolveTilt(gen, nc) {
+    var t = gen && gen.tilt; if (!t) return null;
+    var out = []; for (var c = 0; c < nc; c++) out.push({});
+    var any = false;
+    Object.keys(t).forEach(function (ks) { var c = +ks; c = c < 0 ? nc + c : c; if (c < 0 || c >= nc) return; Object.keys(t[ks]).forEach(function (k) { var v = t[ks][k] | 0; if (v) { out[c][k] = v > 0 ? 1 : -1; any = true; } }); });
+    return any ? out : null;
+  }
   // 案を作る設定の既定値。重みは段階（0〜3）、必ず守る条件は真偽
   function defaultGen() {
     var w = {};
@@ -73,9 +81,24 @@
     // 「必」の段階の指標（＋の別枠は除く）。各組を平均±1に収めることを必ず守る
     var MU = [];
     MET.forEach(function (m, mi) { if (m.grp !== 'heavy' && (gen.w[m.grp || m.k] | 0) === C.MUST) MU.push(mi); });
+    // 組ごとの目標：ふつうは平均。重い組・軽い組（gen.tilt = { 組の番号（負は後ろから。-1＝最後の組）: { 負担の項目: 1 重く | -1 軽く } }, gen.tiltR = 倍率）の時は、
+    // 重くする組は平均×r、軽くする組は平均÷r を目標にし、残りの組で残りを等分する。項目の＋もその項目に従い、「＋の児童」は組の向きの多数に従う
+    var tl = resolveTilt(gen, nc), r0 = gen.tiltR || 1.6, hvA = C.ATTRS.filter(function (at) { return at.heavy; }).map(function (at) { return at.k; });
+    var TGT = []; for (var tk = 0; tk < nc; tk++) TGT.push(MEAN.slice());
+    if (tl) MET.forEach(function (m, mi) {
+      var key = m.at && m.at.heavy ? m.at.k : m.grp === 'heavy' && m.k !== 'heavy' ? m.k.replace('++', '') : m.k === 'heavy' ? '*' : null; if (!key) return;
+      var dir = tl.map(function (t) { if (key !== '*') return t[key] | 0; var sm = hvA.reduce(function (a, k) { return a + (t[k] | 0); }, 0); return sm > 0 ? 1 : sm < 0 ? -1 : 0; });
+      if (!dir.some(Boolean)) return;
+      var mv = MEAN[mi], T = mv * nc, fixed = 0, free = 0;
+      dir.forEach(function (d) { if (d) fixed += d > 0 ? mv * r0 : mv / r0; else free++; });
+      var rest = free ? Math.max(0, (T - fixed) / free) : 0, lo = mv / r0, nLo = dir.filter(function (d) { return d < 0; }).length;
+      if (free && rest < lo) { var nHi = dir.filter(function (d) { return d > 0; }).length; lo = rest = Math.max(0, (T - nHi * mv * r0) / (free + nLo)); } // 重くする組が多くて残りが軽い組より少なくなる時は、軽い組と残りの組を同じにする
+      for (var c = 0; c < nc; c++) TGT[c][mi] = dir[c] > 0 ? mv * r0 : dir[c] < 0 ? lo : rest;
+    });
+    if (tl) MU = MU.filter(function (mi) { return !(MET[mi].at && MET[mi].at.heavy); });
     var HV = [];
-    MET.forEach(function (m, mi) { if (m.grp === 'heavy') HV.push({ m: mi, max: Math.ceil(MEAN[mi] - 1e-9) }); });
-    return { P: P, N: N, nc: nc, cap: P.cap || C.CAP, M: M, MET: MET, VAL: VAL, MEAN: MEAN, SIZE_MEAN: (N - nSp) / nc, HV: HV, MU: MU, SP: SP,
+    MET.forEach(function (m, mi) { if (m.grp === 'heavy') HV.push({ m: mi, max: Math.ceil(MEAN[mi] - 1e-9), mx: TGT.map(function (t) { return Math.ceil(t[mi] - 1e-9); }) }); });
+    return { P: P, N: N, nc: nc, cap: P.cap || C.CAP, M: M, MET: MET, VAL: VAL, MEAN: MEAN, TGT: TGT, SIZE_MEAN: (N - nSp) / nc, HV: HV, MU: MU, SP: SP,
       relOf: relOf, incOfKid: incOfKid, gen: gen, wInc: C.LEVEL_W[gen.w.inc | 0] };
   }
 
@@ -125,12 +148,13 @@
     var t = 0, h = ctx.gen.hard, k, m;
     for (k = 0; k < ctx.nc; k++) {
       var r = c[k];
-      for (m = 0; m < ctx.M; m++) { var d = r[m] - ctx.MEAN[m]; t += ctx.MET[m].w * d * d; }
+      var tg = ctx.TGT[k];
+      for (m = 0; m < ctx.M; m++) { var d = r[m] - tg[m]; t += ctx.MET[m].w * d * d; }
       var ds = r[ctx.M] - ctx.SIZE_MEAN; t += W_SIZE * ds * ds;
       if (h.cap && r[ctx.M] > ctx.cap) t += W_CAP * (r[ctx.M] - ctx.cap);
       if (h.sex) { var ex = Math.abs(r[0] - ctx.MEAN[0]) - 1; if (ex > 0) t += W_HARD * ex; }
       for (var u = 0; u < ctx.MU.length; u++) { var eu = Math.abs(r[ctx.MU[u]] - ctx.MEAN[ctx.MU[u]]) - 1; if (eu > 0) t += W_HARD * eu; }
-      if (h.heavy) for (var q = 0; q < ctx.HV.length; q++) { var eh = r[ctx.HV[q].m] - ctx.HV[q].max; if (eh > 0) t += W_HARD * eh; }
+      if (h.heavy) for (var q = 0; q < ctx.HV.length; q++) { var eh = r[ctx.HV[q].m] - ctx.HV[q].mx[k]; if (eh > 0) t += W_HARD * eh; }
     }
     return t;
   }
@@ -200,14 +224,14 @@
       if (c[k][ctx.M] > ctx.cap) { flag[k][ctx.M] = true; bad.push({ t: 'cap', txt: C.newClass(k) + ' ' + c[k][ctx.M] + '人（上限' + ctx.cap + '人）', ids: [] }); }
       else if (Math.abs(c[k][ctx.M] - ctx.SIZE_MEAN) > 1) { flag[k][ctx.M] = true; warn.push({ txt: C.newClass(k) + ' 人数 ' + c[k][ctx.M] + '（平均' + ctx.SIZE_MEAN.toFixed(1) + '）', k: k, m: ctx.M }); }
       ctx.HV.forEach(function (hv) {
-        if (c[k][hv.m] > hv.max) { flag[k][hv.m] = true; bad.push({ t: 'heavy', txt: C.newClass(k) + ' ' + ctx.MET[hv.m].label + ' ' + c[k][hv.m] + '人（各組' + hv.max + '人まで）', ids: [] }); }
+        if (c[k][hv.m] > hv.mx[k]) { flag[k][hv.m] = true; bad.push({ t: 'heavy', txt: C.newClass(k) + ' ' + ctx.MET[hv.m].label + ' ' + c[k][hv.m] + '人（' + (hv.mx[k] === hv.max ? '各組' : 'この組は') + hv.mx[k] + '人まで）', ids: [] }); }
       });
       ctx.MU.forEach(function (mi) {
         if (Math.abs(c[k][mi] - ctx.MEAN[mi]) > 1) { flag[k][mi] = true; bad.push({ t: 'must', txt: C.newClass(k) + ' ' + ctx.MET[mi].label + ' ' + c[k][mi] + '人（必：平均' + ctx.MEAN[mi].toFixed(1) + '±1）', ids: [] }); }
       });
-      for (m = 0; m < ctx.M; m++) if (ctx.MET[m].grp !== 'heavy' && ctx.MU.indexOf(m) < 0 && Math.abs(c[k][m] - ctx.MEAN[m]) > ctx.MET[m].tol) {
+      for (m = 0; m < ctx.M; m++) if (ctx.MET[m].grp !== 'heavy' && ctx.MU.indexOf(m) < 0 && Math.abs(c[k][m] - ctx.TGT[k][m]) > ctx.MET[m].tol) {
         flag[k][m] = true;
-        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（平均' + ctx.MEAN[m].toFixed(1) + '）', k: k, m: m });
+        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（' + (Math.abs(ctx.TGT[k][m] - ctx.MEAN[m]) > 1e-9 ? '目標' + ctx.TGT[k][m].toFixed(1) : '平均' + ctx.MEAN[m].toFixed(1)) + '）', k: k, m: m });
       }
     }
     return { c: c, bad: bad, warn: warn, flag: flag, inc: incByClass(ctx, asg) };
@@ -329,6 +353,8 @@
       if (dv > 0) ups.push({ s: x.s, dv: dv, lv: gen.w[x.k] | 0 });
     });
     ups.sort(function (a, b) { return b.dv - a.dv || b.lv - a.lv; });
+    var tv = gen.tilt ? Object.keys(gen.tilt).map(function (c) { return gen.tilt[c]; }) : [], hi = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] > 0; }); }), lo = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] < 0; }); });
+    if (hi || lo) parts.push(hi && lo ? '重い組と軽い組' : hi ? '重い組' : '軽い組');
     if (ups.length) parts.push(ups.slice(0, 2).map(function (u) { return u.s; }).join('・') + 'の分散重視');
     var off = C.HARD.filter(function (h) { return !gen.hard[h.k]; }).map(function (h) { return h.label; });
     if (off.length) parts.push(off.join('・') + 'を外す');
@@ -586,7 +612,7 @@
   }
 
   g.Engine = {
-    rngOf: rngOf, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
+    rngOf: rngOf, resolveTilt: resolveTilt, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
     hardPairViol: hardPairViol, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
     spread: spread, diffCount: diffCount, nearGroup: nearGroup, farBreaks: farBreaks, farTargets: farTargets,
     sizeOf: sizeOf, buildSwap: buildSwap, swapChanges: swapChanges, nextCandidate: nextCandidate,

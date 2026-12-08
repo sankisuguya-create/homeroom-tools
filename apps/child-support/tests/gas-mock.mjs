@@ -74,6 +74,7 @@ export function makeGas(src) {
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     DriveApp: {
       getFileById: id => { const f = drive.file(id) || (drive.icons || {})[id]; if (!f) throw new Error('no access'); return f; },
+      getFolderById: id => { const f = drive.folders[id]; if (!f) throw new Error('見つかりません'); return f; },
       getFoldersByName: n => drive.iter(Object.values(drive.folders).filter(f => f.getName() === n)),
       createFolder: n => drive.folder(n),
       createFile: blob => { const id = 'ICON' + Object.keys(drive.icons ||= {}).length; const f = { getId: () => id, setSharing: (a, p) => { f.sharing = [a, p]; }, setTrashed: v => { f.trashed = v; } }; drive.icons[id] = f; return f; },

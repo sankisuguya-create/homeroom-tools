@@ -34,8 +34,10 @@
         var names = d.type === 'swap' ? d.GA.map(function (i) { return S.P.kids[i].name; }).join('・') + ' ⇄ ' + E.swapChanges(d).B.map(function (i) { return S.P.kids[i].name; }).join('・')
           : d.GA.map(function (i) { return S.P.kids[i].name; }).join('・') + ' → ' + C.newClass(d.kb);
         App.closeDlg();
-        doMove(d.ch, names);
-        if (d.next != null) { S.follow = d.next; S.sel = d.next; updateSel(); flash([d.next]); }
+        guardFix(d.ch, function () {
+          doMove(d.ch, names);
+          if (d.next != null) { S.follow = d.next; S.sel = d.next; updateSel(); flash([d.next]); }
+        });
       },
       onTab: function () { if (d.extraSide && d.cands.length > d.cnt) { E.nextCandidate(d); App.refreshDlg(); return true; } return false; }
     });
@@ -161,7 +163,8 @@
         '<div class="pc-band" style="background:' + oc.c + '"></div>' +
         '<div class="pc-l"><div class="pc-ic">' + ic(true) + (a.sp ? '<span class="pc-sp">特支</span>' : '') + '</div><div class="pc-kana">' + esc(s.kana || '') + '</div><div class="pc-name">' + esc(s.name) + '</div>' +
         (s.birth || s.addr ? '<div class="pc-addr">' + (s.birth ? esc(s.birth) + '生' : '') + (s.birth && s.addr ? '　' : '') + esc(s.addr || '') + '</div>' : '') + // 生年月日と住所：とても小さく
-        '<div class="pc-ic">' + ic(false) + '<span class="pc-ji">' + App.incBox(S.ji[i], S.jv[i], '', true) + '</span>' + '</div></div>' +
+        '<div class="pc-ic">' + ic(false) + '<span class="pc-ji">' + App.incBox(S.ji[i], S.jv[i], '', true) + '</span>' + '</div>' +
+          (S.jy && Object.keys(S.jy[i]).length ? '<div class="pc-jy">' + Object.keys(S.jy[i]).sort().map(function (gy) { return gy + '年' + S.jy[i][gy]; }).join('・') + '</div>' : '') + '</div>' +
         '<div class="pc-r"><div class="pc-t fit">' + top + '</div><div class="pc-b fit">' + bot + '</div></div>' +
         '</div></div>';
     };
@@ -214,8 +217,10 @@
   function namesText() {
     return namesOf().map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・') + (S.decision.named ? '' : '（仮）');
   }
-  function namesDialog() {
-    var N = namesOf().slice(), grade = App.st.grade;
+  function namesDialog() { App.classNamesDialog(App.st.grade, namesOf()); }
+  // 組の番号を決める窓：クラス分けの本決定のノードと、来年度の名簿の帯から開く。names：A組から順の番号
+  App.classNamesDialog = function (grade, names) {
+    var N = names.slice();
     App.openDlg({
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="組の番号を決める" style="max-width:560px"><h2>組の番号を決める</h2>' +
@@ -238,7 +243,8 @@
           .then(function () { App.toast('組の番号を決めました：' + N.map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・')); });
       }
     });
-  }
+  };
+
 
   function decideDialog() {
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), grade = App.st.grade;
@@ -247,13 +253,17 @@
       (a.bad.length ? '<div class="warnbox">✕ この案には違反が' + a.bad.length + '件あります</div>' : '') + '<p class="note">4/1までは取り消せます。</p>';
     confirmDialog('クラス替えを決定', body, g.CONFIG.gradeLabel(grade) + 'のクラス替えを決定', '決定する', function () {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      App.save(function () { return App.pf().savePlans(grade, serialize()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); })
-        .then(function () { return App.reload(); }).then(function () { App.toast('決定しました'); });
+      // 名簿づくりは数秒かかるので、何をしているかを画面の中央に出し続ける（読み込み直しが終わるまで）
+      var off = App.busyOn('来年度の名簿を作成しています…');
+      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); }, null, '来年度の名簿を作成しています…')
+        .then(function () { return App.reload(); })
+        .then(function () { off(); App.toast('決定しました。' + (grade + 1) + '年の来年度の名簿を作りました（' + S.P.kids.length + '人）。本決定のノードの「来年度の名簿で直す」で開けます'); }, function (e) { off(); throw e; });
     });
   }
   function undoDecideDialog() {
     var grade = App.st.grade;
     confirmDialog('決定を取り消す', '<p>来年度の名簿と、写した配慮項目の値を消します。来年度の側で直した値も消えます。</p>', grade + '年の決定を取り消す', '取り消す', function () {
-      App.save(function () { return App.pf().undoDecide(grade); }).then(function () { return App.reload(); }).then(function () { App.toast('決定を取り消しました'); });
+      var off = App.busyOn('来年度の名簿を消しています…');
+      App.save(function () { return App.pf().undoDecide(grade); }, null, '来年度の名簿を消しています…').then(function () { return App.reload(); }).then(function () { off(); App.toast('決定を取り消しました'); }, function (e) { off(); throw e; });
     });
   }

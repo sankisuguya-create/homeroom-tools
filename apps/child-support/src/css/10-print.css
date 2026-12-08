@@ -47,3 +47,5 @@
 .pc-addr{font-size:6.5pt;line-height:1.15;color:#333;overflow:hidden;max-height:2.4em;word-break:break-all}
 /* 個人票：女子の名前は赤（男子は黒のまま） */
 .pc.f .pc-name{color:#C8102E}
+/* 事案の学年ごとの件数（合計の下に小さく） */
+.pc-jy{font-size:7pt;text-align:center;color:#000;line-height:1.2}

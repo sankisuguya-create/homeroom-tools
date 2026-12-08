@@ -1,0 +1,118 @@
+/* クラス分けの全体図（学年の決まり → 作り方 → 案）。ノードを押すと右の欄に中身と操作を出す */
+.bar .ttl{font-size:16px;margin:0 6px}
+.tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
+.tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
+.tree .tsay{position:absolute;left:24px;top:10px;font-size:17px;right:16px;z-index:1}
+.tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
+.tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
+.tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden}
+.tree .tn b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .tn small{color:var(--sub);font-size:12px;white-space:nowrap}
+.tree .tn:hover,.tree .tn:focus-visible{border-color:#1a1a1a}
+.tree .tn.sel{border-color:#1a1a1a;box-shadow:0 0 0 3px #1a1a1a33}
+.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933}
+.tree .tn.dash{border-style:dashed;color:#1E6FD9;background:#F5F9FF;text-align:center}
+.tree .tn.off{opacity:.45;cursor:not-allowed}
+.tree .tn.bad{border-color:#D7263D}
+.tree .tn.bad small{color:#D7263D;font-weight:700}
+.tree .tn.adopt{border-width:3px;border-color:#1a1a1a}
+.tree .tn.thin{display:flex;align-items:center;gap:10px;padding:4px 10px}
+.tree .tn.thin b{font-size:14px}
+.tkb{display:inline-block;background:#1a1a1a;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:middle;line-height:18px}
+.ted{display:inline-block;border:1px solid #9aa3ab;color:var(--sub);font-size:11px;font-weight:400;border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:middle;line-height:16px}
+.tree .thint{position:absolute;color:#1E6FD9;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
+.tree .tfoot{position:absolute;left:24px;color:var(--sub);font-size:12px}
+.tree .tpanel{width:380px;flex:none;border-left:1px solid var(--line);background:#fff;overflow:auto;padding:12px 16px 24px;position:relative;box-sizing:border-box}
+.tpanel h3{margin:0 0 6px;font-size:17px;padding-right:40px}
+.tpanel .tx{position:absolute;right:10px;top:8px;min-width:36px}
+.tpanel .tr2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #eceff2}
+.tpanel .tr2>b{width:8em;flex:none}
+.tpanel .tw2{border-top:1px solid #eceff2;padding:6px 0}
+.tpanel .tw2>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.tpanel .chg{color:#14498F;font-weight:700}
+.tpanel .bad{color:#D7263D;font-weight:700}
+.tpanel .tsec{margin-top:14px;font-weight:700;font-size:13px;color:var(--sub)}
+.tpanel .pb{display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:8px;border:1px solid #c5cbd1;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.tpanel .pb small{display:block;font-weight:400;font-size:12px}
+.tpanel .pb.p{background:#1E6FD9;color:#fff;border-color:#1E6FD9;font-weight:700;text-align:center}
+.tpanel .pb.dz{color:#C8102E;margin-top:16px}
+.tpanel .pb:disabled{opacity:.45;cursor:not-allowed}
+.tpanel .tacts{display:flex;gap:8px;margin:6px 0}
+.tpanel .ttw{max-height:calc(100vh - 260px);overflow:auto}
+.tkid{border-collapse:collapse;width:100%;font-size:13px}
+.tkid td,.tkid th{border-bottom:1px solid #eceff2;padding:3px 4px;text-align:left}
+.tkid .tgh th{background:#f4f5f6;position:sticky;top:0}
+.tkid tr.on td{font-weight:700}
+.tkid select{font:inherit;min-height:32px}
+.tlock{margin-left:4px}
+.g22{display:inline-block;position:relative;width:21px;height:21px;vertical-align:middle} /* 2×2のマス。四角は中心寄りの角にそろえ、＋は大きい四角でそのマスいっぱいに */
+.g22 i{position:absolute;width:7px;height:7px;border-radius:2px}
+.g22 i.b{width:10px;height:10px;border-radius:2.5px}
+.g22 i:nth-child(1){right:11px;bottom:11px}
+.g22 i:nth-child(2){left:11px;bottom:11px}
+.g22 i:nth-child(3){right:11px;top:11px}
+.g22 i:nth-child(4){left:11px;top:11px}
+
+.tcls{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #eceff2}
+.tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
+.tcls>b small{display:block;font-weight:400;font-size:11px}
+.tbars{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tbar{display:flex;align-items:flex-end;gap:1px;height:19px} /* 大きい四角の有無で行の高さを変えない（組・案の縦の位置をそろえる） */
+.tbar i{display:block;width:9px;height:9px;flex:none;box-sizing:border-box;border-radius:2px;box-shadow:inset 0 0 0 1px #0003}
+.tbar i.pl{width:19px;height:19px;border-radius:3px} /* 小さい四角2つ分（9＋隙間1＋9）。後ろの小さい四角が縦の列からずれない */
+.tfoot .btn{margin-left:10px}
+.dlg.tcmp{max-width:min(1300px,96vw);width:96vw}
+.tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-height:70vh;overflow:auto}
+.tcf{border:2px solid #9aa3ab;border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
+.tcf:hover,.tcf:focus-visible{border-color:#1a1a1a}
+.tcf.adopt{border-width:3px;border-color:#1a1a1a}
+.tch{display:flex;align-items:baseline;gap:8px;padding-bottom:4px}
+.tch small{color:var(--sub);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tch .bad{color:#D7263D;font-weight:700}
+.tree .tsvg path.tpe{stroke:#9aa3ab;stroke-width:1.5;stroke-dasharray:4 4}
+.tree .tplus{position:absolute;width:24px;height:24px;border-radius:50%;border:1.5px solid #1E6FD9;background:#fff;color:#1E6FD9;font:700 15px/1 var(--f);padding:0;cursor:pointer;opacity:.75}
+.tree .tplus::after{content:'';position:absolute;inset:-10px;border-radius:50%}
+.tree .tplus:hover,.tree .tplus:focus-visible{background:#1E6FD9;color:#fff;opacity:1}
+.tree .tplus:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#1E6FD9}
+.tree .tn .tic{width:18px;height:18px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
+.tree .tn:hover .tgear,.tree .tn.sel .tgear{stroke:#1a1a1a}
+.tree .tn.thin .tgear{bottom:auto;top:50%;margin-top:-7px}
+.tree .tband{position:absolute;top:4px;border-radius:12px}
+.tree .tband.b0{background:#eaf0f7}
+.tree .tband.b1{background:#edf3ec}
+.tree .tband.b2{background:#f6f0e8}
+.tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
+.tree .tband.b3{background:#f3ecf4}
+.tree .tband.b4{background:#ececec}
+.tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
+.tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
+@keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.tree .tn.kd{border-color:#1a1a1a;border-width:3px}
+.tree .tn.fin{background:#1a1a1a;color:#fff}
+.tree .tn.fin small{color:#ddd}
+.tree .tn.fin .tgear{stroke:#ddd}
+.tree .tkhint{position:absolute;width:170px;color:#6b7480;font-size:12px;line-height:1.6;text-align:center}
+.tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
+/* 分け方のひな形：選んでいるものを青い枠で */
+.tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
+.tpanel .tps{text-align:left;margin:0}
+.tpanel .tps[aria-pressed="true"]{border-color:#1E6FD9;background:#EAF2FD;box-shadow:inset 0 0 0 1px #1E6FD9}
+/* 詳細設定：組×負担の項目のマス（重く／軽く） */
+.tpanel .ttl2{border-collapse:collapse;margin:2px 0 8px;font-size:12px}
+.tpanel .ttl2 th{font-weight:400;text-align:left;padding:2px 6px 2px 0;white-space:nowrap}
+.tpanel .ttl2 th i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.tpanel .ttl2 td{padding:2px}
+.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:#9aa3ab;cursor:pointer}
+.tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
+.tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
+/* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
+.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;border-radius:6px;cursor:default}
+.tpanel .tkg:hover,.tpanel .tkg:focus-visible{background:#eef1f4}
+
+/* 固定の一覧の見出し：押すと並びが変わる */
+.tpanel .tksh{cursor:pointer}
+.tpanel .tksh:hover th{background:#eef1f4}
+.tpanel .tksl{margin-left:8px;font-weight:400;font-size:12px;color:#1E6FD9}
+.tpanel .tksq{display:inline-block;width:10px;height:10px;border-radius:2px}
+.tpanel .tkc{display:inline-block;min-width:2.6em;color:#6b7480;font-size:12px}

@@ -23,7 +23,7 @@
   var P_ATTR = { k1: .13, k2: .03, k3: .08, k4: .06, k5: .08, k6: .04, k7: .15, k8: .12, k9: .18, k10: .06 };
 
   // ===== 架空データ（学年ごとに入学から今年度まで） =====
-  var S = { kids: {}, years: {}, inc: [], pairs: {}, carry: {}, plans: {}, decisions: {}, transfers: {}, nextInc: 1 };
+  var S = { kids: {}, years: {}, inc: [], pairs: {}, carry: {}, plans: {}, planMeta: {}, decisions: {}, transfers: {}, nextInc: 1 };
   function yearRows(fy, grade) { S.years[fy] = S.years[fy] || {}; return (S.years[fy][grade] = S.years[fy][grade] || []); }
 
   // ダミーデータは初めて使う時に作る（本番の画面では「試行」を押すまで作らない）
@@ -98,7 +98,7 @@
         var rp3 = demoReport('いじめ', iso3, dg3, function () { return .2; }, pick2);
         rp3.level = 'f2'; // 被害の児童が2人で、様式Ⅱを児童ごとに作る見本
         var x3 = demoIncident({ date: iso3, type: 'いじめ', title: '', url: '', ids: t3, diagram: dg3, report: rp3 });
-        x3.id = S.nextInc++; incFy[x3.id] = FY; S.inc.push(x3);
+        x3.id = S.nextInc++; incFy[x3.id] = FY; x3.by = 'sato@' + C.TEACHER_DOMAIN; S.inc.push(x3);
       }
       // 学・欠・問・保：経緯の文と、その年度までの本人の事案の紐付け（問は事案があれば紐付ける）
       var incBy = {};
@@ -166,7 +166,7 @@
     S.settings = (function () {
       var attrs = {};
       C.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
-      return { attrs: attrs, types: C.INCIDENT_TYPES.slice(), teachers: [{ email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 1 }], keepYears: C.KEEP_YEARS_DEFAULT, incKeepYears: C.INC_KEEP_DEFAULT, slots: C.TIME_SLOTS.slice(), school: '（見本）○○小', template: '' };
+      return { attrs: attrs, types: C.INCIDENT_TYPES.slice(), teachers: [{ email: 'demo@' + C.TEACHER_DOMAIN, name: '', grade: 5, cls: 1 }, { email: 'sato@' + C.TEACHER_DOMAIN, name: '佐藤', grade: 0, cls: 0 }], keepYears: C.KEEP_YEARS_DEFAULT, incKeepYears: C.INC_KEEP_DEFAULT, slots: C.TIME_SLOTS.slice(), school: '（見本）○○小', template: '' };
     })();
   }
 
@@ -278,7 +278,7 @@
       return later({
         fy: FY, grade: grade, years: years, kids: kids, ncls: years.reduce(function (o, y) { o[y.fy] = (S.ncls || {})[y.fy + '_' + y.grade] | 0; return o; }, {}),
         incidents: S.inc.filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); }),
-        pairs: S.pairs[grade] || [], carry: carryOf(grade), plans: S.plans[grade] || [], decision: S.decisions[grade] || null,
+        pairs: S.pairs[grade] || [], carry: carryOf(grade), plans: S.plans[grade] || [], planMeta: S.planMeta[grade] || null, decision: S.decisions[grade] || null,
         transfers: clone(S.transfers[grade] || []),
         scores: clone((S.scores || {})[grade] || {})
       });
@@ -317,7 +317,7 @@
       if (incs !== undefined) { if (v && incs.length) r.a[k + '_i'] = incs.slice(); else delete r.a[k + '_i']; }
       return later({ ok: true });
     },
-    savePlans: function (grade, plans) { gen(); S.plans[grade] = clone(plans); return later({ ok: true }); },
+    savePlans: function (grade, plans, meta) { gen(); S.plans[grade] = clone(plans); if (meta) S.planMeta[grade] = clone(meta); return later({ ok: true }); },
     addPhoto: function (id, b64, mime) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = x.photos || []; if (x.photos.length >= 10) return Promise.reject(Object.assign(new Error('写真は1つの事案に10枚までです'), { noRetry: true })); var fid = 'P' + Date.now() + Math.random().toString(36).slice(2, 6); (S.photos = S.photos || {})[fid] = 'data:' + mime + ';base64,' + b64; x.photos.push(fid); return later({ photos: x.photos.slice() }); },
     removePhoto: function (id, fid) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = (x.photos || []).filter(function (f) { return f !== fid; }); return later({ photos: x.photos.slice() }); },
     photo: function (fid) { var d = (S.photos || {})[fid]; return d ? later({ data: d }) : Promise.reject(new Error('写真が見つかりません')); },
@@ -395,7 +395,7 @@
       S.years[FY + 1] = S.years[FY + 1] || {};
       S.years[FY + 1][grade + 1] = E.nextYearRows(kids, asg, nc);
       S.decisions[grade] = { plan: plan.name, at: new Date().toISOString(), names: Array.from({ length: nc }, function (_, k) { return k + 1; }), named: false, carry: (S.pairs[grade] || []).filter(function (p) { return p.t !== 'fix'; }).map(function (p) { return { t: p.t, a: p.a, b: p.b, memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), since: p.since || grade }; }) };
-      return later(S.decisions[grade]);
+      var dv = clone(S.decisions[grade]); return new Promise(function (res) { setTimeout(function () { res(dv); }, 600); }); // 本番では名簿づくりに数秒かかる。試行でも「作成しています」を見せる
     },
     // 名簿を入れる：同じ児童IDは上書き（配慮項目の値は残す）、新しいIDは足す。貼った中にいない児童は知らせるだけ
     adminStatus: function () { return later({ warnings: [] }); },
@@ -444,7 +444,8 @@
       return later({ added: added, updated: updated, missing: missing });
     },
     savePairs: function (grade, pairs) { gen(); S.pairs[grade] = clone(pairs); return later({ ok: true }); },
-    settings: function () { gen(); return later({ settings: S.settings, me: { email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 0, admin: true, owner: true, ownerEmail: 'demo@' + C.TEACHER_DOMAIN, view: clone(S.view || {}) } }); },
+    settings: function () { gen(); return later({ settings: S.settings, me: { email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 0, admin: true, owner: true, ownerEmail: 'demo@' + C.TEACHER_DOMAIN, name: S.settings.teachers[0].name || '', view: clone(S.view || {}) } }); },
+    setMyName: function (name) { name = String(name || '').trim().slice(0, 20); if (!name) return Promise.reject(Object.assign(new Error('名前を入れてください'), { noRetry: true })); S.settings.teachers[0].name = name; return later({ name: name }); },
     saveSettings: function (x) { gen(); S.settings = clone(x); return later(S.settings); },
     saveMyView: function (v) { S.view = clone(v); return later(S.view); },
     leaveCandidates: function () {

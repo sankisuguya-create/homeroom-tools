@@ -29,9 +29,15 @@ gas.ctx.importRoster(FY, rows);
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); if (!c) fails++; };
 // クラス分けに入る：案がまだ無ければ、設定の窓で作り、並べる動きを飛ばす
+// メニューへ：クラス分けの盤面は「← 全体図」から全体図へ戻り、全体図の「← n年」でメニューへ
+const toMenu = async (p) => { if (await p.locator('#totree:visible').count()) { await p.click('#totree'); await p.waitForSelector('.tree'); } await p.click('[data-go="menu"]:visible'); };
 const intoSplit = async (p) => {
-  await p.waitForSelector('.board .chip, #okbtn');
-  if (await p.locator('#okbtn').count()) { await p.click('#okbtn'); await p.waitForSelector('.board .chip'); }
+  await p.waitForSelector('.board .chip, .tree');
+  if (await p.locator('.tree').count()) { // 全体図：案が無ければ作り、最初の案の「修正する」で盤面へ
+    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
+    await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+    await p.click('.tree [data-tn^="p"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
+  }
   await p.waitForFunction(() => !document.body.classList.contains('busywait')); // 作った案の保存が終わるまで待つ
 };
 const exe = fs.existsSync('/opt/pw-browsers/chromium') ? { executablePath: '/opt/pw-browsers/chromium' } : {};
@@ -59,10 +65,11 @@ await p.waitForFunction(() => document.getElementById('rsave').textContent === '
 const row = gas.db().getSheetByName('attrs_' + FY).data.find(r => r[0] === '50000101');
 ok(row && row[3] === 1, '配慮項目がシートに保存された');
 
-await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
+await toMenu(p); await p.click('[data-go="split"]'); await intoSplit(p);
 ok(await p.locator('.board .chip').count() === 90, 'クラス分け：90人');
 await p.waitForFunction(() => document.getElementById('save2') && document.getElementById('save2').textContent === '保存済み', null, { timeout: 5000 });
 ok(gas.call('apiBoot', 5).v.plans.ver >= 1 && gas.call('apiBoot', 5).v.plans.plans.length === 1, '最初の案がシートに保存された');
+{ const v = gas.call('apiBoot', 5).v.plans; ok(Array.isArray(v.makes) && v.makes.some(m => m.id === 's') && v.plans[0].make === 's', '作り方（標準）と案の作り方がシートに保存された'); }
 
 // 同時保存：別の人が先に保存すると、この画面の保存は止まって知らせる
 gas.call('apiSavePlans', 5, [], gas.call('apiBoot', 5).v.plans.ver);
@@ -71,7 +78,7 @@ await p.waitForFunction(() => /先に保存/.test(document.getElementById('save2
 ok(true, '同時保存を検知して止まる');
 
 // 試行：左上のボタンでダミーデータに切り替わり、操作してもサーバーに送らない。やめると本番に戻る
-await p.click('[data-go="menu"]:visible'); await p.waitForSelector('.gbtn');
+await toMenu(p); await p.waitForSelector('.gbtn');
 const before = JSON.stringify(gas.db().sheets);
 await p.click('.top .trial');
 await p.waitForFunction(() => document.body.classList.contains('trying'));
@@ -80,7 +87,7 @@ ok(/版：BUILD_[0-9a-f]{12}（試行中）/.test(await p.textContent('#mbuild')
 await p.click('[data-g="6"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.cell');
 await p.locator('td.cell').first().click(); await p.click('#rsave');
 await p.waitForFunction(() => !document.getElementById('busy'));
-await p.click('[data-go="menu"]:visible'); await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
+await toMenu(p); await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
 ok(await p.locator('.bar .trial[aria-pressed="true"]').count() === 1, '試行：クラス分けの帯にも試行中の表示');
 ok(JSON.stringify(gas.db().sheets) === before, '試行中の操作はサーバーに送らない');
 await p.click('.bar .trial');
@@ -106,7 +113,7 @@ ok(gas.db().getSheetByName('roster_' + FY).data.some(r => r[0] === '50000401'), 
 ok(await p.locator('table.r tbody tr').count() === 31, '1組が31人に');
 
 // つける・離す（本番）：追加して保存すると、読み込み直して違反の判定に入る
-await p.click('[data-go="menu"]:visible'); await p.click('[data-go="split"]'); await intoSplit(p);
+await toMenu(p); await p.click('[data-go="split"]'); await intoSplit(p);
 await p.keyboard.press('p'); await p.waitForSelector('#qa');
 await p.fill('#qa', '児童1-1'); await p.click('[data-pk="a:50000101"]');
 await p.fill('#qb', '児童1-3'); await p.click('[data-pk="b:50000103"]');
@@ -134,7 +141,7 @@ gas.env.user = 'sato@edu.nishi.or.jp';
 await p.goto('file://' + path.join(DIST, 'Index.html')); await p.waitForSelector('.gbtn');
 await p.click('[data-go="settings"]'); await p.waitForSelector('[data-stab="view"]');
 ok(await p.locator('[data-stab="attrs"], [data-stab="year"], #ssave').count() === 0, '管理者でない教員には学校の設定と年度替わりを出さない');
-await p.click('[data-go="menu"]:visible'); await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
+await toMenu(p); await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
 ok(await p.locator('#decide[disabled]').count() === 1, '管理者でない教員には「決定」を押させない');
 gas.env.user = 'stranger@edu.nishi.or.jp';
 ok(gas.call('apiListGrades').ok === false, '一覧に無い教員は読めない');

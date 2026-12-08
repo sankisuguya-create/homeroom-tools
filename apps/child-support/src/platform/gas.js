@@ -7,7 +7,7 @@
   var PAGE_BUILD = '@@BUILD@@';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
-  var conflict = function (who, what) { var e = new Error((who || 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
+  var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
   var keepRev = function (x) { if (x && x.id != null && x.rev) incRev[x.id] = x.rev; return x; };
   var warned = false;
 
@@ -61,6 +61,7 @@
       return call('apiBoot', grade).then(function (d) {
         planVer[grade] = d.plans.ver || 0; pairsVer[grade] = d.pairsVer || 0;
         (d.incidents || []).forEach(keepRev);
+        d.planMeta = { makes: d.plans.makes || [], roots: d.plans.roots || [], adopt: d.plans.adopt || null }; // 作り方と仮決め（全体図）
         d.plans = d.plans.plans || [];
         return d;
       });
@@ -70,8 +71,8 @@
     updateKids: function (fy, grade, list) { return call('apiUpdateKids', fy, grade, list); },
     gaijiFound: function () { return call('apiGaijiFound'); },
     setClassCount: function (fy, grade, n) { return call('apiSetClassCount', fy, grade, n); },
-    savePlans: function (grade, plans) {
-      return call('apiSavePlans', grade, plans, planVer[grade] || 0).then(function (r) {
+    savePlans: function (grade, plans, meta) {
+      return call('apiSavePlans', grade, plans, planVer[grade] || 0, meta || null).then(function (r) {
         if (r.conflict) {
           var e = new Error((r.by || 'ほかの人') + ' が案を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）');
           e.noRetry = true;
@@ -112,6 +113,7 @@
     settings: function () { return call('apiSettings'); },
     saveSettings: function (s) { return call('apiSaveSettings', s); },
     saveMyView: function (v) { return call('apiSaveMyView', v); },
+    setMyName: function (name) { return call('apiSetMyName', name); },
     leaveCandidates: function () { return call('apiLeaveCandidates'); },
     purge: function (ids) { return call('apiPurge', ids); },
     trashIncident: function (id) { return call('apiTrashIncident', id); },
