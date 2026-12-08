@@ -90,9 +90,9 @@
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .tree .tn.kd{border-color:#1a1a1a;border-width:3px}
 .tree .tn.fin{background:#1a1a1a;color:#fff}
-.tree .tn.fin small{color:#ddd}
+.tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
-.tree .tkhint{position:absolute;width:170px;color:#6b7480;font-size:12px;line-height:1.6;text-align:center}
+.tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
 .tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
@@ -103,7 +103,7 @@
 .tpanel .ttl2 th{font-weight:400;text-align:left;padding:2px 6px 2px 0;white-space:nowrap}
 .tpanel .ttl2 th i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .tpanel .ttl2 td{padding:2px}
-.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:#9aa3ab;cursor:pointer}
+.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:var(--sub);cursor:pointer}
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
 /* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
@@ -115,4 +115,4 @@
 .tpanel .tksh:hover th{background:#eef1f4}
 .tpanel .tksl{margin-left:8px;font-weight:400;font-size:12px;color:#1E6FD9}
 .tpanel .tksq{display:inline-block;width:10px;height:10px;border-radius:2px}
-.tpanel .tkc{display:inline-block;min-width:2.6em;color:#6b7480;font-size:12px}
+.tpanel .tkc{display:inline-block;min-width:2.6em;color:var(--sub);font-size:12px}

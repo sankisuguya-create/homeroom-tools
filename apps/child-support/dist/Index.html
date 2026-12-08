@@ -984,22 +984,22 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
  * 寸法は ui-layout の規則：押す物は 48px 以上、余白は 8px 刻み、グループの中 ≦ グループの間 ÷1.5 */
 .sxw{display:grid;grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start;padding:0 0 96px}
 .sxnav{position:sticky;top:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 0}
-.sxgrp{padding:16px 16px 4px;font-size:.75rem;color:#5b6472;letter-spacing:.05em}
+.sxgrp{padding:16px 16px 4px;font-size:.75rem;color:var(--sub);letter-spacing:.05em}
 .sxgrp:first-child{padding-top:8px}
 .sxnv{display:grid;grid-template-columns:24px 1fr;column-gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 16px 8px 12px;border:0;border-left:4px solid transparent;background:none;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .sxnv:hover{background:var(--soft)}
 .sxnv[aria-current="true"]{background:var(--fill);border-left-color:var(--link)}
-.sxi{width:24px;height:24px;grid-row:span 2;fill:none;stroke:#5b6472;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sxi{width:24px;height:24px;grid-row:span 2;fill:none;stroke:var(--sub);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sxnv[aria-current="true"] .sxi{stroke:var(--link)}
 .sxt{font-weight:700}
-.sxs{font-size:.75rem;color:#5b6472;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sxs{font-size:.75rem;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sxs.warn{color:var(--alert);font-weight:700}
 .sxmain{max-width:880px;min-width:0}
 .sxh{margin:0 0 4px;font-size:1.25rem}
-.sxlead{margin:0 0 16px;color:#5b6472;font-size:.85rem}
+.sxlead{margin:0 0 16px;color:var(--sub);font-size:.85rem}
 .sxbox{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin:0 0 24px}
 .sxbox h3{margin:0 0 8px;font-size:1rem;display:flex;align-items:center;gap:8px}
-.sxq{width:48px;height:48px;margin:-12px 0;border:0;background:none;color:#5b6472;font:inherit;font-size:.85rem;cursor:pointer;padding:0;display:grid;place-items:center} /* 押せる範囲は48px、見た目の丸は28px */
+.sxq{width:48px;height:48px;margin:-12px 0;border:0;background:none;color:var(--sub);font:inherit;font-size:.85rem;cursor:pointer;padding:0;display:grid;place-items:center} /* 押せる範囲は48px、見た目の丸は28px */
 .sxq::before{content:'?';width:28px;height:28px;box-sizing:border-box;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;grid-area:1/1}
 .sxq[aria-expanded="true"]::before{background:var(--fill);border-color:var(--link);color:var(--link)}
 .sxhelp{background:var(--soft);border-radius:8px;padding:8px 12px;font-size:.85rem;margin:0 0 12px;line-height:1.6}
@@ -1012,13 +1012,13 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .sxar .lv.must{margin-left:8px}
 .sxopen{min-height:48px;width:120px}
 .sxdet{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px 16px;align-items:center;padding:0 0 16px 56px;font-size:.85rem}
-.sxdet label{color:#5b6472;display:flex;align-items:center;gap:4px}
+.sxdet label{color:var(--sub);display:flex;align-items:center;gap:4px}
 .sxdet input,.sxrow input,.sxmail,.sxname{min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
 .sxdet .sxone{width:56px;text-align:center}
 /* 利用者 */
 .sxstats{display:flex;gap:16px;margin:0 0 24px}
 .sxstat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px;min-width:144px;display:flex;flex-direction:column}
-.sxstat b{font-size:1.5rem}.sxstat span{font-size:.75rem;color:#5b6472}
+.sxstat b{font-size:1.5rem}.sxstat span{font-size:.75rem;color:var(--sub)}
 .sxmail{width:20em}
 .sxname{width:8em}
 .sxtab select{min-height:48px;min-width:72px;font:inherit}
@@ -1043,7 +1043,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 /* 年度替わり：月の順の流れ（左→右）と、下の端の取り返せない操作 */
 .sxflow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;list-style:none;padding:0;margin:0 0 8px}
 .sxflow li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.8rem;display:flex;flex-direction:column;gap:4px}
-.sxflow .m{color:#5b6472}.sxflow b{font-size:.9rem}
+.sxflow .m{color:var(--sub)}.sxflow b{font-size:.9rem}
 .sxflow li.done{background:#f0f8f3;border-color:#b9dcc6}
 .sxflow li.now{border:2px solid var(--link);padding:11px}
 .sxflow .d.warn,.sxalways.warn{color:var(--alert);font-weight:700}
@@ -1055,7 +1055,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .sxsave .btn{min-height:48px;min-width:96px;padding:0 12px}
 .sxw .lvs{gap:4px}
 .sxsave .sxcount b{color:var(--link)}
-.sxsave.clean .sxcount{color:#5b6472}
+.sxsave.clean .sxcount{color:var(--sub)}
 .sxver{margin-top:24px}
 @media (max-width:1100px){.sxw{grid-template-columns:200px minmax(0,1fr)}.sxflow{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sxbox .btn,.sxdanger .btn{min-height:48px}
@@ -1160,9 +1160,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .tree .tn.kd{border-color:#1a1a1a;border-width:3px}
 .tree .tn.fin{background:#1a1a1a;color:#fff}
-.tree .tn.fin small{color:#ddd}
+.tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
-.tree .tkhint{position:absolute;width:170px;color:#6b7480;font-size:12px;line-height:1.6;text-align:center}
+.tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
 .tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
@@ -1173,7 +1173,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tpanel .ttl2 th{font-weight:400;text-align:left;padding:2px 6px 2px 0;white-space:nowrap}
 .tpanel .ttl2 th i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .tpanel .ttl2 td{padding:2px}
-.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:#9aa3ab;cursor:pointer}
+.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:var(--sub);cursor:pointer}
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
 /* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
@@ -1185,7 +1185,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tpanel .tksh:hover th{background:#eef1f4}
 .tpanel .tksl{margin-left:8px;font-weight:400;font-size:12px;color:#1E6FD9}
 .tpanel .tksq{display:inline-block;width:10px;height:10px;border-radius:2px}
-.tpanel .tkc{display:inline-block;min-width:2.6em;color:#6b7480;font-size:12px}
+.tpanel .tkc{display:inline-block;min-width:2.6em;color:var(--sub);font-size:12px}
 /* ▲ css/19-split-tree.css ここまで ▲ */
 /* ▲ src/css/app.css ここまで ▲ */
 </style>
