@@ -61,7 +61,7 @@
       return call('apiBoot', grade).then(function (d) {
         planVer[grade] = d.plans.ver || 0; pairsVer[grade] = d.pairsVer || 0;
         (d.incidents || []).forEach(keepRev);
-        d.planMeta = { makes: d.plans.makes || [], adopt: d.plans.adopt || null }; // 作り方と仮決め（全体図）
+        d.planMeta = { makes: d.plans.makes || [], roots: d.plans.roots || [], adopt: d.plans.adopt || null }; // 作り方と仮決め（全体図）
         d.plans = d.plans.plans || [];
         return d;
       });

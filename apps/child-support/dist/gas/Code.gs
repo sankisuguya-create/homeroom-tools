@@ -1090,7 +1090,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_d6c800469107';
+var SERVER_BUILD = 'BUILD_1dd4e1970e76';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2143,7 +2143,7 @@ var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer, meta) 
     var cur = getSetting_(key, { ver: 0, plans: [] });
     if ((+baseVer || 0) !== (+cur.ver || 0)) return { conflict: true, ver: cur.ver, by: cur.by || '' };
     var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans,
-      makes: meta ? (Array.isArray(meta.makes) ? meta.makes : []) : (cur.makes || []), adopt: meta ? (meta.adopt ? String(meta.adopt).slice(0, 2) : null) : (cur.adopt || null) };
+      makes: meta ? (Array.isArray(meta.makes) ? meta.makes : []) : (cur.makes || []), roots: meta ? (Array.isArray(meta.roots) ? meta.roots : []) : (cur.roots || []), adopt: meta ? (meta.adopt ? String(meta.adopt).slice(0, 2) : null) : (cur.adopt || null) };
     if (JSON.stringify(next).length > 45000) throw userError_('案が多すぎて保存できません。使わない案を削除してください');
     setSetting_(key, next);
     return { ver: next.ver };
@@ -2746,7 +2746,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
           Object.keys(p.assign || {}).forEach(function (id) { if (set[id]) { delete p.assign[id]; ch = true; } });
           var l0 = (p.locks || []).length; p.locks = (p.locks || []).filter(function (id) { return !set[id]; }); if (p.locks.length !== l0) ch = true;
         });
-        (v.makes || []).forEach(function (m) { Object.keys(m.fix || {}).forEach(function (id) { if (set[id]) { delete m.fix[id]; ch = true; } }); }); // 作り方だけの固定
+        (v.makes || []).concat(v.roots || []).forEach(function (m) { Object.keys(m.fix || {}).forEach(function (id) { if (set[id]) { delete m.fix[id]; ch = true; } }); }); // 作り方だけの固定
         if (ch) setSetting_(key, v);
       } else if (/^scores_/.test(key)) {
         Object.keys(v.s || {}).forEach(function (id) { if (set[id]) { delete v.s[id]; ch = true; } });

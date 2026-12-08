@@ -41,7 +41,7 @@
     inc.forEach(function (x) { delete x.src; });
     S = { base: nc, P: P, idx: idx, ji: ji, jv: jv, jy: jy, plans: [], active: 0, view: 'plan', sel: -1, follow: null, lastGen: E.defaultGen(), letIdx: 0,
       decision: d.decision };
-    S.ctx = E.prepare(P, S.lastGen);
+    S.ctx = E.prepare(P, S.lastGen); S.ckey = 'g:' + nc; S.pairs0 = pairs;
     // 保存済みの案を戻す
     (d.plans || []).forEach(function (sp) {
       var asg = new Int8Array(kids.length);
@@ -58,13 +58,14 @@
 
   // 組の数は案ごとに持つ（3組の案と4組の案を並べて持てる）。案を開くたびに、その組の数に合わせて計算の下ごしらえを作り直す
   function ncOf(p) { return (p && p.nc) || S.base; }
-  function ctxFor(gen) { return E.prepare(Object.assign({}, S.P, { nc: (gen && gen.nc) || S.base }), gen); }
+  // 大枠（組の数と固定の組み合わせ）ごとに、固定の対を差し替えて下ごしらえを作る
+  function ctxFor(gen, r) { r = r || rootOf(S.plans[S.active]); return E.prepare(Object.assign({}, S.P, { nc: (gen && gen.nc) || S.base, pairs: rootPairs(r) }), gen); }
   function ctxOf(p) {
-    var n = ncOf(p); if (n === S.P.nc) return S.ctx;
-    S.ctxs = S.ctxs || {}; if (!S.ctxs[n]) S.ctxs[n] = E.prepare(Object.assign({}, S.P, { nc: n }), S.lastGen);
-    return S.ctxs[n];
+    var n = ncOf(p), r = rootOf(p), key = r.id + ':' + n; if (key === S.ckey) return S.ctx;
+    S.ctxs = S.ctxs || {}; if (!S.ctxs[key]) S.ctxs[key] = E.prepare(Object.assign({}, S.P, { nc: n, pairs: rootPairs(r) }), S.lastGen);
+    return S.ctxs[key];
   }
-  function syncNc() { var n = ncOf(S.plans[S.active]); if (S.P.nc !== n) { S.P.nc = n; S.ctx = E.prepare(S.P, S.lastGen); S.ctxs = {}; } }
+  function syncNc() { var p = S.plans[S.active], n = ncOf(p), r = rootOf(p), key = r.id + ':' + n; if (S.ckey !== key) { S.ckey = key; S.P.nc = n; S.P.pairs = rootPairs(r); S.ctx = E.prepare(S.P, S.lastGen); S.ctxs = {}; } }
   // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
   function toMake() { var p = S.plans[S.active]; TSEL = 'm' + (p ? p.make : 's'); S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
@@ -91,9 +92,9 @@
   // 画面を離れる時は、押し忘れで変更を失わないよう、保存してから移る（「保存中」を重ねる）
   App.unsavedHooks.push(function () { return !!pend; }); // 保存していない盤面の変更があれば、閉じる時に確かめる
 
-  function addGenerated(gen, locked, from) {
-    var mk = S.plans[S.active] ? S.plans[S.active].make : 's';
-    var ctx = ctxFor(gen), t0 = performance.now();
+  function addGenerated(gen, locked, from, mk) {
+    mk = mk || (S.plans[S.active] ? S.plans[S.active].make : 's');
+    var ctx = ctxFor(gen, rootOf({ make: mk })), t0 = performance.now();
     var cur = S.plans[S.active]; if (cur) S.P.kids.forEach(function (s, i) { if (ctx.SP[i]) s.home = cur.asg[i]; }); // 新しい案でも、特別支援学級の児童の交流級は今の案のまま
     locked = new Map(Array.from(locked || []).filter(function (e) { return e[1] < ctx.nc; })); // 組を減らした時、無くなる組への固定は外す
     var asg = E.optimize(ctx, locked, (Date.now() & 0xffff) * 7919 + S.letIdx);

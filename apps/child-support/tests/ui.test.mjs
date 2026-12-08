@@ -845,9 +845,11 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.evaluate(() => document.getElementById('ncMinus').disabled), '児童のいる組は減らせない（ボタンが押せない）');
   await mclick(p, '#ncPlus'); await p.waitForFunction(() => /組にしました/.test(document.getElementById('toast').textContent));
   await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.tree');
-  ok(/4組/.test(await p.textContent('[data-tn="ms"]')), '作り方「標準」の組の数は、名簿の組の数（4組）から始まる');
-  await p.click('[data-tn="ms"]'); await p.click('#tcopy'); await p.fill('#tnm', '3組にした場合'); await p.keyboard.press('Enter');
-  await p.click('[data-mnc="-1"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  ok(/4組/.test(await p.textContent('[data-tn="rule"]')), '最初の大枠の組の数は、名簿の組の数（4組）から始まる');
+  await p.click('[data-tn="rule"]'); await p.click('#trcopy'); await p.fill('#tnm', '3組にした場合'); await p.keyboard.press('Enter');
+  await p.click('[data-rnc="-1"]'); await p.waitForFunction(() => /3組・/.test(document.querySelector('.tree .tn[data-tn^="rx"]').textContent));
+  ok(await p.locator('.tree .tn[data-tn^="rx"]').count() === 1 && await p.locator('.tplus[data-tplus="R"]').count() === 0, '大枠を写すと1層目に2つ並ぶ（案が無い間は＋を出さない）');
+  await p.click('.tree .tn[data-tn^="m"]:not([data-tn="ms"])'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
   await p.click('#tedit'); await p.waitForSelector('.board .chip');
   ok(await p.locator('.board .col').count() === 3, '3組の作り方で3組の案を作れる');
   await p.click('#totree'); await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
