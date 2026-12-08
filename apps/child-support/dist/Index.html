@@ -4660,7 +4660,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; }
       var ob = App.st.openBulk; App.st.openBulk = false; if (ob) R.scope = 'grade';
       render();
-      if (ob) { if (LOCK) App.toast('名簿のロックを外すと「一覧表で直す」で組と番号を直せます'); else bulkDialog(); } }, // クラス分けの本決定のノードから：来年度の名簿の一覧表を学年で開く // メニューで年度を選んでいれば、その年度の名簿を開く
+      if (ob) bulkDialog(); }, // クラス分けの本決定のノードから：来年度の名簿の一覧表を学年で開く（直すために押したので、ロックの有無によらず開く。ロックは名簿の表のうっかり書き換えを防ぐもの） // メニューで年度を選んでいれば、その年度の名簿を開く
     render: render,
     dirty: function () { return PN > 0; },
     leave: function (to) { if (to !== 'roster') dropPending(); },
