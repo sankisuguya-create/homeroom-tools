@@ -994,7 +994,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   ok(await p.locator('.mname #mnm').count() === 1, '名前の無い先生には、メニューで名前を聞く');
-  await p.fill('#mnm', '山田'); await p.click('#mnmok'); await p.waitForFunction(() => /名前を登録しました/.test(document.getElementById('toast').textContent));
+  await p.fill('#mnm', '山田'); await p.click('#mnmok'); await p.waitForFunction(() => App.me.name === '山田' && !document.querySelector('.mname')); // 知らせの文は遅い端末で消えた後に見ることがあるので、登録の結果で待つ
   ok(await p.locator('.mname').count() === 0 && await p.evaluate(() => App.who(App.me.email)) === '山田', '登録すると欄が消え、記録に名前が出る');
   ok(await p.evaluate(() => App.who('sato@' + CONFIG.TEACHER_DOMAIN)) === '佐藤' && await p.evaluate(() => App.who('nobody@' + CONFIG.TEACHER_DOMAIN)) === 'nobody', '一覧の名前を使い、無ければメールの@より前');
   await p.click('[data-g="5"]'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
