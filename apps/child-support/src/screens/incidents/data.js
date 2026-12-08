@@ -48,7 +48,13 @@
   ];
   function saveHome() { try { sessionStorage.setItem('classSplit.incHome', JSON.stringify(HOME)); } catch (e) { /* 今は効く */ } }
   function homeFiltered() { return homeOthers() || (HOME.types || []).length || (HOME.levels || []).length || (HOME.status || []).length || (HOME.rep || []).length; }
+  // 絞り込みのボタンの中身：漏斗の絵と「絞り込み」。絞り込み中は選んだ数を添える
+  function homeFilterLabel() {
+    var n = (homeOthers() ? 1 : 0) + (HOME.types || []).length + (HOME.levels || []).length + (HOME.status || []).length + (HOME.rep || []).length;
+    return SVG('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>') + '<b>' + (n ? '絞り込み中（' + n + '）' : '絞り込み') + '</b>';
+  }
   function refreshCards() {
+    var fb = App.$('ihset'); if (fb) { fb.innerHTML = homeFilterLabel(); fb.classList.toggle('on', !!homeFiltered()); }
     var cs = App.$('icards'); if (!cs) return;
     var q = (I.q || '').trim(), list = homeList(), shown = list.filter(function (x) { return matchQ(x, q); });
     cs.innerHTML = cardsHtml(shown);

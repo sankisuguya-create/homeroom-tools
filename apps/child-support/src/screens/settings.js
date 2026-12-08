@@ -125,10 +125,11 @@
     var esc = App.esc, s = T.s, owner = App.me.ownerEmail || 'スクリプトの所有者';
     return head('一覧にいる教員だけが開けます。') +
       '<div class="sxstats"><div class="sxstat"><b>' + s.teachers.length + '</b><span>利用者</span></div><div class="sxstat"><b>' + s.teachers.filter(function (t) { return t.admin; }).length + '</b><span>管理者</span></div></div>' +
-      box('tu', '一覧', '<table class="r sxtab"><thead><tr><th style="text-align:left">教員のメール</th><th>担任</th><th>役割</th><th></th></tr></thead><tbody>' +
-        (s.teachers.some(function (t) { return String(t.email).toLowerCase() === String(owner).toLowerCase(); }) ? '' : '<tr><td style="text-align:left">' + esc(owner) + '</td><td>—</td><td><span class="sxrole">★ 所有者</span></td><td></td></tr>') +
+      box('tu', '一覧', '<table class="r sxtab"><thead><tr><th style="text-align:left">教員のメール</th><th style="text-align:left">名前</th><th>担任</th><th>役割</th><th></th></tr></thead><tbody>' +
+        (s.teachers.some(function (t) { return String(t.email).toLowerCase() === String(owner).toLowerCase(); }) ? '' : '<tr><td style="text-align:left">' + esc(owner) + '</td><td></td><td>—</td><td><span class="sxrole">★ 所有者</span></td><td></td></tr>') +
         s.teachers.map(function (t, i) {
           return '<tr><td style="text-align:left"><input data-te="' + i + '" value="' + esc(t.email) + '" class="sxmail" aria-label="教員のメール"></td>' +
+            '<td style="text-align:left"><input data-tn="' + i + '" value="' + esc(t.name || '') + '" class="sxname" maxlength="20" placeholder="例：山田" aria-label="名前（記録に出す）"></td>' +
             '<td><select data-tg="' + i + '" aria-label="学年">' + [0, 1, 2, 3, 4, 5, 6].map(function (gr) { return '<option value="' + gr + '"' + (+t.grade === gr ? ' selected' : '') + '>' + (gr ? gr + '年' : '—') + '</option>'; }).join('') + '</select> ' +
             '<select data-tc="' + i + '" aria-label="組">' + [0, 1, 2, 3, 4].map(function (k) { return '<option value="' + k + '"' + (+t.cls === k ? ' selected' : '') + '>' + (k ? k + '組' : '—') + '</option>'; }).join('') + '</select></td>' +
             '<td><div class="lvs"><button class="lv" data-trole="' + i + ':0" aria-pressed="' + !t.admin + '">一般</button><button class="lv" data-trole="' + i + ':1" aria-pressed="' + !!t.admin + '">管理者</button></div></td>' +
@@ -191,7 +192,7 @@
     return head('このアプリで誰がいつ何をしたか（新しい順に200件）。') + perfBox() + box('lg', '記録', '', '同じ人が同じ学年を開き直した時は10分に1回だけ残します。見覚えのない人や時刻があれば、利用者の一覧を見直してください。') +
       (T.log.length ? '<table class="r ro"><thead><tr><th>日時</th><th style="text-align:left">教員</th><th style="text-align:left">したこと</th><th>数</th></tr></thead><tbody>' + T.log.map(function (r) {
         var d = new Date(r.at), at = isNaN(d) ? r.at : d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-        return '<tr><td>' + esc(at) + '</td><td style="text-align:left">' + esc(r.by) + '</td><td style="text-align:left">' + esc(LOG_NAMES[r.action] || r.action) + '</td><td>' + esc(r.n) + '</td></tr>';
+        return '<tr><td>' + esc(at) + '</td><td style="text-align:left">' + esc(App.who(r.by)) + '</td><td style="text-align:left">' + esc(LOG_NAMES[r.action] || r.action) + '</td><td>' + esc(r.n) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<div class="empty">記録はありません</div>');
   }
 
@@ -212,7 +213,7 @@
         '<p class="note">管理者の受付は、開いた人全員が管理者になります。人を絞った場で短く使ってください。</p>',
         '受付のボタンを押すと、押した端末と、その間にこのアプリを開いた教員（<code>@' + esc(C.TEACHER_DOMAIN) + '</code>）とその校務用の端末（ChromeOS・Windows）が、利用者の一覧（一般ユーザーか管理者）と端末の一覧に登録されます。携帯電話は登録されません。1台でも登録されると、登録した端末だけが開けます。締め出された時は、所有者がスクリプトのエディタで <code>resetDevices</code> を実行すると、登録がすべて消えます。') +
       (D.list.length ? box('dl', '登録した端末', '<table class="r ro"><thead><tr><th>OS</th><th>画面</th><th style="text-align:left">登録した人</th><th>登録</th><th>最後に使った</th><th>経路</th><th></th></tr></thead><tbody>' + D.list.map(function (x) {
-        return '<tr><td>' + esc(x.os) + (x.id === D.mine ? '<br><b>この端末</b>' : '') + '</td><td>' + esc(x.screen) + '</td><td style="text-align:left">' + esc(x.by) + '</td><td>' + fmt(x.at) + '</td><td>' + fmt(x.last) + '</td><td>' + (x.how === 'admin' ? '受付を開いた端末' : x.how === 'window-admin' ? '受付の間（管理者）' : '受付の間') + '</td>' +
+        return '<tr><td>' + esc(x.os) + (x.id === D.mine ? '<br><b>この端末</b>' : '') + '</td><td>' + esc(x.screen) + '</td><td style="text-align:left">' + esc(App.who(x.by)) + '</td><td>' + fmt(x.at) + '</td><td>' + fmt(x.last) + '</td><td>' + (x.how === 'admin' ? '受付を開いた端末' : x.how === 'window-admin' ? '受付の間（管理者）' : '受付の間') + '</td>' +
           '<td><button class="btn" data-drev="' + esc(x.id) + '">取り消す</button></td></tr>';
       }).join('') + '</tbody></table>') : '');
   }
@@ -336,7 +337,7 @@
       if ((x = t.closest('[data-isz]'))) { App.setIconScale(+x.dataset.isz); render(); App.toast('アイコンの大きさを「' + x.textContent + '」にしました'); return true; }
       if ((x = t.closest('[data-aw]'))) { var p = x.dataset.aw.split(':'); set(function () { s.attrs[p[0]].w = +p[1]; }); render(); if (+p[1] === C.MUST) App.toast(C.MUST_WARN); return true; }
       if (t.closest('#tadd')) { set(function () { s.teachers.push({ email: '', grade: 0, cls: 0, admin: false }); }); render(); return true; }
-      if (t.closest('#tme')) { set(function () { s.teachers.push({ email: App.me.email, grade: App.st.grade, cls: 1 }); }); render(); return true; }
+      if (t.closest('#tme')) { set(function () { s.teachers.push({ email: App.me.email, name: App.me.name || '', grade: App.st.grade, cls: 1 }); }); render(); return true; }
       if ((x = t.closest('[data-tdel]'))) { set(function () { s.teachers.splice(+x.dataset.tdel, 1); }); render(); return true; }
       if ((x = t.closest('[data-keep]'))) {
         set(function () { s.keepYears = +x.dataset.keep; }); render();
@@ -380,6 +381,7 @@
       else if ((k = t.dataset.as)) set(function () { s.attrs[k].s = t.value; });
       else if (t.dataset.ah) { var q = t.dataset.ah.split(':'), at = C.ATTRS.filter(function (a) { return a.k === q[0]; })[0]; set(function () { var h = helpOf(at, s.attrs[q[0]]); h[+q[1]] = t.value; s.attrs[q[0]].help = h; }); }
       else if (t.dataset.te != null) set(function () { s.teachers[+t.dataset.te].email = t.value.trim(); });
+      else if (t.dataset.tn != null) set(function () { s.teachers[+t.dataset.tn].name = t.value.trim(); });
       else if (t.dataset.tg != null) set(function () { s.teachers[+t.dataset.tg].grade = +t.value; });
       else if (t.dataset.tc != null) set(function () { s.teachers[+t.dataset.tc].cls = +t.value; });
       else if (t.id === 'types') set(function () { s.types = t.value.split('\n'); });

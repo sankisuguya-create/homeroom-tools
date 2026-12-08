@@ -1480,9 +1480,22 @@ function settings_() {
 }
 var apiSettings_ = api_('apiSettings', function () {
   var email = requireTeacher_(), s = settings_(), ac = accessOf_(email), me = { email: email, grade: 0, cls: -1, admin: ac.admin, owner: ac.owner, ownerEmail: ac.admin ? ownerEmail_() : '' };
-  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; } });
+  me.name = '';
+  s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; me.name = String(t.name || ''); } });
   me.view = getSetting_('view_' + email, {});
   return { settings: s, me: me };
+});
+// 自分の名前（記録に出す）を登録する。利用者の一覧に自分の行が無ければ（所有者）、名前だけの行を足す
+var apiSetMyName_ = api_('apiSetMyName', function (name) {
+  var email = requireTeacher_(); name = safeText_(String(name || '').trim(), 20);
+  if (!name) throw userError_('名前を入れてください');
+  return withLock_(function () {
+    var s = getSetting_('app', {}), list = s.teachers || [], hit = null;
+    list.forEach(function (t) { if (String(t.email || '').toLowerCase() === email) hit = t; });
+    if (hit) hit.name = name; else list.push({ email: email, name: name, grade: 0, cls: 0, admin: false });
+    s.teachers = list; setSetting_('app', s);
+    return { name: name };
+  });
 });
 // 先生ごとのメニューの表示（出す・出さないだけ）
 var apiSaveMyView_ = api_('apiSaveMyView', function (v) {
@@ -1540,7 +1553,7 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
     if (at <= 0 || e.slice(at + 1) !== CONFIG.TEACHER_DOMAIN || /^\d{8}$/.test(e.slice(0, at))) throw userError_('教員のメールではありません：' + e.slice(0, 60));
     return t;
   }).map(function (t) {
-    return { email: String(t.email).trim().toLowerCase(), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
+    return { email: String(t.email).trim().toLowerCase(), name: safeText_(t.name || '', 20), grade: +t.grade || 0, cls: +t.cls || 0, admin: !!t.admin };
   });
   // 項目名はシートの見出しになるので、重ならないこと・ほかの列名と紛れないことを確かめる
   var seen = {};
@@ -1729,3 +1742,4 @@ function apiPerf() { return apiPerf_.apply(null, arguments); }
 function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
 function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
 function apiPhoto() { return apiPhoto_.apply(null, arguments); }
+function apiSetMyName() { return apiSetMyName_.apply(null, arguments); }

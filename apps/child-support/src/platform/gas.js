@@ -7,7 +7,7 @@
   var PAGE_BUILD = '@@BUILD@@';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
-  var conflict = function (who, what) { var e = new Error((who || 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
+  var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
   var keepRev = function (x) { if (x && x.id != null && x.rev) incRev[x.id] = x.rev; return x; };
   var warned = false;
 
@@ -112,6 +112,7 @@
     settings: function () { return call('apiSettings'); },
     saveSettings: function (s) { return call('apiSaveSettings', s); },
     saveMyView: function (v) { return call('apiSaveMyView', v); },
+    setMyName: function (name) { return call('apiSetMyName', name); },
     leaveCandidates: function () { return call('apiLeaveCandidates'); },
     purge: function (ids) { return call('apiPurge', ids); },
     trashIncident: function (id) { return call('apiTrashIncident', id); },

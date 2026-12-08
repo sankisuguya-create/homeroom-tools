@@ -98,7 +98,7 @@
         var rp3 = demoReport('いじめ', iso3, dg3, function () { return .2; }, pick2);
         rp3.level = 'f2'; // 被害の児童が2人で、様式Ⅱを児童ごとに作る見本
         var x3 = demoIncident({ date: iso3, type: 'いじめ', title: '', url: '', ids: t3, diagram: dg3, report: rp3 });
-        x3.id = S.nextInc++; incFy[x3.id] = FY; S.inc.push(x3);
+        x3.id = S.nextInc++; incFy[x3.id] = FY; x3.by = 'sato@' + C.TEACHER_DOMAIN; S.inc.push(x3);
       }
       // 学・欠・問・保：経緯の文と、その年度までの本人の事案の紐付け（問は事案があれば紐付ける）
       var incBy = {};
@@ -166,7 +166,7 @@
     S.settings = (function () {
       var attrs = {};
       C.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
-      return { attrs: attrs, types: C.INCIDENT_TYPES.slice(), teachers: [{ email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 1 }], keepYears: C.KEEP_YEARS_DEFAULT, incKeepYears: C.INC_KEEP_DEFAULT, slots: C.TIME_SLOTS.slice(), school: '（見本）○○小', template: '' };
+      return { attrs: attrs, types: C.INCIDENT_TYPES.slice(), teachers: [{ email: 'demo@' + C.TEACHER_DOMAIN, name: '', grade: 5, cls: 1 }, { email: 'sato@' + C.TEACHER_DOMAIN, name: '佐藤', grade: 0, cls: 0 }], keepYears: C.KEEP_YEARS_DEFAULT, incKeepYears: C.INC_KEEP_DEFAULT, slots: C.TIME_SLOTS.slice(), school: '（見本）○○小', template: '' };
     })();
   }
 
@@ -444,7 +444,8 @@
       return later({ added: added, updated: updated, missing: missing });
     },
     savePairs: function (grade, pairs) { gen(); S.pairs[grade] = clone(pairs); return later({ ok: true }); },
-    settings: function () { gen(); return later({ settings: S.settings, me: { email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 0, admin: true, owner: true, ownerEmail: 'demo@' + C.TEACHER_DOMAIN, view: clone(S.view || {}) } }); },
+    settings: function () { gen(); return later({ settings: S.settings, me: { email: 'demo@' + C.TEACHER_DOMAIN, grade: 5, cls: 0, admin: true, owner: true, ownerEmail: 'demo@' + C.TEACHER_DOMAIN, name: S.settings.teachers[0].name || '', view: clone(S.view || {}) } }); },
+    setMyName: function (name) { name = String(name || '').trim().slice(0, 20); if (!name) return Promise.reject(Object.assign(new Error('名前を入れてください'), { noRetry: true })); S.settings.teachers[0].name = name; return later({ name: name }); },
     saveSettings: function (x) { gen(); S.settings = clone(x); return later(S.settings); },
     saveMyView: function (v) { S.view = clone(v); return later(S.view); },
     leaveCandidates: function () {

@@ -31,13 +31,14 @@
 .sxopen{min-height:48px;width:120px}
 .sxdet{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px 16px;align-items:center;padding:0 0 16px 56px;font-size:.85rem}
 .sxdet label{color:#5b6472;display:flex;align-items:center;gap:4px}
-.sxdet input,.sxrow input,.sxmail{min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.sxdet input,.sxrow input,.sxmail,.sxname{min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:inherit}
 .sxdet .sxone{width:56px;text-align:center}
 /* 利用者 */
 .sxstats{display:flex;gap:16px;margin:0 0 24px}
 .sxstat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 16px;min-width:144px;display:flex;flex-direction:column}
 .sxstat b{font-size:1.5rem}.sxstat span{font-size:.75rem;color:#5b6472}
 .sxmail{width:20em}
+.sxname{width:8em}
 .sxtab select{min-height:48px;min-width:72px;font:inherit}
 .sxtab .lv{min-height:40px}
 .sxrole{display:inline-block;padding:2px 8px;border-radius:12px;background:#fff4d6;font-size:.8rem}

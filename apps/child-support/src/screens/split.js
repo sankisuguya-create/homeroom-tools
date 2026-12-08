@@ -32,10 +32,14 @@
     var oldN = 0; kids.forEach(function (s) { if (s.old + 1 > oldN) oldN = s.old + 1; });
     var nc = Math.min(C.MAX_CLASSES, Math.max(2, oldN, (d.ncls || {})[d.fy] | 0)); // 名簿の帯で決めた組の数も入れる
     var P = { kids: kids, pairs: pairs, inc: inc, nc: nc, cap: C.CAP };
-    var ji = kids.map(function () { return 0; }), jv = kids.map(function () { return 0; });
-    inc.forEach(function (x) { x.kids.forEach(function (i) { ji[i]++; if (App.isVictim(x.src, kids[i].id)) jv[i]++; }); });
+    var ji = kids.map(function () { return 0; }), jv = kids.map(function () { return 0; }), jy = kids.map(function () { return {}; });
+    // jy：学年ごとの件数（個人票に「1年2・3年1」と出す）。学年は事案の日の年度から数える
+    inc.forEach(function (x) {
+      var gy = App.st.grade - (d.fy - C.fiscalYearOfIso(x.src.date));
+      x.kids.forEach(function (i) { ji[i]++; if (App.isVictim(x.src, kids[i].id)) jv[i]++; if (gy >= 1 && gy <= 6) jy[i][gy] = (jy[i][gy] || 0) + 1; });
+    });
     inc.forEach(function (x) { delete x.src; });
-    S = { base: nc, P: P, idx: idx, ji: ji, jv: jv, plans: [], active: 0, view: 'plan', sel: -1, follow: null, lastGen: E.defaultGen(), letIdx: 0,
+    S = { base: nc, P: P, idx: idx, ji: ji, jv: jv, jy: jy, plans: [], active: 0, view: 'plan', sel: -1, follow: null, lastGen: E.defaultGen(), letIdx: 0,
       decision: d.decision };
     S.ctx = E.prepare(P, S.lastGen);
     // 保存済みの案を戻す

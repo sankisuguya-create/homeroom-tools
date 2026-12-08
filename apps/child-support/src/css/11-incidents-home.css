@@ -5,7 +5,7 @@
 .iqw{position:relative;flex:1;display:flex}
 .iqw input{flex:1;padding-right:18px}
 .iqc{position:absolute;right:1px;bottom:1px;width:0;height:0;padding:0;border:0;border-style:solid;border-width:0 0 12px 12px;border-color:transparent transparent #9AA3AB transparent;background:none;cursor:pointer}
-.iqc:hover{border-bottom-color:var(--link)}
+.iqc:hover,.iqc.on{border-bottom-color:var(--link)}
 /* 事案管理の初めの画面：新規作成・検索と事案カード */
 
 .ihb{display:flex;align-items:center;gap:10px;padding:14px 18px;flex-direction:row}
@@ -22,7 +22,6 @@
 .icm .k em{font-style:normal;font-size:.75em;margin-left:2px;color:var(--sub)}
 .itags{display:flex;flex-direction:column;align-items:stretch;gap:3px;flex:0 0 9.5em;width:9.5em}
 .ihs{position:relative}
-.iqc.on{border-bottom-color:var(--link)}
 .itg{display:inline-flex;align-items:center;gap:3px;overflow:hidden;text-overflow:ellipsis;font-size:.75rem;border:1px solid var(--line);border-radius:4px;padding:1px 6px;white-space:nowrap;background:var(--panel)}
 .itg svg{width:13px;height:13px;flex:none}
 .itg.ig{font-weight:700;justify-content:center}
@@ -58,8 +57,11 @@
 .ihsort select{font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:4px;padding:2px 4px;max-width:16em;background:var(--panel);color:var(--ink)}
 .icm .k em.rc{margin:0 1px 0 0;font-weight:700}
 .icm .k em.r-harm{color:#C0330A}.icm .k em.r-victim{color:#0F5EA8}.icm .k em.r-mutual{color:#7B3FA0}
-.ihome{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin-bottom:8px;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto}
+.ihome{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;margin-bottom:8px;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto auto}
 @media (max-width:900px){.ihome{grid-template-columns:1fr}}
 .idate input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;opacity:0;cursor:pointer}
 #toast.stay{border:2px solid #B00020}
 #toast #tclose{margin-left:8px;background:none;border:0;color:inherit;font-size:1.1em;cursor:pointer}
+/* 絞り込みのボタン：検索欄の右に、文字の入った大きなボタン。絞り込み中は枠と文字を青に */
+.ihf{cursor:pointer;font:inherit;color:var(--ink);white-space:nowrap}
+.ihf.on{border-color:var(--link);color:var(--link);background:var(--link-soft,#EAF2FD)}

@@ -37,3 +37,7 @@
 body.busywait{cursor:progress}
 body.busywait #app,body.busywait .dlg,body.busywait .dlgback{pointer-events:none}
 body.busyshow .save{visibility:hidden}
+
+/* 名前の登録（名前が無い先生に1回だけ） */
+.mname{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mname input{min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:10em}

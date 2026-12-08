@@ -152,6 +152,13 @@
     if (!stay) toastT = setTimeout(function () { t.hidden = true; }, undoFn ? 8000 : 3500); // 戻せる通知は読んで押す間を残す。誤りの知らせは閉じるまで残す
   };
 
+  // 記録に出す人の名前：利用者の一覧の名前。無ければメールの@より前（自分は「自分」を添えない。呼ぶ側で決める）
+  App.who = function (email) {
+    var e = String(email || '').trim().toLowerCase(); if (!e) return '';
+    if (App.me && App.me.email === e && App.me.name) return App.me.name;
+    var t = ((App.settings && App.settings.teachers) || []).filter(function (x) { return String(x.email || '').toLowerCase() === e; })[0];
+    return t && t.name ? t.name : e.split('@')[0];
+  };
   // 浮く枠。dlg は {html, onOk, onKey}。Enter で onOk、Esc で閉じる
   App.dlg = null;
   // 窓を開いたら、入力欄にはすぐ書けるようにする（カーソルは書いてある文の最後）

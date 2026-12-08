@@ -963,6 +963,29 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
+// 先生の意見：絞り込みのボタン・記録に出す名前・個人票の学年ごとの事案数
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  ok(await p.locator('.mname #mnm').count() === 1, '名前の無い先生には、メニューで名前を聞く');
+  await p.fill('#mnm', '山田'); await p.click('#mnmok'); await p.waitForFunction(() => /名前を登録しました/.test(document.getElementById('toast').textContent));
+  ok(await p.locator('.mname').count() === 0 && await p.evaluate(() => App.who(App.me.email)) === '山田', '登録すると欄が消え、記録に名前が出る');
+  ok(await p.evaluate(() => App.who('sato@' + CONFIG.TEACHER_DOMAIN)) === '佐藤' && await p.evaluate(() => App.who('nobody@' + CONFIG.TEACHER_DOMAIN)) === 'nobody', '一覧の名前を使い、無ければメールの@より前');
+  await p.click('[data-g="5"]'); await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard');
+  ok((await p.textContent('#ihset')).trim() === '絞り込み', '検索欄の横に「絞り込み」のボタン');
+  await p.click('#ihset'); await p.click('[data-hf="rep:yes"]'); await p.keyboard.press('Escape');
+  ok(/絞り込み中（1）/.test(await p.textContent('#ihset')), '絞り込むと、ボタンに選んだ数が出る');
+  await p.click('#ihset'); await p.click('[data-hgr]'); await p.keyboard.press('Escape');
+  await p.locator('.icard').first().click(); await p.waitForSelector('#iedit');
+  ok(/最後に書いた人：(山田|佐藤)/.test(await p.textContent('.meta')), '事案に、最後に書いた人を名前で出す');
+  await p.click('[data-go="menu"]:visible'); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.pr');
+  await mclick(p, '#rprint'); await p.waitForSelector('#printbox .pc');
+  ok(await p.locator('#printbox .pc-jy').count() > 0 && /^\d年\d+/.test(await p.locator('#printbox .pc-jy').first().textContent()), '個人票に、学年ごとの事案の件数が出る');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
 await browser.close();
 console.log(fails ? `\n${fails}件 NG` : '\nすべて ok');
 process.exit(fails ? 1 : 0);
