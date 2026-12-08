@@ -19,14 +19,22 @@
     if (r.id === 'g') return S.pairs0;
     return S.pairs0.filter(function (q) { return q.t !== 'fix'; }).concat(Object.keys(r.fix).filter(function (id) { return id in S.idx && r.fix[id] < r.nc; }).map(function (id) { return { t: 'fix', i: S.idx[id], k: r.fix[id] }; }));
   }
-  function rootName(r) { return r.name || r.nc + '組の場合'; }
+  function rootName(r) { return r.name || r.nc + 'クラスの場合'; }
   function syncMakes() { S.makes.forEach(function (m) { if (!S.roots.some(function (r) { return r.id === m.root; })) m.root = 'g'; m.nc = rootById(m.root).nc; }); }
-  function skewKey(g) { return g.skew && g.skew.n > 0 ? g.skew.n + 'x' + g.skew.r : ''; }
+  function skewKey(g) { // 重い組・軽い組の指定を並び順によらない文字列に（無ければ空）
+    var t = g.tilt || {}, a = [];
+    Object.keys(t).forEach(function (c) { Object.keys(t[c]).forEach(function (k) { if (t[c][k]) a.push(c + k + t[c][k]); }); });
+    return a.length ? a.sort().join() + '@' + (g.tiltR || 1.6) : '';
+  }
+  var HVK = ['k3', 'k4', 'k1', 'k2']; // 負担の4項目（名前の左のマスと同じ順）
+  function tiltAll(c, v) { var o = {}; HVK.forEach(function (k) { o[k] = v; }); var r = {}; r[c] = o; return r; }
   function sameGen(a, b) { return JSON.stringify(a.w) === JSON.stringify(b.w) && JSON.stringify(a.hard) === JSON.stringify(b.hard) && skewKey(a) === skewKey(b); }
   // 分け方のひな形：選ぶだけで重みが決まる。細かい重みは「詳細設定」に畳む
   var PRESETS = [
-    { k: 'std', name: '標準', note: 'どの項目も、組ごとにそろえる', f: function () {} },
-    { k: 'lh', name: '軽い組と重い組をつくる', note: '負担の4項目（学力・長欠・問題行動・保護者）をA組に寄せ、ほかの組を軽くする', f: function (g) { g.skew = { n: 1, r: 1.6 }; } },
+    { k: 'std', name: '基本の分け方', note: 'どの項目も、組ごとにそろえる', f: function () {} },
+    { k: 'hv', name: '重い組をつくる', note: '負担の4項目（問題行動・保護者・学力・長欠）をA組に多めに入れる', f: function (g) { g.tilt = tiltAll('0', 1); } },
+    { k: 'lt', name: '軽い組をつくる', note: '最後の組の負担の4項目を少なめにする', f: function (g) { g.tilt = tiltAll('-1', -1); } },
+    { k: 'lh', name: '重い組と軽い組をつくる', note: 'A組を重く、最後の組を軽くする', f: function (g) { g.tilt = Object.assign(tiltAll('0', 1), tiltAll('-1', -1)); } },
     { k: 'k4', name: '保護者の分散重視', note: '保護者対応の児童を、ほかより強くそろえる', f: function (g) { g.w.k4 = 3; } },
     { k: 'k3', name: '問題行動の分散重視', note: '問題行動の児童を、ほかより強くそろえる', f: function (g) { g.w.k3 = 3; } }
   ];
@@ -76,7 +84,7 @@
     var d = [], s = E.defaultGen();
     C.ATTRS.concat(C.EXTRA).forEach(function (x) { if ((m.gen.w[x.k] | 0) !== (s.w[x.k] | 0)) d.push(x.label); });
     C.HARD.forEach(function (h) { if (!m.gen.hard[h.k] !== !s.hard[h.k]) d.push(h.label); });
-    if (skewKey(m.gen)) d.push('重い組');
+    if (skewKey(m.gen)) d.push('重い組・軽い組');
     return d;
   }
   function fixMap(m) { var r = new Map(); Object.keys(m.fix).forEach(function (id) { if (id in S.idx && m.fix[id] < m.nc) r.set(S.idx[id], m.fix[id]); }); return r; }
@@ -120,7 +128,7 @@
     var np = S.plans.length, ro = !!S.decision, multi = S.roots.length > 1;
     var open = np > 0 || ro || multi || S.makes.length > 1 || TOPEN[App.st.grade]; // 初めて開いた時は1層目（大枠）だけ
     var many = np > 6, ph = many ? THIN_H + 10 : NODE_H + 20, seen = TSEEN[App.st.grade];
-    var say = ro ? 'クラス替えは決定しました。案を押すと中身を見られます。' : !open ? 'まず、左の「学年の決まり」を押してください。組の数と、先に組を決めておく児童を確かめます。' :
+    var say = ro ? 'クラス替えは決定しました。案を押すと中身を見られます。' : !open ? 'まず、左の「' + rootName(S.roots[0]) + '」を押してください。クラスの数と、先に組を決めておく児童を確かめます。' :
       !np ? 'つぎに、分け方を押してひな形を選び、右の青い枠を押してください。自動でクラス分けの案ができます。' : !seen ? '案ができました。案を押すと、中身を見て直せます。' :
       S.makes.length < 2 ? '別の分け方を試したくなったら、分け方の下の＋を押す。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
@@ -133,7 +141,7 @@
       var y0 = y, tot = rows.reduce(function (a, r) { return a + r.h; }, 0), rootY = y0 + Math.max(0, tot / 2 - NODE_H / 2), lastMake = 0;
       var key = rt.id === 'g' ? 'rule' : 'r' + rt.id, nf = Object.keys(rootFix(rt)).length;
       if (!open) { rootY = y0; h += '<div class="thint" style="left:' + (X0 + 8) + 'px;top:' + (rootY + NODE_H + 8) + 'px">↑ ここから始めます</div>'; }
-      h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + (multi ? App.esc(rootName(rt)) : '学年の決まり') + '</b><small>' + rt.nc + '組・手で決めた児童 ' + nf + '人</small>' + GEAR, open ? '' : 'go');
+      h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + App.esc(rootName(rt)) + '</b><small>' + rt.nc + 'クラス・固定 ' + nf + '人</small>' + GEAR, open ? '' : 'go');
       if (!open) { y = rootY + NODE_H + 40; return; }
       lastRoot = Math.max(lastRoot, rootY + NODE_H);
       rows.forEach(function (r, ri) {
@@ -171,11 +179,10 @@
         h += '<button class="tplus" data-tplus="r' + rt.id + '" style="left:' + (cx0 - PR) + 'px;top:' + (cy0 - PR) + 'px" title="分け方を足す（標準を写す）" aria-label="分け方を足す">＋</button>';
         y = Math.max(y, cy0 + PR + 8);
       }
-      y = Math.max(y, rootY + NODE_H) + (multi ? 24 : 0);
+      y = Math.max(y, rootY + NODE_H) + (multi ? 100 : 0); // 大枠どうしは離して、別の枝だと分かるように
     });
     if (plus) { // 大枠を足す（組の数を変えて、固定をやり直す）
       var cx1 = X0 + PR + 2, cy1 = lastRoot + PR + 8;
-      EP.push([X0 + 30, lastRoot, cx1, cy1 - PR]);
       h += '<button class="tplus" data-tplus="R" style="left:' + (cx1 - PR) + 'px;top:' + (cy1 - PR) + 'px" title="大枠を足す（組の数を変えて試す）" aria-label="大枠を足す">＋</button>';
       y = Math.max(y, cy1 + PR + 8);
     }
@@ -264,7 +271,7 @@
     var rt = curRoot();
     if (rt) {
       var isG = rt.id === 'g', cur = rootFix(rt), dirty = isG && !!RULE, multi = S.roots.length > 1, nps = S.plans.filter(function (q) { return rootOf(q) === rt; }).length;
-      h += '<h3>' + (multi || !isG ? '大枠「' + esc(rootName(rt)) + '」' : '学年の決まり') + '</h3><p class="note">組の数と、その下のどの分け方の案でも必ず守らせる固定です。組の数が決めきれない時は、下の＋で別の大枠（例：3組の場合）を足し、それぞれで核となる児童を散らします。</p>';
+      h += '<h3>' + '大枠「' + esc(rootName(rt)) + '」' + '</h3><p class="note">組の数と、その下のどの分け方の案でも必ず守らせる固定です。組の数が決めきれない時は、下の＋で別の大枠（例：3組の場合）を足し、それぞれで核となる児童を散らします。</p>';
       h += '<div class="tr2"><b>組の数</b><button class="lv" data-rnc="-1"' + (rt.nc <= 2 || ro ? ' disabled' : '') + ' aria-label="組を減らす">−</button><span class="' + (rt.nc !== S.base ? 'chg' : '') + '">' + rt.nc + '組</span><button class="lv" data-rnc="1"' + (ro ? ' disabled' : '') + ' aria-label="組を増やす">＋</button></div>' +
         (nps ? '<p class="note">組の数を変えると、この大枠の作った案（' + nps + 'つ）は「違反」になります。作り直してください。</p>' : '');
       h += '<div class="tacts">' + (isG ? '<button class="btn' + (dirty ? ' primary' : '') + '" id="truleSave"' + (dirty && !ro ? '' : ' disabled') + '>' + (dirty ? '固定を保存する' : '保存済み') + '</button>' : '') + '<button class="btn" id="pairs"' + (ro ? ' disabled' : '') + '>つける・離す…</button></div>' +
@@ -274,17 +281,13 @@
       var m = S.makes.filter(function (x) { return 'm' + x.id === k; })[0]; if (!m) { TSEL = null; return ''; }
       var isStd = m.id === 's' || S.makes.filter(function (x) { return x.root === m.root; })[0] === m, def = E.defaultGen(), full = S.plans.length >= MAX_PLANS;
       h += '<h3>分け方「' + esc(m.name) + '」</h3><p class="note">' + 'ひな形を選んで「この分け方で案を作る」。変えても、作った案は変わりません。</p>';
-      h += '<div class="tr2"><b>組の数</b>' + m.nc + '組<span class="note">（' + (S.roots.length > 1 ? '大枠「' + esc(rootName(rootById(m.root))) + '」' : '学年の決まり') + 'で決める）</span></div>';
-      var pz = presetOf(m), sk = m.gen.skew && m.gen.skew.n > 0 ? m.gen.skew : null, fx = Object.keys(m.fix);
+      h += '<div class="tr2"><b>組の数</b>' + m.nc + '組<span class="note">（' + '大枠「' + esc(rootName(rootById(m.root))) + '」' + 'で決める）</span></div>';
+      var pz = presetOf(m), fx = Object.keys(m.fix);
       h += '<div class="tsec">分け方を選ぶ</div><div class="tpre">' + PRESETS.map(function (ps) {
-        return '<button class="pb tps" data-mps="' + ps.k + '" aria-pressed="' + (pz === ps) + '"' + (ro ? ' disabled' : '') + '>' + ps.name + '<small>' + ps.note + '</small></button>';
+        return '<button class="pb tps" data-mps="' + ps.k + '" aria-pressed="' + (pz === ps) + '"' + (ro ? ' disabled' : '') + '>' + ps.name + '<small>' + ps.note.replace(/最後の組/g, C.newClass(m.nc - 1)) + '</small></button>';
       }).join('') + '</div>' + (pz ? '' : '<p class="note">詳細設定で変えています（' + makeDiff(m).map(esc).join('・') + '）</p>');
       h += '<details class="tw2"><summary>詳細設定（重み・必ず守る条件・この分け方だけの固定）</summary>' +
-        '<div class="tr2"><b>重い組をつくる</b><span class="lvs">' + [0, 1, 2].filter(function (n) { return n < m.nc; }).map(function (n) {
-          return '<button class="lv" data-msk="' + n + '" aria-pressed="' + ((sk ? sk.n : 0) === n) + '"' + (ro ? ' disabled' : '') + '>' + (n ? n + '組' : 'なし') + '</button>';
-        }).join('') + '</span>' + (sk ? '<span class="lvs">' + [[1.3, '少し'], [1.6, '中'], [2, 'はっきり']].map(function (q) {
-          return '<button class="lv" data-msr="' + q[0] + '" aria-pressed="' + (sk.r === q[0]) + '"' + (ro ? ' disabled' : '') + '>' + q[1] + '</button>';
-        }).join('') + '</span>' : '') + '</div>' + C.ATTRS.concat(C.EXTRA).map(function (x) {
+        tiltTable(m, ro) + C.ATTRS.concat(C.EXTRA).map(function (x) {
         var v = m.gen.w[x.k] | 0, dv = def.w[x.k] | 0;
         return '<div class="tr2"><b>' + x.label + '</b><span class="lvs">' + C.LEVEL_NAMES.map(function (n, lv) {
           return '<button class="lv' + (lv === C.MUST ? ' must' : '') + '" data-mw="' + x.k + ':' + lv + '" aria-pressed="' + (v === lv) + '"' + (ro ? ' disabled' : '') + '>' + n + '</button>';
@@ -340,6 +343,28 @@
       TSEL = 'r' + r.id; persist(); flush(); renderTree(); App.toast('大枠「' + v + '」を作りました。組の数を変え、核となる児童を固定してください');
     });
   }
+  // 詳細設定：組×負担の項目のマス。押すたびに ふつう → 重く → 軽く と変わる（「A組の問題行動を重く」など）
+  function tiltAt(g, c, k, nc) { var t = g.tilt || {}, v = 0; Object.keys(t).forEach(function (ks) { var i = +ks; if ((i < 0 ? nc + i : i) === c && t[ks][k]) v = t[ks][k]; }); return v; }
+  function tiltTable(m, ro) {
+    var at = barAttrs(), r = m.gen.tiltR || 1.6;
+    return '<div class="tr2"><b>重い組・軽い組</b><span class="note">マスを押すと ふつう → 重く → 軽く</span></div><table class="ttl2"><tr><th></th>' +
+      Array.from({ length: m.nc }, function (_, c) { return '<th>' + C.newClass(c) + '</th>'; }).join('') + '</tr>' + HVK.map(function (k, j) {
+        return '<tr><th><i style="background:' + at[j].c + '"></i>' + at[j].label + '</th>' + Array.from({ length: m.nc }, function (_, c) {
+          var v = tiltAt(m.gen, c, k, m.nc);
+          return '<td><button class="tt' + (v > 0 ? ' up' : v < 0 ? ' dn' : '') + '" data-mtl="' + c + ':' + k + '"' + (ro ? ' disabled' : '') + ' aria-label="' + C.newClass(c) + ' ' + at[j].label + '">' + (v > 0 ? '重' : v < 0 ? '軽' : '・') + '</button></td>';
+        }).join('') + '</tr>';
+      }).join('') + '</table>' + (skewKey(m.gen) ? '<div class="tr2"><b>寄せ方</b><span class="lvs">' + [[1.3, '少し'], [1.6, '中'], [2, 'はっきり']].map(function (q) {
+        return '<button class="lv" data-msr="' + q[0] + '" aria-pressed="' + (r === q[0]) + '"' + (ro ? ' disabled' : '') + '>' + q[1] + '</button>';
+      }).join('') + '</span></div>' : '');
+  }
+  function setTilt(m, c, k) { // 後ろから数える指定（-1）も、押した組の番号に直してから回す
+    var nc = m.nc, v = tiltAt(m.gen, c, k, nc), nv = v === 0 ? 1 : v > 0 ? -1 : 0, t = {};
+    Object.keys(m.gen.tilt || {}).forEach(function (ks) { var i = +ks; i = i < 0 ? nc + i : i; Object.keys(m.gen.tilt[ks]).forEach(function (kk) { if (m.gen.tilt[ks][kk]) (t[i] = t[i] || {})[kk] = m.gen.tilt[ks][kk]; }); });
+    t[c] = t[c] || {}; if (nv) t[c][k] = nv; else delete t[c][k];
+    // ひな形と同じ形なら、最後の組は「-1」で持つ（組の数を変えても最後の組に付いていく）
+    var out = {}; Object.keys(t).forEach(function (i) { if (Object.keys(t[i]).length) out[+i === nc - 1 && +i > 0 ? '-1' : i] = t[i]; });
+    if (Object.keys(out).length) m.gen.tilt = out; else delete m.gen.tilt;
+  }
   function keepDetails() { var d = document.querySelector('.tpanel details.tw2'); if (d) d.open = true; } // 詳細設定で変えた後は畳まない
   function curMake() { return S.makes.filter(function (x) { return 'm' + x.id === TSEL; })[0]; }
   function curPlanIdx() { return S.plans.findIndex(function (q) { return 'p' + q.letter === TSEL; }); }
@@ -362,7 +387,7 @@
     var data = serialize(), meta = serializeMeta(); pend = null; PN = 0;
     KEEP = { view: S.view, letter: S.plans[S.active] && S.plans[S.active].letter };
     App.save(function () { return App.pf().savePlans(grade, data, meta).then(function () { return App.pf().savePairs(grade, list); }); })
-      .then(function () { RULE = null; return App.reload(); }).then(function () { App.toast('学年の決まりを保存しました'); });
+      .then(function () { RULE = null; return App.reload(); }).then(function () { App.toast('固定を保存しました'); });
   }
 
   // 全体図の操作。押したものを扱ったら true
@@ -418,8 +443,8 @@
     }
     if (m) {
       if ((x = t.closest('[data-mps]'))) { var ps = PRESETS.filter(function (q) { return q.k === x.dataset.mps; })[0]; m.gen = presetGen(ps); persist(); renderTree(); return true; }
-      if ((x = t.closest('[data-msk]'))) { var nk = +x.dataset.msk; if (nk) m.gen.skew = { n: nk, r: (m.gen.skew && m.gen.skew.r) || 1.6 }; else delete m.gen.skew; persist(); renderTree(); keepDetails(); return true; }
-      if ((x = t.closest('[data-msr]'))) { m.gen.skew.r = +x.dataset.msr; persist(); renderTree(); keepDetails(); return true; }
+      if ((x = t.closest('[data-mtl]'))) { var tq = x.dataset.mtl.split(':'); setTilt(m, +tq[0], tq[1]); persist(); renderTree(); keepDetails(); return true; }
+      if ((x = t.closest('[data-msr]'))) { m.gen.tiltR = +x.dataset.msr; persist(); renderTree(); keepDetails(); return true; }
       if ((x = t.closest('[data-mw]'))) { var q = x.dataset.mw.split(':'); m.gen.w[q[0]] = +q[1]; persist(); renderTree(); keepDetails(); if (+q[1] === C.MUST) App.toast(C.MUST_WARN); return true; }
       if ((x = t.closest('[data-mh]'))) { m.gen.hard[x.dataset.mh] = !m.gen.hard[x.dataset.mh]; persist(); renderTree(); keepDetails(); return true; }
       if (t.closest('#tmk')) { makePlan(m); return true; }
@@ -478,7 +503,7 @@
     var rule = hits.some(function (x) { return x.rule; }), m = makeOf(S.plans[S.active]);
     App.openDlg({
       html: function () {
-        return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="固定した児童" style="max-width:560px"><h2>' + (rule ? (S.roots.length > 1 ? '大枠「' + App.esc(rootName(rootOf(S.plans[S.active]))) + '」の固定を変えますか' : '学年の決まり（固定）を変えますか') : '分け方「' + App.esc(m.name) + '」の固定を変えますか') + '</h2>' +
+        return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="固定した児童" style="max-width:560px"><h2>' + (rule ? '大枠「' + App.esc(rootName(rootOf(S.plans[S.active]))) + '」の固定を変えますか' : '分け方「' + App.esc(m.name) + '」の固定を変えますか') + '</h2>' +
           '<ul>' + hits.map(function (x) { return '<li>' + App.esc(x.name) + '：' + C.newClass(x.was) + 'に固定 → ' + C.newClass(x.k) + '</li>'; }).join('') + '</ul>' +
           (rule ? '<p>決まりを変えると、ほかの案に違反が出ます。</p>' : '') +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn" data-act="keep">固定はそのまま動かす（違反になる）</button><button class="btn primary" data-act="ok">固定も変えて動かす</button></div></div></div>';

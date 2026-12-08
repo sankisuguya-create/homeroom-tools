@@ -248,6 +248,14 @@
     };
   }
 
+  // 重い組・軽い組の指定を組ごとの配列にする（無ければ null）
+  function resolveTilt(gen, nc) {
+    var t = gen && gen.tilt; if (!t) return null;
+    var out = []; for (var c = 0; c < nc; c++) out.push({});
+    var any = false;
+    Object.keys(t).forEach(function (ks) { var c = +ks; c = c < 0 ? nc + c : c; if (c < 0 || c >= nc) return; Object.keys(t[ks]).forEach(function (k) { var v = t[ks][k] | 0; if (v) { out[c][k] = v > 0 ? 1 : -1; any = true; } }); });
+    return any ? out : null;
+  }
   // 案を作る設定の既定値。重みは段階（0〜3）、必ず守る条件は真偽
   function defaultGen() {
     var w = {};
@@ -305,14 +313,21 @@
     // 「必」の段階の指標（＋の別枠は除く）。各組を平均±1に収めることを必ず守る
     var MU = [];
     MET.forEach(function (m, mi) { if (m.grp !== 'heavy' && (gen.w[m.grp || m.k] | 0) === C.MUST) MU.push(mi); });
-    // 組ごとの目標：ふつうは平均。「重い組をつくる」（gen.skew = { n: 重い組の数, r: 平均の何倍か }）の時は、負担の4項目と＋を前の n 組に寄せ、残りの組を軽くする
-    var sk = gen.skew && gen.skew.n > 0 && gen.skew.n < nc ? gen.skew : null;
-    var TGT = []; for (var tk = 0; tk < nc; tk++) TGT.push(MEAN.map(function (mv, mi) {
-      var m = MET[mi]; if (!sk || !(m.grp === 'heavy' || (m.at && m.at.heavy))) return mv;
-      var T = mv * nc, hi = Math.min(T / sk.n, mv * (sk.r || 1.6)), lo = (T - hi * sk.n) / (nc - sk.n);
-      return tk < sk.n ? hi : lo;
-    }));
-    if (sk) MU = MU.filter(function (mi) { return !(MET[mi].at && MET[mi].at.heavy); });
+    // 組ごとの目標：ふつうは平均。重い組・軽い組（gen.tilt = { 組の番号（負は後ろから。-1＝最後の組）: { 負担の項目: 1 重く | -1 軽く } }, gen.tiltR = 倍率）の時は、
+    // 重くする組は平均×r、軽くする組は平均÷r を目標にし、残りの組で残りを等分する。項目の＋もその項目に従い、「＋の児童」は組の向きの多数に従う
+    var tl = resolveTilt(gen, nc), r0 = gen.tiltR || 1.6, hvA = C.ATTRS.filter(function (at) { return at.heavy; }).map(function (at) { return at.k; });
+    var TGT = []; for (var tk = 0; tk < nc; tk++) TGT.push(MEAN.slice());
+    if (tl) MET.forEach(function (m, mi) {
+      var key = m.at && m.at.heavy ? m.at.k : m.grp === 'heavy' && m.k !== 'heavy' ? m.k.replace('++', '') : m.k === 'heavy' ? '*' : null; if (!key) return;
+      var dir = tl.map(function (t) { if (key !== '*') return t[key] | 0; var sm = hvA.reduce(function (a, k) { return a + (t[k] | 0); }, 0); return sm > 0 ? 1 : sm < 0 ? -1 : 0; });
+      if (!dir.some(Boolean)) return;
+      var mv = MEAN[mi], T = mv * nc, fixed = 0, free = 0;
+      dir.forEach(function (d) { if (d) fixed += d > 0 ? mv * r0 : mv / r0; else free++; });
+      var rest = free ? Math.max(0, (T - fixed) / free) : 0, lo = mv / r0, nLo = dir.filter(function (d) { return d < 0; }).length;
+      if (free && rest < lo) { var nHi = dir.filter(function (d) { return d > 0; }).length; lo = rest = Math.max(0, (T - nHi * mv * r0) / (free + nLo)); } // 重くする組が多くて残りが軽い組より少なくなる時は、軽い組と残りの組を同じにする
+      for (var c = 0; c < nc; c++) TGT[c][mi] = dir[c] > 0 ? mv * r0 : dir[c] < 0 ? lo : rest;
+    });
+    if (tl) MU = MU.filter(function (mi) { return !(MET[mi].at && MET[mi].at.heavy); });
     var HV = [];
     MET.forEach(function (m, mi) { if (m.grp === 'heavy') HV.push({ m: mi, max: Math.ceil(MEAN[mi] - 1e-9), mx: TGT.map(function (t) { return Math.ceil(t[mi] - 1e-9); }) }); });
     return { P: P, N: N, nc: nc, cap: P.cap || C.CAP, M: M, MET: MET, VAL: VAL, MEAN: MEAN, TGT: TGT, SIZE_MEAN: (N - nSp) / nc, HV: HV, MU: MU, SP: SP,
@@ -570,7 +585,8 @@
       if (dv > 0) ups.push({ s: x.s, dv: dv, lv: gen.w[x.k] | 0 });
     });
     ups.sort(function (a, b) { return b.dv - a.dv || b.lv - a.lv; });
-    if (gen.skew && gen.skew.n > 0) parts.push('重い組' + gen.skew.n + 'つ');
+    var tv = gen.tilt ? Object.keys(gen.tilt).map(function (c) { return gen.tilt[c]; }) : [], hi = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] > 0; }); }), lo = tv.some(function (x) { return Object.keys(x).some(function (k) { return x[k] < 0; }); });
+    if (hi || lo) parts.push(hi && lo ? '重い組と軽い組' : hi ? '重い組' : '軽い組');
     if (ups.length) parts.push(ups.slice(0, 2).map(function (u) { return u.s; }).join('・') + 'の分散重視');
     var off = C.HARD.filter(function (h) { return !gen.hard[h.k]; }).map(function (h) { return h.label; });
     if (off.length) parts.push(off.join('・') + 'を外す');
@@ -828,7 +844,7 @@
   }
 
   g.Engine = {
-    rngOf: rngOf, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
+    rngOf: rngOf, resolveTilt: resolveTilt, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
     hardPairViol: hardPairViol, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
     spread: spread, diffCount: diffCount, nearGroup: nearGroup, farBreaks: farBreaks, farTargets: farTargets,
     sizeOf: sizeOf, buildSwap: buildSwap, swapChanges: swapChanges, nextCandidate: nextCandidate,
@@ -1100,7 +1116,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_0dfcddbb37d5';
+var SERVER_BUILD = 'BUILD_6f92a88642fb';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====

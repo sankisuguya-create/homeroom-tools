@@ -61,9 +61,9 @@
   // 大枠（組の数と固定の組み合わせ）ごとに、固定の対を差し替えて下ごしらえを作る
   function ctxFor(gen, r) { r = r || rootOf(S.plans[S.active]); return E.prepare(Object.assign({}, S.P, { nc: (gen && gen.nc) || S.base, pairs: rootPairs(r) }), gen); }
   // 違反・偏りの判定は「重い組をつくる」の寄せ方だけ案の設定に合わせる（ほかは今の重み）
-  function skewOf(p) { return p && p.gen && p.gen.skew && p.gen.skew.n > 0 ? p.gen.skew : null; }
-  function judgeGen(p) { var sk = skewOf(p); return sk ? Object.assign({}, S.lastGen, { skew: sk }) : S.lastGen; }
-  function ctxKey(p) { var sk = skewOf(p); return rootOf(p).id + ':' + ncOf(p) + (sk ? ':' + sk.n + 'x' + sk.r : ''); }
+  function tiltOf(p) { return p && p.gen && E.resolveTilt(p.gen, ncOf(p)) ? { tilt: p.gen.tilt, tiltR: p.gen.tiltR || 1.6 } : null; }
+  function judgeGen(p) { var sk = tiltOf(p); return sk ? Object.assign({}, S.lastGen, sk) : S.lastGen; }
+  function ctxKey(p) { var sk = tiltOf(p); return rootOf(p).id + ':' + ncOf(p) + (sk ? ':' + JSON.stringify(sk) : ''); }
   function ctxOf(p) {
     var key = ctxKey(p); if (key === S.ckey) return S.ctx;
     S.ctxs = S.ctxs || {}; if (!S.ctxs[key]) S.ctxs[key] = E.prepare(Object.assign({}, S.P, { nc: ncOf(p), pairs: rootPairs(rootOf(p)) }), judgeGen(p));
