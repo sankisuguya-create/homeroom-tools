@@ -101,7 +101,7 @@
     var svg = '<svg class="tsvg" width="' + (X2 + PLAN_W + 200) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + '</svg>';
-    var foot = np ? '<div class="tfoot" style="top:' + (y + 12) + 'px">案は全部で' + MAX_PLANS + 'まで（今 ' + np + '）</div>' : '';
+    var foot = np ? '<div class="tfoot" style="top:' + (y + 12) + 'px">案は全部で' + MAX_PLANS + 'まで（今 ' + np + '）' + (np > 1 ? ' <button class="btn" id="tcmp">案を並べて比べる</button>' : '') + '</div>' : '';
     App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage"><div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
       '<aside class="tpanel" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
     App.saveState(); App.paintTrial();
@@ -114,18 +114,32 @@
       return '<i style="background:' + ((s.a[k] | 0) ? at.c : 'transparent') + '"></i>';
     }).join('') + '</span>';
   }
-  // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を横棒で出す。棒の長さは全組で最も多い数をそろえて比べる
+  // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を、1人1つの正方形の連なりで出す（特別支援学級の児童も交流級で数える）
   var BAR_KEYS = ['k3', 'k4', 'k1', 'k2'];
+  function barAttrs() { return BAR_KEYS.map(function (k) { return C.ATTRS.filter(function (x) { return x.k === k; })[0]; }); }
   function classBars(p, sz) {
-    var cnt = sz.map(function () { return [0, 0, 0, 0]; }), mx = 1;
-    S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { if ((s.a[k] | 0) && !S.ctx.SP[i]) cnt[p.asg[i]][j]++; }); });
-    cnt.forEach(function (r) { r.forEach(function (v) { if (v > mx) mx = v; }); });
-    var at = BAR_KEYS.map(function (k) { return C.ATTRS.filter(function (x) { return x.k === k; })[0]; });
+    var cnt = sz.map(function () { return [0, 0, 0, 0]; }), at = barAttrs();
+    S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { if (s.a[k] | 0) cnt[p.asg[i]][j]++; }); });
     return sz.map(function (n, c) {
-      return '<div class="tr2 tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
-        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人"><i style="width:' + (v / mx * 100) + '%;background:' + at[j].c + '"></i><em>' + v + '</em></span>';
+      return '<div class="tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
+        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人">' + new Array(v + 1).join('<i style="background:' + at[j].c + '"></i>') + '<em>' + v + '</em></span>';
       }).join('') + '</span></div>';
-    }).join('') + '<p class="note">棒：' + at.map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>';
+    }).join('');
+  }
+  function barNote() { return '<p class="note">四角1つ＝1人：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
+  function sizesOf(p) { var sz = new Array(ncOf(p)).fill(0); for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++; return sz; }
+  // 案を並べて比べる：案ごとの枠（違反と組ごとの四角）を横に並べる。枠を押すとその案を開く
+  function cmpDialog() {
+    App.openDlg({
+      html: function () {
+        return '<div class="pop" data-close="1"><div class="dlg tcmp" role="dialog" aria-modal="true" aria-label="案を並べて比べる"><h2>案を並べて比べる</h2><div class="tcgrid">' + S.plans.map(function (p) {
+          var vv = planViol(p);
+          return '<div class="tcf' + (S.adopt === p.letter ? ' adopt' : '') + '" role="button" tabindex="0" data-tcp="' + p.letter + '"><div class="tch"><b>案' + App.esc(p.letter) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + '</b><small>' + App.esc(makeOf(p).name) + '</small><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</span></div>' + classBars(p, sizesOf(p)) + '</div>';
+        }).join('') + '</div>' + barNote() + '<div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>';
+      },
+      click: function (t) { var x = t.closest('[data-tcp]'); if (!x) return false; App.closeDlg(); TSEL = 'p' + x.dataset.tcp; TSEEN[App.st.grade] = true; renderTree(); return true; },
+      onOk: function () { App.closeDlg(); }
+    });
   }
   function maxNc() { return Math.max.apply(null, S.makes.map(function (m) { return m.nc; })); }
   function kidTable(cur, attr, nc) { // 現組ごとの一覧：組を選ぶと固定（鍵）。cur：児童ID → 組
@@ -171,11 +185,10 @@
       }
     } else {
       var pi = S.plans.findIndex(function (q) { return 'p' + q.letter === k; }), p = S.plans[pi]; if (!p) { TSEL = null; return ''; }
-      var vv = planViol(p), mk = makeOf(p), ad = S.adopt === p.letter, adm = !!(App.me && App.me.admin), sz = new Array(ncOf(p)).fill(0);
-      for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++;
+      var vv = planViol(p), mk = makeOf(p), ad = S.adopt === p.letter, adm = !!(App.me && App.me.admin), sz = sizesOf(p);
       h += '<h3>' + esc(mk.name) + 'の案' + esc(p.letter) + (ad ? '<span class="tkb">仮決め</span>' : '') + '</h3><p class="note">' + esc(p.name || p.auto) + (p.edits ? '・手で直した回数 ' + p.edits : '') + '</p>' +
         '<div class="tr2"><b>違反</b><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? vv.v + '件' : 'なし') + '</span>（偏り△ ' + vv.warn + '）</div>' +
-        classBars(p, sz);
+        classBars(p, sz) + barNote() + (S.plans.length > 1 ? '<button class="pb" id="tcmp">ほかの案と並べて比べる</button>' : '');
       if (vv.v) h += '<p class="note bad">決まりに合わない児童がいます。「修正する」で直すか、作り直してください。</p>';
       h += '<div class="tsec">この案でできること</div>' +
         '<button class="pb p" id="tedit">' + (ro ? '中を見る' : '修正する') + '<small>児童を入れ替える画面に進みます</small></button>' +
@@ -225,6 +238,7 @@
     }
     if (t.closest("#tpx")) { TSEL = null; renderTree(); return true; }
     if (t.closest('#truleSave')) { saveRule(); return true; }
+    if (t.closest('#tcmp')) { cmpDialog(); return true; }
     var m = curMake(), pi = curPlanIdx(), p = S.plans[pi];
     if (m) {
       if ((x = t.closest('[data-mnc]'))) { m.nc = Math.min(C.MAX_CLASSES, Math.max(2, m.nc + +x.dataset.mnc)); Object.keys(m.fix).forEach(function (id) { if (m.fix[id] >= m.nc) delete m.fix[id]; }); persist(); renderTree(); return true; }
