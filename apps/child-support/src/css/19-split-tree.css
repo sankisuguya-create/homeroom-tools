@@ -83,3 +83,13 @@
 .tree .tband.b1{background:#edf3ec}
 .tree .tband.b2{background:#f6f0e8}
 .tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
+.tree .tband.b3{background:#f3ecf4}
+.tree .tband.b4{background:#ececec}
+.tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
+.tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
+@keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.tree .tn.kd{border-color:#1a1a1a;border-width:3px}
+.tree .tn.fin{background:#1a1a1a;color:#fff}
+.tree .tn.fin small{color:#ddd}
+.tree .tn.fin .tgear{stroke:#ddd}
+.tree .tkhint{position:absolute;width:170px;color:#6b7480;font-size:12px;line-height:1.6;text-align:center}
