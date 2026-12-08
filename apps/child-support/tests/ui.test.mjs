@@ -413,6 +413,11 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('.board .chip').count() === 0 && await p.locator('.tree .tn').count() === 1 && await p.locator('.tree .tn.go[data-tn="rule"]').count() === 1, '初めは全体図の1層目（学年の決まり）だけを光らせる');
   await p.click('[data-tn="rule"]');
   ok(await p.locator('.tree .tn').count() === 3 && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '学年の決まりを押すと、分け方と「案を作る」が出て、次に押す1つだけを光らせる');
+  await p.click('.tpanel [data-ksort]'); ok(/問題行動の多い順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() === 0, '一覧の見出しを押すと問題行動の多い順になる');
+  { const ord = await p.evaluate(() => { const S = App.screens.split.state(); return [...document.querySelectorAll('.tpanel [data-rfx]')].map(e => { const s = S.P.kids[S.idx[e.dataset.rfx]]; return [s.a.k3 | 0, s.old < 0 ? 99 : s.old, s.no || 999]; }); });
+    ok(ord.every((x, i) => !i || ord[i - 1][0] > x[0] || (ord[i - 1][0] === x[0] && (ord[i - 1][1] < x[1] || (ord[i - 1][1] === x[1] && ord[i - 1][2] <= x[2])))), '問題行動 → 現組 → 出席番号の順に並ぶ'); }
+  for (let i = 0; i < 4; i++) await p.click('.tpanel [data-ksort]');
+  ok(/現組の順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() > 0, '5回押すと現組の順に戻る');
   await p.click('.tpanel [data-kcard] >> nth=0'); ok(await p.locator('.tkcard .kcard').count() === 1, '名前の左のマスを押すと児童カードが出る');
   await p.click('.tpanel [data-kcard] >> nth=0'); ok(await p.locator('.tkcard').count() === 0, 'もう一度押すと消える');
   await p.click('[data-tn="ms"]'); await p.waitForSelector('[data-mps="lh"]');

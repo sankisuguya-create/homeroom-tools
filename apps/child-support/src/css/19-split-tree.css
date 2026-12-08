@@ -110,3 +110,9 @@
 .tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer}
 .tpanel .tkg:hover,.tpanel .tkg:focus-visible{background:#eef1f4}
 .tkcard{pointer-events:auto}
+/* 固定の一覧の見出し：押すと並びが変わる */
+.tpanel .tksh{cursor:pointer}
+.tpanel .tksh:hover th{background:#eef1f4}
+.tpanel .tksl{margin-left:8px;font-weight:400;font-size:12px;color:#1E6FD9}
+.tpanel .tksq{display:inline-block;width:10px;height:10px;border-radius:2px}
+.tpanel .tkc{display:inline-block;min-width:2.6em;color:#6b7480;font-size:12px}

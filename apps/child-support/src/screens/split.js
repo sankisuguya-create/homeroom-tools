@@ -241,7 +241,7 @@
       if (/^[1-9]$/.test(k)) { if (+k - 1 < S.plans.length) selectPlan(+k - 1); return true; }
       if (k === '0') { S.view = 'cmp'; S.sel = -1; S.follow = null; render(); return true; }
       var K = k.toLowerCase();
-      if (S.view === 'tree') { if (k === 'Escape' && TSEL) { TSEL = null; render(); return true; } if ((k === 'Enter' || k === ' ') && e.target.matches('[data-tn]')) { e.preventDefault(); e.target.click(); return true; } return false; }
+      if (S.view === 'tree') { if (k === 'Escape' && TSEL) { TSEL = null; render(); return true; } if ((k === 'Enter' || k === ' ') && e.target.matches('[data-tn],[data-ksort]')) { e.preventDefault(); e.target.click(); return true; } return false; }
       if (K === 'g' && !S.decision) { toMake(); return true; }
       if (K === 'd') { dup(); return true; }
       if (k === 'Delete' && S.view === 'plan') { delDialog(S.active); return true; }

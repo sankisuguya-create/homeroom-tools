@@ -256,15 +256,27 @@
       onOk: function () { App.closeDlg(); }
     });
   }
-  function kidTable(cur, attr, nc) { // 現組ごとの一覧：組を選ぶと固定（鍵）。cur：児童ID → 組
-    var by = {}, esc = App.esc;
-    S.P.kids.forEach(function (s, i) { var k = s.old < 0 ? 99 : s.old; (by[k] = by[k] || []).push(i); });
-    return '<div class="ttw"><table class="tkid"><thead><tr><th></th><th>名前</th><th>新しい組</th></tr></thead>' + Object.keys(by).sort(function (a, b) { return a - b; }).map(function (k) {
-      return '<tbody><tr class="tgh"><th colspan="3">' + (+k === 99 ? '転入' : (+k + 1) + '組') + '</th></tr>' + by[k].map(function (i) {
-        var s = S.P.kids[i], v = s.id in cur ? cur[s.id] : -1;
-        return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><button type="button" class="tkg" data-kcard="' + s.id + '" aria-label="' + esc(s.name) + 'の児童カード">' + grid2(s) + '</button></td><td>' + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
-          Array.from({ length: nc }, function (_, c) { return '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>' + C.newClass(c) + '</option>'; }).join('') + '</select>' + (v >= 0 ? '<span class="tlock" title="固定">🔒</span>' : '') + '</td></tr>';
-      }).join('') + '</tbody>';
+  // 固定の一覧の並び：見出しを押すたびに 問題行動 → 保護者 → 学力 → 長欠 → 現組の順 → … と変える（その項目の＋、印あり、なしの順。同じなら現組、出席番号）
+  var KSORT = 0;
+  function kidTable(cur, attr, nc) { // cur：児童ID → 組
+    var esc = App.esc, at = KSORT ? barAttrs()[KSORT - 1] : null, oldOf = function (s) { return s.old < 0 ? 99 : s.old; };
+    var row = function (i, cls) {
+      var s = S.P.kids[i], v = s.id in cur ? cur[s.id] : -1;
+      return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><button type="button" class="tkg" data-kcard="' + s.id + '" aria-label="' + esc(s.name) + 'の児童カード">' + grid2(s) + '</button></td><td>' + (cls ? '<span class="tkc">' + cls + '</span>' : '') + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
+        Array.from({ length: nc }, function (_, c) { return '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>' + C.newClass(c) + '</option>'; }).join('') + '</select>' + (v >= 0 ? '<span class="tlock" title="固定">🔒</span>' : '') + '</td></tr>';
+    };
+    var head = '<thead><tr class="tksh" data-ksort="1" role="button" tabindex="0" title="押すと並びを変える（問題行動→保護者→学力→長欠→現組）"><th>' + (at ? '<i class="tksq" style="background:' + at.c + '"></i>' : '') + '</th><th>名前<span class="tksl">並び：' + (at ? esc(at.label) + 'の多い順' : '現組の順') + ' ⇅</span></th><th>新しい組</th></tr></thead>';
+    if (at) {
+      var ix = S.P.kids.map(function (_, i) { return i; }).sort(function (x, y) {
+        var a = S.P.kids[x], b = S.P.kids[y];
+        return ((b.a[at.k] | 0) - (a.a[at.k] | 0)) || (oldOf(a) - oldOf(b)) || ((a.no || 999) - (b.no || 999));
+      });
+      return '<div class="ttw"><table class="tkid">' + head + '<tbody>' + ix.map(function (i) { var o = S.P.kids[i].old; return row(i, o < 0 ? '転入' : (o + 1) + '組'); }).join('') + '</tbody></table></div>';
+    }
+    var by = {};
+    S.P.kids.forEach(function (s, i) { (by[oldOf(s)] = by[oldOf(s)] || []).push(i); });
+    return '<div class="ttw"><table class="tkid">' + head + Object.keys(by).sort(function (a, b) { return a - b; }).map(function (k) {
+      return '<tbody><tr class="tgh"><th colspan="3">' + (+k === 99 ? '転入' : (+k + 1) + '組') + '</th></tr>' + by[k].map(function (i) { return row(i, ''); }).join('') + '</tbody>';
     }).join('') + '</table></div>';
   }
   function ruleNow() { if (RULE) return RULE; var r = {}; App.st.data.pairs.forEach(function (q) { if (q.t === 'fix') r[q.a] = q.k | 0; }); return r; }
@@ -411,6 +423,7 @@
   function treeClick(t) {
     var x;
     if ((x = t.closest('[data-kcard]'))) { showCard(x); return true; }
+    if (t.closest('[data-ksort]')) { var dop = document.querySelector('.tpanel details.tw2'), op = dop && dop.open, st0 = App.$('tpanel').scrollTop; KSORT = (KSORT + 1) % 5; refreshPanel(); if (op) keepDetails(); App.$('tpanel').scrollTop = st0; return true; }
     hideCard();
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
