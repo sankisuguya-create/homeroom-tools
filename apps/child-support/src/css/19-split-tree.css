@@ -45,8 +45,14 @@
 .tkid tr.on td{font-weight:700}
 .tkid select{font:inherit;min-height:32px}
 .tlock{margin-left:4px}
-.g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;vertical-align:middle}
-.g22 i{width:7px;height:7px;border-radius:2px}
+.g22{display:inline-block;position:relative;width:21px;height:21px;vertical-align:middle} /* 2×2のマス。四角は中心寄りの角にそろえ、＋は大きい四角でそのマスいっぱいに */
+.g22 i{position:absolute;width:7px;height:7px;border-radius:2px}
+.g22 i.b{width:10px;height:10px;border-radius:2.5px}
+.g22 i:nth-child(1){right:11px;bottom:11px}
+.g22 i:nth-child(2){left:11px;bottom:11px}
+.g22 i:nth-child(3){right:11px;top:11px}
+.g22 i:nth-child(4){left:11px;top:11px}
+
 .tcls{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #eceff2}
 .tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
 .tcls>b small{display:block;font-weight:400;font-size:11px}

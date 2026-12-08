@@ -133,7 +133,8 @@
   function grid2(s) { // 名前の左の2×2のマス：左上 赤＝問題行動／右上 黄＝保護者／左下 青＝学力／右下 黒＝長欠
     return '<span class="g22" aria-hidden="true">' + ['k3', 'k4', 'k1', 'k2'].map(function (k) {
       var at = C.ATTRS.filter(function (x) { return x.k === k; })[0];
-      return '<i style="background:' + ((s.a[k] | 0) ? at.c : 'transparent') + '"></i>';
+      var v = s.a[k] | 0; // ＋（2段階目）は大きい四角：マスの内側の角を支点に外へ広げる（並びは崩さない）
+      return '<i' + (v >= 2 ? ' class="b"' : '') + ' style="background:' + (v ? at.c : 'transparent') + '"></i>';
     }).join('') + '</span>';
   }
   // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を、1人1つの正方形の連なりで出す（特別支援学級の児童も交流級で数える）

@@ -1115,8 +1115,14 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tkid tr.on td{font-weight:700}
 .tkid select{font:inherit;min-height:32px}
 .tlock{margin-left:4px}
-.g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;vertical-align:middle}
-.g22 i{width:7px;height:7px;border-radius:2px}
+.g22{display:inline-block;position:relative;width:21px;height:21px;vertical-align:middle} /* 2×2のマス。四角は中心寄りの角にそろえ、＋は大きい四角でそのマスいっぱいに */
+.g22 i{position:absolute;width:7px;height:7px;border-radius:2px}
+.g22 i.b{width:10px;height:10px;border-radius:2.5px}
+.g22 i:nth-child(1){right:11px;bottom:11px}
+.g22 i:nth-child(2){left:11px;bottom:11px}
+.g22 i:nth-child(3){right:11px;top:11px}
+.g22 i:nth-child(4){left:11px;top:11px}
+
 .tcls{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #eceff2}
 .tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
 .tcls>b small{display:block;font-weight:400;font-size:11px}
@@ -2959,7 +2965,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_b58b1330c20a';
+  var PAGE_BUILD = 'BUILD_4c5ffa3be1de';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6980,7 +6986,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   function grid2(s) { // 名前の左の2×2のマス：左上 赤＝問題行動／右上 黄＝保護者／左下 青＝学力／右下 黒＝長欠
     return '<span class="g22" aria-hidden="true">' + ['k3', 'k4', 'k1', 'k2'].map(function (k) {
       var at = C.ATTRS.filter(function (x) { return x.k === k; })[0];
-      return '<i style="background:' + ((s.a[k] | 0) ? at.c : 'transparent') + '"></i>';
+      var v = s.a[k] | 0; // ＋（2段階目）は大きい四角：マスの内側の角を支点に外へ広げる（並びは崩さない）
+      return '<i' + (v >= 2 ? ' class="b"' : '') + ' style="background:' + (v ? at.c : 'transparent') + '"></i>';
     }).join('') + '</span>';
   }
   // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を、1人1つの正方形の連なりで出す（特別支援学級の児童も交流級で数える）
