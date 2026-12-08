@@ -114,6 +114,19 @@
       return '<i style="background:' + ((s.a[k] | 0) ? at.c : 'transparent') + '"></i>';
     }).join('') + '</span>';
   }
+  // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を横棒で出す。棒の長さは全組で最も多い数をそろえて比べる
+  var BAR_KEYS = ['k3', 'k4', 'k1', 'k2'];
+  function classBars(p, sz) {
+    var cnt = sz.map(function () { return [0, 0, 0, 0]; }), mx = 1;
+    S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { if ((s.a[k] | 0) && !S.ctx.SP[i]) cnt[p.asg[i]][j]++; }); });
+    cnt.forEach(function (r) { r.forEach(function (v) { if (v > mx) mx = v; }); });
+    var at = BAR_KEYS.map(function (k) { return C.ATTRS.filter(function (x) { return x.k === k; })[0]; });
+    return sz.map(function (n, c) {
+      return '<div class="tr2 tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
+        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人"><i style="width:' + (v / mx * 100) + '%;background:' + at[j].c + '"></i><em>' + v + '</em></span>';
+      }).join('') + '</span></div>';
+    }).join('') + '<p class="note">棒：' + at.map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>';
+  }
   function maxNc() { return Math.max.apply(null, S.makes.map(function (m) { return m.nc; })); }
   function kidTable(cur, attr, nc) { // 現組ごとの一覧：組を選ぶと固定（鍵）。cur：児童ID → 組
     var by = {}, esc = App.esc;
@@ -162,7 +175,7 @@
       for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++;
       h += '<h3>' + esc(mk.name) + 'の案' + esc(p.letter) + (ad ? '<span class="tkb">仮決め</span>' : '') + '</h3><p class="note">' + esc(p.name || p.auto) + (p.edits ? '・手で直した回数 ' + p.edits : '') + '</p>' +
         '<div class="tr2"><b>違反</b><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? vv.v + '件' : 'なし') + '</span>（偏り△ ' + vv.warn + '）</div>' +
-        sz.map(function (n, c) { return '<div class="tr2"><b>' + C.newClass(c) + '</b>' + n + '人</div>'; }).join('');
+        classBars(p, sz);
       if (vv.v) h += '<p class="note bad">決まりに合わない児童がいます。「修正する」で直すか、作り直してください。</p>';
       h += '<div class="tsec">この案でできること</div>' +
         '<button class="pb p" id="tedit">' + (ro ? '中を見る' : '修正する') + '<small>児童を入れ替える画面に進みます</small></button>' +

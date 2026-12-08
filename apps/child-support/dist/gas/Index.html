@@ -1117,6 +1117,11 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tlock{margin-left:4px}
 .g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;border:1px solid #bbb;padding:1px;vertical-align:middle}
 .g22 i{width:7px;height:7px}
+.tpanel .tcls>b small{display:block;font-weight:400;font-size:12px}
+.tbars{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tbar{display:flex;align-items:center;gap:4px;height:9px}
+.tbar i{display:block;height:9px;min-width:1px;border-radius:2px;outline:1px solid #0002}
+.tbar em{font-style:normal;font-size:10px;line-height:9px;color:var(--sub)}
 /* ▲ css/19-split-tree.css ここまで ▲ */
 /* ▲ src/css/app.css ここまで ▲ */
 </style>
@@ -2934,7 +2939,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_ee8e7194f4c0';
+  var PAGE_BUILD = 'BUILD_3dcca192c6bb';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6936,6 +6941,19 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       return '<i style="background:' + ((s.a[k] | 0) ? at.c : 'transparent') + '"></i>';
     }).join('') + '</span>';
   }
+  // 案の組ごとの人数と、4項目（名前の左のマスと同じ色・同じ順）の人数を横棒で出す。棒の長さは全組で最も多い数をそろえて比べる
+  var BAR_KEYS = ['k3', 'k4', 'k1', 'k2'];
+  function classBars(p, sz) {
+    var cnt = sz.map(function () { return [0, 0, 0, 0]; }), mx = 1;
+    S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { if ((s.a[k] | 0) && !S.ctx.SP[i]) cnt[p.asg[i]][j]++; }); });
+    cnt.forEach(function (r) { r.forEach(function (v) { if (v > mx) mx = v; }); });
+    var at = BAR_KEYS.map(function (k) { return C.ATTRS.filter(function (x) { return x.k === k; })[0]; });
+    return sz.map(function (n, c) {
+      return '<div class="tr2 tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
+        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人"><i style="width:' + (v / mx * 100) + '%;background:' + at[j].c + '"></i><em>' + v + '</em></span>';
+      }).join('') + '</span></div>';
+    }).join('') + '<p class="note">棒：' + at.map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>';
+  }
   function maxNc() { return Math.max.apply(null, S.makes.map(function (m) { return m.nc; })); }
   function kidTable(cur, attr, nc) { // 現組ごとの一覧：組を選ぶと固定（鍵）。cur：児童ID → 組
     var by = {}, esc = App.esc;
@@ -6984,7 +7002,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++;
       h += '<h3>' + esc(mk.name) + 'の案' + esc(p.letter) + (ad ? '<span class="tkb">仮決め</span>' : '') + '</h3><p class="note">' + esc(p.name || p.auto) + (p.edits ? '・手で直した回数 ' + p.edits : '') + '</p>' +
         '<div class="tr2"><b>違反</b><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? vv.v + '件' : 'なし') + '</span>（偏り△ ' + vv.warn + '）</div>' +
-        sz.map(function (n, c) { return '<div class="tr2"><b>' + C.newClass(c) + '</b>' + n + '人</div>'; }).join('');
+        classBars(p, sz);
       if (vv.v) h += '<p class="note bad">決まりに合わない児童がいます。「修正する」で直すか、作り直してください。</p>';
       h += '<div class="tsec">この案でできること</div>' +
         '<button class="pb p" id="tedit">' + (ro ? '中を見る' : '修正する') + '<small>児童を入れ替える画面に進みます</small></button>' +

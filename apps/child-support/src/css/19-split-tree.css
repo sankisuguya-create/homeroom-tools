@@ -47,3 +47,8 @@
 .tlock{margin-left:4px}
 .g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;border:1px solid #bbb;padding:1px;vertical-align:middle}
 .g22 i{width:7px;height:7px}
+.tpanel .tcls>b small{display:block;font-weight:400;font-size:12px}
+.tbars{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tbar{display:flex;align-items:center;gap:4px;height:9px}
+.tbar i{display:block;height:9px;min-width:1px;border-radius:2px;outline:1px solid #0002}
+.tbar em{font-style:normal;font-size:10px;line-height:9px;color:var(--sub)}
