@@ -231,7 +231,7 @@
       });
       for (m = 0; m < ctx.M; m++) if (ctx.MET[m].grp !== 'heavy' && ctx.MU.indexOf(m) < 0 && Math.abs(c[k][m] - ctx.TGT[k][m]) > ctx.MET[m].tol) {
         flag[k][m] = true;
-        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（平均' + ctx.MEAN[m].toFixed(1) + '）', k: k, m: m });
+        warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（' + (Math.abs(ctx.TGT[k][m] - ctx.MEAN[m]) > 1e-9 ? '目標' + ctx.TGT[k][m].toFixed(1) : '平均' + ctx.MEAN[m].toFixed(1)) + '）', k: k, m: m });
       }
     }
     return { c: c, bad: bad, warn: warn, flag: flag, inc: incByClass(ctx, asg) };

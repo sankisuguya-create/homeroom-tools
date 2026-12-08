@@ -137,6 +137,12 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiSavePlans', 4, plans, 0).v.conflict, true);
     assert.equal(call('apiSavePlans', 4, plans, 1).v.ver, 2);
     assert.equal(call('apiBoot', 4).v.plans.ver, 2);
+    // 大枠（組の数と固定）は作り方・仮決めと一緒に保存し、meta 無しの保存では残す
+    const meta = { roots: [{ id: 'g', name: '', nc: 4, fix: {} }, { id: 'x1', name: '3クラスの場合', nc: 3, fix: { '40000011': 2 } }], makes: [{ id: 's', name: '標準', root: 'g', nc: 4, gen: {}, fix: {} }], adopt: 'A' };
+    assert.equal(call('apiSavePlans', 4, plans, 2, meta).v.ver, 3);
+    assert.equal(call('apiSavePlans', 4, plans, 3).v.ver, 4);
+    const bp = call('apiBoot', 4).v.plans;
+    assert.equal(bp.roots[1].fix['40000011'], 2); assert.equal(bp.adopt, 'A');
 
     // 事案：名前を取れる文書は自動、取れない文書は空。URLが学校のドライブでなければ拒否
     const i1 = call('apiAddIncident', { url: 'https://docs.google.com/document/d/DOC1234567890abcdefghijXYZ/edit', title: '', date: '2026-10-02', type: '対人', ids: ['40000011', '40000021'] });
