@@ -3034,7 +3034,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_2150ccbe3edb';
+  var PAGE_BUILD = 'BUILD_ac85923f952f';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6026,7 +6026,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   }
   function syncNc() { var p = S.plans[S.active], key = ctxKey(p); if (S.ckey !== key) { S.ckey = key; S.P.nc = ncOf(p); S.P.pairs = rootPairs(rootOf(p)); S.ctx = E.prepare(S.P, judgeGen(p)); S.ctxs = {}; } }
   // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
-  function toMake() { var p = S.plans[S.active]; TSEL = 'm' + (p ? p.make : 's'); S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
+  function toMake() { var p = S.plans[S.active], mid = p ? p.make : 's'; S.makes.forEach(function (m) { if (m.id === mid) m.made = true; }); TSEL = 'm' + mid; S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
   function planName(p) { return '案' + p.letter + '（' + (p.name || p.auto) + '）'; }
 
@@ -6951,7 +6951,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   var RULE = null;    // 学年の決まりの書きかけ：児童ID → 組（保存するまで手元に持つ）
 
   // ===== 分け方：重み・組の数・この分け方だけの固定を持つ。「標準」は消せない =====
-  var LASTTN = { key: null, t: 0 };
+  var LASTTN = { key: null, t: 0 }, PANELSEL = null;
+  function shown(m) { return m.made || S.plans.some(function (p) { return p.make === m.id; }) || !!S.decision; }
   function stdMake() { return S.makes[0]; }
   function makeOf(p) { return (p && S.makes.filter(function (m) { return m.id === p.make; })[0]) || stdMake(); }
   // ===== 大枠：組の数と、その数で必ず守らせる固定。最初の大枠「g」の固定は学年の決まり（つける・離すと同じ所に保存）。
@@ -6999,7 +7000,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     ((meta && meta.makes) || []).forEach(function (m) {
       var x = { id: String(m.id), name: String(m.name || ''), root: m.root ? String(m.root) : null, nc: cl(m.nc), gen: m.gen || E.defaultGen(), fix: {} };
       Object.keys(m.fix || {}).forEach(function (id) { if (id in S.idx) x.fix[id] = m.fix[id] | 0; });
-      if (x.id === 's') { x.name = '標準'; S.makes[0] = x; } else S.makes.push(x);
+      x.made = !!m.made || x.name !== '標準' || !!Object.keys(x.fix).length || !sameGen(x.gen, E.defaultGen());
+      if (x.id === 's') { x.name = x.name || '標準'; S.makes[0] = x; } else S.makes.push(x);
     });
     var n = 0;
     S.plans.forEach(function (p) {
@@ -7023,7 +7025,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   }
   function serializeMeta() {
     return { roots: S.roots.map(function (r) { return { id: r.id, name: r.name, nc: r.nc, fix: r.id === 'g' ? {} : r.fix }; }),
-      makes: S.makes.map(function (m) { return { id: m.id, name: m.name, root: m.root, nc: m.nc, gen: m.gen, fix: m.fix }; }), adopt: S.adopt };
+      makes: S.makes.map(function (m) { return { id: m.id, name: m.name, root: m.root, nc: m.nc, gen: m.gen, fix: m.fix, made: !!m.made }; }), adopt: S.adopt };
   }
   function makeDiff(m) {
     var d = [], s = E.defaultGen();
@@ -7074,21 +7076,30 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var open = np > 0 || ro || multi || S.makes.length > 1 || TOPEN[App.st.grade]; // 初めて開いた時は1層目（大枠）だけ
     var many = np > 6, ph = many ? THIN_H + 10 : NODE_H + 20, seen = TSEEN[App.st.grade];
     var say = ro ? 'クラス替えは決定しました。案を押すと中身を見られます。' : !open ? 'まず、左の「' + rootName(S.roots[0]) + '」を押してください。クラスの数と、先に組を決めておく児童を確かめます。' :
-      !np ? 'つぎに、分け方を押してひな形を選び、右の青い枠を押してください。自動でクラス分けの案ができます。' : !seen ? '案ができました。案を押すと、中身を見て直せます。' :
+      !np ? (S.makes.some(shown) ? 'つぎに、分け方を押してひな形を選び、右の青い枠を押してください。自動でクラス分けの案ができます。' : 'つぎに「＋ 分け方を作る」を押して、名前を付けてください。') : !seen ? '案ができました。案を押すと、中身を見て直せます。' :
       S.makes.length < 2 ? '別の分け方を試したくなったら、分け方の下の＋を押す。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
-    var X0 = 34, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 100;
+    var X0 = 34, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 150;
     var h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptY = -1, decY = -1, X3 = X2 + PLAN_W + 70, X4 = X3 + PLAN_W + 70, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null;
     S.roots.forEach(function (rt) {
-      var rows = S.makes.filter(function (m) { return m.root === rt.id; }).map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
+      var rows = S.makes.filter(function (m) { return m.root === rt.id && shown(m); }).map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
       var y0 = y, tot = rows.reduce(function (a, r) { return a + r.h; }, 0), rootY = y0 + Math.max(0, tot / 2 - NODE_H / 2), lastMake = 0;
       var key = rt.id === 'g' ? 'rule' : 'r' + rt.id, nf = Object.keys(rootFix(rt)).length;
       if (!open) { rootY = y0; h += '<div class="thint" style="left:' + (X0 + 8) + 'px;top:' + (rootY + NODE_H + 8) + 'px">↑ ここから始めます</div>'; }
       h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + App.esc(rootName(rt)) + '</b><small>' + rt.nc + 'クラス・固定 ' + nf + '人</small>' + GEAR, open ? '' : 'go');
       if (!open) { y = rootY + NODE_H + 40; return; }
       lastRoot = Math.max(lastRoot, rootY + NODE_H);
+      if (!rows.length) { // まだ分け方が無い：破線の「＋ 分け方を作る」（押すと名前を付けて、設定の窓を開く）
+        var am = S.makes.filter(function (m) { return m.root === rt.id; })[0], ay = rootY;
+        if (am && !ro) {
+          h += tnode('a' + am.id, X1, ay, NODE_W, NODE_H, '<b>＋ 分け方を作る</b><small>名前を付けて、ひな形を選びます</small>', 'dash' + (!np ? ' go' : ''));
+          E2.push([X0 + NODE_W, rootY + NODE_H / 2, X1, ay + NODE_H / 2]);
+          if (!np) h += '<div class="thint" style="left:' + (X1 + 8) + 'px;top:' + (ay + NODE_H + 8) + 'px">↑ ここを押す</div>';
+          lastMake = ay + NODE_H; y = Math.max(y, ay + NODE_H + 20);
+        }
+      }
       rows.forEach(function (r, ri) {
         var m = r.m, body = Math.max(1, r.ps.length) * ph, my = y + body / 2 - NODE_H / 2, d = makeDiff(m), nfx = Object.keys(m.fix).length;
         var pz = presetOf(m), sub = pz ? pz.name : '詳細設定で調整（' + d.length + 'つ）';
@@ -7154,8 +7165,13 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + AL + '</svg>';
     var foot = '';
+    var op0 = App.$('tpanel'), st0 = op0 && !op0.hidden ? op0.scrollTop : 0, sg0 = App.$('tstage'), sx0 = sg0 ? [sg0.scrollLeft, sg0.scrollTop] : null, same = TSEL && TSEL === PANELSEL, dop0 = !!document.querySelector('.tpanel details.tw2[open]');
     App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + '<div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
       '<aside class="tpanel" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
+    // 描き直しても、同じノードの窓ならスクロールの位置を保つ（詳細設定のボタンを押すたびに上へ戻らないように）
+    if (same && App.$('tpanel')) { if (dop0) keepDetails(); App.$('tpanel').scrollTop = st0; }
+    if (sx0 && App.$('tstage')) { App.$('tstage').scrollLeft = sx0[0]; App.$('tstage').scrollTop = sx0[1]; }
+    PANELSEL = TSEL;
     App.saveState(); App.paintTrial();
     // 縦に余る時は、ホイールで左右に動かす（右へ進むほど決定に近づく）
     var st = App.$('tstage');
@@ -7292,7 +7308,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     }
     return h;
   }
-  function refreshPanel() { var el = App.$('tpanel'); if (el) el.innerHTML = panelHtml(); }
+  function refreshPanel() { var el = App.$('tpanel'); if (el) { var st = el.scrollTop, d = el.querySelector('details.tw2'), op = d && d.open; el.innerHTML = panelHtml(); if (op) keepDetails(); el.scrollTop = st; } }
   function curRoot() { return TSEL === 'rule' ? S.roots[0] : TSEL && TSEL[0] === 'r' ? S.roots.filter(function (r) { return 'r' + r.id === TSEL; })[0] : null; }
   function newRoot(src) { // 大枠を写す：組の数は1つ減らした数から（増やすのは＋で）。固定は写す
     nameDialog('新しい大枠の名前', '', function (v) {
@@ -7357,6 +7373,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     if (!t.closest('[data-tn]')) LASTTN.key = null; // 間にほかを押したら、2回押しに数えない
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
+      if (key[0] === 'a') { var am2 = S.makes.filter(function (m) { return m.id === key.slice(1); })[0]; if (am2) nameDialog('分け方の名前', '', function (v) { am2.name = v; am2.made = true; TSEL = 'm' + am2.id; persist(); flush(); renderTree(); App.toast('分け方「' + v + '」を作りました。ひな形を選び、「この分け方で案を作る」を押してください'); }); return true; }
       if (key[0] === 'n') { if (!x.classList.contains('off')) makePlan(S.makes.filter(function (m) { return m.id === key.slice(1); })[0]); else App.toast('案は' + MAX_PLANS + 'までです'); return true; }
       if (key === 'd' && !decLetter0()) { if (x.classList.contains('off')) { App.toast('本決定は管理者だけができます'); return true; } var ai2 = S.plans.findIndex(function (q) { return q.letter === S.adopt; }); if (ai2 >= 0) { S.active = ai2; syncNc(); decideDialog(); } return true; }
       if (key[0] === 'p') TSEEN[App.st.grade] = true;
@@ -7383,7 +7400,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     if ((x = t.closest('[data-tplus]'))) {
       var tp = x.dataset.tplus;
       if (tp === 'R') newRoot(S.roots[0]);
-      else if (tp[0] === 'r') { var rid = tp.slice(1), sm = S.makes.filter(function (x) { return x.root === rid; })[0] || stdMake(); nameDialog('新しい分け方の名前', '', function (v) { var n = { id: 'm' + Date.now().toString(36), name: v, root: sm.root, nc: sm.nc, gen: JSON.parse(JSON.stringify(sm.gen)), fix: JSON.parse(JSON.stringify(sm.fix)) }; S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を作りました（標準を写しました）。重みや組の数を変えて、案を作ってください'); }); }
+      else if (tp[0] === 'r') { var rid = tp.slice(1), sm = S.makes.filter(function (x) { return x.root === rid; })[0] || stdMake(); nameDialog('新しい分け方の名前', '', function (v) { var n = { id: 'm' + Date.now().toString(36), name: v, made: true, root: sm.root, nc: sm.nc, gen: JSON.parse(JSON.stringify(sm.gen)), fix: JSON.parse(JSON.stringify(sm.fix)) }; S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を作りました（標準を写しました）。重みや組の数を変えて、案を作ってください'); }); }
       else makePlan(S.makes.filter(function (m) { return 'm' + m.id === tp; })[0]);
       return true;
     }
@@ -7416,7 +7433,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       if (t.closest('#tmk')) { makePlan(m); return true; }
       if (t.closest('#tcopy')) {
         nameDialog('新しい分け方の名前', m.name === '標準' ? '' : m.name + 'の写し', function (v) {
-          var n = { id: 'm' + Date.now().toString(36), name: v, root: m.root, nc: m.nc, gen: JSON.parse(JSON.stringify(m.gen)), fix: JSON.parse(JSON.stringify(m.fix)) };
+          var n = { id: 'm' + Date.now().toString(36), name: v, made: true, root: m.root, nc: m.nc, gen: JSON.parse(JSON.stringify(m.gen)), fix: JSON.parse(JSON.stringify(m.fix)) };
           S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を作りました。重みや組の数を変えて、案を作ってください');
         });
         return true;

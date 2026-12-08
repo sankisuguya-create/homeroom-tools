@@ -71,7 +71,7 @@
   }
   function syncNc() { var p = S.plans[S.active], key = ctxKey(p); if (S.ckey !== key) { S.ckey = key; S.P.nc = ncOf(p); S.P.pairs = rootPairs(rootOf(p)); S.ctx = E.prepare(S.P, judgeGen(p)); S.ctxs = {}; } }
   // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
-  function toMake() { var p = S.plans[S.active]; TSEL = 'm' + (p ? p.make : 's'); S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
+  function toMake() { var p = S.plans[S.active], mid = p ? p.make : 's'; S.makes.forEach(function (m) { if (m.id === mid) m.made = true; }); TSEL = 'm' + mid; S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
   function planName(p) { return '案' + p.letter + '（' + (p.name || p.auto) + '）'; }
 
