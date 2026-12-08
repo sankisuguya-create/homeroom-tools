@@ -865,7 +865,16 @@ var apiEmptyTrash_ = api_('apiEmptyTrash', function (ids) {
 // ===== 事案の写真：端末で縮めた写真を、所有者のドライブの「CSS（添付）」フォルダに置く（共有しない）。事案にはファイルIDだけを持つ =====
 var PHOTO_FOLDER = 'CSS（添付）', PHOTO_MAX = 10;
 function jsonList_(v) { try { var a = JSON.parse(String(v || '[]')); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
-function photoFolder_() { var it = DriveApp.getFoldersByName(PHOTO_FOLDER); return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_FOLDER); }
+// ドライブのフォルダは ID で覚える（オーナーの譲渡・置き場所の移動・名前の変更でも同じフォルダを使う）。
+// ID が無い時（導入した最初・以前の版）だけ名前で探し、見つけた／作ったフォルダの ID を覚える
+function folderByProp_(prop, name) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty(prop);
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!(f.isTrashed && f.isTrashed())) return f; } catch (e) { /* 消えた・見られない：名前で探し直す */ } }
+  var it = DriveApp.getFoldersByName(name), g = it.hasNext() ? it.next() : DriveApp.createFolder(name);
+  props.setProperty(prop, g.getId());
+  return g;
+}
+function photoFolder_() { return folderByProp_('PHOTO_FOLDER_ID', PHOTO_FOLDER); }
 var apiAddPhoto_ = api_('apiAddPhoto', function (incId, b64, mime) {
   var by = requireTeacher_(); incId = +incId; mime = String(mime || '');
   if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0) throw userError_('写真（JPEG・PNG）を選んでください');
@@ -1377,10 +1386,7 @@ function sharedWith_(file) {
   return out;
 }
 var BACKUP_FOLDER = 'クラス替え（控え）', BACKUP_KEEP = 6;
-function backupFolder_() {
-  var it = DriveApp.getFoldersByName(BACKUP_FOLDER);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
-}
+function backupFolder_() { return folderByProp_('BACKUP_FOLDER_ID', BACKUP_FOLDER); }
 // データの控え：スプレッドシートを丸ごと複製し、新しい順に BACKUP_KEEP 個だけ残す（個人情報の複製を増やしすぎない）
 function backup_(why) {
   var id = PropertiesService.getScriptProperties().getProperty(DB_PROP);
@@ -1452,7 +1458,8 @@ var apiAdminStatus_ = api_('apiAdminStatus', function () {
   var chk = function (label, file) { var s = sharedWith_(file); if (s.length) w.push({ kind: 'share', text: label + 'が所有者以外にも見える状態です：' + s.slice(0, 5).join('、') + (s.length > 5 ? ' ほか' : '') + '。共有をやめてください（アプリの利用者の制限が効かなくなります）' }); };
   try { if (id) chk('データのスプレッドシート', DriveApp.getFileById(id)); } catch (e) { w.push({ kind: 'share', text: 'データのスプレッドシートの共有の状態を確かめられませんでした' }); }
   try { chk('このアプリのスクリプト', DriveApp.getFileById(ScriptApp.getScriptId())); } catch (e) { /* スクリプトの所在によっては読めない */ }
-  try { var it = DriveApp.getFoldersByName(BACKUP_FOLDER); if (it.hasNext()) chk('控えのフォルダ', it.next()); } catch (e) { }
+  try { var bid = PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID'); if (bid) chk('控えのフォルダ', DriveApp.getFolderById(bid)); } catch (e) { }
+  try { var pid = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID'); if (pid) chk('添付のフォルダ', DriveApp.getFolderById(pid)); } catch (e) { }
   var be = PropertiesService.getScriptProperties().getProperty('BACKUP_ERR');
   if (be) w.push({ kind: 'backup', text: 'データの控えが取れていません。所有者がスクリプトのエディタで selfTest を実行し、権限を承認してください（' + be.slice(0, 120) + '）' });
   var m = +Utilities.formatDate(new Date(), 'Asia/Tokyo', 'M');

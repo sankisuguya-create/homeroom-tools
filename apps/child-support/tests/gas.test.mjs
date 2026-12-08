@@ -430,16 +430,24 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiImportRoster', FY, 4, [{ id: 'A 1', name: 'x', cls: 0, no: 1 }]).ok, false, '空白を含む児童IDは断る');
 
     // 控えが取れない時（ドライブの権限が無い）も、名簿の取り込みは止めない。管理者のメニューで知らせ、selfTest で直る
-    const cf = env.DriveApp.createFolder, gf = env.DriveApp.getFoldersByName;
+    const cf = env.DriveApp.createFolder, gf = env.DriveApp.getFoldersByName, gi = env.DriveApp.getFolderById;
     env.DriveApp.getFoldersByName = () => ({ hasNext: () => false });
+    env.DriveApp.getFolderById = () => { throw new Error('見つかりません'); };
     env.DriveApp.createFolder = () => { throw new Error('DriveApp.createFolder を呼び出す権限がありません'); };
     const nbk = call('apiImportRoster', FY, 4, [{ id: '40000011', name: '児童11', kana: 'じどう11', male: true, cls: 0, no: 1 }]);
     assert.ok(nbk.ok && /控えを取れません/.test(nbk.v.backupError), '控えが取れなくても取り込み、理由を返す');
     assert.ok(call('apiAdminStatus').v.warnings.some(w => w.kind === 'backup' && w.text.includes('selfTest')), '管理者のメニューで selfTest を案内する');
     assert.match(ctx.selfTest(), /✕ 控え/, 'selfTest は失敗を示す');
-    env.DriveApp.createFolder = cf; env.DriveApp.getFoldersByName = gf;
+    env.DriveApp.createFolder = cf; env.DriveApp.getFoldersByName = gf; env.DriveApp.getFolderById = gi;
     const stt = ctx.selfTest();
     assert.match(stt, /○ 控え/); assert.match(stt, /○ 毎週の控えのきっかけ/);
+    // フォルダは ID で覚える：名前で見つからなくなっても（名前の変更・オーナーの譲渡）、同じフォルダに控えを取る
+    const bid = env.PropertiesService.getScriptProperties().getProperty('BACKUP_FOLDER_ID');
+    assert.ok(bid, '控えのフォルダの ID を覚える');
+    env.DriveApp.getFoldersByName = () => ({ hasNext: () => false });
+    env.DriveApp.createFolder = () => { throw new Error('新しいフォルダを作ってはいけない'); };
+    assert.match(ctx.selfTest(), /○ 控え/, '名前で探さずに ID のフォルダを使う');
+    env.DriveApp.createFolder = cf; env.DriveApp.getFoldersByName = gf;
     // タブのアイコン：ドライブに PNG を作って学校の中だけに共有し、画面にその URL を渡す。2回目は作り直さない
     assert.match(stt, /○ タブのアイコン/);
     const icId = env.PropertiesService.getScriptProperties().getProperty('ICON_ID');
