@@ -3029,7 +3029,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_292ba55104ac';
+  var PAGE_BUILD = 'BUILD_e790924fc1d0';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -7327,7 +7327,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       focus: 'tnm',
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="' + title + '" style="max-width:480px"><h2>' + title + '</h2>' +
-          '<input type="text" id="tnm" maxlength="20" value="' + App.esc(val) + '" style="width:100%"><div class="note">例：保護者を散らす、3組にした場合</div>' +
+          '<input type="text" id="tnm" maxlength="20" value="' + App.esc(val) + '" style="width:100%;box-sizing:border-box"><div class="note">例：保護者を散らす、3組にした場合</div>' +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">決める<kbd>Enter</kbd></button></div></div></div>';
       },
       onOk: function () { var v = App.$('tnm').value.trim(); if (!v) { App.toast('名前を入れてください'); return; } App.closeDlg(); run(v); }

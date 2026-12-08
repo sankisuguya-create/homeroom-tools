@@ -7193,7 +7193,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       focus: 'tnm',
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="' + title + '" style="max-width:480px"><h2>' + title + '</h2>' +
-          '<input type="text" id="tnm" maxlength="20" value="' + App.esc(val) + '" style="width:100%"><div class="note">例：保護者を散らす、3組にした場合</div>' +
+          '<input type="text" id="tnm" maxlength="20" value="' + App.esc(val) + '" style="width:100%;box-sizing:border-box"><div class="note">例：保護者を散らす、3組にした場合</div>' +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">決める<kbd>Enter</kbd></button></div></div></div>';
       },
       onOk: function () { var v = App.$('tnm').value.trim(); if (!v) { App.toast('名前を入れてください'); return; } App.closeDlg(); run(v); }
