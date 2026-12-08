@@ -1176,6 +1176,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:#9aa3ab;cursor:pointer}
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
+/* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
+.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer}
+.tpanel .tkg:hover,.tpanel .tkg:focus-visible{background:#eef1f4}
+.tkcard{pointer-events:auto}
 /* ▲ css/19-split-tree.css ここまで ▲ */
 /* ▲ src/css/app.css ここまで ▲ */
 </style>
@@ -6903,6 +6907,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       (S.decision ? '<span class="decided">決定済み（' + App.esc(S.decision.plan) + '）</span>' : '') + '</div>';
   }
   function renderTree() {
+    hideCard();
     var np = S.plans.length, ro = !!S.decision, multi = S.roots.length > 1;
     var open = np > 0 || ro || multi || S.makes.length > 1 || TOPEN[App.st.grade]; // 初めて開いた時は1層目（大枠）だけ
     var many = np > 6, ph = many ? THIN_H + 10 : NODE_H + 20, seen = TSEEN[App.st.grade];
@@ -7038,7 +7043,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     return '<div class="ttw"><table class="tkid"><thead><tr><th></th><th>名前</th><th>新しい組</th></tr></thead>' + Object.keys(by).sort(function (a, b) { return a - b; }).map(function (k) {
       return '<tbody><tr class="tgh"><th colspan="3">' + (+k === 99 ? '転入' : (+k + 1) + '組') + '</th></tr>' + by[k].map(function (i) {
         var s = S.P.kids[i], v = s.id in cur ? cur[s.id] : -1;
-        return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td>' + grid2(s) + '</td><td>' + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
+        return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><button type="button" class="tkg" data-kcard="' + s.id + '" aria-label="' + esc(s.name) + 'の児童カード">' + grid2(s) + '</button></td><td>' + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
           Array.from({ length: nc }, function (_, c) { return '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>' + C.newClass(c) + '</option>'; }).join('') + '</select>' + (v >= 0 ? '<span class="tlock" title="固定">🔒</span>' : '') + '</td></tr>';
       }).join('') + '</tbody>';
     }).join('') + '</table></div>';
@@ -7170,8 +7175,22 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 
   // 全体図の操作。押したものを扱ったら true
   function decLetter0() { return S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null; }
+  // 名前の左のマスを押すと、児童カードをその横に出す（もう一度押すか、ほかを押すと消える）
+  var KC = null;
+  function hideCard() { if (KC) { KC.remove(); KC = null; } }
+  function showCard(b) {
+    var id = b.dataset.kcard, same = KC && KC.dataset.id === id; hideCard(); if (same) return;
+    var s = S.P.kids[S.idx[id]], html = App.kidCard(id) || '<div class="kcard ' + (s && s.male ? 'm' : 'f') + '"><span class="nb">転入生</span><b>' + App.esc(s ? s.name : '') + '</b></div>';
+    KC = document.createElement('div'); KC.className = 'tip tkcard'; KC.dataset.id = id; KC.innerHTML = html; document.body.appendChild(KC);
+    var r = b.getBoundingClientRect(), w = KC.offsetWidth, h = KC.offsetHeight, x = Math.max(8, Math.min(r.left - w - 8, innerWidth - w - 8)), y = Math.min(r.top, innerHeight - h - 8);
+    if (x + w > r.left) x = Math.min(r.right + 8, innerWidth - w - 8);
+    KC.style.left = x + 'px'; KC.style.top = Math.max(8, y) + 'px';
+  }
+  addEventListener('scroll', hideCard, true);
   function treeClick(t) {
     var x;
+    if ((x = t.closest('[data-kcard]'))) { showCard(x); return true; }
+    hideCard();
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
       if (key[0] === 'n') { if (!x.classList.contains('off')) makePlan(S.makes.filter(function (m) { return m.id === key.slice(1); })[0]); else App.toast('案は' + MAX_PLANS + 'までです'); return true; }
