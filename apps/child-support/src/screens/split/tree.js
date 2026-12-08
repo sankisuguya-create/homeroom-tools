@@ -144,7 +144,7 @@
     return sz.map(function (n, c) {
       return '<div class="tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
         var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は大きい四角で先に並べる
-        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '<em>' + v + '</em></span>';
+        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '</span>';
       }).join('') + '</span></div>';
     }).join('');
   }

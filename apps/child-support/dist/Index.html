@@ -1115,8 +1115,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tkid tr.on td{font-weight:700}
 .tkid select{font:inherit;min-height:32px}
 .tlock{margin-left:4px}
-.g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;border:1px solid #bbb;padding:1px;vertical-align:middle}
-.g22 i{width:7px;height:7px}
+.g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;vertical-align:middle}
+.g22 i{width:7px;height:7px;border-radius:2px}
 .tcls{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #eceff2}
 .tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
 .tcls>b small{display:block;font-weight:400;font-size:11px}
@@ -1124,7 +1124,6 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tbar{display:flex;align-items:flex-end;gap:1px;min-height:9px}
 .tbar i{display:block;width:9px;height:9px;flex:none;box-sizing:border-box;border-radius:2px;box-shadow:inset 0 0 0 1px #0003}
 .tbar i.pl{width:17px;height:17px;border-radius:3px}
-.tbar em{font-style:normal;font-size:10px;line-height:9px;align-self:flex-end;color:var(--sub);margin-left:4px}
 .tfoot .btn{margin-left:10px}
 .dlg.tcmp{max-width:min(1300px,96vw);width:96vw}
 .tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-height:70vh;overflow:auto}
@@ -6857,7 +6856,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     return sz.map(function (n, c) {
       return '<div class="tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
         var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は大きい四角で先に並べる
-        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '<em>' + v + '</em></span>';
+        return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '</span>';
       }).join('') + '</span></div>';
     }).join('');
   }
