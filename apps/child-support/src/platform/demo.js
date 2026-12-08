@@ -23,7 +23,7 @@
   var P_ATTR = { k1: .13, k2: .03, k3: .08, k4: .06, k5: .08, k6: .04, k7: .15, k8: .12, k9: .18, k10: .06 };
 
   // ===== 架空データ（学年ごとに入学から今年度まで） =====
-  var S = { kids: {}, years: {}, inc: [], pairs: {}, carry: {}, plans: {}, decisions: {}, transfers: {}, nextInc: 1 };
+  var S = { kids: {}, years: {}, inc: [], pairs: {}, carry: {}, plans: {}, planMeta: {}, decisions: {}, transfers: {}, nextInc: 1 };
   function yearRows(fy, grade) { S.years[fy] = S.years[fy] || {}; return (S.years[fy][grade] = S.years[fy][grade] || []); }
 
   // ダミーデータは初めて使う時に作る（本番の画面では「試行」を押すまで作らない）
@@ -278,7 +278,7 @@
       return later({
         fy: FY, grade: grade, years: years, kids: kids, ncls: years.reduce(function (o, y) { o[y.fy] = (S.ncls || {})[y.fy + '_' + y.grade] | 0; return o; }, {}),
         incidents: S.inc.filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); }),
-        pairs: S.pairs[grade] || [], carry: carryOf(grade), plans: S.plans[grade] || [], decision: S.decisions[grade] || null,
+        pairs: S.pairs[grade] || [], carry: carryOf(grade), plans: S.plans[grade] || [], planMeta: S.planMeta[grade] || null, decision: S.decisions[grade] || null,
         transfers: clone(S.transfers[grade] || []),
         scores: clone((S.scores || {})[grade] || {})
       });
@@ -317,7 +317,7 @@
       if (incs !== undefined) { if (v && incs.length) r.a[k + '_i'] = incs.slice(); else delete r.a[k + '_i']; }
       return later({ ok: true });
     },
-    savePlans: function (grade, plans) { gen(); S.plans[grade] = clone(plans); return later({ ok: true }); },
+    savePlans: function (grade, plans, meta) { gen(); S.plans[grade] = clone(plans); if (meta) S.planMeta[grade] = clone(meta); return later({ ok: true }); },
     addPhoto: function (id, b64, mime) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = x.photos || []; if (x.photos.length >= 10) return Promise.reject(Object.assign(new Error('写真は1つの事案に10枚までです'), { noRetry: true })); var fid = 'P' + Date.now() + Math.random().toString(36).slice(2, 6); (S.photos = S.photos || {})[fid] = 'data:' + mime + ';base64,' + b64; x.photos.push(fid); return later({ photos: x.photos.slice() }); },
     removePhoto: function (id, fid) { var x = S.inc.filter(function (y) { return y.id === +id; })[0]; if (!x) return Promise.reject(new Error('事案が見つかりません')); x.photos = (x.photos || []).filter(function (f) { return f !== fid; }); return later({ photos: x.photos.slice() }); },
     photo: function (fid) { var d = (S.photos || {})[fid]; return d ? later({ data: d }) : Promise.reject(new Error('写真が見つかりません')); },

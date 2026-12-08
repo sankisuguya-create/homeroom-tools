@@ -1090,7 +1090,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_c8b70b1f2423';
+var SERVER_BUILD = 'BUILD_ee8e7194f4c0';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2135,13 +2135,15 @@ var apiSetClassCount_ = api_('apiSetClassCount', function (fy, grade, n) {
   });
 });
 // 案は学年ごとに1つの値（版つき）。他の人が先に保存していたら上書きせずに知らせる
-var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer) {
+// meta：作り方（重み・組の数・その作り方だけの固定）と仮決めの案。古い画面から meta 無しで来た時は、今の値を残す
+var apiSavePlans_ = api_('apiSavePlans', function (grade, plans, baseVer, meta) {
   var by = requireTeacher_();
   var key = 'plans_' + CONFIG.fiscalYear() + '_' + (+grade);
   return withLock_(function () {
     var cur = getSetting_(key, { ver: 0, plans: [] });
     if ((+baseVer || 0) !== (+cur.ver || 0)) return { conflict: true, ver: cur.ver, by: cur.by || '' };
-    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans };
+    var next = { ver: (+cur.ver || 0) + 1, by: by, at: new Date().toISOString(), plans: plans,
+      makes: meta ? (Array.isArray(meta.makes) ? meta.makes : []) : (cur.makes || []), adopt: meta ? (meta.adopt ? String(meta.adopt).slice(0, 2) : null) : (cur.adopt || null) };
     if (JSON.stringify(next).length > 45000) throw userError_('案が多すぎて保存できません。使わない案を削除してください');
     setSetting_(key, next);
     return { ver: next.ver };
@@ -2744,6 +2746,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
           Object.keys(p.assign || {}).forEach(function (id) { if (set[id]) { delete p.assign[id]; ch = true; } });
           var l0 = (p.locks || []).length; p.locks = (p.locks || []).filter(function (id) { return !set[id]; }); if (p.locks.length !== l0) ch = true;
         });
+        (v.makes || []).forEach(function (m) { Object.keys(m.fix || {}).forEach(function (id) { if (set[id]) { delete m.fix[id]; ch = true; } }); }); // 作り方だけの固定
         if (ch) setSetting_(key, v);
       } else if (/^scores_/.test(key)) {
         Object.keys(v.s || {}).forEach(function (id) { if (set[id]) { delete v.s[id]; ch = true; } });

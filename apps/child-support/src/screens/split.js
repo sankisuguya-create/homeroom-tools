@@ -50,10 +50,10 @@
       // 案を作った後に足した転入生は、その案でいちばん人数の少ない組に入れる
       miss.forEach(function (i) { var k = sz.indexOf(Math.min.apply(null, sz)); asg[i] = k; sz[k]++; });
       var locks = new Set((sp.locks || []).filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }));
-      S.plans.push({ nc: pnc, letter: sp.letter, name: sp.name, auto: sp.auto, gen: sp.gen || E.defaultGen(), asg: asg, locks: locks, hist: [], fut: [], edits: sp.edits | 0, from: sp.from || null });
+      S.plans.push({ nc: pnc, letter: sp.letter, name: sp.name, auto: sp.auto, gen: sp.gen || E.defaultGen(), asg: asg, locks: locks, hist: [], fut: [], edits: sp.edits | 0, from: sp.from || null, make: sp.make || null });
       var li = LET.indexOf(sp.letter); if (li + 1 > S.letIdx) S.letIdx = li + 1;
     });
-    // 案がまだ無い時は、いきなり作らず、重み付けと並び順を決めてから作る（enter で設定の窓を開く）
+    loadMakes(d.planMeta); // 作り方と仮決め（全体図）
   }
 
   // 組の数は案ごとに持つ（3組の案と4組の案を並べて持てる）。案を開くたびに、その組の数に合わせて計算の下ごしらえを作り直す
@@ -65,12 +65,15 @@
     return S.ctxs[n];
   }
   function syncNc() { var n = ncOf(S.plans[S.active]); if (S.P.nc !== n) { S.P.nc = n; S.ctx = E.prepare(S.P, S.lastGen); S.ctxs = {}; } }
+  // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
+  function toMake() { var p = S.plans[S.active]; TSEL = 'm' + (p ? p.make : 's'); S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
+  var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
   function planName(p) { return '案' + p.letter + '（' + (p.name || p.auto) + '）'; }
 
   function serialize() {
     return S.plans.map(function (p) {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      return { nc: ncOf(p), letter: p.letter, name: p.name || '', auto: p.auto, gen: p.gen, assign: assign, locks: Array.from(p.locks).map(function (i) { return S.P.kids[i].id; }), edits: p.edits, from: p.from };
+      return { nc: ncOf(p), letter: p.letter, name: p.name || '', auto: p.auto, gen: p.gen, assign: assign, locks: Array.from(p.locks).map(function (i) { return S.P.kids[i].id; }), edits: p.edits, from: p.from, make: p.make || 's' };
     });
   }
   // 案の保存は「保存」ボタンで送る（盤面を動かすたびには送らない）。学年と中身は最後に動かした時点で決める
@@ -81,7 +84,7 @@
   }
   function persist() {
     var grade = App.st.grade, S0 = S; PN++;
-    pend = function () { pend = null; PN = 0; saveBtn(); var cur = S; S = S0; var data = serialize(); S = cur; return App.save(function () { return App.pf().savePlans(grade, data); }); };
+    pend = function () { pend = null; PN = 0; saveBtn(); var cur = S; S = S0; var data = serialize(), meta = serializeMeta(); S = cur; return App.save(function () { return App.pf().savePlans(grade, data, meta); }); };
     saveBtn();
   }
   function flush() { return pend ? pend() : Promise.resolve(); }
@@ -89,12 +92,13 @@
   App.unsavedHooks.push(function () { return !!pend; }); // 保存していない盤面の変更があれば、閉じる時に確かめる
 
   function addGenerated(gen, locked, from) {
+    var mk = S.plans[S.active] ? S.plans[S.active].make : 's';
     var ctx = ctxFor(gen), t0 = performance.now();
     var cur = S.plans[S.active]; if (cur) S.P.kids.forEach(function (s, i) { if (ctx.SP[i]) s.home = cur.asg[i]; }); // 新しい案でも、特別支援学級の児童の交流級は今の案のまま
     locked = new Map(Array.from(locked || []).filter(function (e) { return e[1] < ctx.nc; })); // 組を減らした時、無くなる組への固定は外す
     var asg = E.optimize(ctx, locked, (Date.now() & 0xffff) * 7919 + S.letIdx);
     var p = { nc: ctx.nc, letter: LET[S.letIdx++ % 26], name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
-      locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from };
+      locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from, make: mk };
     S.plans.push(p); S.active = S.plans.length - 1; S.view = 'plan'; S.sel = -1; S.follow = null;
     return { p: p, ms: Math.round(performance.now() - t0) };
   }
@@ -139,6 +143,7 @@
   /* @include screens/split/actions.js */
   /* @include screens/split/zoom.js */
   /* @include screens/split/excel.js */
+  /* @include screens/split/tree.js */
 
   // 名簿の画面から個人票を印刷する：その年度の今の組で並べる（クラスなしの児童は最後の「クラスなし」の頁）。クラス分けの状態は元に戻す
   App.printRosterCards = function (fy, onlyCls) {
@@ -165,7 +170,10 @@
         return;
       }
       build(); document.body.classList.add('fit');
-      if (!S.plans.length) { renderSetup(); genDialog(); return; }
+      // 初めは全体図（決定済みは盤面）。決まりを保存して読み込み直した時は、元の画面に戻す
+      var kp = KEEP; KEEP = null; RULE = null;
+      S.view = kp ? kp.view : S.decision && S.plans.length ? 'plan' : 'tree';
+      if (kp && kp.letter) { var ai = S.plans.findIndex(function (q) { return q.letter === kp.letter; }); if (ai >= 0) S.active = ai; else S.view = 'tree'; }
       render();
     },
     leave: function () { flush(); if (PRT_CLOSE) PRT_CLOSE(); if (DEAL) { clearTimeout(DEAL.t); DEAL = null; } document.body.classList.remove('fit'); },
@@ -174,6 +182,8 @@
     click: function (t, e) {
       var x;
       if (t.closest('#ssave')) { flush(); return true; }
+      if (t.closest('#totree')) { var pc = S.plans[S.active]; TSEL = pc ? 'p' + pc.letter : null; S.view = 'tree'; S.sel = -1; S.follow = null; render(); return true; }
+      if (S.view === 'tree') return treeClick(t) || (t.closest('#pairs') ? (pairsDialog(), true) : false);
       if (t.closest('#zreset')) { zoomReset(); return true; }
       if (t.closest('#xlsOut')) { exportExcel(); return true; }
       if ((x = t.closest('[data-spx]'))) { // 特別支援学級の児童の交流級を選ぶ
@@ -192,7 +202,7 @@
       if (t.closest('#undo')) { undo(); return true; }
       if (t.closest('#redo')) { redo(); return true; }
       if (t.closest('#dup')) { dup(); return true; }
-      if (t.closest('#gen')) { genDialog(); return true; }
+      if (t.closest('#gen')) { toMake(); return true; }
       if (t.closest('#fs')) { fullscreen(); return true; }
       if (t.closest('#hbtn')) { helpDialog(); return true; }
       if (t.closest('#pairs')) { pairsDialog(); return true; }
@@ -226,7 +236,8 @@
       if (/^[1-9]$/.test(k)) { if (+k - 1 < S.plans.length) selectPlan(+k - 1); return true; }
       if (k === '0') { S.view = 'cmp'; S.sel = -1; S.follow = null; render(); return true; }
       var K = k.toLowerCase();
-      if (K === 'g' && !S.decision) { genDialog(); return true; }
+      if (S.view === 'tree') { if (k === 'Escape' && TSEL) { TSEL = null; render(); return true; } if ((k === 'Enter' || k === ' ') && e.target.matches('[data-tn]')) { e.preventDefault(); e.target.click(); return true; } return false; }
+      if (K === 'g' && !S.decision) { toMake(); return true; }
       if (K === 'd') { dup(); return true; }
       if (k === 'Delete' && S.view === 'plan') { delDialog(S.active); return true; }
       if (K === 'p' && !S.decision) { pairsDialog(); return true; }
@@ -236,6 +247,7 @@
       if (k === '?') { helpDialog(); return true; }
       return false;
     },
-    resize: function () { if (S && S.view === 'plan') render(); }
+    input: function (t) { if (S && S.view === 'tree') treeChange(t); },
+    resize: function () { if (S && (S.view === 'plan' || S.view === 'tree')) render(); }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

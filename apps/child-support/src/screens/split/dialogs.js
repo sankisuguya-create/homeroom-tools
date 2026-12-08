@@ -34,8 +34,10 @@
         var names = d.type === 'swap' ? d.GA.map(function (i) { return S.P.kids[i].name; }).join('・') + ' ⇄ ' + E.swapChanges(d).B.map(function (i) { return S.P.kids[i].name; }).join('・')
           : d.GA.map(function (i) { return S.P.kids[i].name; }).join('・') + ' → ' + C.newClass(d.kb);
         App.closeDlg();
-        doMove(d.ch, names);
-        if (d.next != null) { S.follow = d.next; S.sel = d.next; updateSel(); flash([d.next]); }
+        guardFix(d.ch, function () {
+          doMove(d.ch, names);
+          if (d.next != null) { S.follow = d.next; S.sel = d.next; updateSel(); flash([d.next]); }
+        });
       },
       onTab: function () { if (d.extraSide && d.cands.length > d.cnt) { E.nextCandidate(d); App.refreshDlg(); return true; } return false; }
     });
@@ -248,7 +250,7 @@
       (a.bad.length ? '<div class="warnbox">✕ この案には違反が' + a.bad.length + '件あります</div>' : '') + '<p class="note">4/1までは取り消せます。</p>';
     confirmDialog('クラス替えを決定', body, g.CONFIG.gradeLabel(grade) + 'のクラス替えを決定', '決定する', function () {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      App.save(function () { return App.pf().savePlans(grade, serialize()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); })
+      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); })
         .then(function () { return App.reload(); }).then(function () { App.toast('決定しました'); });
     });
   }

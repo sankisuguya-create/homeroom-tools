@@ -61,6 +61,7 @@
       return call('apiBoot', grade).then(function (d) {
         planVer[grade] = d.plans.ver || 0; pairsVer[grade] = d.pairsVer || 0;
         (d.incidents || []).forEach(keepRev);
+        d.planMeta = { makes: d.plans.makes || [], adopt: d.plans.adopt || null }; // 作り方と仮決め（全体図）
         d.plans = d.plans.plans || [];
         return d;
       });
@@ -70,8 +71,8 @@
     updateKids: function (fy, grade, list) { return call('apiUpdateKids', fy, grade, list); },
     gaijiFound: function () { return call('apiGaijiFound'); },
     setClassCount: function (fy, grade, n) { return call('apiSetClassCount', fy, grade, n); },
-    savePlans: function (grade, plans) {
-      return call('apiSavePlans', grade, plans, planVer[grade] || 0).then(function (r) {
+    savePlans: function (grade, plans, meta) {
+      return call('apiSavePlans', grade, plans, planVer[grade] || 0, meta || null).then(function (r) {
         if (r.conflict) {
           var e = new Error((r.by || 'ほかの人') + ' が案を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）');
           e.noRetry = true;

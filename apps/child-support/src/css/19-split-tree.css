@@ -1,0 +1,49 @@
+/* クラス分けの全体図（学年の決まり → 作り方 → 案）。ノードを押すと右の欄に中身と操作を出す */
+.bar .ttl{font-size:16px;margin:0 6px}
+.tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
+.tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
+.tree .tsay{position:absolute;left:24px;top:14px;font-size:17px;right:16px}
+.tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
+.tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
+.tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden}
+.tree .tn b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .tn small{color:var(--sub);font-size:12px;white-space:nowrap}
+.tree .tn:hover,.tree .tn:focus-visible{border-color:#1a1a1a}
+.tree .tn.sel{border-color:#1a1a1a;box-shadow:0 0 0 3px #1a1a1a33}
+.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933}
+.tree .tn.dash{border-style:dashed;color:#1E6FD9;background:#F5F9FF;text-align:center}
+.tree .tn.off{opacity:.45;cursor:not-allowed}
+.tree .tn.bad{border-color:#D7263D}
+.tree .tn.bad small{color:#D7263D;font-weight:700}
+.tree .tn.adopt{border-width:3px;border-color:#1a1a1a}
+.tree .tn.thin{display:flex;align-items:center;gap:10px;padding:4px 10px}
+.tree .tn.thin b{font-size:14px}
+.tkb{display:inline-block;background:#1a1a1a;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:middle;line-height:18px}
+.ted{display:inline-block;border:1px solid #9aa3ab;color:var(--sub);font-size:11px;font-weight:400;border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:middle;line-height:16px}
+.tree .thint{position:absolute;color:#1E6FD9;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
+.tree .tfoot{position:absolute;left:24px;color:var(--sub);font-size:12px}
+.tree .tpanel{width:380px;flex:none;border-left:1px solid var(--line);background:#fff;overflow:auto;padding:12px 16px 24px;position:relative;box-sizing:border-box}
+.tpanel h3{margin:0 0 6px;font-size:17px;padding-right:40px}
+.tpanel .tx{position:absolute;right:10px;top:8px;min-width:36px}
+.tpanel .tr2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #eceff2}
+.tpanel .tr2>b{width:8em;flex:none}
+.tpanel .tw2{border-top:1px solid #eceff2;padding:6px 0}
+.tpanel .tw2>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.tpanel .chg{color:#14498F;font-weight:700}
+.tpanel .bad{color:#D7263D;font-weight:700}
+.tpanel .tsec{margin-top:14px;font-weight:700;font-size:13px;color:var(--sub)}
+.tpanel .pb{display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:8px;border:1px solid #c5cbd1;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.tpanel .pb small{display:block;font-weight:400;font-size:12px}
+.tpanel .pb.p{background:#1E6FD9;color:#fff;border-color:#1E6FD9;font-weight:700;text-align:center}
+.tpanel .pb.dz{color:#C8102E;margin-top:16px}
+.tpanel .pb:disabled{opacity:.45;cursor:not-allowed}
+.tpanel .tacts{display:flex;gap:8px;margin:6px 0}
+.tpanel .ttw{max-height:calc(100vh - 260px);overflow:auto}
+.tkid{border-collapse:collapse;width:100%;font-size:13px}
+.tkid td,.tkid th{border-bottom:1px solid #eceff2;padding:3px 4px;text-align:left}
+.tkid .tgh th{background:#f4f5f6;position:sticky;top:0}
+.tkid tr.on td{font-weight:700}
+.tkid select{font:inherit;min-height:32px}
+.tlock{margin-left:4px}
+.g22{display:inline-grid;grid-template-columns:7px 7px;gap:1px;border:1px solid #bbb;padding:1px;vertical-align:middle}
+.g22 i{width:7px;height:7px}
