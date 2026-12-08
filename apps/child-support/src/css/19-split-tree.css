@@ -63,9 +63,10 @@
 .tch{display:flex;align-items:baseline;gap:8px;padding-bottom:4px}
 .tch small{color:var(--sub);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tch .bad{color:#D7263D;font-weight:700}
-.tree .tsvg path.tpe{stroke:#9aa3ab;stroke-dasharray:4 4}
-.tree .tplus{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid #1E6FD9;background:#fff;color:#1E6FD9;font:700 18px/1 var(--f);padding:0;cursor:pointer;box-shadow:0 0 0 7px transparent}
-.tree .tplus:hover,.tree .tplus:focus-visible{background:#1E6FD9;color:#fff}
+.tree .tsvg path.tpe{stroke:#9aa3ab;stroke-width:1.5;stroke-dasharray:4 4}
+.tree .tplus{position:absolute;width:24px;height:24px;border-radius:50%;border:1.5px solid #1E6FD9;background:#fff;color:#1E6FD9;font:700 15px/1 var(--f);padding:0;cursor:pointer;opacity:.75}
+.tree .tplus::after{content:'';position:absolute;inset:-10px;border-radius:50%}
+.tree .tplus:hover,.tree .tplus:focus-visible{background:#1E6FD9;color:#fff;opacity:1}
 .tree .tplus:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#1E6FD9}
 .tree .tn .tic{width:18px;height:18px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}

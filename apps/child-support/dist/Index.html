@@ -1133,9 +1133,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tch{display:flex;align-items:baseline;gap:8px;padding-bottom:4px}
 .tch small{color:var(--sub);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tch .bad{color:#D7263D;font-weight:700}
-.tree .tsvg path.tpe{stroke:#9aa3ab;stroke-dasharray:4 4}
-.tree .tplus{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid #1E6FD9;background:#fff;color:#1E6FD9;font:700 18px/1 var(--f);padding:0;cursor:pointer;box-shadow:0 0 0 7px transparent}
-.tree .tplus:hover,.tree .tplus:focus-visible{background:#1E6FD9;color:#fff}
+.tree .tsvg path.tpe{stroke:#9aa3ab;stroke-width:1.5;stroke-dasharray:4 4}
+.tree .tplus{position:absolute;width:24px;height:24px;border-radius:50%;border:1.5px solid #1E6FD9;background:#fff;color:#1E6FD9;font:700 15px/1 var(--f);padding:0;cursor:pointer;opacity:.75}
+.tree .tplus::after{content:'';position:absolute;inset:-10px;border-radius:50%}
+.tree .tplus:hover,.tree .tplus:focus-visible{background:#1E6FD9;color:#fff;opacity:1}
 .tree .tplus:disabled{opacity:.4;cursor:not-allowed;background:#fff;color:#1E6FD9}
 .tree .tn .tic{width:18px;height:18px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
@@ -6791,7 +6792,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var say = ro ? 'クラス替えは決定しました。案を押すと中身を見られます。' : !np ? 'まず、右の青い枠を押してください。自動でクラス分けの案ができます。' : !seen ? '案ができました。案を押すと、中身を見て直せます。' :
       S.makes.length < 2 ? '別の作り方を試したくなったら、作り方を押して「写して試す」。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。親から下へ伸ばした線の先に置く
-    var plus = np > 0 && !ro, PH = plus ? Math.round(ph * 0.75) : 0;
+    var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12, lastMake = 0; // ⊕は同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var rows = S.makes.map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
     var X0 = 24, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 64;
     var tot = rows.reduce(function (a, r) { return a + r.h; }, 0), rootY = Y0 + Math.max(0, tot / 2 - NODE_H / 2);
@@ -6800,6 +6801,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     rows.forEach(function (r) {
       var m = r.m, body = Math.max(1, r.ps.length) * ph, my = y + body / 2 - NODE_H / 2, d = makeDiff(m), nfx = Object.keys(m.fix).length;
       var sub = m.id === 's' ? m.nc + '組' : d.length ? '標準との差 ' + d.length + 'つ' : '標準と同じ';
+      lastMake = my + NODE_H;
       h += tnode('m' + m.id, X1, my, NODE_W, NODE_H, '<b>' + TIC.make + (m.id === 's' && rows.length === 1 ? '作り方「標準」' : App.esc(m.name)) + '</b><small>' + sub + (nfx ? '・固定 ' + nfx + '人' : '') + '</small>' + GEAR, '');
       E2.push([X0 + NODE_W, rootY + NODE_H / 2, X1, my + NODE_H / 2]);
       if (!r.ps.length) {
@@ -6819,21 +6821,21 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         firstPlan = false;
       });
       if (plus && r.ps.length) { // この作り方で案を足す
-        var mx = (X1 + NODE_W + X2) / 2, cy = y + body + PH / 2;
-        EP.push([X1 + NODE_W, my + NODE_H / 2, mx, cy]);
-        h += '<button class="tplus" data-tplus="m' + m.id + '" style="left:' + (mx - 15) + 'px;top:' + (cy - 15) + 'px" title="「' + App.esc(m.name) + '」で案を足す"' + (np >= MAX_PLANS ? ' disabled' : '') + ' aria-label="案を足す">＋</button>';
+        var nh2 = many ? THIN_H : NODE_H, cx = X2 + PR + 2, cy = y + body - (ph - nh2) / 2 + PR + 8;
+        EP.push([X1 + NODE_W, my + NODE_H / 2, cx - PR, cy]);
+        h += '<button class="tplus" data-tplus="m' + m.id + '" style="left:' + (cx - PR) + 'px;top:' + (cy - PR) + 'px" title="「' + App.esc(m.name) + '」で案を足す"' + (np >= MAX_PLANS ? ' disabled' : '') + ' aria-label="案を足す">＋</button>';
       }
       y += r.h;
     });
     if (plus) { // 作り方を足す（標準を写す）
-      var mx0 = (X0 + NODE_W + X1) / 2, cy0 = y + PH / 2;
-      EP.push([X0 + NODE_W, rootY + NODE_H / 2, mx0, cy0]);
-      h += '<button class="tplus" data-tplus="r" style="left:' + (mx0 - 15) + 'px;top:' + (cy0 - 15) + 'px" title="作り方を足す（標準を写す）" aria-label="作り方を足す">＋</button>';
-      y += PH;
+      var cx0 = X1 + PR + 2, cy0 = lastMake + PR + 8;
+      EP.push([X0 + NODE_W, rootY + NODE_H / 2, cx0 - PR, cy0]);
+      h += '<button class="tplus" data-tplus="r" style="left:' + (cx0 - PR) + 'px;top:' + (cy0 - PR) + 'px" title="作り方を足す（標準を写す）" aria-label="作り方を足す">＋</button>';
+      y = Math.max(y, cy0 + PR + 8);
     }
     var svg = '<svg class="tsvg" width="' + (X2 + PLAN_W + 200) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
-    }).join('') + EP.map(function (e) { return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' H' + e[2] + ' V' + (e[3] - 15) + '"/>'; }).join('') + '</svg>';
+    }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + '</svg>';
     var foot = np ? '<div class="tfoot" style="top:' + (y + 12) + 'px">案は全部で' + MAX_PLANS + 'まで（今 ' + np + '）' + (np > 1 ? ' <button class="btn" id="tcmp">案を並べて比べる</button>' : '') + '</div>' : '';
     App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage"><div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
       '<aside class="tpanel" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
