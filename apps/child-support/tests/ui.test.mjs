@@ -257,7 +257,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('#decide[disabled]').count() === 1, '仮決めしていない案は決定できない');
   await adoptDecide(p);
   await p.fill('#cword', '4年のクラス替えを決定'); await p.click('[data-act="ok"]');
+  await p.waitForFunction(() => /来年度の名簿を作成しています/.test(document.body.innerText));
+  ok(true, '決定の間は「来年度の名簿を作成しています…」を出す');
   await p.waitForSelector('.decided');
+  ok(/来年度の名簿を作りました/.test(await p.textContent('#toast')), '決定し終えたら、来年度の名簿を作ったと知らせる');
   ok(true, '決定すると決定済みの表示');
   { const tt = await p.locator('.decided').getAttribute('title'); ok(tt.includes('A組＝1組') && tt.includes('（仮）'), '決定の直後は組の番号が仮（帯の説明に組の対応）'); }
   {

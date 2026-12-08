@@ -253,13 +253,17 @@
       (a.bad.length ? '<div class="warnbox">✕ この案には違反が' + a.bad.length + '件あります</div>' : '') + '<p class="note">4/1までは取り消せます。</p>';
     confirmDialog('クラス替えを決定', body, g.CONFIG.gradeLabel(grade) + 'のクラス替えを決定', '決定する', function () {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); })
-        .then(function () { return App.reload(); }).then(function () { App.toast('決定しました'); });
+      // 名簿づくりは数秒かかるので、何をしているかを画面の中央に出し続ける（読み込み直しが終わるまで）
+      var off = App.busyOn('来年度の名簿を作成しています…');
+      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); }, null, '来年度の名簿を作成しています…')
+        .then(function () { return App.reload(); })
+        .then(function () { off(); App.toast('決定しました。' + (grade + 1) + '年の来年度の名簿を作りました（' + S.P.kids.length + '人）。本決定のノードの「来年度の名簿で直す」で開けます'); }, function (e) { off(); throw e; });
     });
   }
   function undoDecideDialog() {
     var grade = App.st.grade;
     confirmDialog('決定を取り消す', '<p>来年度の名簿と、写した配慮項目の値を消します。来年度の側で直した値も消えます。</p>', grade + '年の決定を取り消す', '取り消す', function () {
-      App.save(function () { return App.pf().undoDecide(grade); }).then(function () { return App.reload(); }).then(function () { App.toast('決定を取り消しました'); });
+      var off = App.busyOn('来年度の名簿を消しています…');
+      App.save(function () { return App.pf().undoDecide(grade); }, null, '来年度の名簿を消しています…').then(function () { return App.reload(); }).then(function () { off(); App.toast('決定を取り消しました'); }, function (e) { off(); throw e; });
     });
   }

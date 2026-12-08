@@ -2928,7 +2928,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       S.years[FY + 1] = S.years[FY + 1] || {};
       S.years[FY + 1][grade + 1] = E.nextYearRows(kids, asg, nc);
       S.decisions[grade] = { plan: plan.name, at: new Date().toISOString(), names: Array.from({ length: nc }, function (_, k) { return k + 1; }), named: false, carry: (S.pairs[grade] || []).filter(function (p) { return p.t !== 'fix'; }).map(function (p) { return { t: p.t, a: p.a, b: p.b, memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), since: p.since || grade }; }) };
-      return later(S.decisions[grade]);
+      var dv = clone(S.decisions[grade]); return new Promise(function (res) { setTimeout(function () { res(dv); }, 600); }); // 本番では名簿づくりに数秒かかる。試行でも「作成しています」を見せる
     },
     // 名簿を入れる：同じ児童IDは上書き（配慮項目の値は残す）、新しいIDは足す。貼った中にいない児童は知らせるだけ
     adminStatus: function () { return later({ warnings: [] }); },
@@ -3029,7 +3029,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_48377e812d93';
+  var PAGE_BUILD = 'BUILD_a547e6c48b54';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3352,7 +3352,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   App.saveGen = 0; // 保存のたびに進める（読んだ学年のデータを使い回してよいかの印。main.js の bootFor）
   // 同じ key の保存は順に送る（速く何度も押した時、後の値が先に届いて古い値で上書きされないように）。順番が来た時に、もっと新しい保存が待っていれば、古い方は送らない
   var QUEUE = {};
-  App.save = function (fn, key) {
+  App.save = function (fn, key, label) { // label：画面の中央に出す言葉（省くと「保存中」）
     var id = ++SEQ; if (key) LATEST[key] = id; App.saveGen++; App.dlgDirty = false; // 保存したら、窓の中の内容は保存済み
     if (key) {
       PENDING++; App.saveState('saving');
@@ -3362,7 +3362,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       return run;
     }
     // 名前の無い保存（ボタンで決める保存）は、終わるまで画面の中央に「保存中」を重ね、押させない。名前つきの保存（盤面・下書きの裏の保存）は重ねない
-    var off = App.busyOn('保存中');
+    var off = App.busyOn(label || '保存中');
     return App.saveNow(fn, key, id, off).then(function (r) { off(); return r; }, function (e) { off(); throw e; });
   };
   App.saveNow = function (fn, key, id, offBusy) {
@@ -6554,14 +6554,18 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       (a.bad.length ? '<div class="warnbox">✕ この案には違反が' + a.bad.length + '件あります</div>' : '') + '<p class="note">4/1までは取り消せます。</p>';
     confirmDialog('クラス替えを決定', body, g.CONFIG.gradeLabel(grade) + 'のクラス替えを決定', '決定する', function () {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); })
-        .then(function () { return App.reload(); }).then(function () { App.toast('決定しました'); });
+      // 名簿づくりは数秒かかるので、何をしているかを画面の中央に出し続ける（読み込み直しが終わるまで）
+      var off = App.busyOn('来年度の名簿を作成しています…');
+      App.save(function () { return App.pf().savePlans(grade, serialize(), serializeMeta()).then(function () { return App.pf().decide(grade, { name: planName(p), assign: assign }); }); }, null, '来年度の名簿を作成しています…')
+        .then(function () { return App.reload(); })
+        .then(function () { off(); App.toast('決定しました。' + (grade + 1) + '年の来年度の名簿を作りました（' + S.P.kids.length + '人）。本決定のノードの「来年度の名簿で直す」で開けます'); }, function (e) { off(); throw e; });
     });
   }
   function undoDecideDialog() {
     var grade = App.st.grade;
     confirmDialog('決定を取り消す', '<p>来年度の名簿と、写した配慮項目の値を消します。来年度の側で直した値も消えます。</p>', grade + '年の決定を取り消す', '取り消す', function () {
-      App.save(function () { return App.pf().undoDecide(grade); }).then(function () { return App.reload(); }).then(function () { App.toast('決定を取り消しました'); });
+      var off = App.busyOn('来年度の名簿を消しています…');
+      App.save(function () { return App.pf().undoDecide(grade); }, null, '来年度の名簿を消しています…').then(function () { return App.reload(); }).then(function () { off(); App.toast('決定を取り消しました'); }, function (e) { off(); throw e; });
     });
   }
 /* ▲ screens/split/dialogs.js ここまで ▲ */
