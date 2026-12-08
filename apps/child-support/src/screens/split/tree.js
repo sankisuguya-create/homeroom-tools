@@ -122,12 +122,12 @@
     S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { var v = s.a[k] | 0; if (v) cnt[p.asg[i]][j]++; if (v >= 2) pl[p.asg[i]][j]++; }); });
     return sz.map(function (n, c) {
       return '<div class="tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
-        var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は二重の四角で先に並べる
+        var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は大きい四角で先に並べる
         return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '<em>' + v + '</em></span>';
       }).join('') + '</span></div>';
     }).join('');
   }
-  function barNote() { return '<p class="note">四角1つ＝1人（二重の四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
+  function barNote() { return '<p class="note">四角1つ＝1人（大きい四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
   function sizesOf(p) { var sz = new Array(ncOf(p)).fill(0); for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++; return sz; }
   // 案を並べて比べる：案ごとの枠（違反と組ごとの四角）を横に並べる。枠を押すとその案を開く
   function cmpDialog() {

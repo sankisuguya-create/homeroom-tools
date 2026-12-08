@@ -1121,10 +1121,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
 .tcls>b small{display:block;font-weight:400;font-size:11px}
 .tbars{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
-.tbar{display:flex;align-items:center;gap:1px;height:10px}
-.tbar i{display:block;width:10px;height:10px;flex:none;box-sizing:border-box;box-shadow:inset 0 0 0 1px #0003}
-.tbar i.pl{box-shadow:inset 0 0 0 1px #0003,inset 0 0 0 2px var(--c),inset 0 0 0 3.5px #fff}
-.tbar em{font-style:normal;font-size:10px;line-height:10px;color:var(--sub);margin-left:4px}
+.tbar{display:flex;align-items:flex-end;gap:1px;min-height:9px}
+.tbar i{display:block;width:9px;height:9px;flex:none;box-sizing:border-box;box-shadow:inset 0 0 0 1px #0003}
+.tbar i.pl{width:17px;height:17px}
+.tbar em{font-style:normal;font-size:10px;line-height:9px;align-self:flex-end;color:var(--sub);margin-left:4px}
 .tfoot .btn{margin-left:10px}
 .dlg.tcmp{max-width:min(1300px,96vw);width:96vw}
 .tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-height:70vh;overflow:auto}
@@ -2951,7 +2951,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_274fe3bf4aab';
+  var PAGE_BUILD = 'BUILD_3369ec96ebf8';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6961,12 +6961,12 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     S.P.kids.forEach(function (s, i) { BAR_KEYS.forEach(function (k, j) { var v = s.a[k] | 0; if (v) cnt[p.asg[i]][j]++; if (v >= 2) pl[p.asg[i]][j]++; }); });
     return sz.map(function (n, c) {
       return '<div class="tcls"><b>' + C.newClass(c) + '<small>' + n + '人</small></b><span class="tbars">' + cnt[c].map(function (v, j) {
-        var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は二重の四角で先に並べる
+        var q = pl[c][j], st = ' style="--c:' + at[j].c + ';background:' + at[j].c + '"'; // ＋（負担が明確に増える）の児童は大きい四角で先に並べる
         return '<span class="tbar" title="' + at[j].label + ' ' + v + '人' + (q ? '（うち＋ ' + q + '人）' : '') + '">' + new Array(q + 1).join('<i class="pl"' + st + '></i>') + new Array(v - q + 1).join('<i' + st + '></i>') + '<em>' + v + '</em></span>';
       }).join('') + '</span></div>';
     }).join('');
   }
-  function barNote() { return '<p class="note">四角1つ＝1人（二重の四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
+  function barNote() { return '<p class="note">四角1つ＝1人（大きい四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
   function sizesOf(p) { var sz = new Array(ncOf(p)).fill(0); for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++; return sz; }
   // 案を並べて比べる：案ごとの枠（違反と組ごとの四角）を横に並べる。枠を押すとその案を開く
   function cmpDialog() {
