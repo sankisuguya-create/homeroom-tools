@@ -8,6 +8,7 @@
   var RULE = null;    // 学年の決まりの書きかけ：児童ID → 組（保存するまで手元に持つ）
 
   // ===== 分け方：重み・組の数・この分け方だけの固定を持つ。「標準」は消せない =====
+  var LASTTN = { key: null, t: 0 };
   function stdMake() { return S.makes[0]; }
   function makeOf(p) { return (p && S.makes.filter(function (m) { return m.id === p.make; })[0]) || stdMake(); }
   // ===== 大枠：組の数と、その数で必ず守らせる固定。最初の大枠「g」の固定は学年の決まり（つける・離すと同じ所に保存）。
@@ -31,12 +32,12 @@
   function sameGen(a, b) { return JSON.stringify(a.w) === JSON.stringify(b.w) && JSON.stringify(a.hard) === JSON.stringify(b.hard) && skewKey(a) === skewKey(b); }
   // 分け方のひな形：選ぶだけで重みが決まる。細かい重みは「詳細設定」に畳む
   var PRESETS = [
-    { k: 'std', name: '基本の分け方', note: 'どの項目も、組ごとにそろえる', f: function () {} },
+    { k: 'std', name: '基本の分け方', note: 'どの項目も、組ごとに均等に分散する', f: function () {} },
     { k: 'hv', name: '重い組をつくる', note: '負担の4項目（問題行動・保護者・学力・長欠）をA組に多めに入れる', f: function (g) { g.tilt = tiltAll('0', 1); } },
     { k: 'lt', name: '軽い組をつくる', note: '最後の組の負担の4項目を少なめにする', f: function (g) { g.tilt = tiltAll('-1', -1); } },
     { k: 'lh', name: '重い組と軽い組をつくる', note: 'A組を重く、最後の組を軽くする', f: function (g) { g.tilt = Object.assign(tiltAll('0', 1), tiltAll('-1', -1)); } },
-    { k: 'k4', name: '保護者の分散重視', note: '保護者対応の児童を、ほかより強くそろえる', f: function (g) { g.w.k4 = 3; } },
-    { k: 'k3', name: '問題行動の分散重視', note: '問題行動の児童を、ほかより強くそろえる', f: function (g) { g.w.k3 = 3; } }
+    { k: 'k4', name: '保護者の分散重視', note: '保護者対応の児童を、より厳密に分散する', f: function (g) { g.w.k4 = 3; } },
+    { k: 'k3', name: '問題行動の分散重視', note: '問題行動の児童を、より厳密に分散する', f: function (g) { g.w.k3 = 3; } }
   ];
   function presetGen(ps) { var g = E.defaultGen(); ps.f(g); return g; }
   function presetOf(m) { return PRESETS.filter(function (ps) { return sameGen(m.gen, presetGen(ps)); })[0] || null; }
@@ -149,7 +150,7 @@
         var m = r.m, body = Math.max(1, r.ps.length) * ph, my = y + body / 2 - NODE_H / 2, d = makeDiff(m), nfx = Object.keys(m.fix).length;
         var pz = presetOf(m), sub = pz ? pz.name : '詳細設定で調整（' + d.length + 'つ）';
         lastMake = my + NODE_H;
-        h += tnode('m' + m.id, X1, my, NODE_W, NODE_H, '<b>' + TIC.make + (m.id === 's' && S.makes.length === 1 ? '分け方「標準」' : App.esc(m.name)) + '</b><small>' + sub + (nfx ? '・固定 ' + nfx + '人' : '') + '</small>' + GEAR, '');
+        h += tnode('m' + m.id, X1, my, NODE_W, NODE_H, '<b>' + TIC.make + (m.id === 's' && m.name === '標準' && S.makes.length === 1 ? '分け方「標準」' : App.esc(m.name)) + '</b><small>' + sub + (nfx ? '・固定 ' + nfx + '人' : '') + '</small>' + GEAR, '');
         E2.push([X0 + NODE_W, rootY + NODE_H / 2, X1, my + NODE_H / 2]);
         if (!r.ps.length && !ro) {
           h += tnode('n' + m.id, X2, my, PLAN_W, NODE_H, '<b>＋ 案を作る</b><small>押すと自動で組みます</small>', 'dash' + (!np ? ' go' : '') + (np >= MAX_PLANS ? ' off' : ''));
@@ -159,7 +160,7 @@
         r.ps.forEach(function (p, i) {
           var nh = many ? THIN_H : NODE_H, py = y + i * ph + (ph - nh) / 2, vv = planViol(p), go = !seen && firstPlan && !ro;
           var tag = (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + (p.edits ? '<span class="ted">手直し</span>' : '');
-          h += tnode('p' + p.letter, X2, py, PLAN_W, nh, '<b>' + TIC.plan + '案' + App.esc(p.letter) + tag + '</b><small>' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</small>' + GEAR,
+          h += tnode('p' + p.letter, X2, py, PLAN_W, nh, '<b>' + TIC.plan + '案' + App.esc(p.letter) + (p.name ? '「' + App.esc(p.name) + '」' : '') + tag + '</b><small>' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</small>' + GEAR,
             'plan' + (many ? ' thin' : '') + (vv.v ? ' bad' : '') + (S.adopt === p.letter ? ' adopt' : '') + (go ? ' go' : ''));
           E2.push([X1 + NODE_W, my + NODE_H / 2, X2, py + nh / 2]);
           if (go) h += '<div class="thint" style="left:' + (X2 + PLAN_W + 10) + 'px;top:' + (py + nh / 2 - 9) + 'px">← 押して中を見る</div>';
@@ -290,7 +291,7 @@
         (nps ? '<p class="note">組の数を変えると、この大枠の作った案（' + nps + 'つ）は「違反」になります。作り直してください。</p>' : '');
       h += '<div class="tacts">' + (isG ? '<button class="btn' + (dirty ? ' primary' : '') + '" id="truleSave"' + (dirty && !ro ? '' : ' disabled') + '>' + (dirty ? '固定を保存する' : '保存済み') + '</button>' : '') + '<button class="btn" id="pairs"' + (ro ? ' disabled' : '') + '>つける・離す…</button></div>' +
         kidTable(cur, 'data-rfx', rt.nc) + '<p class="note">マス：左上 赤＝問題行動／右上 黄＝保護者／左下 青＝学力しんどさ／右下 黒＝長欠・不登校。つける・離すは、どの大枠にも効きます。</p>';
-      if (!ro) h += '<button class="pb" id="trcopy">写して、別の大枠を作る</button>' + (multi ? '<button class="pb" id="trren">名前を変える</button>' : '') + (isG ? '' : '<button class="pb dz" id="trdel">この大枠と、その分け方・案を消す</button>');
+      if (!ro) h += '<button class="pb" id="trcopy">写して、別の大枠を作る</button>' + '<button class="pb" id="trren">名前を変える</button>' + (isG ? '' : '<button class="pb dz" id="trdel">この大枠と、その分け方・案を消す</button>');
     } else if (k[0] === 'm') {
       var m = S.makes.filter(function (x) { return 'm' + x.id === k; })[0]; if (!m) { TSEL = null; return ''; }
       var isStd = m.id === 's' || S.makes.filter(function (x) { return x.root === m.root; })[0] === m, def = E.defaultGen(), full = S.plans.length >= MAX_PLANS;
@@ -300,7 +301,7 @@
       h += '<div class="tsec">分け方を選ぶ</div><div class="tpre">' + PRESETS.map(function (ps) {
         return '<button class="pb tps" data-mps="' + ps.k + '" aria-pressed="' + (pz === ps) + '"' + (ro ? ' disabled' : '') + '>' + ps.name + '<small>' + ps.note.replace(/最後の組/g, C.newClass(m.nc - 1)) + '</small></button>';
       }).join('') + '</div>' + (pz ? '' : '<p class="note">詳細設定で変えています（' + makeDiff(m).map(esc).join('・') + '）</p>');
-      h += '<details class="tw2"><summary>詳細設定（重み・必ず守る条件・この分け方だけの固定）</summary>' +
+      h += '<details class="tw2"><summary><span>詳細設定</span><i class="tsw" aria-hidden="true"></i></summary>' +
         tiltTable(m, ro) + C.ATTRS.concat(C.EXTRA).map(function (x) {
         var v = m.gen.w[x.k] | 0, dv = def.w[x.k] | 0;
         return '<div class="tr2"><b>' + x.label + '</b><span class="lvs">' + C.LEVEL_NAMES.map(function (n, lv) {
@@ -314,7 +315,7 @@
         h += '<button class="pb p" id="tmk"' + (full ? ' disabled' : '') + '>この分け方で案を作る</button>' +
           (full ? '<p class="note bad">案が' + MAX_PLANS + 'あります。新しく作るには、いらない案を消してください。</p>' : '') +
           '<button class="pb" id="tcopy">写して、別の分け方を試す</button>' +
-          (isStd ? '' : '<button class="pb" id="tren">名前を変える</button><button class="pb dz" id="tdelm">この分け方と案を消す</button>');
+          '<button class="pb" id="tren">名前を変える</button>' + (isStd ? '' : '<button class="pb dz" id="tdelm">この分け方と案を消す</button>');
       }
     } else if (k === 'k' || k === 'd') {
       var dl = decLetter0(), kl = dl || S.adopt, adm0 = !!(App.me && App.me.admin); if (!kl || (k === 'd' && !dl)) { TSEL = null; return ''; }
@@ -410,13 +411,18 @@
   function treeClick(t) {
     var x;
     if (t.closest('[data-ksort]')) { var dop = document.querySelector('.tpanel details.tw2'), op = dop && dop.open, st0 = App.$('tpanel').scrollTop; KSORT = (KSORT + 1) % 5; refreshPanel(); if (op) keepDetails(); App.$('tpanel').scrollTop = st0; return true; }
+    if (!t.closest('[data-tn]')) LASTTN.key = null; // 間にほかを押したら、2回押しに数えない
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
       if (key[0] === 'n') { if (!x.classList.contains('off')) makePlan(S.makes.filter(function (m) { return m.id === key.slice(1); })[0]); else App.toast('案は' + MAX_PLANS + 'までです'); return true; }
       if (key === 'd' && !decLetter0()) { if (x.classList.contains('off')) { App.toast('本決定は管理者だけができます'); return true; } var ai2 = S.plans.findIndex(function (q) { return q.letter === S.adopt; }); if (ai2 >= 0) { S.active = ai2; syncNc(); decideDialog(); } return true; }
       if (key[0] === 'p') TSEEN[App.st.grade] = true;
       if (key === 'rule') TOPEN[App.st.grade] = true;
-      TSEL = key; renderTree(); return true;
+      // 同じノードを素早く2回押す＝名前を変える（1回目で描き直すので、ブラウザのダブルクリックは届かない）
+      var now = Date.now(), dbl = LASTTN.key === key && now - LASTTN.t < 450; LASTTN = { key: dbl ? null : key, t: now };
+      TSEL = key; renderTree();
+      if (dbl) { var rb = document.querySelector('.tpanel #trren, .tpanel #tren, .tpanel #tpren'); if (rb && !rb.disabled) rb.click(); }
+      return true;
     }
     if (t.closest("#tpx")) { TSEL = null; renderTree(); return true; }
     if (t.closest('#truleSave')) { saveRule(); return true; }
