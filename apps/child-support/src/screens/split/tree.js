@@ -81,7 +81,7 @@
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。親から下へ伸ばした線の先に置く
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12, lastMake = 0; // ⊕は同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var rows = S.makes.map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
-    var X0 = 24, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 64;
+    var X0 = 34, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 100;
     var tot = rows.reduce(function (a, r) { return a + r.h; }, 0), rootY = Y0 + Math.max(0, tot / 2 - NODE_H / 2);
     var h = '', E2 = [], EP = [], y = Y0, firstPlan = true;
     h += tnode('rule', X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + '学年の決まり</b><small>手で決めた児童 ' + nf + '人</small>' + GEAR, '');
@@ -120,11 +120,14 @@
       h += '<button class="tplus" data-tplus="r" style="left:' + (cx0 - PR) + 'px;top:' + (cy0 - PR) + 'px" title="作り方を足す（標準を写す）" aria-label="作り方を足す">＋</button>';
       y = Math.max(y, cy0 + PR + 8);
     }
+    // 層ごとの帯（柔らかい背景色）と見出し
+    var BX = [12, X1 - 35, X2 - 35, X2 + PLAN_W + 60], BN = ['大枠の設定', '分け方', 'クラス分け案'];
+    var bands = BN.map(function (n, k) { return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + (BX[k + 1] - BX[k] - 6) + 'px;height:max(' + (y + 60) + 'px,calc(100% - 8px))"><div class="tbh">' + n + '</div></div>'; }).join('');
     var svg = '<svg class="tsvg" width="' + (X2 + PLAN_W + 200) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + '</svg>';
     var foot = np ? '<div class="tfoot" style="top:' + (y + 12) + 'px">案は全部で' + MAX_PLANS + 'まで（今 ' + np + '）' + (np > 1 ? ' <button class="btn" id="tcmp">案を並べて比べる</button>' : '') + '</div>' : '';
-    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage"><div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
+    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + '<div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
       '<aside class="tpanel" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
     App.saveState(); App.paintTrial();
   }

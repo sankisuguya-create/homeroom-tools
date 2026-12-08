@@ -2,7 +2,7 @@
 .bar .ttl{font-size:16px;margin:0 6px}
 .tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
 .tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
-.tree .tsay{position:absolute;left:24px;top:14px;font-size:17px;right:16px}
+.tree .tsay{position:absolute;left:24px;top:10px;font-size:17px;right:16px;z-index:1}
 .tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
 .tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
 .tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden}
@@ -57,7 +57,7 @@
 .tcls>b{width:3.2em;flex:none;font-size:14px;line-height:1.2}
 .tcls>b small{display:block;font-weight:400;font-size:11px}
 .tbars{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
-.tbar{display:flex;align-items:flex-end;gap:1px;min-height:9px}
+.tbar{display:flex;align-items:flex-end;gap:1px;height:19px} /* 大きい四角の有無で行の高さを変えない（組・案の縦の位置をそろえる） */
 .tbar i{display:block;width:9px;height:9px;flex:none;box-sizing:border-box;border-radius:2px;box-shadow:inset 0 0 0 1px #0003}
 .tbar i.pl{width:19px;height:19px;border-radius:3px} /* 小さい四角2つ分（9＋隙間1＋9）。後ろの小さい四角が縦の列からずれない */
 .tfoot .btn{margin-left:10px}
@@ -78,3 +78,8 @@
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
 .tree .tn:hover .tgear,.tree .tn.sel .tgear{stroke:#1a1a1a}
 .tree .tn.thin .tgear{bottom:auto;top:50%;margin-top:-7px}
+.tree .tband{position:absolute;top:4px;border-radius:12px}
+.tree .tband.b0{background:#eaf0f7}
+.tree .tband.b1{background:#edf3ec}
+.tree .tband.b2{background:#f6f0e8}
+.tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
