@@ -429,6 +429,11 @@
         (R.fy === d.fy && d.decision ? '決定したので凍結' : '見るだけ') + '<button class="btn" data-fy="' + editableFy() + '">戻る</button></span>';
       if (SORT.length) h += '<span class="state">並び順：' + SORT.map(function (x) { return App.esc(sortLabel(x.k)) + (x.dir > 0 ? '↑' : '↓'); }).join('→') + '<button class="btn" id="unorder">解除</button></span>';
     }
+    // 決定の後の来年度の名簿：管理者は、ここでも組の番号を決められる（担任の割り当てを見ながら決めるため）
+    if (R.scope !== 'school' && R.fy === d.fy + 1 && d.decision && App.me && App.me.admin) {
+      var dn = d.decision.names && d.decision.names.length ? d.decision.names : Array.from({ length: nc }, function (_, k) { return k + 1; });
+      h += '<button class="btn' + (d.decision.named ? '' : ' primary') + '" id="rnames" data-n="' + dn.join(',') + '">組の番号を決める…' + (d.decision.named ? '' : '（今は仮）') + '</button>';
+    }
     // 名簿を貼る：年度の初めや転入の時にすぐ使えるよう、上の帯に出す（直せる年度だけ）
     // 「その他」の窓をやめ、年度・全校の事案・絞り込み・使い方を帯に出す
     var years = d.years.map(function (y) { return y.fy; }).sort(function (a, b) { return b - a; });
@@ -1077,7 +1082,10 @@
   function refocus(id, pos) { var el = App.$(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) el.setSelectionRange(pos, pos); } }
 
   App.screens.roster = {
-    enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; } render(); }, // メニューで年度を選んでいれば、その年度の名簿を開く
+    enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; }
+      var ob = App.st.openBulk; App.st.openBulk = false; if (ob) R.scope = 'grade';
+      render();
+      if (ob) { if (LOCK) App.toast('名簿のロックを外すと「一覧表で直す」で組と番号を直せます'); else bulkDialog(); } }, // クラス分けの本決定のノードから：来年度の名簿の一覧表を学年で開く // メニューで年度を選んでいれば、その年度の名簿を開く
     render: render,
     dirty: function () { return PN > 0; },
     leave: function (to) { if (to !== 'roster') dropPending(); },
@@ -1085,6 +1093,7 @@
     click: function (t, e) {
       var d = D(), x;
       if (t.closest('#rsave')) { savePending(); return true; }
+      var rn = t.closest('#rnames'); if (rn) { App.classNamesDialog(App.st.grade, rn.dataset.n.split(',').map(Number)); return true; }
       if (t.closest('#bulkB')) { if (PN) { App.toast('先に名簿の欄の変更を保存してください'); return true; } bulkDialog(); return true; }
       if ((x = t.closest('#ncPlus, #ncMinus'))) {
         var Yc = yearOf(R.fy), nc0 = yearNc(Yc), nn = x.id === 'ncPlus' ? nc0 + 1 : nc0 - 1;

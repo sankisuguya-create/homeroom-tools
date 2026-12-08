@@ -126,7 +126,6 @@
       (S.decision ? '<span class="decided">決定済み（' + App.esc(S.decision.plan) + '）</span>' : '') + '</div>';
   }
   function renderTree() {
-    hideCard();
     var np = S.plans.length, ro = !!S.decision, multi = S.roots.length > 1;
     var open = np > 0 || ro || multi || S.makes.length > 1 || TOPEN[App.st.grade]; // 初めて開いた時は1層目（大枠）だけ
     var many = np > 6, ph = many ? THIN_H + 10 : NODE_H + 20, seen = TSEEN[App.st.grade];
@@ -262,7 +261,7 @@
     var esc = App.esc, at = KSORT ? barAttrs()[KSORT - 1] : null, oldOf = function (s) { return s.old < 0 ? 99 : s.old; };
     var row = function (i, cls) {
       var s = S.P.kids[i], v = s.id in cur ? cur[s.id] : -1;
-      return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><button type="button" class="tkg" data-kcard="' + s.id + '" aria-label="' + esc(s.name) + 'の児童カード">' + grid2(s) + '</button></td><td>' + (cls ? '<span class="tkc">' + cls + '</span>' : '') + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
+      return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><span class="tkg" data-kc="' + s.id + '">' + grid2(s) + '</span></td><td>' + (cls ? '<span class="tkc">' + cls + '</span>' : '') + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
         Array.from({ length: nc }, function (_, c) { return '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>' + C.newClass(c) + '</option>'; }).join('') + '</select>' + (v >= 0 ? '<span class="tlock" title="固定">🔒</span>' : '') + '</td></tr>';
     };
     var head = '<thead><tr class="tksh" data-ksort="1" role="button" tabindex="0" title="押すと並びを変える（問題行動→保護者→学力→長欠→現組）"><th>' + (at ? '<i class="tksq" style="background:' + at.c + '"></i>' : '') + '</th><th>名前<span class="tksl">並び：' + (at ? esc(at.label) + 'の多い順' : '現組の順') + ' ⇅</span></th><th>新しい組</th></tr></thead>';
@@ -327,6 +326,7 @@
       } else {
         h += '<p class="note">本決定しました（' + esc(String(S.decision.at).slice(0, 10)) + '）。</p>' +
           '<button class="pb p" id="tcn"' + (adm0 ? '' : ' disabled') + '>組の番号を決める' + (adm0 ? '' : '<small>管理者だけができます</small>') + '</button>' +
+          '<button class="pb" id="tfix">来年度の名簿で直す<small>児童の組・番号を一覧表で直す（Excelにも効きます）</small></button>' +
           '<button class="pb" id="txls">Excelで出す<small>次年度組編成</small></button><button class="pb" id="tkopen">案' + esc(kl) + 'を開く</button>';
       }
     } else {
@@ -407,24 +407,9 @@
 
   // 全体図の操作。押したものを扱ったら true
   function decLetter0() { return S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null; }
-  // 名前の左のマスを押すと、児童カードをその横に出す（もう一度押すか、ほかを押すと消える）
-  var KC = null;
-  function hideCard() { if (KC) { KC.remove(); KC = null; } }
-  function showCard(b) {
-    var id = b.dataset.kcard, same = KC && KC.dataset.id === id; hideCard(); if (same) return;
-    var s = S.P.kids[S.idx[id]], html = App.kidCard(id) || '<div class="kcard ' + (s && s.male ? 'm' : 'f') + '"><span class="nb">転入生</span><b>' + App.esc(s ? s.name : '') + '</b></div>';
-    KC = document.createElement('div'); KC.className = 'tip tkcard'; KC.dataset.id = id; KC.innerHTML = html; document.body.appendChild(KC);
-    var r = b.getBoundingClientRect(), w = KC.offsetWidth, h = KC.offsetHeight, x = Math.max(8, Math.min(r.left - w - 8, innerWidth - w - 8)), y = Math.min(r.top, innerHeight - h - 8);
-    if (x + w > r.left) x = Math.min(r.right + 8, innerWidth - w - 8);
-    KC.style.left = x + 'px'; KC.style.top = Math.max(8, y) + 'px';
-  }
-  addEventListener('scroll', hideCard, true);
-  document.addEventListener('click', function (e) { if (KC && !(e.target.closest && e.target.closest('[data-kcard],.tkcard'))) hideCard(); }, true);
   function treeClick(t) {
     var x;
-    if ((x = t.closest('[data-kcard]'))) { showCard(x); return true; }
     if (t.closest('[data-ksort]')) { var dop = document.querySelector('.tpanel details.tw2'), op = dop && dop.open, st0 = App.$('tpanel').scrollTop; KSORT = (KSORT + 1) % 5; refreshPanel(); if (op) keepDetails(); App.$('tpanel').scrollTop = st0; return true; }
-    hideCard();
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
       if (key[0] === 'n') { if (!x.classList.contains('off')) makePlan(S.makes.filter(function (m) { return m.id === key.slice(1); })[0]); else App.toast('案は' + MAX_PLANS + 'までです'); return true; }
@@ -444,6 +429,7 @@
       if (t.closest('#tkoff')) { S.adopt = null; TSEL = null; persist(); flush(); renderTree(); App.toast('仮決めをやめました'); return true; }
       if (t.closest('#tcn')) { namesDialog(); return true; }
       if (t.closest('#txls')) { exportExcel(); return true; }
+      if (t.closest('#tfix')) { App.st.openBulk = true; App.go('roster'); return true; }
     }
     if ((x = t.closest('[data-tplus]'))) {
       var tp = x.dataset.tplus;

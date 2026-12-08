@@ -217,8 +217,10 @@
   function namesText() {
     return namesOf().map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・') + (S.decision.named ? '' : '（仮）');
   }
-  function namesDialog() {
-    var N = namesOf().slice(), grade = App.st.grade;
+  function namesDialog() { App.classNamesDialog(App.st.grade, namesOf()); }
+  // 組の番号を決める窓：クラス分けの本決定のノードと、来年度の名簿の帯から開く。names：A組から順の番号
+  App.classNamesDialog = function (grade, names) {
+    var N = names.slice();
     App.openDlg({
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="組の番号を決める" style="max-width:560px"><h2>組の番号を決める</h2>' +
@@ -241,7 +243,8 @@
           .then(function () { App.toast('組の番号を決めました：' + N.map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・')); });
       }
     });
-  }
+  };
+
 
   function decideDialog() {
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), grade = App.st.grade;

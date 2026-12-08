@@ -271,6 +271,15 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   { const tt = await p.locator('.decided').getAttribute('title'); ok(tt.includes('B組＝1組') && !tt.includes('（仮）'), '組の番号を決めると入れ替わり、仮が外れる'); }
   ok(await p.locator('.ncl').first().textContent() === 'A組', 'クラス分けの枠は A組…');
   await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
+  ok(await p.locator('#rnames').count() === 1 && !/仮/.test(await p.textContent('#rnames')), '来年度の名簿の帯に「組の番号を決める」（決めた後は仮が外れる）');
+  await p.click('#rnames'); await p.click('[data-cn="0:1"]'); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => /A組＝1組/.test(document.getElementById('toast').textContent));
+  ok(true, '名簿の帯からも組の番号を決められる');
+  await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.decided');
+  await p.click('#totree'); await p.waitForSelector('.tree'); await p.click('[data-tn="d"]'); await p.click('#tfix');
+  await p.waitForSelector('table.bulk'); ok(await p.locator('table.bulk tr[data-bkr]').count() > 100, '本決定のノードの「来年度の名簿で直す」で、来年度の名簿の一覧表（学年）が開く');
+  await p.keyboard.press('Escape');
+  await toMenu(p); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
   { const fy = await p.evaluate(() => App.st.data.fy); ok(await p.locator('#rfy option[value="' + (fy + 1) + '"]').count() === 1, '名簿に準備中の年度（来年度）が出る'); await p.selectOption('#rfy', String(fy)); }
   ok(await p.locator('table.r.ro').count() === 1, '決定後の今年度は凍結（見るだけ）');
   await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.decided');
@@ -418,8 +427,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     ok(ord.every((x, i) => !i || ord[i - 1][0] > x[0] || (ord[i - 1][0] === x[0] && (ord[i - 1][1] < x[1] || (ord[i - 1][1] === x[1] && ord[i - 1][2] <= x[2])))), '問題行動 → 現組 → 出席番号の順に並ぶ'); }
   for (let i = 0; i < 4; i++) await p.click('.tpanel [data-ksort]');
   ok(/現組の順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() > 0, '5回押すと現組の順に戻る');
-  await p.click('.tpanel [data-kcard] >> nth=0'); ok(await p.locator('.tkcard .kcard').count() === 1, '名前の左のマスを押すと児童カードが出る');
-  await p.click('.tpanel [data-kcard] >> nth=0'); ok(await p.locator('.tkcard').count() === 0, 'もう一度押すと消える');
+  await p.hover('.tpanel [data-kc] >> nth=0'); await p.waitForFunction(() => { const t = document.querySelector('.tip'); return t && !t.hidden && t.querySelector('.kcard'); });
+  ok(true, '名前の左のマスにカーソルを合わせると児童カードが出る');
   await p.click('[data-tn="ms"]'); await p.waitForSelector('[data-mps="lh"]');
   ok(await p.locator('.tpanel [data-mps]').count() === 6 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形6つから選び、重みは閉じた詳細設定に入れる');
   await intoSplit(p);

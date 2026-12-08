@@ -1177,9 +1177,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
 /* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
-.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer}
+.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;border-radius:6px;cursor:default}
 .tpanel .tkg:hover,.tpanel .tkg:focus-visible{background:#eef1f4}
-.tkcard{pointer-events:auto}
+
 /* 固定の一覧の見出し：押すと並びが変わる */
 .tpanel .tksh{cursor:pointer}
 .tpanel .tksh:hover th{background:#eef1f4}
@@ -3029,7 +3029,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_66ff451e42a6';
+  var PAGE_BUILD = 'BUILD_48377e812d93';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -4138,6 +4138,11 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         (R.fy === d.fy && d.decision ? '決定したので凍結' : '見るだけ') + '<button class="btn" data-fy="' + editableFy() + '">戻る</button></span>';
       if (SORT.length) h += '<span class="state">並び順：' + SORT.map(function (x) { return App.esc(sortLabel(x.k)) + (x.dir > 0 ? '↑' : '↓'); }).join('→') + '<button class="btn" id="unorder">解除</button></span>';
     }
+    // 決定の後の来年度の名簿：管理者は、ここでも組の番号を決められる（担任の割り当てを見ながら決めるため）
+    if (R.scope !== 'school' && R.fy === d.fy + 1 && d.decision && App.me && App.me.admin) {
+      var dn = d.decision.names && d.decision.names.length ? d.decision.names : Array.from({ length: nc }, function (_, k) { return k + 1; });
+      h += '<button class="btn' + (d.decision.named ? '' : ' primary') + '" id="rnames" data-n="' + dn.join(',') + '">組の番号を決める…' + (d.decision.named ? '' : '（今は仮）') + '</button>';
+    }
     // 名簿を貼る：年度の初めや転入の時にすぐ使えるよう、上の帯に出す（直せる年度だけ）
     // 「その他」の窓をやめ、年度・全校の事案・絞り込み・使い方を帯に出す
     var years = d.years.map(function (y) { return y.fy; }).sort(function (a, b) { return b - a; });
@@ -4786,7 +4791,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   function refocus(id, pos) { var el = App.$(id); if (el) { el.focus(); if (pos != null && el.setSelectionRange) el.setSelectionRange(pos, pos); } }
 
   App.screens.roster = {
-    enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; } render(); }, // メニューで年度を選んでいれば、その年度の名簿を開く
+    enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; }
+      var ob = App.st.openBulk; App.st.openBulk = false; if (ob) R.scope = 'grade';
+      render();
+      if (ob) { if (LOCK) App.toast('名簿のロックを外すと「一覧表で直す」で組と番号を直せます'); else bulkDialog(); } }, // クラス分けの本決定のノードから：来年度の名簿の一覧表を学年で開く // メニューで年度を選んでいれば、その年度の名簿を開く
     render: render,
     dirty: function () { return PN > 0; },
     leave: function (to) { if (to !== 'roster') dropPending(); },
@@ -4794,6 +4802,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     click: function (t, e) {
       var d = D(), x;
       if (t.closest('#rsave')) { savePending(); return true; }
+      var rn = t.closest('#rnames'); if (rn) { App.classNamesDialog(App.st.grade, rn.dataset.n.split(',').map(Number)); return true; }
       if (t.closest('#bulkB')) { if (PN) { App.toast('先に名簿の欄の変更を保存してください'); return true; } bulkDialog(); return true; }
       if ((x = t.closest('#ncPlus, #ncMinus'))) {
         var Yc = yearOf(R.fy), nc0 = yearNc(Yc), nn = x.id === 'ncPlus' ? nc0 + 1 : nc0 - 1;
@@ -6509,8 +6518,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   function namesText() {
     return namesOf().map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・') + (S.decision.named ? '' : '（仮）');
   }
-  function namesDialog() {
-    var N = namesOf().slice(), grade = App.st.grade;
+  function namesDialog() { App.classNamesDialog(App.st.grade, namesOf()); }
+  // 組の番号を決める窓：クラス分けの本決定のノードと、来年度の名簿の帯から開く。names：A組から順の番号
+  App.classNamesDialog = function (grade, names) {
+    var N = names.slice();
     App.openDlg({
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="組の番号を決める" style="max-width:560px"><h2>組の番号を決める</h2>' +
@@ -6533,7 +6544,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
           .then(function () { App.toast('組の番号を決めました：' + N.map(function (v, k) { return C.newClass(k) + '＝' + v + '組'; }).join('・')); });
       }
     });
-  }
+  };
+
 
   function decideDialog() {
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), grade = App.st.grade;
@@ -7048,7 +7060,6 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       (S.decision ? '<span class="decided">決定済み（' + App.esc(S.decision.plan) + '）</span>' : '') + '</div>';
   }
   function renderTree() {
-    hideCard();
     var np = S.plans.length, ro = !!S.decision, multi = S.roots.length > 1;
     var open = np > 0 || ro || multi || S.makes.length > 1 || TOPEN[App.st.grade]; // 初めて開いた時は1層目（大枠）だけ
     var many = np > 6, ph = many ? THIN_H + 10 : NODE_H + 20, seen = TSEEN[App.st.grade];
@@ -7184,7 +7195,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var esc = App.esc, at = KSORT ? barAttrs()[KSORT - 1] : null, oldOf = function (s) { return s.old < 0 ? 99 : s.old; };
     var row = function (i, cls) {
       var s = S.P.kids[i], v = s.id in cur ? cur[s.id] : -1;
-      return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><button type="button" class="tkg" data-kcard="' + s.id + '" aria-label="' + esc(s.name) + 'の児童カード">' + grid2(s) + '</button></td><td>' + (cls ? '<span class="tkc">' + cls + '</span>' : '') + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
+      return '<tr' + (v >= 0 ? ' class="on"' : '') + '><td><span class="tkg" data-kc="' + s.id + '">' + grid2(s) + '</span></td><td>' + (cls ? '<span class="tkc">' + cls + '</span>' : '') + (s.no ? s.no + ' ' : '') + esc(s.name) + '</td><td><select ' + attr + '="' + s.id + '"' + (S.decision ? ' disabled' : '') + '><option value="-1">自動</option>' +
         Array.from({ length: nc }, function (_, c) { return '<option value="' + c + '"' + (v === c ? ' selected' : '') + '>' + C.newClass(c) + '</option>'; }).join('') + '</select>' + (v >= 0 ? '<span class="tlock" title="固定">🔒</span>' : '') + '</td></tr>';
     };
     var head = '<thead><tr class="tksh" data-ksort="1" role="button" tabindex="0" title="押すと並びを変える（問題行動→保護者→学力→長欠→現組）"><th>' + (at ? '<i class="tksq" style="background:' + at.c + '"></i>' : '') + '</th><th>名前<span class="tksl">並び：' + (at ? esc(at.label) + 'の多い順' : '現組の順') + ' ⇅</span></th><th>新しい組</th></tr></thead>';
@@ -7249,6 +7260,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       } else {
         h += '<p class="note">本決定しました（' + esc(String(S.decision.at).slice(0, 10)) + '）。</p>' +
           '<button class="pb p" id="tcn"' + (adm0 ? '' : ' disabled') + '>組の番号を決める' + (adm0 ? '' : '<small>管理者だけができます</small>') + '</button>' +
+          '<button class="pb" id="tfix">来年度の名簿で直す<small>児童の組・番号を一覧表で直す（Excelにも効きます）</small></button>' +
           '<button class="pb" id="txls">Excelで出す<small>次年度組編成</small></button><button class="pb" id="tkopen">案' + esc(kl) + 'を開く</button>';
       }
     } else {
@@ -7329,24 +7341,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 
   // 全体図の操作。押したものを扱ったら true
   function decLetter0() { return S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null; }
-  // 名前の左のマスを押すと、児童カードをその横に出す（もう一度押すか、ほかを押すと消える）
-  var KC = null;
-  function hideCard() { if (KC) { KC.remove(); KC = null; } }
-  function showCard(b) {
-    var id = b.dataset.kcard, same = KC && KC.dataset.id === id; hideCard(); if (same) return;
-    var s = S.P.kids[S.idx[id]], html = App.kidCard(id) || '<div class="kcard ' + (s && s.male ? 'm' : 'f') + '"><span class="nb">転入生</span><b>' + App.esc(s ? s.name : '') + '</b></div>';
-    KC = document.createElement('div'); KC.className = 'tip tkcard'; KC.dataset.id = id; KC.innerHTML = html; document.body.appendChild(KC);
-    var r = b.getBoundingClientRect(), w = KC.offsetWidth, h = KC.offsetHeight, x = Math.max(8, Math.min(r.left - w - 8, innerWidth - w - 8)), y = Math.min(r.top, innerHeight - h - 8);
-    if (x + w > r.left) x = Math.min(r.right + 8, innerWidth - w - 8);
-    KC.style.left = x + 'px'; KC.style.top = Math.max(8, y) + 'px';
-  }
-  addEventListener('scroll', hideCard, true);
-  document.addEventListener('click', function (e) { if (KC && !(e.target.closest && e.target.closest('[data-kcard],.tkcard'))) hideCard(); }, true);
   function treeClick(t) {
     var x;
-    if ((x = t.closest('[data-kcard]'))) { showCard(x); return true; }
     if (t.closest('[data-ksort]')) { var dop = document.querySelector('.tpanel details.tw2'), op = dop && dop.open, st0 = App.$('tpanel').scrollTop; KSORT = (KSORT + 1) % 5; refreshPanel(); if (op) keepDetails(); App.$('tpanel').scrollTop = st0; return true; }
-    hideCard();
     if ((x = t.closest('[data-tn]'))) {
       var key = x.dataset.tn;
       if (key[0] === 'n') { if (!x.classList.contains('off')) makePlan(S.makes.filter(function (m) { return m.id === key.slice(1); })[0]); else App.toast('案は' + MAX_PLANS + 'までです'); return true; }
@@ -7366,6 +7363,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       if (t.closest('#tkoff')) { S.adopt = null; TSEL = null; persist(); flush(); renderTree(); App.toast('仮決めをやめました'); return true; }
       if (t.closest('#tcn')) { namesDialog(); return true; }
       if (t.closest('#txls')) { exportExcel(); return true; }
+      if (t.closest('#tfix')) { App.st.openBulk = true; App.go('roster'); return true; }
     }
     if ((x = t.closest('[data-tplus]'))) {
       var tp = x.dataset.tplus;

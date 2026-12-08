@@ -107,9 +107,9 @@
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
 /* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
-.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;padding:0;border:0;border-radius:6px;background:transparent;cursor:pointer}
+.tpanel .tkg{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:32px;border-radius:6px;cursor:default}
 .tpanel .tkg:hover,.tpanel .tkg:focus-visible{background:#eef1f4}
-.tkcard{pointer-events:auto}
+
 /* 固定の一覧の見出し：押すと並びが変わる */
 .tpanel .tksh{cursor:pointer}
 .tpanel .tksh:hover th{background:#eef1f4}
