@@ -142,13 +142,23 @@
         EP.push([X3 + PLAN_W, kY, X4, kY]);
       }
     } else if (np) h += '<div class="tkhint" style="left:' + (X3 - 20) + 'px;top:' + (Y0 + 4) + 'px">案を押して<br>「仮決めにする」と<br>ここへ線が伸びます</div>';
+    // 本決定の下にぶら下げる小さいノード（決定の後にする仕事）。決定するまでは薄く出す
+    if (kY >= 0) {
+      var CH = [['cnames', '組の番号を決める'], ['xlsOut', 'Excelで出す（次年度組編成）'], ['kprt', '個人票を印刷'], ['khand', '引き継ぎ資料を作る']];
+      CH.forEach(function (c, ci) {
+        var cy2 = kY + NODE_H / 2 + 22 + ci * 40;
+        AL += '<path class="tch' + (decLetter ? '' : ' off') + '" d="M' + (X4 + 16) + ' ' + (kY + NODE_H / 2) + ' V' + (cy2 - 6) + ' Q' + (X4 + 16) + ' ' + cy2 + ' ' + (X4 + 22) + ' ' + cy2 + ' H' + (X4 + 30) + '"/>';
+        h += '<button class="tchip" data-tchip="' + c[0] + '" style="left:' + (X4 + 30) + 'px;top:' + (cy2 - 15) + 'px"' + (decLetter ? '' : ' disabled title="本決定すると使えます"') + '>' + c[1] + '</button>';
+      });
+      y = Math.max(y, kY + NODE_H / 2 + 22 + CH.length * 40);
+    }
     JUSTADOPT = false;
-    var BX = [12, X1 - 35, X2 - 35, X3 - 35, X4 - 35, X4 + PLAN_W + 40], BN = ['大枠の設定', '分け方', 'クラス分け案', '仮決定', '本決定'];
-    var bands = BN.map(function (n, k) { return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + (BX[k + 1] - BX[k] - 6) + 'px;height:max(' + (y + 60) + 'px,calc(100% - 8px))"><div class="tbh">' + n + '</div></div>'; }).join('');
-    var svg = '<svg class="tsvg" width="' + (X4 + PLAN_W + 60) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
+    var BX = [12, X1 - 35, X2 - 35, X3 - 35, X4 - 35, X4 + PLAN_W + 120], BN = ['大枠の設定', '分け方', 'クラス分け案' + (np ? '（' + np + '/' + MAX_PLANS + '）' : ''), '仮決定', '本決定'];
+    var bands = BN.map(function (n, k) { return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + (BX[k + 1] - BX[k] - 6) + 'px;height:max(' + (y + 60) + 'px,calc(100% - 8px))"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>'; }).join('');
+    var svg = '<svg class="tsvg" width="' + (X4 + PLAN_W + 140) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + AL + '</svg>';
-    var foot = np ? '<div class="tfoot" style="top:' + (y + 12) + 'px">案は全部で' + MAX_PLANS + 'まで（今 ' + np + '）' + (np > 1 ? ' <button class="btn" id="tcmp">案を並べて比べる</button>' : '') + '</div>' : '';
+    var foot = '';
     App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + '<div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
       '<aside class="tpanel" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
     App.saveState(); App.paintTrial();
@@ -295,6 +305,15 @@
     if (t.closest("#tpx")) { TSEL = null; renderTree(); return true; }
     if (t.closest('#truleSave')) { saveRule(); return true; }
     if (t.closest('#tcmp')) { cmpDialog(); return true; }
+    if ((x = t.closest('[data-tchip]'))) {
+      var tc = x.dataset.tchip, dl0 = decLetter0(), di0 = S.plans.findIndex(function (q) { return q.letter === dl0; });
+      if (di0 >= 0) { S.active = di0; syncNc(); }
+      if (tc === 'cnames') { if (!(App.me && App.me.admin)) App.toast('組の番号は管理者だけが決められます'); else namesDialog(); }
+      else if (tc === 'xlsOut') exportExcel();
+      else if (tc === 'kprt') printCards();
+      else App.toast('引き継ぎ資料は準備中です（次の情報担当向けの書き出しとして作る予定）');
+      return true;
+    }
     if ((x = t.closest('[data-tplus]'))) {
       var tp = x.dataset.tplus;
       if (tp === 'r') { var sm = stdMake(); nameDialog('新しい作り方の名前', '', function (v) { var n = { id: 'm' + Date.now().toString(36), name: v, nc: sm.nc, gen: JSON.parse(JSON.stringify(sm.gen)), fix: JSON.parse(JSON.stringify(sm.fix)) }; S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を作りました（標準を写しました）。重みや組の数を変えて、案を作ってください'); }); }

@@ -860,7 +860,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('.tree .tn[data-tn^="m"]').count() === 2, '全体図に作り方が2つ並ぶ');
   for (let i = 0; i < 8; i++) { await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait')); }
   await p.click('[data-tn="ms"]');
-  ok(await p.locator('#tmk[disabled]').count() === 1 && /今 10/.test(await p.textContent('.tfoot')), '案は10まで：10あると作るボタンが押せず、数を出す');
+  ok(await p.locator('#tmk[disabled]').count() === 1 && /（10\/10）/.test(await p.textContent('.tband.b2 .tbh')), '案は10まで：10あると作るボタンが押せず、数を出す');
   // 学年の決まり：一覧で組を選んで保存すると、合わない案に違反が出る
   await p.click('[data-tn="rule"]');
   const kid = await p.evaluate(() => { const S = App.screens.split.state(), p0 = S.plans[0], i = S.P.kids.findIndex((s, j) => !s.tr && !S.ctx.SP[j]); return { id: S.P.kids[i].id, k: (p0.asg[i] + 1) % p0.nc }; });
