@@ -34,7 +34,7 @@ const toMenu = async (p) => { if (await p.locator('#totree:visible').count()) { 
 const intoSplit = async (p) => {
   await p.waitForSelector('.board .chip, .tree');
   if (await p.locator('.tree').count()) { // 全体図：案が無ければ作り、最初の案の「修正する」で盤面へ
-    if (!(await p.locator('.tree [data-tn^="p"]').count())) { await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
+    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
     await p.waitForFunction(() => !document.body.classList.contains('busywait'));
     await p.click('.tree [data-tn^="p"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
   }

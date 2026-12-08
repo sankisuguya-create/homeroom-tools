@@ -52,6 +52,13 @@ test('「必」：その項目の各組の人数を平均±1に収め、外れ�
   assert.equal(ctx.MU.length, 1 + C.AREAS.length);
 });
 
+test('重い組をつくる：負担の4項目を前の組に寄せ、ほかの組を軽くする（違反にはしない）', () => {
+  const gen = E.defaultGen(); gen.skew = { n: 1, r: 1.6 };
+  const ctx = E.prepare(problem(), gen), asg = E.optimize(ctx, new Map(), 5), a = E.analyze(ctx, asg);
+  assert.equal(a.bad.length, 0, a.bad.map(b => b.txt).join(' / '));
+  ['k1', 'k2', 'k3', 'k4'].forEach(k => { const mi = ctx.MET.findIndex(m => m.k === k); for (let c = 1; c < 4; c++) assert.ok(a.c[0][mi] > a.c[c][mi], k); });
+  const flat = E.prepare(problem(), E.defaultGen()); assert.deepEqual(flat.TGT[0], flat.MEAN); // ふつうは目標＝平均
+});
 test('案を作る：固定した児童は動かない', () => {
   const ctx = E.prepare(problem());
   const locked = new Map([[50, 3], [51, 0], [52, 1]]);

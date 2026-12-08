@@ -37,7 +37,7 @@ const toMenu = async (p) => { if (await p.locator('#totree:visible').count()) { 
 const intoSplit = async (p) => {
   await p.waitForSelector('.board .chip, .tree');
   if (await p.locator('.tree').count()) { // 全体図：案が無ければ作り、最初の案の「修正する」で盤面へ
-    if (!(await p.locator('.tree [data-tn^="p"]').count())) { await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
+    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
     await p.waitForFunction(() => !document.body.classList.contains('busywait'));
     await p.click('.tree [data-tn^="p"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
   }
@@ -410,7 +410,11 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const tiers = await p.evaluate(() => { const d = App.st.data, y = d.years.filter(y => y.fy === d.fy)[0], c = {}; y.rows.forEach(r => { if (r.a.tier) c[r.a.tier] = (c[r.a.tier] || 0) + 1; }); const P = { kids: y.rows.map(r => ({ id: r.id, male: d.kids[r.id].male, old: r.cls, a: r.a, area: '' })), pairs: [], inc: [], nc: 4 }; return { c, met: Engine.prepare(P, Engine.defaultGen()).MET.filter(m => m.grp === 'acad').length }; });
   ok(tiers.c[1] > 0 && tiers.c[2] > 0 && tiers.c[5] > 0 && tiers.met >= 4, `点数を10％刻みの段に分け、2段から下もクラス分けでそろえる（段ごとの人数 ${JSON.stringify(tiers.c)}・そろえる段 ${tiers.met}）`);
   await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.tree');
-  ok(await p.locator('.board .chip').count() === 0 && await p.locator('.tree .tn').count() === 3 && await p.locator('.tree .tn.go').count() === 1, '初めは全体図：ノード3つ（学年の決まり・作り方・案を作る）で、次に押す1つだけを光らせる');
+  ok(await p.locator('.board .chip').count() === 0 && await p.locator('.tree .tn').count() === 1 && await p.locator('.tree .tn.go[data-tn="rule"]').count() === 1, '初めは全体図の1層目（学年の決まり）だけを光らせる');
+  await p.click('[data-tn="rule"]');
+  ok(await p.locator('.tree .tn').count() === 3 && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '学年の決まりを押すと、分け方と「案を作る」が出て、次に押す1つだけを光らせる');
+  await p.click('[data-tn="ms"]'); await p.waitForSelector('[data-mps="lh"]');
+  ok(await p.locator('.tpanel [data-mps]').count() === 4 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形4つから選び、重みは閉じた詳細設定に入れる');
   await intoSplit(p);
   ok(await p.locator('.bar #order').count() === 1, '並び順は上の帯の「その他」にある');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));

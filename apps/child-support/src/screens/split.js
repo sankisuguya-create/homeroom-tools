@@ -60,12 +60,16 @@
   function ncOf(p) { return (p && p.nc) || S.base; }
   // 大枠（組の数と固定の組み合わせ）ごとに、固定の対を差し替えて下ごしらえを作る
   function ctxFor(gen, r) { r = r || rootOf(S.plans[S.active]); return E.prepare(Object.assign({}, S.P, { nc: (gen && gen.nc) || S.base, pairs: rootPairs(r) }), gen); }
+  // 違反・偏りの判定は「重い組をつくる」の寄せ方だけ案の設定に合わせる（ほかは今の重み）
+  function skewOf(p) { return p && p.gen && p.gen.skew && p.gen.skew.n > 0 ? p.gen.skew : null; }
+  function judgeGen(p) { var sk = skewOf(p); return sk ? Object.assign({}, S.lastGen, { skew: sk }) : S.lastGen; }
+  function ctxKey(p) { var sk = skewOf(p); return rootOf(p).id + ':' + ncOf(p) + (sk ? ':' + sk.n + 'x' + sk.r : ''); }
   function ctxOf(p) {
-    var n = ncOf(p), r = rootOf(p), key = r.id + ':' + n; if (key === S.ckey) return S.ctx;
-    S.ctxs = S.ctxs || {}; if (!S.ctxs[key]) S.ctxs[key] = E.prepare(Object.assign({}, S.P, { nc: n, pairs: rootPairs(r) }), S.lastGen);
+    var key = ctxKey(p); if (key === S.ckey) return S.ctx;
+    S.ctxs = S.ctxs || {}; if (!S.ctxs[key]) S.ctxs[key] = E.prepare(Object.assign({}, S.P, { nc: ncOf(p), pairs: rootPairs(rootOf(p)) }), judgeGen(p));
     return S.ctxs[key];
   }
-  function syncNc() { var p = S.plans[S.active], n = ncOf(p), r = rootOf(p), key = r.id + ':' + n; if (S.ckey !== key) { S.ckey = key; S.P.nc = n; S.P.pairs = rootPairs(r); S.ctx = E.prepare(S.P, S.lastGen); S.ctxs = {}; } }
+  function syncNc() { var p = S.plans[S.active], key = ctxKey(p); if (S.ckey !== key) { S.ckey = key; S.P.nc = ncOf(p); S.P.pairs = rootPairs(rootOf(p)); S.ctx = E.prepare(S.P, judgeGen(p)); S.ctxs = {}; } }
   // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
   function toMake() { var p = S.plans[S.active]; TSEL = 'm' + (p ? p.make : 's'); S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
