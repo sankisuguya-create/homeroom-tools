@@ -437,6 +437,10 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     await p.focus('.tpanel select[data-rfx="' + ids[0] + '"]');
     for (const k of ['a', 'Ｂ', '3', 'Enter']) { await p.evaluate(k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), k); await p.waitForTimeout(100); }
     const vs = await p.evaluate(ids => ids.map(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value), ids), fa = await p.evaluate(() => document.activeElement.dataset.rfx);
+    await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))); await p.waitForTimeout(100);
+    const fu = await p.evaluate(() => document.activeElement.dataset.rfx), v3b = await p.evaluate(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value, ids[3]);
+    ok(fu === ids[3] && v3b === v3, '固定の表：↑ で組を変えずに上の児童へ');
+    await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))); await p.waitForTimeout(100);
     ok(vs.slice(0, 3).join() === '0,1,2' && vs[3] === v3 && fa === ids[4], '固定の表：a・全角Ｂ・3 で A・B・C 組にして次の児童へ進み、Enter で飛ばす');
     for (const i of ids.slice(0, 3)) { await p.focus('.tpanel select[data-rfx="' + i + '"]'); await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }))); await p.waitForTimeout(100); } }
   await p.click('[data-tn="as"]'); await p.fill('#tnm', '基本'); await p.keyboard.press('Enter'); await p.waitForSelector('[data-mps="lh"]');

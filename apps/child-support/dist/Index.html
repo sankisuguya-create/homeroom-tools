@@ -7115,7 +7115,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         (lost ? '<p class="note bad">' + lost + '人の固定が、今は無い組を指しています（この大枠では効きません）。組を選び直してください。</p>' : '') +
         (nps ? '<p class="note">組の数を変えると、この大枠の作った案（' + nps + 'つ）は「違反」になります。作り直してください。</p>' : '');
       h += '<div class="tacts">' + (isG ? '<button class="btn' + (dirty ? ' primary' : '') + '" id="truleSave"' + (dirty && !ro ? '' : ' disabled') + '>' + (dirty ? '固定を保存する' : '保存済み') + '</button>' : '') + '<button class="btn" id="pairs"' + (ro ? ' disabled' : '') + '>つける・離す…</button></div>' +
-        kidTable(cur, 'data-rfx', rt.nc) + '<p class="note">組の欄でキーを打つと次の児童へ進みます（a か 1＝A組、b か 2＝B組…、0＝自動、Enter＝次）。マス：左上 赤＝問題行動／右上 黄＝保護者／左下 青＝学力しんどさ／右下 黒＝長欠・不登校。つける・離すは、どの大枠にも効きます。</p>';
+        kidTable(cur, 'data-rfx', rt.nc) + '<p class="note">組の欄でキーを打つと次の児童へ進みます（a か 1＝A組、b か 2＝B組…、0＝自動、Enter・↓＝次、↑＝前）。マス：左上 赤＝問題行動／右上 黄＝保護者／左下 青＝学力しんどさ／右下 黒＝長欠・不登校。つける・離すは、どの大枠にも効きます。</p>';
       if (!ro) h += '<button class="pb" id="trcopy">写して、別の大枠を作る</button>' + '<button class="pb" id="trren">名前を変える</button>' + (isG ? '' : '<button class="pb dz" id="trdel">この大枠と、その分け方・案を消す</button>');
     } else if (k[0] === 'm') {
       var m = S.makes.filter(function (x) { return 'm' + x.id === k; })[0]; if (!m) { TSEL = null; return ''; }
@@ -7135,7 +7135,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       }).join('') + '<div class="tr2"><b>必ず守る条件</b><span class="toggles">' + C.HARD.map(function (x) {
         return '<button class="tg" data-mh="' + x.k + '" aria-pressed="' + !!m.gen.hard[x.k] + '"' + (ro ? ' disabled' : '') + '>' + x.label + '</button>';
       }).join('') + '</span></div>' +
-        '<div class="tr2"><b>この分け方だけの固定</b>' + (fx.length ? fx.length + '人' : 'なし') + '</div><p class="note">組を選ぶと、この分け方の案でだけ、その組に置きます。キーでも選べます（a か 1＝A組…、0＝自動、Enter＝次）。</p>' + kidTable(m.fix, 'data-mfx', m.nc) + '</details>';
+        '<div class="tr2"><b>この分け方だけの固定</b>' + (fx.length ? fx.length + '人' : 'なし') + '</div><p class="note">組を選ぶと、この分け方の案でだけ、その組に置きます。キーでも選べます（a か 1＝A組…、0＝自動、Enter・↓＝次、↑＝前）。</p>' + kidTable(m.fix, 'data-mfx', m.nc) + '</details>';
       if (!ro) {
         h += '<button class="pb p" id="tmk"' + (full ? ' disabled' : '') + '>この分け方で案を作る</button>' +
           (full ? '<p class="note bad">案が' + MAX_PLANS + 'あります。新しく作るには、いらない案を消してください。</p>' : '') +
@@ -7326,13 +7326,14 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     }
     return false;
   }
-  // 固定の表：組の欄で文字を打つと、その組にして次の児童へ。a・Ａ・ａ・1・１ はどれも A 組。0・-・Delete は「自動」。Enter で次、Shift+Enter で前
+  // 固定の表：組の欄で文字を打つと、その組にして次の児童へ。a・Ａ・ａ・1・１ はどれも A 組。0・-・Delete は「自動」。Enter・↓ で次、Shift+Enter・↑ で前
   // 日本語入力がオンの時は key が「Process」になるので、押したキーの場所（code）で読む
   function fixKey(e) {
     var t = e.target; if (!t || !t.matches || !t.matches('.tpanel select[data-rfx], .tpanel select[data-mfx]') || e.ctrlKey || e.metaKey || e.altKey) return;
     var attr = t.dataset.rfx ? 'data-rfx' : 'data-mfx', id = t.getAttribute(attr), all = [].slice.call(document.querySelectorAll('.tpanel select[' + attr + ']'));
     var at = all.indexOf(t), go = function (d) { var n = all[at + d]; if (!n) return; var nid = n.getAttribute(attr); setTimeout(function () { var x = document.querySelector('.tpanel select[' + attr + '="' + nid + '"]'); if (x && !App.dlg) { x.focus(); x.scrollIntoView({ block: 'nearest' }); } }, 0); };
     if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); go(e.key === 'ArrowDown' ? 1 : -1); return; } // 矢印は組を変えずに上下の児童へ（選ぶ欄の既定の「組が変わる」を止める）
     var k = String(e.key === 'Process' || e.key === 'Unidentified' ? (e.code || '').replace(/^Key|^Digit|^Numpad/, '') : e.key).normalize('NFKC').toUpperCase(), v = null;
     if (/^[A-Z]$/.test(k)) v = k.charCodeAt(0) - 65;
     else if (/^[1-9]$/.test(k)) v = +k - 1;
