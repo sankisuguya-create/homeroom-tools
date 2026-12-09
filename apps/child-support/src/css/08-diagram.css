@@ -46,6 +46,10 @@
 .prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em}
 .prm .pk{cursor:help}
 .prm .pk:hover{text-decoration:underline}
+.prm .pk.soft{text-decoration:underline dotted;text-underline-offset:2px;color:var(--sub)} /* なるべく・できれば の相手 */
+.kbtn.soft{border-style:dashed}
+.pcand2{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.pcand2 .btn small{margin-left:4px;color:var(--sub)}
 .prm .pmore{color:var(--sub);margin-left:3px}
 .prd{display:flex;flex-direction:column;gap:10px}
 

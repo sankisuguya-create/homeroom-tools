@@ -24,7 +24,7 @@
     d.pairs.forEach(function (p) {
       if (!(p.a in idx)) return;
       if (p.t === 'fix') pairs.push({ t: 'fix', i: idx[p.a], k: p.k });
-      else if (p.b in idx) pairs.push({ t: p.t, i: idx[p.a], j: idx[p.b] });
+      else if (p.b in idx) pairs.push({ t: p.t, i: idx[p.a], j: idx[p.b], lv: p.lv | 0 });
     });
     // 事案数は在籍中の全期間で数える（同じ事案は1件）
     var inc = d.incidents.map(function (x) { return { kids: x.ids.filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }), src: x }; })

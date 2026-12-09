@@ -14,8 +14,10 @@
         if (d.GA.length > 1 || (d.GB && d.GB.length > 1)) note += '<span>「つける」の相手と一緒に動かします。</span>';
         if (ex.length) note += '<span><b>' + ex.map(function (i) { return App.esc(S.P.kids[i].name); }).join('・') + '</b> は人数を合わせるため自動で選びました（偏りが最も小さくなる児童）。</span>' +
           (d.cands.length > d.cnt ? '<button class="btn" data-act="next">別の児童にする（' + ((d.ci / d.cnt | 0) + 1) + '/' + Math.floor(d.cands.length / d.cnt) + '）<kbd>Tab</kbd></button>' : '');
-        var br = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br0 = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br = br0.filter(function (q) { return !E.lvOf(q); }), brs = br0.filter(function (q) { return E.lvOf(q); }); // 必ず は続けて入れ替える。なるべく・できれば は知らせるだけ
         d.br = br; d.next = null;
+        if (brs.length) warn += '<div class="warnbox">△ ' + brs.map(function (q) { return App.esc(S.P.kids[q.i].name) + ' と ' + App.esc(S.P.kids[q.j].name) + '（' + C.PAIR_LV[E.lvOf(q)].label + '離す）'; }).join('、') + ' が同じクラスになります</div>';
         if (br.length) {
           var tgt = E.farTargets(br, d.ch); d.next = tgt[0];
           warn = '<div class="farbox">離す児童と同じクラスになります。続けて離す児童の入れ替えに移ります。続行しますか？<div class="side" style="margin-top:6px"><div class="lab">離す児童（' + tgt.length + '人）</div>' +

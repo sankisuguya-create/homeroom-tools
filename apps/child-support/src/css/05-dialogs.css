@@ -29,6 +29,7 @@
 .gen td{padding:4px 6px;border-bottom:1px solid var(--line)}
 .gen td:first-child{white-space:nowrap}
 .lvs{display:flex;gap:3px}
+.plv{margin-left:12px}
 .lv{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:2px 10px;cursor:pointer;min-width:3em}
 .lv[aria-pressed="true"]{background:var(--link);color:#fff;border-color:var(--link);font-weight:700}
 /* 「必」：必ず守る条件になる特別な段階。濃い赤紫の地に金の縁 */

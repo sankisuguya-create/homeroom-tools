@@ -333,6 +333,7 @@ table.cmp td.small{font-size:.8rem;white-space:normal;max-width:14em;text-align:
 .gen td{padding:4px 6px;border-bottom:1px solid var(--line)}
 .gen td:first-child{white-space:nowrap}
 .lvs{display:flex;gap:3px}
+.plv{margin-left:12px}
 .lv{border:1px solid var(--line);background:var(--panel);border-radius:4px;padding:2px 10px;cursor:pointer;min-width:3em}
 .lv[aria-pressed="true"]{background:var(--link);color:#fff;border-color:var(--link);font-weight:700}
 /* 「必」：必ず守る条件になる特別な段階。濃い赤紫の地に金の縁 */
@@ -516,6 +517,10 @@ body[data-screen="roster"] table.r th{font-size:13px;line-height:1.2;vertical-al
 .prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em}
 .prm .pk{cursor:help}
 .prm .pk:hover{text-decoration:underline}
+.prm .pk.soft{text-decoration:underline dotted;text-underline-offset:2px;color:var(--sub)} /* なるべく・できれば の相手 */
+.kbtn.soft{border-style:dashed}
+.pcand2{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.pcand2 .btn small{margin-left:4px;color:var(--sub)}
 .prm .pmore{color:var(--sub);margin-left:3px}
 .prd{display:flex;flex-direction:column;gap:10px}
 
@@ -1218,6 +1223,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     CAP: 36,          // 1学級の人数の上限
     NAME_CHARS: 6,    // クラス分けのカードに出す名前の文字数（空白を含む）。全部は名前にカーソルで出る
     PAIR_TAGS: ['家庭希望', '担任判断', '前担任から', '事案による', '学年で協議', '管理職の判断'], // つける・離すの定型の理由
+    // つける・離すの強さ。0＝必ず（破ると違反。案を作る時に守る）、1・2＝なるべく・できれば（破ると△。ほかの偏りと引き換えになる時だけ破る）
+    PAIR_LV: [{ k: 0, label: '必ず', s: '必' }, { k: 1, label: 'なるべく', s: 'な' }, { k: 2, label: 'できれば', s: 'で' }],
     // クラス分けテストの点数：満点と、学年で上位何割を「賢い」にするかの既定（年度・学年ごとに直せる）
     SCORE_DEF: { max: 100, top: 0.1 }, // top＝段の刻み（1段＝賢い）
     TIER_MAX: 10, // 段は10段まで（刻みが細かくても、下の方はまとめる）
@@ -1443,6 +1450,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   'use strict';
   var C = g.CONFIG;
   var W_HARD = 1000;   // 必ず守る条件1件あたり
+  // つける・離すの強さごとの重み（PAIR_LV）。なるべく・できれば は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
+  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「必ずは破らない・弱い段も偏りを大きく崩さずに守れる時は守る」ことを確かめた値
+  var W_PAIR = [W_HARD, 60, 15];
   var W_SIZE = 40;     // 人数の偏り（常に効く）
   var W_CAP = 1e5;     // 上限超え1人あたり（必ず守る条件がオンのとき）
 
@@ -1473,7 +1483,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     return { w: w, hard: hard };
   }
 
-  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }
+  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：強さ。無ければ0＝必ず）
   function prepare(P, gen) {
     gen = gen || defaultGen();
     var N = P.kids.length, nc = P.nc;
@@ -1558,10 +1568,20 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     if (p.t === 'near') return asg[p.i] !== asg[p.j];
     return asg[p.i] !== p.k; // fix
   }
+  function lvOf(p) { var v = p.t === 'fix' ? 0 : p.lv | 0; return v >= 0 && v < W_PAIR.length ? v : 0; }
+  // 破れた時の重み：必ず は設定の「必ず守る条件」がオンの時だけ。なるべく・できれば は設定によらず効く
+  function pairW(h, p) { var v = lvOf(p); return v ? W_PAIR[v] : h[p.t] ? W_HARD : 0; }
+  // 必ず守る対で破れている数
   function hardPairViol(ctx, asg) {
     var n = 0, h = ctx.gen.hard;
-    ctx.P.pairs.forEach(function (p) { if (h[p.t] && pairBroken(p, asg)) n++; });
+    ctx.P.pairs.forEach(function (p) { if (!lvOf(p) && h[p.t] && pairBroken(p, asg)) n++; });
     return n;
+  }
+  // 対の罰の合計（必ず＋なるべく＋できれば）
+  function pairPen(ctx, asg) {
+    var t = 0, h = ctx.gen.hard;
+    ctx.P.pairs.forEach(function (p) { if (pairBroken(p, asg)) t += pairW(h, p); });
+    return t;
   }
 
   // 組の事案数：同じ事案に同じ組の児童が複数いても1件と数える
@@ -1599,7 +1619,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   }
 
   function score(ctx, asg) {
-    return W_HARD * hardPairViol(ctx, asg) + balance(ctx, counts(ctx, asg)) + incPenalty(ctx, asg);
+    return pairPen(ctx, asg) + balance(ctx, counts(ctx, asg)) + incPenalty(ctx, asg);
   }
 
   // 案を作る：固定（locked: Map i→組）と「組に固定」を守り、残りを焼きなましで入れ替える
@@ -1617,11 +1637,11 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     for (i = free.length - 1; i > 0; i--) { j = Math.floor(r() * (i + 1)); var tmp = free[i]; free[i] = free[j]; free[j] = tmp; }
     free.forEach(function (i) { var b = 0; for (var k = 1; k < nc; k++) if (sz[k] < sz[b]) b = k; asg[i] = b; sz[b]++; });
     if (free.length < 2) return asg;
-    var c = counts(ctx, asg), pv = hardPairViol(ctx, asg);
-    var cur = W_HARD * pv + balance(ctx, c) + incPenalty(ctx, asg);
+    var c = counts(ctx, asg), pv = pairPen(ctx, asg);
+    var cur = pv + balance(ctx, c) + incPenalty(ctx, asg);
     // 入れ替えのたびに全部を数え直さない：つける・離すは入れ替えた2人に関わる組だけ、事案は2人が関わる事案だけを差し引きする
     var hard = ctx.gen.hard, PAIRS = ctx.P.pairs;
-    var brokenOf = function (list) { var n = 0; for (var q = 0; q < list.length; q++) { var p0 = PAIRS[list[q]]; if (hard[p0.t] && pairBroken(p0, asg)) n++; } return n; };
+    var brokenOf = function (list) { var n = 0; for (var q = 0; q < list.length; q++) { var p0 = PAIRS[list[q]]; if (pairBroken(p0, asg)) n += pairW(hard, p0); } return n; };
     var INC = ctx.wInc ? (ctx.P.inc || []) : [], incOf = [], cnt = [], v = new Array(nc).fill(0);
     if (ctx.wInc) {
       for (i = 0; i < N; i++) incOf.push([]);
@@ -1641,18 +1661,24 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       asg[i] = b; asg[j] = a;
       var npv = rel ? pv - before + brokenOf(rel) : pv;
       if (ctx.wInc) { moveInc(i, a, b); moveInc(j, b, a); }
-      var nxt = W_HARD * npv + balance(ctx, c) + (ctx.wInc ? incPen() : 0);
+      var nxt = npv + balance(ctx, c) + (ctx.wInc ? incPen() : 0);
       if (nxt <= cur || r() < Math.exp((cur - nxt) / T)) { cur = nxt; pv = npv; }
       else { asg[i] = a; asg[j] = b; for (m = 0; m < M; m++) { d = vj[m] - vi[m]; c[a][m] -= d; c[b][m] += d; } if (ctx.wInc) { moveInc(j, a, b); moveInc(i, b, a); } }
     }
     return asg;
   }
 
-  // 画面に出す違反（✕）と偏り（△）
+  // 画面に出す違反（✕）と偏り（△）。soft：なるべく・できれば の対で破れているもの（△。違反には数えない）
   function analyze(ctx, asg) {
-    var c = counts(ctx, asg), bad = [], warn = [], kids = ctx.P.kids, k, m;
+    var c = counts(ctx, asg), bad = [], warn = [], soft = [], kids = ctx.P.kids, k, m;
     ctx.P.pairs.forEach(function (p) {
       if (!pairBroken(p, asg)) return;
+      var v = lvOf(p);
+      if (v) {
+        var lab = (p.t === 'far' ? '離す' : 'つける') + '（' + C.PAIR_LV[v].label + '）：';
+        soft.push({ t: p.t, lv: v, ids: [p.i, p.j], txt: p.t === 'far' ? lab + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]) : lab + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別' });
+        return;
+      }
       if (p.t === 'far') bad.push({ t: 'far', txt: '離す：' + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]), ids: [p.i, p.j] });
       else if (p.t === 'near') bad.push({ t: 'near', txt: 'つける：' + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別', ids: [p.i, p.j] });
       else bad.push({ t: 'fix', txt: '組に固定：' + kids[p.i].name + ' が' + C.newClass(p.k) + 'でない', ids: [p.i] });
@@ -1673,7 +1699,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（' + (Math.abs(ctx.TGT[k][m] - ctx.MEAN[m]) > 1e-9 ? '目標' + ctx.TGT[k][m].toFixed(1) : '平均' + ctx.MEAN[m].toFixed(1)) + '）', k: k, m: m });
       }
     }
-    return { c: c, bad: bad, warn: warn, flag: flag, inc: incByClass(ctx, asg) };
+    return { c: c, bad: bad, warn: warn, soft: soft, flag: flag, inc: incByClass(ctx, asg) };
   }
 
   function spread(c, m) {
@@ -1709,18 +1735,18 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   }
 
   // ===== 入れ替え =====
-  // 「つける」の相手が同じ組にいれば一緒に動かす
+  // 「つける（必ず）」の相手が同じ組にいれば一緒に動かす。なるべく・できれば は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
   function nearGroup(ctx, asg, i) {
     var gp = [i], k = asg[i];
     for (var q = 0; q < gp.length; q++) ctx.relOf[gp[q]].forEach(function (pi) {
       var p = ctx.P.pairs[pi];
-      if (p.t !== 'near') return;
+      if (p.t !== 'near' || lvOf(p)) return;
       var o = p.i === gp[q] ? p.j : p.i;
       if (asg[o] === k && gp.indexOf(o) < 0) gp.push(o);
     });
     return gp;
   }
-  // 実行後に新しく同じ組になる「離す」
+  // 実行後に新しく同じ組になる「離す」（強さによらず。画面で強さを添える）
   function farBreaks(ctx, asg, changes) {
     var after = Int8Array.from(asg);
     changes.forEach(function (x) { after[x[0]] = x[1]; });
@@ -1736,6 +1762,45 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     breaks.forEach(function (p) {
       var t = moved[p.i] && !moved[p.j] ? p.j : p.i;
       if (out.indexOf(t) < 0) out.push(t);
+    });
+    return out;
+  }
+  // ===== つける・離すの候補 =====
+  function pairKey(a, b) { a = String(a); b = String(b); return a < b ? a + '|' + b : b + '|' + a; }
+  function haveKeys(have) { var hv = {}; (have || []).forEach(function (p) { if (p.t !== 'fix' && p.b != null) hv[pairKey(p.a, p.b)] = 1; }); return hv; }
+  // 事案から「離す」の候補：同じ事案に関わった2人を数え、多い順（同じ数なら最近の事案がある順）に n 組。
+  // 2人とも被害だけの事案は数えない（同じ相手から被害を受けた2人は、離す理由にならないことが多い）。役割が未設定なら数える。
+  // incs：[{ id, ids:[児童ID], date:'YYYY-MM-DD', roles:{児童ID:'harm'|'victim'|'mutual'} }]、ids：数える児童ID の集合、have：今ある対（この2人の対があれば出さない）
+  // 返す：[{ a, b, n:件数, last:最後の事案の日, incs:[事案の番号] }]
+  function incPairCands(incs, ids, have, n) {
+    var hv = haveKeys(have), M = {};
+    (incs || []).forEach(function (x) {
+      var ks = []; (x.ids || []).forEach(function (id) { id = String(id); if (ids[id] && ks.indexOf(id) < 0) ks.push(id); });
+      var rl = x.roles || {};
+      for (var i = 0; i < ks.length; i++) for (var j = i + 1; j < ks.length; j++) {
+        if (rl[ks[i]] === 'victim' && rl[ks[j]] === 'victim') continue;
+        var k = pairKey(ks[i], ks[j]); if (hv[k]) continue;
+        var o = M[k] || (M[k] = { a: ks[i] < ks[j] ? ks[i] : ks[j], b: ks[i] < ks[j] ? ks[j] : ks[i], n: 0, last: '', incs: [] });
+        o.n++; if (String(x.date || '') > o.last) o.last = String(x.date || ''); o.incs.push(x.id);
+      }
+    });
+    return Object.keys(M).map(function (k) { return M[k]; })
+      .sort(function (p, q) { return q.n - p.n || (q.last > p.last ? 1 : q.last < p.last ? -1 : 0) || (pairKey(p.a, p.b) < pairKey(q.a, q.b) ? -1 : 1); })
+      .slice(0, n || 10);
+  }
+  // 双子（同じ学年の兄弟）の候補：名簿の兄弟の欄から。兄弟の児童IDが結び付いていればそれで、無ければ学年が同じで名前（空白を除く）が1人だけ一致する児童。
+  // kids：[{ id, name, a:{ sib } }]（今の学年の児童）、grade：今の学年。返す：[{ a, b }]
+  function twinCands(kids, grade, have) {
+    var hv = haveKeys(have), byId = {}, byName = {}, out = [], seen = {};
+    var nm = function (v) { return String(v || '').replace(/[\s　]/g, ''); };
+    kids.forEach(function (s) { byId[s.id] = s; var k = nm(s.name); if (k) byName[k] = byName[k] === undefined ? s.id : null; }); // 同じ名前が2人いれば、名前では結び付けない
+    kids.forEach(function (s) {
+      C.normSibs(s.a && s.a.sib).forEach(function (x) {
+        var o = x.id ? (byId[x.id] ? x.id : null) : x.g === grade && x.n ? byName[nm(x.n)] : null;
+        if (!o || o === s.id) return;
+        var k = pairKey(s.id, o); if (hv[k] || seen[k]) return;
+        seen[k] = 1; out.push({ a: String(s.id) < String(o) ? String(s.id) : String(o), b: String(s.id) < String(o) ? String(o) : String(s.id) });
+      });
     });
     return out;
   }
@@ -2052,7 +2117,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 
   g.Engine = {
     rngOf: rngOf, resolveTilt: resolveTilt, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
-    hardPairViol: hardPairViol, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
+    hardPairViol: hardPairViol, pairPen: pairPen, lvOf: lvOf, incPairCands: incPairCands, twinCands: twinCands, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
     spread: spread, diffCount: diffCount, nearGroup: nearGroup, farBreaks: farBreaks, farTargets: farTargets,
     sizeOf: sizeOf, buildSwap: buildSwap, swapChanges: swapChanges, nextCandidate: nextCandidate,
     buildMove: buildMove, autoName: autoName, genSummary: genSummary, assignNumbers: assignNumbers,
@@ -2940,7 +3005,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       var nc = 0; asg.forEach(function (k) { if (k + 1 > nc) nc = k + 1; });
       S.years[FY + 1] = S.years[FY + 1] || {};
       S.years[FY + 1][grade + 1] = E.nextYearRows(kids, asg, nc);
-      S.decisions[grade] = { plan: plan.name, at: new Date().toISOString(), names: Array.from({ length: nc }, function (_, k) { return k + 1; }), named: false, carry: (S.pairs[grade] || []).filter(function (p) { return p.t !== 'fix'; }).map(function (p) { return { t: p.t, a: p.a, b: p.b, memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), since: p.since || grade }; }) };
+      S.decisions[grade] = { plan: plan.name, at: new Date().toISOString(), names: Array.from({ length: nc }, function (_, k) { return k + 1; }), named: false, carry: (S.pairs[grade] || []).filter(function (p) { return p.t !== 'fix'; }).map(function (p) { return { t: p.t, a: p.a, b: p.b, memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), since: p.since || grade, lv: p.lv | 0 }; }) };
       var dv = clone(S.decisions[grade]); return new Promise(function (res) { setTimeout(function () { res(dv); }, 600); }); // 本番では名簿づくりに数秒かかる。試行でも「作成しています」を見せる
     },
     // 名簿を入れる：同じ児童IDは上書き（配慮項目の値は残す）、新しいIDは足す。貼った中にいない児童は知らせるだけ
@@ -3042,7 +3107,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_4a8e87fba69a';
+  var PAGE_BUILD = 'BUILD_9ba4fc477319';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -4322,14 +4387,15 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   var PAIR_MAX = 3;
   function partners(id) {
     var out = { far: [], near: [], fix: [] };
-    pairsOf(id).forEach(function (p) { if (p.t === 'fix') out.fix.push(p.k); else out[p.t].push(p.a === id ? p.b : p.a); });
+    pairsOf(id).forEach(function (p) { if (p.t === 'fix') out.fix.push(p.k); else out[p.t].push({ id: p.a === id ? p.b : p.a, lv: p.lv | 0 }); });
+    ['far', 'near'].forEach(function (k) { out[k].sort(function (a, b) { return a.lv - b.lv; }); }); // 必ず を先に
     return out;
   }
   function pairMarks(id) {
     var d = D(), P = partners(id), esc = App.esc;
     var row = function (k, lab, cls) {
       var list = P[k], vis = list.slice(0, PAIR_MAX);
-      return '<div class="pl"><b class="' + cls + '">' + lab + '</b>' + vis.map(function (o) { return '<span class="pk" data-kc="' + esc(o) + '">' + esc(App.surname(d.kids[o] ? d.kids[o].name : o)) + '</span>'; }).join('・') +
+      return '<div class="pl"><b class="' + cls + '">' + lab + '</b>' + vis.map(function (o) { return '<span class="pk' + (o.lv ? ' soft' : '') + '" data-kc="' + esc(o.id) + '"' + (o.lv ? ' title="' + C.PAIR_LV[o.lv].label + '"' : '') + '>' + esc(App.surname(d.kids[o.id] ? d.kids[o.id].name : o.id)) + '</span>'; }).join('・') +
         (list.length > PAIR_MAX ? '<span class="pmore">＋' + (list.length - PAIR_MAX) + '</span>' : '') + '</div>';
     };
     if (!P.far.length && !P.near.length && !P.fix.length) return '';
@@ -4349,10 +4415,20 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var incsFor = function (ids) { return d.incidents.filter(function (x) { return ids.some(function (k) { return x.ids.indexOf(k) >= 0; }); }).sort(function (a, b) { return b.date < a.date ? -1 : 1; }); };
     var incLink = function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title || '（名前なし）') + ' ↗</a><span class="note">' + App.span(x) + '</span>'; };
     var since = function (p) { var g0 = +p.since || d.grade; return g0 < d.grade ? g0 + '年生の時から継続' : g0 + '年生から'; };
+    var lvTxt = function (p) { return (p.lv | 0) ? C.PAIR_LV[p.lv | 0].label : ''; };
+    // この児童の離す候補：双子と、事案で一緒に関わった回数の多い相手（5人まで）。今の表にある相手は出さない
+    var candsOf = function () {
+      var ids = {}; kids.forEach(function (k) { ids[k] = 1; });
+      var tw = E.twinCands(Y.rows.filter(function (r) { return d.kids[r.id]; }).map(function (r) { return { id: r.id, name: d.kids[r.id].name, a: r.a || {} }; }), d.grade, list)
+        .filter(function (c) { return c.a === id || c.b === id; }).map(function (c) { return { tw: 1, o: c.a === id ? c.b : c.a, incs: [] }; });
+      var ic = E.incPairCands(d.incidents || [], ids, list, 1e4).filter(function (c) { return c.a === id || c.b === id; }).slice(0, 5)
+        .map(function (c) { return { o: c.a === id ? c.b : c.a, n: c.n, incs: c.incs }; });
+      return tw.concat(ic).filter(function (c) { return d.kids[c.o]; });
+    };
     var save = function () { var grade = d.grade, data = list; App.save(function () { return App.pf().savePairs(grade, data); }).then(function () { d.pairs = JSON.parse(JSON.stringify(data)); render(); App.refreshDlg(); }); };
     var detail = function (x) {
       var p = x.p, incs = d.incidents.filter(function (y) { return (p.incs || []).indexOf(y.id) >= 0; });
-      return '<div class="pdet"><div><b>' + since(p) + '</b>' + ((p.tags || []).length ? '　' + p.tags.map(function (t) { return '<span class="ptag on">' + esc(t) + '</span>'; }).join('') : '') + '</div>' +
+      return '<div class="pdet"><div><b>' + (lvTxt(p) ? lvTxt(p) + '・' : '') + since(p) + '</b>' + ((p.tags || []).length ? '　' + p.tags.map(function (t) { return '<span class="ptag on">' + esc(t) + '</span>'; }).join('') : '') + '</div>' +
         '<div class="pmemo">' + (p.memo ? esc(p.memo) : '<span class="note">経緯は書かれていません</span>') + '</div>' +
         (incs.length ? '<div class="pinc"><b>添えた事案</b>' + incs.map(function (y) { return '<div>' + incLink(y) + '</div>'; }).join('') + '</div>' : '') +
         (edit ? '<div class="row"><button type="button" class="btn" data-pedit="' + x.i + '">直す</button><button type="button" class="btn danger" data-pdel2="' + x.i + '">この組を消す</button></div>' : '') + '</div>';
@@ -4365,6 +4441,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var form = function () {
       var rel = incsFor(F.b ? [id, F.b] : [id]);
       return '<div class="pform"><h3>' + (F.i != null ? '直す' : F.t === 'far' ? '離す相手を足す' : 'つける相手を足す') + '</h3>' +
+        '<div class="row"><span class="note">強さ</span><span class="lvs">' + C.PAIR_LV.map(function (x) { return '<button type="button" class="lv" data-plv2="' + x.k + '" aria-pressed="' + ((F.lv | 0) === x.k) + '">' + x.label + '</button>'; }).join('') + '</span></div>' +
         (F.b ? '<div class="row"><span class="picked"><span>' + esc(d.kids[F.b].name) + (F.i == null ? '<button type="button" data-pfb="" aria-label="外す">×</button>' : '') + '</span></span></div>' :
           '<input id="pq" placeholder="名前・よみで探す" autocomplete="off" value="' + esc(F.q || '') + '"><div class="sugg" id="psugg">' + suggHtml() + '</div>') +
         '<label>経緯<textarea id="pmemo2" rows="3" maxlength="1000" placeholder="なぜ離す（つける）のか、これまでの経緯">' + esc(F.memo) + '</textarea></label>' +
@@ -4380,7 +4457,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         var sec = function (t, lab, cls) {
           var xs = M.filter(function (x) { return x.p.t === t; });
           return '<div><h3><b class="' + cls + '">' + lab + '</b>（' + xs.length + '人）' + (edit && !F ? '<button type="button" class="btn" data-padd="' + t + '">＋ ' + lab + '相手を足す</button>' : '') + '</h3>' +
-            '<div class="kcards">' + xs.map(function (x) { return '<button type="button" class="kbtn' + (open === x.i ? ' on' : '') + '" data-popen="' + x.i + '">' + App.kidCard(other(x.p)) + '<span class="ksince">' + since(x.p) + '</span></button>'; }).join('') + '</div>' +
+            '<div class="kcards">' + xs.map(function (x) { return '<button type="button" class="kbtn' + (open === x.i ? ' on' : '') + ((x.p.lv | 0) ? ' soft' : '') + '" data-popen="' + x.i + '">' + App.kidCard(other(x.p)) + '<span class="ksince">' + (lvTxt(x.p) ? lvTxt(x.p) + '・' : '') + since(x.p) + '</span></button>'; }).join('') + '</div>' +
+            (t === 'far' && edit && !F ? (function () { var cs = candsOf(); return cs.length ? '<div class="pcand2"><span class="note">候補（押すと入る）</span>' + cs.map(function (c, ci) { return '<button type="button" class="btn" data-pcf="' + ci + '">' + esc(App.surname(d.kids[c.o].name)) + '<small>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</small></button>'; }).join('') + '</div>' : ''; })() : '') +
             xs.filter(function (x) { return x.i === open; }).map(detail).join('') + '</div>';
         };
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="つける・離す" style="max-width:760px"><h2>' + esc(d.kids[id].name) + '<small class="note">（' + esc(curClassOf(id)) + '）</small> の、つける・離す</h2>' +
@@ -4398,18 +4476,21 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       click: function (t) {
         var x;
         if ((x = t.closest('[data-popen]'))) { var i = +x.dataset.popen; open = open === i ? null : i; App.refreshDlg(); return true; }
-        if ((x = t.closest('[data-padd]'))) { F = { t: x.dataset.padd, b: null, q: '', memo: '', tags: [], incs: [], showInc: false }; open = null; App.refreshDlg(); var q = App.$('pq'); if (q) q.focus(); return true; }
-        if ((x = t.closest('[data-pedit]'))) { var p = list[+x.dataset.pedit]; F = { i: +x.dataset.pedit, t: p.t, b: other(p), memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), showInc: !!(p.incs || []).length }; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-pcf]'))) { var cf = candsOf()[+x.dataset.pcf]; if (cf) { F = { t: 'far', b: cf.o, q: '', memo: cf.tw ? '双子' : '', tags: cf.tw ? [] : ['事案による'], incs: cf.incs.slice(), showInc: !!cf.incs.length, lv: cf.tw ? 0 : 1 }; open = null; App.refreshDlg(); } return true; }
+        if ((x = t.closest('[data-plv2]'))) { F.lv = +x.dataset.plv2; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-padd]'))) { F = { t: x.dataset.padd, b: null, q: '', memo: '', tags: [], incs: [], showInc: false, lv: 0 }; open = null; App.refreshDlg(); var q = App.$('pq'); if (q) q.focus(); return true; }
+        if ((x = t.closest('[data-pedit]'))) { var p = list[+x.dataset.pedit]; F = { i: +x.dataset.pedit, t: p.t, b: other(p), memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), showInc: !!(p.incs || []).length, lv: p.lv | 0 }; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pdel2]'))) { list.splice(+x.dataset.pdel2, 1); open = null; save(); return true; }
         if ((x = t.closest('[data-pfb]'))) { F.b = x.dataset.pfb || null; F.q = ''; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-ptag]'))) { var tg = x.dataset.ptag, j = F.tags.indexOf(tg); if (j >= 0) F.tags.splice(j, 1); else F.tags.push(tg); App.refreshDlg(); return true; }
         if (t.closest('[data-pcancel]')) { F = null; App.refreshDlg(); return true; }
         if (t.closest('[data-psave]') && F && F.b) {
           var memo = (App.$('pmemo2') || {}).value; if (memo != null) F.memo = memo;
-          if (F.i != null) Object.assign(list[F.i], { memo: F.memo.trim(), tags: F.tags, incs: F.incs });
+          if (F.i != null) { Object.assign(list[F.i], { memo: F.memo.trim(), tags: F.tags, incs: F.incs }); if (F.lv) list[F.i].lv = F.lv; else delete list[F.i].lv; }
           else {
             if (list.some(function (p) { return p.t !== 'fix' && ((p.a === id && p.b === F.b) || (p.a === F.b && p.b === id)); })) { App.toast('この2人の組はもうあります'); return true; }
-            list.push({ t: F.t, a: id, b: F.b, memo: F.memo.trim(), tags: F.tags, incs: F.incs, since: d.grade });
+            var np = { t: F.t, a: id, b: F.b, memo: F.memo.trim(), tags: F.tags, incs: F.incs, since: d.grade }; if (F.lv) np.lv = F.lv;
+            list.push(np);
           }
           F = null; save(); return true;
         }
@@ -6025,7 +6106,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     d.pairs.forEach(function (p) {
       if (!(p.a in idx)) return;
       if (p.t === 'fix') pairs.push({ t: 'fix', i: idx[p.a], k: p.k });
-      else if (p.b in idx) pairs.push({ t: p.t, i: idx[p.a], j: idx[p.b] });
+      else if (p.b in idx) pairs.push({ t: p.t, i: idx[p.a], j: idx[p.b], lv: p.lv | 0 });
     });
     // 事案数は在籍中の全期間で数える（同じ事案は1件）
     var inc = d.incidents.map(function (x) { return { kids: x.ids.filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }), src: x }; })
@@ -6219,7 +6300,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), nc = S.P.nc;
     var vb = App.$('vbtn');
     vb.className = 'vio' + (a.bad.length ? ' has' : '');
-    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + a.warn.length + ' ▾<kbd>V</kbd>';
+    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + (a.warn.length + a.soft.length) + ' ▾<kbd>V</kbd>';
     var rows = 1, per = [], k, i;
     for (k = 0; k < nc; k++) {
       var ids = [];
@@ -6324,6 +6405,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     var rows = [
       { lab: '組の数', f: function (p) { return ncOf(p) + '組'; }, txt: true },
       { lab: '違反（離す・つける・固定・上限・必）', f: function (p, a) { return a.bad.length; }, bad: true },
+      { lab: '離す・つける（なるべく・できれば）の未達', f: function (p, a) { return a.soft.length; } },
       { lab: '人数の差', f: function (p, a) { return E.spread(a.c, M); } },
       { lab: '男の数の差', f: function (p, a) { return E.spread(a.c, 0); } }
     ].concat(C.ATTRS.map(function (at, ai) { return { lab: at.label, f: function (p, a) { return E.spread(a.c, ai + 1); } }; })).concat([
@@ -6366,8 +6448,10 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         if (d.GA.length > 1 || (d.GB && d.GB.length > 1)) note += '<span>「つける」の相手と一緒に動かします。</span>';
         if (ex.length) note += '<span><b>' + ex.map(function (i) { return App.esc(S.P.kids[i].name); }).join('・') + '</b> は人数を合わせるため自動で選びました（偏りが最も小さくなる児童）。</span>' +
           (d.cands.length > d.cnt ? '<button class="btn" data-act="next">別の児童にする（' + ((d.ci / d.cnt | 0) + 1) + '/' + Math.floor(d.cands.length / d.cnt) + '）<kbd>Tab</kbd></button>' : '');
-        var br = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br0 = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br = br0.filter(function (q) { return !E.lvOf(q); }), brs = br0.filter(function (q) { return E.lvOf(q); }); // 必ず は続けて入れ替える。なるべく・できれば は知らせるだけ
         d.br = br; d.next = null;
+        if (brs.length) warn += '<div class="warnbox">△ ' + brs.map(function (q) { return App.esc(S.P.kids[q.i].name) + ' と ' + App.esc(S.P.kids[q.j].name) + '（' + C.PAIR_LV[E.lvOf(q)].label + '離す）'; }).join('、') + ' が同じクラスになります</div>';
         if (br.length) {
           var tgt = E.farTargets(br, d.ch); d.next = tgt[0];
           warn = '<div class="farbox">離す児童と同じクラスになります。続けて離す児童の入れ替えに移ります。続行しますか？<div class="side" style="margin-top:6px"><div class="lab">離す児童（' + tgt.length + '人）</div>' +
@@ -6683,7 +6767,20 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     kids.forEach(function (s) { kidOf[s.id] = s; });
     var list = d.pairs.map(function (p) { return JSON.parse(JSON.stringify(p)); });
     var carry = (d.carry || []).slice();
-    var F = { t: 'far', a: o.a || null, b: null, k: 0, memo: '' };
+    var F = { t: 'far', a: o.a || null, b: null, k: 0, memo: '', lv: 0, incs: [], tags: [] };
+    var LVN = function (p) { return p.t !== 'fix' && (p.lv | 0) ? '（' + C.PAIR_LV[p.lv | 0].label + '）' : ''; };
+    // 候補：双子（名簿の兄弟の欄）と、事案で一緒に関わった回数の多い2人。今の表にある2人は出さない
+    var cands = function () {
+      var d = App.st.data, ids = {}, Y = (d.years || []).filter(function (y) { return y.fy === d.fy; })[0];
+      kids.forEach(function (s) { ids[s.id] = 1; });
+      var tw = Y ? E.twinCands(Y.rows.filter(function (r) { return ids[r.id] && d.kids[r.id]; }).map(function (r) { return { id: r.id, name: d.kids[r.id].name, a: r.a || {} }; }), d.grade, list) : [];
+      var ic = E.incPairCands(d.incidents || [], ids, list, 10), byId = {};
+      (d.incidents || []).forEach(function (x) { byId[x.id] = x; });
+      return tw.map(function (c) { return { tw: 1, a: c.a, b: c.b }; }).concat(ic.map(function (c) {
+        var rn = { harm: '加', victim: '被', mutual: '相' }, role = function (id) { var n = {}; c.incs.forEach(function (k) { var r = ((byId[k] || {}).roles || {})[id]; if (rn[r]) n[rn[r]] = (n[rn[r]] || 0) + 1; }); return ['加', '被', '相'].filter(function (q) { return n[q]; }).map(function (q) { return q + n[q]; }).join(''); };
+        return { a: c.a, b: c.b, n: c.n, last: c.last, incs: c.incs, ra: role(c.a), rb: role(c.b) };
+      }));
+    };
     var cl = function (s) { return s.cls < 0 ? (s.tr ? '転入' : 'クラスなし') : g.CONFIG.gradeLabel(App.st.grade) + (s.cls + 1) + '組'; }; // 今年度の学年と組（例：4年2組）
     var nm = function (id) { var s = kidOf[id]; return s ? s.name + '（' + cl(s) + '）' : id; };
     var desc = function (p) { return p.t === 'fix' ? nm(p.a) + ' → ' + C.newClass(p.k) : nm(p.a) + ' と ' + nm(p.b); };
@@ -6703,16 +6800,25 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       focus: F.a ? 'qb' : 'qa',
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="つける・離す"><h2>つける・離す・組に固定</h2>' +
-          '<div class="form"><div class="toggles">' + ['far', 'near', 'fix'].map(function (t) { return '<button class="tg" data-pt="' + t + '" aria-pressed="' + (F.t === t) + '">' + PT[t] + '</button>'; }).join('') + '</div>' +
+          '<div class="form"><div class="toggles">' + ['far', 'near', 'fix'].map(function (t) { return '<button class="tg" data-pt="' + t + '" aria-pressed="' + (F.t === t) + '">' + PT[t] + '</button>'; }).join('') +
+          (F.t === 'fix' ? '' : '<span class="lvs plv" aria-label="強さ">' + C.PAIR_LV.map(function (x) { return '<button class="lv" data-plv="' + x.k + '" aria-pressed="' + (F.lv === x.k) + '">' + x.label + '</button>'; }).join('') + '</span>') + '</div>' +
           '<div class="row" style="align-items:flex-start"><div>' + pick('a') + '</div><div>' + (F.t === 'fix' ?
             '<div class="lvs">' + Array.from({ length: o.nc }, function (_, k) { return '<button class="lv" data-pkc="' + k + '" aria-pressed="' + (F.k === k) + '">' + C.newClass(k) + '</button>'; }).join('') + '</div>' : pick('b')) + '</div></div>' +
           '<div class="row"><input id="pmemo" placeholder="メモ（任意・氏名は書かない）" value="' + esc(F.memo) + '" style="padding:4px 6px;border:1px solid var(--line);border-radius:4px"><button class="btn" id="padd"' + (canAdd() ? '' : ' disabled') + '>追加</button></div></div>' +
           '<div class="tw" style="max-height:220px"><table class="r ro"><thead><tr><th>種類</th><th style="text-align:left">児童</th><th style="text-align:left">メモ</th><th></th></tr></thead><tbody>' +
-          (list.map(function (p, i) { return '<tr><td>' + PT[p.t] + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
+          (list.map(function (p, i) { return '<tr><td>' + PT[p.t] + (p.t === 'fix' ? '' : ' <button class="lv" data-plvc="' + i + '" title="押すと強さが替わる">' + C.PAIR_LV[p.lv | 0].label + '</button>') + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
             '<tr><td colspan="4" class="empty">まだありません</td></tr>') + '</tbody></table></div>' +
           (carry.length ? '<div><b>前年度からの候補</b>（採用すると上の表に入る）<div class="tw" style="max-height:140px"><table class="r ro"><tbody>' + carry.map(function (p, i) {
-            return '<tr><td>' + PT[p.t] + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
+            return '<tr><td>' + PT[p.t] + LVN(p) + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
           }).join('') + '</tbody></table></div></div>' : '') +
+          (function () {
+            var cs = cands(); if (!cs.length) return '';
+            return '<div class="pcands"><b>離す候補</b>（押すと上の欄に入る。強さを選んで「追加」）<div class="tw" style="max-height:170px"><table class="r ro"><tbody>' + cs.map(function (c, i) {
+              return '<tr><td>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</td><td style="text-align:left">' + esc(nm(c.a)) + ' と ' + esc(nm(c.b)) +
+                (c.tw ? '' : '<span class="note">　最後 ' + esc(c.last) + (c.ra || c.rb ? '・' + esc(App.surname(kidOf[c.a].name)) + (c.ra || '−') + '／' + esc(App.surname(kidOf[c.b].name)) + (c.rb || '−') : '') + '</span>') +
+                '</td><td><button class="btn" data-pcand="' + i + '">入れる</button></td></tr>';
+            }).join('') + '</tbody></table></div><div class="note">事案の候補は、同じ事案に関わった回数の多い順です（2人とも被害だけの事案は数えません）。</div></div>';
+          })() +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok" id="okbtn">保存する（' + list.length + '件）</button></div></div></div>';
       },
       input: function (t) {
@@ -6722,13 +6828,23 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       click: function (t) {
         var x;
         if ((x = t.closest('[data-pt]'))) { F.t = x.dataset.pt; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-plv]'))) { F.lv = +x.dataset.plv; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-plvc]'))) { var pc = list[+x.dataset.plvc]; pc.lv = ((pc.lv | 0) + 1) % C.PAIR_LV.length; if (!pc.lv) delete pc.lv; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-pcand]'))) {
+          var cd = cands()[+x.dataset.pcand]; if (!cd) return true;
+          F = { t: 'far', a: cd.a, b: cd.b, k: F.k, memo: cd.tw ? '双子' : '', lv: cd.tw ? 0 : 1, incs: cd.tw ? [] : cd.incs.slice(), tags: cd.tw ? [] : ['事案による'] }; // 双子は必ず、事案からは なるべく を初めに選んでおく
+          App.refreshDlg(); return true;
+        }
         if ((x = t.closest('[data-pk]'))) { var v = x.dataset.pk.split(':'); F[v[0]] = v[1]; App.refreshDlg(); var q = App.$(v[0] === 'a' ? 'qb' : 'qa'); if (q) q.focus(); return true; }
         if ((x = t.closest('[data-unpk]'))) { F[x.dataset.unpk] = null; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pkc]'))) { F.k = +x.dataset.pkc; App.refreshDlg(); return true; }
         if (t.closest('#padd')) {
           if (!canAdd()) return true;
-          list.push(F.t === 'fix' ? { t: 'fix', a: F.a, k: F.k, memo: F.memo } : { t: F.t, a: F.a, b: F.b, memo: F.memo });
-          F = { t: F.t, a: null, b: null, k: F.k, memo: '' }; App.refreshDlg(); return true;
+          if (F.t !== 'fix' && list.some(function (p) { return p.t !== 'fix' && ((p.a === F.a && p.b === F.b) || (p.a === F.b && p.b === F.a)); })) { App.toast('この2人の組はもうあります'); return true; }
+          var np = F.t === 'fix' ? { t: 'fix', a: F.a, k: F.k, memo: F.memo } : { t: F.t, a: F.a, b: F.b, memo: F.memo, tags: F.tags.slice(), incs: F.incs.slice(), since: App.st.data.grade };
+          if (F.t !== 'fix' && F.lv) np.lv = F.lv;
+          list.push(np);
+          F = { t: F.t, a: null, b: null, k: F.k, memo: '', lv: F.lv, incs: [], tags: [] }; App.refreshDlg(); return true;
         }
         if ((x = t.closest('[data-pdel]'))) { list.splice(+x.dataset.pdel, 1); App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pcar]'))) { var c = carry.splice(+x.dataset.pcar, 1)[0]; list.push(JSON.parse(JSON.stringify(c))); App.refreshDlg(); return true; } // 経緯・理由・何年生からも引き継ぐ
@@ -6749,8 +6865,9 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       html: function () {
         return '<div class="pop" data-close="1" style="background:transparent;align-items:flex-start;justify-content:flex-start"><div class="viol" style="top:' + (r.bottom + 4) + 'px;left:' + Math.max(8, r.left) + 'px"><ul>' +
           a.bad.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k bad">✕ 違反</span> ' + esc(x.txt) + '</li>'; }).join('') +
+          a.soft.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k">△ ' + C.PAIR_LV[x.lv].label + '</span> ' + esc(x.txt) + '</li>'; }).join('') +
           a.warn.map(function (x) { return '<li data-wk="' + x.k + '" data-wm="' + x.m + '"><span class="k">△ 偏り</span> ' + esc(x.txt) + '</li>'; }).join('') +
-          (a.bad.length + a.warn.length ? '' : '<li>違反・偏りはありません</li>') + '</ul></div></div>';
+          (a.bad.length + a.soft.length + a.warn.length ? '' : '<li>違反・偏りはありません</li>') + '</ul></div></div>';
       },
       noEnter: true,
       click: function (t) {

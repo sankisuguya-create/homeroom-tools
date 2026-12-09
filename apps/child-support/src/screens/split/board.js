@@ -73,7 +73,7 @@
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), nc = S.P.nc;
     var vb = App.$('vbtn');
     vb.className = 'vio' + (a.bad.length ? ' has' : '');
-    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + a.warn.length + ' ▾<kbd>V</kbd>';
+    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + (a.warn.length + a.soft.length) + ' ▾<kbd>V</kbd>';
     var rows = 1, per = [], k, i;
     for (k = 0; k < nc; k++) {
       var ids = [];
@@ -178,6 +178,7 @@
     var rows = [
       { lab: '組の数', f: function (p) { return ncOf(p) + '組'; }, txt: true },
       { lab: '違反（離す・つける・固定・上限・必）', f: function (p, a) { return a.bad.length; }, bad: true },
+      { lab: '離す・つける（なるべく・できれば）の未達', f: function (p, a) { return a.soft.length; } },
       { lab: '人数の差', f: function (p, a) { return E.spread(a.c, M); } },
       { lab: '男の数の差', f: function (p, a) { return E.spread(a.c, 0); } }
     ].concat(C.ATTRS.map(function (at, ai) { return { lab: at.label, f: function (p, a) { return E.spread(a.c, ai + 1); } }; })).concat([

@@ -291,6 +291,9 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     const ps = call('apiBoot', 4).v.pairs;
     assert.deepEqual([ps[0].memo, ps[0].tags, ps[0].incs, ps[0].since], ["'=前から", ['家庭希望', '担任判断'], [3, 5], 2]);
     assert.equal(ps[1].since, 4);
+    // 強さ（なるべく・できれば）を持つ。無い・範囲外・組に固定は「必ず」（lv を持たない）
+    assert.ok(call('apiSavePairs', 4, [{ t: 'far', a: '40000011', b: '40000012', lv: 1 }, { t: 'near', a: '40000021', b: '40000022', lv: 2 }, { t: 'far', a: '40000011', b: '40000021', lv: 9 }, { t: 'fix', a: '40000013', k: 1, lv: 1 }]).ok);
+    assert.deepEqual(call('apiBoot', 4).v.pairs.map(p => p.lv), [1, 2, undefined, undefined]);
     assert.ok(call('apiSavePairs', 4, [{ t: 'near', a: '40000021', b: '40000022', memo: '' }]).ok);
 
     // 6年は決定しない
@@ -676,6 +679,8 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     ctx.dirty_(); // 表を直接書いた（アプリの外での書き換えは、覚えが切れる1時間後か、forgetCache を実行した後に見える）
     const carry = call('apiBoot', 4).v.carry;
     assert.deepEqual(carry.map(p => [p.t, p.a, p.b]), [['far', '40000011', '40000021']], '採用済みと古い年度は出ない');
+    db().getSheetByName('pairs_carry').data.push([FY - 1, 'far', '40000011', '40000022', '', '', '', 3, 2]); ctx.dirty_();
+    assert.equal(call('apiBoot', 4).v.carry.find(p => p.b === '40000022').lv, 2, '持ち越しの候補も強さを持つ');
     { // 一斉に開いた時：2人目からは表を読み直さず、覚え（CacheService）から返す。日付も日付のまま戻る
       const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
       const b1 = call('apiBoot', 4).v, b2 = call('apiBoot', 4).v;

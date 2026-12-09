@@ -4,6 +4,9 @@
   'use strict';
   var C = g.CONFIG;
   var W_HARD = 1000;   // 必ず守る条件1件あたり
+  // つける・離すの強さごとの重み（PAIR_LV）。なるべく・できれば は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
+  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「必ずは破らない・弱い段も偏りを大きく崩さずに守れる時は守る」ことを確かめた値
+  var W_PAIR = [W_HARD, 60, 15];
   var W_SIZE = 40;     // 人数の偏り（常に効く）
   var W_CAP = 1e5;     // 上限超え1人あたり（必ず守る条件がオンのとき）
 
@@ -34,7 +37,7 @@
     return { w: w, hard: hard };
   }
 
-  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }
+  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：強さ。無ければ0＝必ず）
   function prepare(P, gen) {
     gen = gen || defaultGen();
     var N = P.kids.length, nc = P.nc;
@@ -119,10 +122,20 @@
     if (p.t === 'near') return asg[p.i] !== asg[p.j];
     return asg[p.i] !== p.k; // fix
   }
+  function lvOf(p) { var v = p.t === 'fix' ? 0 : p.lv | 0; return v >= 0 && v < W_PAIR.length ? v : 0; }
+  // 破れた時の重み：必ず は設定の「必ず守る条件」がオンの時だけ。なるべく・できれば は設定によらず効く
+  function pairW(h, p) { var v = lvOf(p); return v ? W_PAIR[v] : h[p.t] ? W_HARD : 0; }
+  // 必ず守る対で破れている数
   function hardPairViol(ctx, asg) {
     var n = 0, h = ctx.gen.hard;
-    ctx.P.pairs.forEach(function (p) { if (h[p.t] && pairBroken(p, asg)) n++; });
+    ctx.P.pairs.forEach(function (p) { if (!lvOf(p) && h[p.t] && pairBroken(p, asg)) n++; });
     return n;
+  }
+  // 対の罰の合計（必ず＋なるべく＋できれば）
+  function pairPen(ctx, asg) {
+    var t = 0, h = ctx.gen.hard;
+    ctx.P.pairs.forEach(function (p) { if (pairBroken(p, asg)) t += pairW(h, p); });
+    return t;
   }
 
   // 組の事案数：同じ事案に同じ組の児童が複数いても1件と数える
@@ -160,7 +173,7 @@
   }
 
   function score(ctx, asg) {
-    return W_HARD * hardPairViol(ctx, asg) + balance(ctx, counts(ctx, asg)) + incPenalty(ctx, asg);
+    return pairPen(ctx, asg) + balance(ctx, counts(ctx, asg)) + incPenalty(ctx, asg);
   }
 
   // 案を作る：固定（locked: Map i→組）と「組に固定」を守り、残りを焼きなましで入れ替える
@@ -178,11 +191,11 @@
     for (i = free.length - 1; i > 0; i--) { j = Math.floor(r() * (i + 1)); var tmp = free[i]; free[i] = free[j]; free[j] = tmp; }
     free.forEach(function (i) { var b = 0; for (var k = 1; k < nc; k++) if (sz[k] < sz[b]) b = k; asg[i] = b; sz[b]++; });
     if (free.length < 2) return asg;
-    var c = counts(ctx, asg), pv = hardPairViol(ctx, asg);
-    var cur = W_HARD * pv + balance(ctx, c) + incPenalty(ctx, asg);
+    var c = counts(ctx, asg), pv = pairPen(ctx, asg);
+    var cur = pv + balance(ctx, c) + incPenalty(ctx, asg);
     // 入れ替えのたびに全部を数え直さない：つける・離すは入れ替えた2人に関わる組だけ、事案は2人が関わる事案だけを差し引きする
     var hard = ctx.gen.hard, PAIRS = ctx.P.pairs;
-    var brokenOf = function (list) { var n = 0; for (var q = 0; q < list.length; q++) { var p0 = PAIRS[list[q]]; if (hard[p0.t] && pairBroken(p0, asg)) n++; } return n; };
+    var brokenOf = function (list) { var n = 0; for (var q = 0; q < list.length; q++) { var p0 = PAIRS[list[q]]; if (pairBroken(p0, asg)) n += pairW(hard, p0); } return n; };
     var INC = ctx.wInc ? (ctx.P.inc || []) : [], incOf = [], cnt = [], v = new Array(nc).fill(0);
     if (ctx.wInc) {
       for (i = 0; i < N; i++) incOf.push([]);
@@ -202,18 +215,24 @@
       asg[i] = b; asg[j] = a;
       var npv = rel ? pv - before + brokenOf(rel) : pv;
       if (ctx.wInc) { moveInc(i, a, b); moveInc(j, b, a); }
-      var nxt = W_HARD * npv + balance(ctx, c) + (ctx.wInc ? incPen() : 0);
+      var nxt = npv + balance(ctx, c) + (ctx.wInc ? incPen() : 0);
       if (nxt <= cur || r() < Math.exp((cur - nxt) / T)) { cur = nxt; pv = npv; }
       else { asg[i] = a; asg[j] = b; for (m = 0; m < M; m++) { d = vj[m] - vi[m]; c[a][m] -= d; c[b][m] += d; } if (ctx.wInc) { moveInc(j, a, b); moveInc(i, b, a); } }
     }
     return asg;
   }
 
-  // 画面に出す違反（✕）と偏り（△）
+  // 画面に出す違反（✕）と偏り（△）。soft：なるべく・できれば の対で破れているもの（△。違反には数えない）
   function analyze(ctx, asg) {
-    var c = counts(ctx, asg), bad = [], warn = [], kids = ctx.P.kids, k, m;
+    var c = counts(ctx, asg), bad = [], warn = [], soft = [], kids = ctx.P.kids, k, m;
     ctx.P.pairs.forEach(function (p) {
       if (!pairBroken(p, asg)) return;
+      var v = lvOf(p);
+      if (v) {
+        var lab = (p.t === 'far' ? '離す' : 'つける') + '（' + C.PAIR_LV[v].label + '）：';
+        soft.push({ t: p.t, lv: v, ids: [p.i, p.j], txt: p.t === 'far' ? lab + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]) : lab + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別' });
+        return;
+      }
       if (p.t === 'far') bad.push({ t: 'far', txt: '離す：' + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]), ids: [p.i, p.j] });
       else if (p.t === 'near') bad.push({ t: 'near', txt: 'つける：' + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別', ids: [p.i, p.j] });
       else bad.push({ t: 'fix', txt: '組に固定：' + kids[p.i].name + ' が' + C.newClass(p.k) + 'でない', ids: [p.i] });
@@ -234,7 +253,7 @@
         warn.push({ txt: C.newClass(k) + ' ' + ctx.MET[m].label + ' ' + c[k][m] + '（' + (Math.abs(ctx.TGT[k][m] - ctx.MEAN[m]) > 1e-9 ? '目標' + ctx.TGT[k][m].toFixed(1) : '平均' + ctx.MEAN[m].toFixed(1)) + '）', k: k, m: m });
       }
     }
-    return { c: c, bad: bad, warn: warn, flag: flag, inc: incByClass(ctx, asg) };
+    return { c: c, bad: bad, warn: warn, soft: soft, flag: flag, inc: incByClass(ctx, asg) };
   }
 
   function spread(c, m) {
@@ -270,18 +289,18 @@
   }
 
   // ===== 入れ替え =====
-  // 「つける」の相手が同じ組にいれば一緒に動かす
+  // 「つける（必ず）」の相手が同じ組にいれば一緒に動かす。なるべく・できれば は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
   function nearGroup(ctx, asg, i) {
     var gp = [i], k = asg[i];
     for (var q = 0; q < gp.length; q++) ctx.relOf[gp[q]].forEach(function (pi) {
       var p = ctx.P.pairs[pi];
-      if (p.t !== 'near') return;
+      if (p.t !== 'near' || lvOf(p)) return;
       var o = p.i === gp[q] ? p.j : p.i;
       if (asg[o] === k && gp.indexOf(o) < 0) gp.push(o);
     });
     return gp;
   }
-  // 実行後に新しく同じ組になる「離す」
+  // 実行後に新しく同じ組になる「離す」（強さによらず。画面で強さを添える）
   function farBreaks(ctx, asg, changes) {
     var after = Int8Array.from(asg);
     changes.forEach(function (x) { after[x[0]] = x[1]; });
@@ -297,6 +316,45 @@
     breaks.forEach(function (p) {
       var t = moved[p.i] && !moved[p.j] ? p.j : p.i;
       if (out.indexOf(t) < 0) out.push(t);
+    });
+    return out;
+  }
+  // ===== つける・離すの候補 =====
+  function pairKey(a, b) { a = String(a); b = String(b); return a < b ? a + '|' + b : b + '|' + a; }
+  function haveKeys(have) { var hv = {}; (have || []).forEach(function (p) { if (p.t !== 'fix' && p.b != null) hv[pairKey(p.a, p.b)] = 1; }); return hv; }
+  // 事案から「離す」の候補：同じ事案に関わった2人を数え、多い順（同じ数なら最近の事案がある順）に n 組。
+  // 2人とも被害だけの事案は数えない（同じ相手から被害を受けた2人は、離す理由にならないことが多い）。役割が未設定なら数える。
+  // incs：[{ id, ids:[児童ID], date:'YYYY-MM-DD', roles:{児童ID:'harm'|'victim'|'mutual'} }]、ids：数える児童ID の集合、have：今ある対（この2人の対があれば出さない）
+  // 返す：[{ a, b, n:件数, last:最後の事案の日, incs:[事案の番号] }]
+  function incPairCands(incs, ids, have, n) {
+    var hv = haveKeys(have), M = {};
+    (incs || []).forEach(function (x) {
+      var ks = []; (x.ids || []).forEach(function (id) { id = String(id); if (ids[id] && ks.indexOf(id) < 0) ks.push(id); });
+      var rl = x.roles || {};
+      for (var i = 0; i < ks.length; i++) for (var j = i + 1; j < ks.length; j++) {
+        if (rl[ks[i]] === 'victim' && rl[ks[j]] === 'victim') continue;
+        var k = pairKey(ks[i], ks[j]); if (hv[k]) continue;
+        var o = M[k] || (M[k] = { a: ks[i] < ks[j] ? ks[i] : ks[j], b: ks[i] < ks[j] ? ks[j] : ks[i], n: 0, last: '', incs: [] });
+        o.n++; if (String(x.date || '') > o.last) o.last = String(x.date || ''); o.incs.push(x.id);
+      }
+    });
+    return Object.keys(M).map(function (k) { return M[k]; })
+      .sort(function (p, q) { return q.n - p.n || (q.last > p.last ? 1 : q.last < p.last ? -1 : 0) || (pairKey(p.a, p.b) < pairKey(q.a, q.b) ? -1 : 1); })
+      .slice(0, n || 10);
+  }
+  // 双子（同じ学年の兄弟）の候補：名簿の兄弟の欄から。兄弟の児童IDが結び付いていればそれで、無ければ学年が同じで名前（空白を除く）が1人だけ一致する児童。
+  // kids：[{ id, name, a:{ sib } }]（今の学年の児童）、grade：今の学年。返す：[{ a, b }]
+  function twinCands(kids, grade, have) {
+    var hv = haveKeys(have), byId = {}, byName = {}, out = [], seen = {};
+    var nm = function (v) { return String(v || '').replace(/[\s　]/g, ''); };
+    kids.forEach(function (s) { byId[s.id] = s; var k = nm(s.name); if (k) byName[k] = byName[k] === undefined ? s.id : null; }); // 同じ名前が2人いれば、名前では結び付けない
+    kids.forEach(function (s) {
+      C.normSibs(s.a && s.a.sib).forEach(function (x) {
+        var o = x.id ? (byId[x.id] ? x.id : null) : x.g === grade && x.n ? byName[nm(x.n)] : null;
+        if (!o || o === s.id) return;
+        var k = pairKey(s.id, o); if (hv[k] || seen[k]) return;
+        seen[k] = 1; out.push({ a: String(s.id) < String(o) ? String(s.id) : String(o), b: String(s.id) < String(o) ? String(o) : String(s.id) });
+      });
     });
     return out;
   }
@@ -613,7 +671,7 @@
 
   g.Engine = {
     rngOf: rngOf, resolveTilt: resolveTilt, defaultGen: defaultGen, prepare: prepare, counts: counts, pairBroken: pairBroken,
-    hardPairViol: hardPairViol, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
+    hardPairViol: hardPairViol, pairPen: pairPen, lvOf: lvOf, incPairCands: incPairCands, twinCands: twinCands, incByClass: incByClass, score: score, optimize: optimize, analyze: analyze,
     spread: spread, diffCount: diffCount, nearGroup: nearGroup, farBreaks: farBreaks, farTargets: farTargets,
     sizeOf: sizeOf, buildSwap: buildSwap, swapChanges: swapChanges, nextCandidate: nextCandidate,
     buildMove: buildMove, autoName: autoName, genSummary: genSummary, assignNumbers: assignNumbers,

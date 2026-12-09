@@ -217,6 +217,31 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.close();
 }
 
+// つける・離すの窓：強さを選べ、事案から離す候補が出る。候補を押すと欄に入り（なるべく・事案による・添えた事案）、保存すると強さが残る
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
+  await p.keyboard.press('p'); await p.waitForSelector('.dlg[aria-label="つける・離す"]');
+  ok(await p.locator('.plv .lv').count() === 3, 'つける・離すの窓に強さ（必ず・なるべく・できれば）');
+  const nc = await p.locator('[data-pcand]').count();
+  ok(nc >= 1 && nc <= 10, `事案から離す候補が出る（${nc}組、10組まで）`);
+  const want = await p.evaluate(() => { const d = App.st.data, ids = {}; d.years.filter(y => y.fy === d.fy)[0].rows.forEach(r => { ids[r.id] = 1; }); (d.transfers || []).forEach(t => { ids[t.id] = 1; }); return Engine.incPairCands(d.incidents, ids, d.pairs, 1)[0]; });
+  await p.locator('[data-pcand]').first().click();
+  ok(await p.locator('.plv .lv[aria-pressed="true"]').textContent() === 'なるべく', '事案の候補は「なるべく」を選んだ状態で入る');
+  const n0 = await p.locator('[data-pdel]').count();
+  await p.click('#padd');
+  ok(await p.locator('[data-pdel]').count() === n0 + 1 && await p.locator('[data-pcand]').count() === nc - 1 + (nc === 10 ? 1 : 0), '追加すると表に入り、その2人は候補から消える');
+  const lvb = p.locator('[data-plvc]').last(); ok(await lvb.textContent() === 'なるべく', '表に強さが出る');
+  await lvb.click(); ok(await p.locator('[data-plvc]').last().textContent() === 'できれば', '表の強さは押すと替わる');
+  await p.click('#okbtn');
+  await p.waitForFunction(() => /つける・離すを保存/.test(document.getElementById('toast').textContent));
+  ok(await p.evaluate(w => App.st.data.pairs.some(q => q.t === 'far' && q.a === w.a && q.b === w.b && q.lv === 2 && q.tags.indexOf('事案による') >= 0 && q.incs.length === w.n), want), '保存すると強さ・理由・添えた事案が残る');
+  ok(errs.length === 0, 'つける・離すの窓：画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
+
 // 設定：項目の名前と頭文字を変えると画面に反映。年度替わりで卒業生を消す
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
