@@ -532,11 +532,18 @@
     if (v === null) return;
     e.preventDefault();
     if (!t.querySelector('option[value="' + v + '"]')) { App.toast('その組はありません（' + (all.length ? t.options.length - 1 : 0) + '組まで）'); return; }
-    if (+t.value !== v) { t.value = String(v); t.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (+t.value !== v) { t.value = String(v); KEYCHG = true; t.dispatchEvent(new Event('change', { bubbles: true })); KEYCHG = false; }
     go(1);
   }
   document.addEventListener('keydown', fixKey, true);
+  // 選ぶ欄を開いて（クリック・Enter）組を選んだ時は、キーが窓に届かないので、変わったあとで次の児童の欄へ移る
+  var KEYCHG = false;
+  function nextFix(attr, id) {
+    var all = [].slice.call(document.querySelectorAll('.tpanel select[' + attr + ']')).map(function (x) { return x.getAttribute(attr); }), i = all.indexOf(id), nid = all[i + 1];
+    setTimeout(function () { var x = nid && document.querySelector('.tpanel select[' + attr + '="' + nid + '"]'); if (x && !App.dlg) { x.focus(); x.scrollIntoView({ block: 'nearest' }); } }, 0);
+  }
   function treeChange(t) {
+    if ((t.dataset.rfx || t.dataset.mfx) && !KEYCHG) nextFix(t.dataset.rfx ? 'data-rfx' : 'data-mfx', t.dataset.rfx || t.dataset.mfx);
     if (t.dataset.rfx) {
       var rt = curRoot(); if (!rt) return true;
       var r = Object.assign({}, rootFix(rt)), v = +t.value; if (v < 0) delete r[t.dataset.rfx]; else r[t.dataset.rfx] = v;
