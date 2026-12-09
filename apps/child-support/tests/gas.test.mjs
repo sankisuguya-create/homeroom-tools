@@ -102,10 +102,26 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiSetClassCount', FY, 4, 0).ok, false, '0組は断る'); assert.ok(call('apiSetClassCount', FY, 4, 9).ok, '上限は設けない（9組も作れる）');
     assert.ok(call('apiSetClassCount', FY, 4, 2).ok);
     // 名簿の「保存」：ためた変更をまとめて1回で書く。誤りのある件で止めて断る（その前の件は書かれる）
+    const gas_ids4 = () => call('apiBoot', 4).v.years[0].rows.slice(0, 30).map(r => r.id);
     const ms = call('apiSetAttrs', [{ fy: FY, grade: 4, id: '40000011', k: 'k2', v: 1 }, { fy: FY, grade: 4, id: '40000012', k: 'memo', v: 1, text: 'まとめて' }]);
     assert.ok(ms.ok && ms.v.n === 2, ms.err);
     const mr = call('apiBoot', 4).v.years[0].rows;
     assert.equal(mr.find(r => r.id === '40000011').a.k2, 1); assert.equal(mr.find(r => r.id === '40000012').a.memo, 'まとめて');
+    { // 誤りが1件でもあれば、どれも書かない（先に全部確かめる）
+      const before = JSON.stringify(db().getSheetByName('attrs_' + FY).data);
+      assert.equal(call('apiSetAttrs', [{ fy: FY, grade: 4, id: '40000011', k: 'k1', v: 1 }, { fy: FY, grade: 4, id: '40000011', k: 'kX', v: 1 }]).ok, false);
+      assert.equal(JSON.stringify(db().getSheetByName('attrs_' + FY).data), before, '途中で断った時は半分だけ書かない'); }
+    { // 多くの件をまとめて保存しても、表を読むのは1回・書くのは1回（以前は1件ごとに読み直し、1マスずつ書いていた）
+      const sh = db().getSheetByName('attrs_' + FY), g0 = sh.getDataRange.bind(sh), r0 = sh.getRange.bind(sh); let nr = 0, nw = 0;
+      sh.getDataRange = () => { nr++; return g0(); };
+      sh.getRange = (...a) => { const rg = r0(...a), sv = rg.setValues.bind(rg); rg.setValues = v => { nw++; return sv(v); }; rg.setValue = v => { nw++; return sv([[v]]); }; return rg; };
+      const ids = gas_ids4(); const list = ids.flatMap(id => [{ fy: FY, grade: 4, id, k: 'k1', v: 1 }, { fy: FY, grade: 4, id, k: 'k4', v: 1, text: '電話' }]);
+      const big = call('apiSetAttrs', list);
+      sh.getDataRange = g0; sh.getRange = r0;
+      assert.ok(big.ok, big.err); assert.equal(nr, 1, '表を読むのは1回'); assert.equal(nw, 1, '書くのは1回');
+      const after = call('apiBoot', 4).v.years[0].rows;
+      assert.ok(ids.every(id => after.find(r => r.id === id).a.k1 === 1), 'まとめて書いた値が読める');
+      call('apiSetAttrs', ids.map(id => ({ fy: FY, grade: 4, id, k: 'k1', v: 0 }))); }
     assert.equal(call('apiSetAttrs', [{ fy: FY, grade: 4, id: '40000011', k: 'kX', v: 1 }]).ok, false);
     assert.equal(call('apiSetAttr', FY, 4, '40000011', 'kX', 1).ok, false);
     assert.equal(call('apiSetAttr', FY, 4, '40000011', 'k3', 3).ok, false, '程度は2（アイコン＋）まで');

@@ -1116,7 +1116,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_2b2e440f7216';
+var SERVER_BUILD = 'BUILD_f5a7ea2bcc9b';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2149,33 +2149,52 @@ var apiSetScores_ = api_('apiSetScores', function (fy, grade, v) {
 });
 
 // 配慮項目などの1件を書く（呼ぶ側でロックを取る）
-function setAttrIn_(by, fy, grade, id, k, v, text, incs) {
-  fy = +fy; grade = +grade; v = +v;
+// 配慮項目の1件を、書き込む欄と値に直す（値の確かめ・直せる年度の確かめもここ）。dec：学年ごとの決定の覚え
+function attrCells_(x, FY, dec) {
+  var fy = +x.fy, grade = +x.grade, id = String(x.id), k = x.k, v = +x.v, text = x.text, incs = x.incs;
   if (k === 'memo') { text = String(text == null ? '' : text).trim(); v = text ? 1 : 0; }
   if (k === 'sib') { text = JSON.stringify(CONFIG.normSibs(text)); v = text === '[]' ? 0 : 1; }
   var at = k === 'sp' ? { k: 'sp', max: 1 } : k === 'memo' || k === 'sib' ? { k: k, max: 1 } : CONFIG.ATTRS.filter(function (a) { return a.k === k; })[0];
   if (!at) throw userError_('項目が違います');
   if (!(v >= 0 && v <= at.max)) throw userError_('値が違います');
-  var FY = CONFIG.fiscalYear(), cohortGrade = grade - (fy - FY);
-  (function () {
-    var dec = decisionOf_(FY, cohortGrade), editable = dec ? FY + 1 : FY; // 決定と同時の保存でも、決定の後は書かない
-    if (fy !== editable) throw userError_(fy === FY && dec ? 'クラス替えを決定したので、今年度の値は直せません。準備中の年度を直してください' : 'この年度は直せません');
-    var name = 'attrs_' + fy;
-    ensureCols_(name, attrsHead_());
-    var t = read_(name), row = null;
-    t.rows.forEach(function (r) { if (String(r.id8) === String(id)) row = r; });
-    if (k === 'memo' || k === 'sib') { // 備考・兄弟は文字だけを持つ（兄弟は JSON の並び）
-      var val = k === 'sib' ? (v ? text : '') : plainText_(text, 400);
-      if (row) writeCell_(t, row, k, val);
-      else { var o0 = { id8: String(id) }; o0[k] = val; append_(name, attrsHead_(), [o0]); }
-      return { ok: true, by: by };
-    }
-    var tk = (at.side || at.ctx) && text !== undefined ? k + '_t' : null, tv = tk ? plainText_(v ? text : '', at.ctx ? 1000 : 200) : '';
-    var ik = at.ctx && incs !== undefined ? k + '_i' : null, iv = ik && v ? (incs || []).map(Number).filter(function (n) { return n > 0; }).join(',') : '';
-    if (row) { writeCell_(t, row, k, v); if (tk) writeCell_(t, row, tk, tv); if (ik) writeCell_(t, row, ik, iv); }
-    else { var o = { id8: String(id) }; o[k] = v; if (tk) o[tk] = tv; if (ik) o[ik] = iv; append_(name, attrsHead_(), [o]); }
-    return { ok: true, by: by };
-  })();
+  var cg = grade - (fy - FY);
+  if (!(cg in dec)) dec[cg] = decisionOf_(FY, cg);
+  var editable = dec[cg] ? FY + 1 : FY; // 決定と同時の保存でも、決定の後は書かない
+  if (fy !== editable) throw userError_(fy === FY && dec[cg] ? 'クラス替えを決定したので、今年度の値は直せません。準備中の年度を直してください' : 'この年度は直せません');
+  var cells = {};
+  if (k === 'memo' || k === 'sib') cells[k] = k === 'sib' ? (v ? text : '') : plainText_(text, 400); // 備考・兄弟は文字だけを持つ（兄弟は JSON の並び）
+  else {
+    cells[k] = v;
+    if ((at.side || at.ctx) && text !== undefined) cells[k + '_t'] = plainText_(v ? text : '', at.ctx ? 1000 : 200);
+    if (at.ctx && incs !== undefined) cells[k + '_i'] = v ? (incs || []).map(Number).filter(function (n) { return n > 0; }).join(',') : '';
+  }
+  return { fy: fy, id: id, cells: cells };
+}
+// 配慮項目をまとめて書く（鍵の内側で呼ぶ）。年度ごとに、表を1回読み、直した中身を1回で書き戻す。
+// 以前は1件ごとに表を丸ごと読み直し、1マスずつ書いていたので、まとめて保存すると数分かかっていた
+function setAttrsBatch_(list) {
+  var FY = CONFIG.fiscalYear(), dec = {}, byFy = {};
+  list.forEach(function (x) { var c = attrCells_(x, FY, dec); (byFy[c.fy] = byFy[c.fy] || []).push(c); }); // 先に全部確かめる（途中で断って半分だけ書くことがないように）
+  Object.keys(byFy).forEach(function (fy) {
+    var name = 'attrs_' + fy, H = attrsHead_();
+    ensureCols_(name, H);
+    var sh = sheet_(db_(), name, H), all = sh.getDataRange().getValues();
+    if (!all.length || !String(all[0][0])) { all = [physHead_(name, H)]; sh.getRange(1, 1, 1, H.length).setValues(all); }
+    var head = logicHead_(name, all[0].map(String)), w = head.length, idc = head.indexOf('id8'), rowOf = {}, first = all.length, changed = false;
+    for (var r = 1; r < all.length; r++) { rowOf[String(all[r][idc])] = r; while (all[r].length < w) all[r].push(''); }
+    byFy[fy].forEach(function (c) {
+      var ri = rowOf[c.id];
+      if (ri == null) { var nr = head.map(function () { return ''; }); nr[idc] = c.id; ri = all.length; all.push(nr); rowOf[c.id] = ri; changed = true; }
+      Object.keys(c.cells).forEach(function (k) { var j = head.indexOf(k); if (j >= 0 && all[ri][j] !== c.cells[k]) { all[ri][j] = c.cells[k]; changed = true; } });
+    });
+    if (!changed) return;
+    dirty_();
+    if (all.length > first) textCols_(sh, head, first + 1, all.length - first); // 足した行の児童IDの列を文字に（先頭の0を落とさない）
+    sh.getRange(2, 1, all.length - 1, w).setValues(all.slice(1));
+  });
+}
+function setAttrIn_(by, fy, grade, id, k, v, text, incs) {
+  setAttrsBatch_([{ fy: fy, grade: grade, id: id, k: k, v: v, text: text, incs: incs }]);
   return { ok: true, by: by };
 }
 
@@ -2189,7 +2208,7 @@ var apiSetAttrs_ = api_('apiSetAttrs', function (list) {
   var by = requireTeacher_();
   if (!Array.isArray(list) || list.length > 2000) throw userError_('保存する内容が違います');
   return withLock_(function () {
-    list.forEach(function (x) { setAttrIn_(by, x.fy, x.grade, x.id, x.k, x.v, x.text, x.incs); });
+    setAttrsBatch_(list);
     log_(by, 'setAttrs', list.length);
     return { ok: true, n: list.length };
   });
