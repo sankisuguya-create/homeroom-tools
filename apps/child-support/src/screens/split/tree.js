@@ -138,7 +138,7 @@
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
     var X0 = 34, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 150;
-    var h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptY = -1, decY = -1, X3 = X2 + PLAN_W + 70, X4 = X3 + PLAN_W + 70, lastRoot = 0;
+    var HINTED = false, h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptY = -1, decY = -1, X3 = X2 + PLAN_W + 70, X4 = X3 + PLAN_W + 70, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null;
     S.roots.forEach(function (rt) {
       var rows = S.makes.filter(function (m) { return m.root === rt.id && shown(m); }).map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
@@ -166,7 +166,7 @@
         if (!r.ps.length && !ro) {
           h += tnode('n' + m.id, X2, my, PLAN_W, NODE_H, '<b>＋ 案を作る</b><small>押すと自動で組みます</small>', 'dash' + (!np ? ' go' : '') + (np >= MAX_PLANS ? ' off' : ''));
           E2.push([X1 + NODE_W, my + NODE_H / 2, X2, my + NODE_H / 2]);
-          if (!np) h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (my + NODE_H + 8) + 'px">↑ ここを押す</div>';
+          if (!np && !HINTED) { HINTED = true; h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (my + NODE_H + 8) + 'px">↑ ここを押す</div>'; } // 案を作る所が複数あっても、案内は最初の1つだけ
         }
         r.ps.forEach(function (p, i) {
           var nh = many ? THIN_H : NODE_H, py = y + i * ph + (ph - nh) / 2, vv = planViol(p), go = !seen && firstPlan && !ro;
@@ -186,7 +186,7 @@
         }
         y += r.h;
       });
-      if (plus) { // この大枠に分け方を足す（大枠の最初の分け方を写す）
+      if (!ro && rows.length) { // この大枠に分け方を足す（分け方が1つできたら出す。無い間は破線の「＋ 分け方を作る」）（大枠の最初の分け方を写す）
         var cx0 = X1 + PR + 2, cy0 = lastMake + PR + 8;
         EP.push([X0 + NODE_W, rootY + NODE_H / 2, cx0 - PR, cy0]);
         h += '<button class="tplus" data-tplus="r' + rt.id + '" style="left:' + (cx0 - PR) + 'px;top:' + (cy0 - PR) + 'px" title="分け方を足す（標準を写す）" aria-label="分け方を足す">＋</button>';
@@ -194,7 +194,7 @@
       }
       y = Math.max(y, rootY + NODE_H) + (multi ? 100 : 0); // 大枠どうしは離して、別の枝だと分かるように
     });
-    if (plus) { // 大枠を足す（組の数を変えて、固定をやり直す）
+    if (open && !ro) { // 大枠を足す（最初から出す）（組の数を変えて、固定をやり直す）
       var cx1 = X0 + PR + 2, cy1 = lastRoot + PR + 8;
       h += '<button class="tplus" data-tplus="R" style="left:' + (cx1 - PR) + 'px;top:' + (cy1 - PR) + 'px" title="大枠を足す（組の数を変えて試す）" aria-label="大枠を足す">＋</button>';
       y = Math.max(y, cy1 + PR + 8);
