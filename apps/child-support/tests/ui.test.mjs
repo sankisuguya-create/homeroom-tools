@@ -432,6 +432,13 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/現組の順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() > 0, '5回押すと現組の順に戻る');
   await p.hover('.tpanel [data-kc] >> nth=0'); await p.waitForFunction(() => { const t = document.querySelector('.tip'); return t && !t.hidden && t.querySelector('.kcard'); });
   ok(true, '名前の左のマスにカーソルを合わせると児童カードが出る');
+  { const ids = await p.evaluate(() => [...document.querySelectorAll('.tpanel select[data-rfx]')].slice(0, 5).map(e => e.dataset.rfx));
+    const v3 = await p.evaluate(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value, ids[3]);
+    await p.focus('.tpanel select[data-rfx="' + ids[0] + '"]');
+    for (const k of ['a', 'Ｂ', '3', 'Enter']) { await p.evaluate(k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), k); await p.waitForTimeout(100); }
+    const vs = await p.evaluate(ids => ids.map(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value), ids), fa = await p.evaluate(() => document.activeElement.dataset.rfx);
+    ok(vs.slice(0, 3).join() === '0,1,2' && vs[3] === v3 && fa === ids[4], '固定の表：a・全角Ｂ・3 で A・B・C 組にして次の児童へ進み、Enter で飛ばす');
+    for (const i of ids.slice(0, 3)) { await p.focus('.tpanel select[data-rfx="' + i + '"]'); await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }))); await p.waitForTimeout(100); } }
   await p.click('[data-tn="as"]'); await p.fill('#tnm', '基本'); await p.keyboard.press('Enter'); await p.waitForSelector('[data-mps="lh"]');
   ok(await p.locator('.tree .tn.sel[data-tn="ms"]').count() === 1 && /基本/.test(await p.textContent('.tpanel h3')) && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '「＋ 分け方を作る」で名前を付けると、その分け方の設定の窓が開き、「案を作る」が光る');
   ok(await p.locator('.tpanel [data-mps]').count() === 6 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形6つから選び、重みは閉じた詳細設定に入れる');
