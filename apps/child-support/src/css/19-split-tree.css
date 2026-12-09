@@ -28,7 +28,12 @@
 .tpanel .tr2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #eceff2}
 .tpanel .tr2>b{width:8em;flex:none}
 .tpanel .tw2{border-top:1px solid #eceff2;padding:6px 0}
-.tpanel .tw2>summary{cursor:pointer;font-weight:700;padding:4px 0}
+.tpanel .tw2>summary{cursor:pointer;font-weight:700;display:flex;align-items:center;justify-content:space-between;list-style:none;padding:10px 12px;border:1.5px solid var(--line);border-radius:8px;background:#fff;min-height:44px;box-sizing:border-box}
+.tpanel .tw2>summary::-webkit-details-marker{display:none}
+.tpanel .tw2[open]>summary{border-color:#1E6FD9;background:#EAF2FD}
+.tpanel .tw2 .tsw{position:relative;flex:none;width:48px;height:26px;border-radius:13px;background:#8a929b;transition:background .15s}
+.tpanel .tw2 .tsw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
+.tpanel .tw2[open] .tsw{background:#1E6FD9}.tpanel .tw2[open] .tsw::after{transform:translateX(22px)}
 .tpanel .chg{color:#14498F;font-weight:700}
 .tpanel .bad{color:#D7263D;font-weight:700}
 .tpanel .tsec{margin-top:14px;font-weight:700;font-size:13px;color:var(--sub)}
@@ -90,9 +95,9 @@
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .tree .tn.kd{border-color:#1a1a1a;border-width:3px}
 .tree .tn.fin{background:#1a1a1a;color:#fff}
-.tree .tn.fin small{color:#ddd}
+.tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
-.tree .tkhint{position:absolute;width:170px;color:#6b7480;font-size:12px;line-height:1.6;text-align:center}
+.tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
 .tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
@@ -103,7 +108,7 @@
 .tpanel .ttl2 th{font-weight:400;text-align:left;padding:2px 6px 2px 0;white-space:nowrap}
 .tpanel .ttl2 th i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .tpanel .ttl2 td{padding:2px}
-.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:#9aa3ab;cursor:pointer}
+.tpanel .tt{width:40px;height:36px;border:1px solid #c5cbd1;border-radius:6px;background:#fff;font:inherit;color:var(--sub);cursor:pointer}
 .tpanel .tt.up{background:#1a1a1a;border-color:#1a1a1a;color:#fff;font-weight:700}
 .tpanel .tt.dn{background:#EAF2FD;border-color:#1E6FD9;color:#1E6FD9;font-weight:700}
 /* 名前の左のマス：押すと児童カード。指でも押しやすいよう、押せる範囲をマスより広くとる */
@@ -115,4 +120,4 @@
 .tpanel .tksh:hover th{background:#eef1f4}
 .tpanel .tksl{margin-left:8px;font-weight:400;font-size:12px;color:#1E6FD9}
 .tpanel .tksq{display:inline-block;width:10px;height:10px;border-radius:2px}
-.tpanel .tkc{display:inline-block;min-width:2.6em;color:#6b7480;font-size:12px}
+.tpanel .tkc{display:inline-block;min-width:2.6em;color:var(--sub);font-size:12px}

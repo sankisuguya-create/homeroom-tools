@@ -37,7 +37,7 @@ const toMenu = async (p) => { if (await p.locator('#totree:visible').count()) { 
 const intoSplit = async (p) => {
   await p.waitForSelector('.board .chip, .tree');
   if (await p.locator('.tree').count()) { // 全体図：案が無ければ作り、最初の案の「修正する」で盤面へ
-    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
+    if (!(await p.locator('.tree [data-tn^="p"]').count())) { if (!(await p.locator('.tree [data-tn^="n"]').count())) { if (!(await p.locator('.tree [data-tn^="a"]').count())) await p.click('.tree [data-tn="rule"]'); await p.click('.tree [data-tn^="a"]'); await p.fill('#tnm', '基本'); await p.keyboard.press('Enter'); } await p.click('.tree [data-tn^="n"]'); await p.waitForSelector('.tree [data-tn^="p"]'); }
     await p.waitForFunction(() => !document.body.classList.contains('busywait'));
     await p.click('.tree [data-tn^="p"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
   }
@@ -424,7 +424,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await toMenu(p); await p.click('[data-go="split"]'); await p.waitForSelector('.tree');
   ok(await p.locator('.board .chip').count() === 0 && await p.locator('.tree .tn').count() === 1 && await p.locator('.tree .tn.go[data-tn="rule"]').count() === 1, '初めは全体図の1層目（学年の決まり）だけを光らせる');
   await p.click('[data-tn="rule"]');
-  ok(await p.locator('.tree .tn').count() === 3 && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '学年の決まりを押すと、分け方と「案を作る」が出て、次に押す1つだけを光らせる');
+  ok(await p.locator('.tree .tn').count() === 2 && await p.locator('.tree .tn.go.dash[data-tn="as"]').count() === 1, '学年の決まりを押すと、破線の「＋ 分け方を作る」だけが出て光る（分け方は勝手に作らない）');
   await p.click('.tpanel [data-ksort]'); ok(/問題行動の多い順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() === 0, '一覧の見出しを押すと問題行動の多い順になる');
   { const ord = await p.evaluate(() => { const S = App.screens.split.state(); return [...document.querySelectorAll('.tpanel [data-rfx]')].map(e => { const s = S.P.kids[S.idx[e.dataset.rfx]]; return [s.a.k3 | 0, s.old < 0 ? 99 : s.old, s.no || 999]; }); });
     ok(ord.every((x, i) => !i || ord[i - 1][0] > x[0] || (ord[i - 1][0] === x[0] && (ord[i - 1][1] < x[1] || (ord[i - 1][1] === x[1] && ord[i - 1][2] <= x[2])))), '問題行動 → 現組 → 出席番号の順に並ぶ'); }
@@ -432,7 +432,19 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/現組の順/.test(await p.textContent('.tpanel .tksh')) && await p.locator('.tpanel .tgh').count() > 0, '5回押すと現組の順に戻る');
   await p.hover('.tpanel [data-kc] >> nth=0'); await p.waitForFunction(() => { const t = document.querySelector('.tip'); return t && !t.hidden && t.querySelector('.kcard'); });
   ok(true, '名前の左のマスにカーソルを合わせると児童カードが出る');
-  await p.click('[data-tn="ms"]'); await p.waitForSelector('[data-mps="lh"]');
+  { const ids = await p.evaluate(() => [...document.querySelectorAll('.tpanel select[data-rfx]')].slice(0, 5).map(e => e.dataset.rfx));
+    const v3 = await p.evaluate(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value, ids[3]);
+    await p.focus('.tpanel select[data-rfx="' + ids[0] + '"]');
+    for (const k of ['a', 'Ｂ', '3', 'Enter']) { await p.evaluate(k => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })), k); await p.waitForTimeout(100); }
+    const vs = await p.evaluate(ids => ids.map(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value), ids), fa = await p.evaluate(() => document.activeElement.dataset.rfx);
+    await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))); await p.waitForTimeout(100);
+    const fu = await p.evaluate(() => document.activeElement.dataset.rfx), v3b = await p.evaluate(i => document.querySelector('.tpanel select[data-rfx="' + i + '"]').value, ids[3]);
+    ok(fu === ids[3] && v3b === v3, '固定の表：↑ で組を変えずに上の児童へ');
+    await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }))); await p.waitForTimeout(100);
+    ok(vs.slice(0, 3).join() === '0,1,2' && vs[3] === v3 && fa === ids[4], '固定の表：a・全角Ｂ・3 で A・B・C 組にして次の児童へ進み、Enter で飛ばす');
+    for (const i of ids.slice(0, 3)) { await p.focus('.tpanel select[data-rfx="' + i + '"]'); await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }))); await p.waitForTimeout(100); } }
+  await p.click('[data-tn="as"]'); await p.fill('#tnm', '基本'); await p.keyboard.press('Enter'); await p.waitForSelector('[data-mps="lh"]');
+  ok(await p.locator('.tree .tn.sel[data-tn="ms"]').count() === 1 && /基本/.test(await p.textContent('.tpanel h3')) && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '「＋ 分け方を作る」で名前を付けると、その分け方の設定の窓が開き、「案を作る」が光る');
   ok(await p.locator('.tpanel [data-mps]').count() === 6 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形6つから選び、重みは閉じた詳細設定に入れる');
   await intoSplit(p);
   ok(await p.locator('.bar #order').count() === 1, '並び順は上の帯の「その他」にある');
@@ -872,10 +884,11 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[data-tn="rule"]'); await p.click('#trcopy'); await p.fill('#tnm', '3組にした場合'); await p.keyboard.press('Enter');
   await p.click('[data-rnc="-1"]'); await p.waitForFunction(() => /3クラス・/.test(document.querySelector('.tree .tn[data-tn^="rx"]').textContent));
   ok(await p.locator('.tree .tn[data-tn^="rx"]').count() === 1 && await p.locator('.tplus[data-tplus="R"]').count() === 0, '大枠を写すと1層目に2つ並ぶ（案が無い間は＋を出さない）');
-  await p.click('.tree .tn[data-tn^="m"]:not([data-tn="ms"])'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  ok(await p.locator('.tree .tn.dash[data-tn^="a"]').count() === 2, '新しい大枠にも、分け方は破線の「＋ 分け方を作る」で出る');
+  await p.click('.tree .tn[data-tn^="a"]:not([data-tn="as"])'); await p.fill('#tnm', '3組用'); await p.keyboard.press('Enter'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
   await p.click('#tedit'); await p.waitForSelector('.board .chip');
   ok(await p.locator('.board .col').count() === 3, '3組の作り方で3組の案を作れる');
-  await p.click('#totree'); await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+  await p.click('#totree'); await p.click('[data-tn="as"]'); await p.fill('#tnm', '4組用'); await p.keyboard.press('Enter'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
   await p.click('#tedit'); await p.waitForFunction(() => document.querySelectorAll('.board .col').length === 4);
   ok(true, '4組の案も作れ、案ごとに組の数を持つ');
   await p.keyboard.press('Control+ArrowLeft').catch(() => {});
@@ -976,7 +989,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const bx = await p.locator('.bigs3 > .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(bx[1].left < bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは同じ高さで少し重なる');
   const w5 = (await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width;
   await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' }); await p.waitForSelector('.bigs3 [data-go="roster"]'); // 描き直しの途中で測らない
-  ok(await p.locator('.bigs3 [data-go="split"]').count() === 0 && Math.abs((await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width - w5) < 1, '6年はクラス分けの場所を空け、名簿のボタンの幅は変えない');
+  const w6 = await p.waitForFunction(() => { const e = document.querySelector('.bigs3 [data-go="roster"]'); return e && e.getBoundingClientRect().width; }).then(h => h.jsonValue()); // 描き直しで一瞬消えても、出てから測る
+  ok(await p.locator('.bigs3 [data-go="split"]').count() === 0 && Math.abs(w6 - w5) < 1, '6年はクラス分けの場所を空け、名簿のボタンの幅は変えない');
   { const hs = await p.locator('.bigs3 > *').evaluateAll(es => es.map(e => e.getBoundingClientRect().height)); ok(hs.every(h => Math.abs(h - bx[0].height) < 1), '6年でもボタンの高さは5年と同じ（' + hs.map(Math.round).join('・') + '）'); }
   await p.click('[data-g="5"]'); await p.waitForSelector('.mrecent .mrow');
   { const ys = await p.locator('.bigs3 > .big b').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().top))); ok(new Set(ys).size === 1, '札のあるなしで機能の名前の高さが変わらない（' + ys.join('・') + '）'); }
