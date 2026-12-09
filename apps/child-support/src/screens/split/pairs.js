@@ -61,7 +61,7 @@
     var list = d.pairs.map(function (p) { return JSON.parse(JSON.stringify(p)); });
     var carry = (d.carry || []).slice();
     var F = { t: 'far', a: o.a || null, b: null, k: 0, memo: '', lv: 0, incs: [], tags: [] };
-    var LVN = function (p) { return p.t !== 'fix' && (p.lv | 0) ? '（' + C.PAIR_LV[p.lv | 0].label + '）' : ''; };
+    var KINDS = [['far', 0], ['far', 1], ['near', 0], ['near', 1], ['fix', 0]]; // 離す・離したい・つける・つけたい・組に固定
     // 候補：双子（名簿の兄弟の欄）と、事案で一緒に関わった回数の多い2人。今の表にある2人は出さない
     var cands = function () {
       var d = App.st.data, ids = {}, Y = (d.years || []).filter(function (y) { return y.fy === d.fy; })[0];
@@ -93,20 +93,19 @@
       focus: F.a ? 'qb' : 'qa',
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="つける・離す"><h2>つける・離す・組に固定</h2>' +
-          '<div class="form"><div class="toggles">' + ['far', 'near', 'fix'].map(function (t) { return '<button class="tg" data-pt="' + t + '" aria-pressed="' + (F.t === t) + '">' + PT[t] + '</button>'; }).join('') +
-          (F.t === 'fix' ? '' : '<span class="lvs plv" aria-label="強さ">' + C.PAIR_LV.map(function (x) { return '<button class="lv" data-plv="' + x.k + '" aria-pressed="' + (F.lv === x.k) + '">' + x.label + '</button>'; }).join('') + '</span>') + '</div>' +
+          '<div class="form"><div class="toggles">' + KINDS.map(function (q) { return '<button class="tg' + (q[1] ? ' w' : '') + '" data-pt="' + q[0] + ':' + q[1] + '" aria-pressed="' + (F.t === q[0] && (F.lv | 0) === q[1]) + '">' + C.PAIR_NAMES[q[0]][q[1]] + '</button>'; }).join('') + '</div>' +
           '<div class="row" style="align-items:flex-start"><div>' + pick('a') + '</div><div>' + (F.t === 'fix' ?
             '<div class="lvs">' + Array.from({ length: o.nc }, function (_, k) { return '<button class="lv" data-pkc="' + k + '" aria-pressed="' + (F.k === k) + '">' + C.newClass(k) + '</button>'; }).join('') + '</div>' : pick('b')) + '</div></div>' +
           '<div class="row"><input id="pmemo" placeholder="メモ（任意・氏名は書かない）" value="' + esc(F.memo) + '" style="padding:4px 6px;border:1px solid var(--line);border-radius:4px"><button class="btn" id="padd"' + (canAdd() ? '' : ' disabled') + '>追加</button></div></div>' +
           '<div class="tw" style="max-height:220px"><table class="r ro"><thead><tr><th>種類</th><th style="text-align:left">児童</th><th style="text-align:left">メモ</th><th></th></tr></thead><tbody>' +
-          (list.map(function (p, i) { return '<tr><td>' + PT[p.t] + (p.t === 'fix' ? '' : ' <button class="lv" data-plvc="' + i + '" title="押すと強さが替わる">' + C.PAIR_LV[p.lv | 0].label + '</button>') + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
+          (list.map(function (p, i) { return '<tr' + (E.lvOf(p) ? ' class="w"' : '') + '><td>' + (p.t === 'fix' ? PT.fix : '<button class="pkind' + (E.lvOf(p) ? ' w' : '') + '" data-plvc="' + i + '" title="押すと ' + C.PAIR_NAMES[p.t][0] + '・' + C.PAIR_NAMES[p.t][1] + ' が替わる">' + C.pairName(p) + '</button>') + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
             '<tr><td colspan="4" class="empty">まだありません</td></tr>') + '</tbody></table></div>' +
           (carry.length ? '<div><b>前年度からの候補</b>（採用すると上の表に入る）<div class="tw" style="max-height:140px"><table class="r ro"><tbody>' + carry.map(function (p, i) {
-            return '<tr><td>' + PT[p.t] + LVN(p) + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
+            return '<tr' + (E.lvOf(p) ? ' class="w"' : '') + '><td>' + C.pairName(p) + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
           }).join('') + '</tbody></table></div></div>' : '') +
           (function () {
             var cs = cands(); if (!cs.length) return '';
-            return '<div class="pcands"><b>離す候補</b>（押すと上の欄に入る。強さを選んで「追加」）<div class="tw" style="max-height:170px"><table class="r ro"><tbody>' + cs.map(function (c, i) {
+            return '<div class="pcands"><b>離す・離したい の候補</b>（押すと上の欄に入る。種類を確かめて「追加」）<div class="tw" style="max-height:170px"><table class="r ro"><tbody>' + cs.map(function (c, i) {
               return '<tr><td>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</td><td style="text-align:left">' + esc(nm(c.a)) + ' と ' + esc(nm(c.b)) +
                 (c.tw ? '' : '<span class="note">　最後 ' + esc(c.last) + (c.ra || c.rb ? '・' + esc(App.surname(kidOf[c.a].name)) + (c.ra || '−') + '／' + esc(App.surname(kidOf[c.b].name)) + (c.rb || '−') : '') + '</span>') +
                 '</td><td><button class="btn" data-pcand="' + i + '">入れる</button></td></tr>';
@@ -120,12 +119,11 @@
       },
       click: function (t) {
         var x;
-        if ((x = t.closest('[data-pt]'))) { F.t = x.dataset.pt; App.refreshDlg(); return true; }
-        if ((x = t.closest('[data-plv]'))) { F.lv = +x.dataset.plv; App.refreshDlg(); return true; }
-        if ((x = t.closest('[data-plvc]'))) { var pc = list[+x.dataset.plvc]; pc.lv = ((pc.lv | 0) + 1) % C.PAIR_LV.length; if (!pc.lv) delete pc.lv; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-pt]'))) { var kd = x.dataset.pt.split(':'); F.t = kd[0]; F.lv = +kd[1]; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-plvc]'))) { var pc = list[+x.dataset.plvc]; if (pc.lv) delete pc.lv; else pc.lv = 1; App.refreshDlg(); return true; } // 離す ⇄ 離したい
         if ((x = t.closest('[data-pcand]'))) {
           var cd = cands()[+x.dataset.pcand]; if (!cd) return true;
-          F = { t: 'far', a: cd.a, b: cd.b, k: F.k, memo: cd.tw ? '双子' : '', lv: cd.tw ? 0 : 1, incs: cd.tw ? [] : cd.incs.slice(), tags: cd.tw ? [] : ['事案による'] }; // 双子は必ず、事案からは なるべく を初めに選んでおく
+          F = { t: 'far', a: cd.a, b: cd.b, k: F.k, memo: cd.tw ? '双子' : '', lv: cd.tw ? 0 : 1, incs: cd.tw ? [] : cd.incs.slice(), tags: cd.tw ? [] : ['事案による'] }; // 双子は離す、事案からは離したい を初めに選んでおく
           App.refreshDlg(); return true;
         }
         if ((x = t.closest('[data-pk]'))) { var v = x.dataset.pk.split(':'); F[v[0]] = v[1]; App.refreshDlg(); var q = App.$(v[0] === 'a' ? 'qb' : 'qa'); if (q) q.focus(); return true; }
@@ -135,7 +133,7 @@
           if (!canAdd()) return true;
           if (F.t !== 'fix' && list.some(function (p) { return p.t !== 'fix' && ((p.a === F.a && p.b === F.b) || (p.a === F.b && p.b === F.a)); })) { App.toast('この2人の組はもうあります'); return true; }
           var np = F.t === 'fix' ? { t: 'fix', a: F.a, k: F.k, memo: F.memo } : { t: F.t, a: F.a, b: F.b, memo: F.memo, tags: F.tags.slice(), incs: F.incs.slice(), since: App.st.data.grade };
-          if (F.t !== 'fix' && F.lv) np.lv = F.lv;
+          if (F.t !== 'fix' && F.lv) np.lv = 1;
           list.push(np);
           F = { t: F.t, a: null, b: null, k: F.k, memo: '', lv: F.lv, incs: [], tags: [] }; App.refreshDlg(); return true;
         }
@@ -158,7 +156,7 @@
       html: function () {
         return '<div class="pop" data-close="1" style="background:transparent;align-items:flex-start;justify-content:flex-start"><div class="viol" style="top:' + (r.bottom + 4) + 'px;left:' + Math.max(8, r.left) + 'px"><ul>' +
           a.bad.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k bad">✕ 違反</span> ' + esc(x.txt) + '</li>'; }).join('') +
-          a.soft.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k">△ ' + C.PAIR_LV[x.lv].label + '</span> ' + esc(x.txt) + '</li>'; }).join('') +
+          a.soft.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k">△ したい</span> ' + esc(x.txt) + '</li>'; }).join('') +
           a.warn.map(function (x) { return '<li data-wk="' + x.k + '" data-wm="' + x.m + '"><span class="k">△ 偏り</span> ' + esc(x.txt) + '</li>'; }).join('') +
           (a.bad.length + a.soft.length + a.warn.length ? '' : '<li>違反・偏りはありません</li>') + '</ul></div></div>';
       },

@@ -11,8 +11,8 @@
     CAP: 36,          // 1学級の人数の上限
     NAME_CHARS: 6,    // クラス分けのカードに出す名前の文字数（空白を含む）。全部は名前にカーソルで出る
     PAIR_TAGS: ['家庭希望', '担任判断', '前担任から', '事案による', '学年で協議', '管理職の判断'], // つける・離すの定型の理由
-    // つける・離すの強さ。0＝必ず（破ると違反。案を作る時に守る）、1・2＝なるべく・できれば（破ると△。ほかの偏りと引き換えになる時だけ破る）
-    PAIR_LV: [{ k: 0, label: '必ず', s: '必' }, { k: 1, label: 'なるべく', s: 'な' }, { k: 2, label: 'できれば', s: 'で' }],
+    // 離す・つけるの弱い形（lv:1）。離す・つけるは破ると違反、離したい・つけたいは破ると△（ほかの偏りと引き換えになる時だけ破る）
+    PAIR_NAMES: { far: ['離す', '離したい'], near: ['つける', 'つけたい'], fix: ['組に固定', '組に固定'] },
     // クラス分けテストの点数：満点と、学年で上位何割を「賢い」にするかの既定（年度・学年ごとに直せる）
     SCORE_DEF: { max: 100, top: 0.1 }, // top＝段の刻み（1段＝賢い）
     TIER_MAX: 10, // 段は10段まで（刻みが細かくても、下の方はまとめる）
@@ -164,6 +164,8 @@
     // 「5年 会田さとる」の形（続柄は出さない。利用者の判断）
     return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); }).join('、');
   };
+  // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
+  CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
   CONFIG.familyWords = function (memo) {
@@ -238,9 +240,9 @@
   'use strict';
   var C = g.CONFIG;
   var W_HARD = 1000;   // 必ず守る条件1件あたり
-  // つける・離すの強さごとの重み（PAIR_LV）。なるべく・できれば は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
-  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「必ずは破らない・弱い段も偏りを大きく崩さずに守れる時は守る」ことを確かめた値
-  var W_PAIR = [W_HARD, 60, 15];
+  // 離す・つける（lv 0）と、離したい・つけたい（lv 1）の重み。離したい・つけたい は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
+  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「離す・つけるは破らない・離したい・つけたいも偏りを大きく崩さずに守れる時は守る」ことを確かめた値
+  var W_PAIR = [W_HARD, 60];
   var W_SIZE = 40;     // 人数の偏り（常に効く）
   var W_CAP = 1e5;     // 上限超え1人あたり（必ず守る条件がオンのとき）
 
@@ -271,7 +273,7 @@
     return { w: w, hard: hard };
   }
 
-  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：強さ。無ければ0＝必ず）
+  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：1＝離したい・つけたい。無ければ離す・つける）
   function prepare(P, gen) {
     gen = gen || defaultGen();
     var N = P.kids.length, nc = P.nc;
@@ -356,8 +358,8 @@
     if (p.t === 'near') return asg[p.i] !== asg[p.j];
     return asg[p.i] !== p.k; // fix
   }
-  function lvOf(p) { var v = p.t === 'fix' ? 0 : p.lv | 0; return v >= 0 && v < W_PAIR.length ? v : 0; }
-  // 破れた時の重み：必ず は設定の「必ず守る条件」がオンの時だけ。なるべく・できれば は設定によらず効く
+  function lvOf(p) { return p.t !== 'fix' && (p.lv | 0) > 0 ? 1 : 0; }
+  // 破れた時の重み：離す・つける は設定の「必ず守る条件」がオンの時だけ。離したい・つけたい は設定によらず効く
   function pairW(h, p) { var v = lvOf(p); return v ? W_PAIR[v] : h[p.t] ? W_HARD : 0; }
   // 必ず守る対で破れている数
   function hardPairViol(ctx, asg) {
@@ -365,7 +367,7 @@
     ctx.P.pairs.forEach(function (p) { if (!lvOf(p) && h[p.t] && pairBroken(p, asg)) n++; });
     return n;
   }
-  // 対の罰の合計（必ず＋なるべく＋できれば）
+  // 対の罰の合計（離す・つける＋離したい・つけたい）
   function pairPen(ctx, asg) {
     var t = 0, h = ctx.gen.hard;
     ctx.P.pairs.forEach(function (p) { if (pairBroken(p, asg)) t += pairW(h, p); });
@@ -456,14 +458,14 @@
     return asg;
   }
 
-  // 画面に出す違反（✕）と偏り（△）。soft：なるべく・できれば の対で破れているもの（△。違反には数えない）
+  // 画面に出す違反（✕）と偏り（△）。soft：離したい・つけたい で破れているもの（△。違反には数えない）
   function analyze(ctx, asg) {
     var c = counts(ctx, asg), bad = [], warn = [], soft = [], kids = ctx.P.kids, k, m;
     ctx.P.pairs.forEach(function (p) {
       if (!pairBroken(p, asg)) return;
       var v = lvOf(p);
       if (v) {
-        var lab = (p.t === 'far' ? '離す' : 'つける') + '（' + C.PAIR_LV[v].label + '）：';
+        var lab = C.pairName(p) + '：';
         soft.push({ t: p.t, lv: v, ids: [p.i, p.j], txt: p.t === 'far' ? lab + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]) : lab + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別' });
         return;
       }
@@ -523,7 +525,7 @@
   }
 
   // ===== 入れ替え =====
-  // 「つける（必ず）」の相手が同じ組にいれば一緒に動かす。なるべく・できれば は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
+  // 「つける」の相手が同じ組にいれば一緒に動かす。つけたい は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
   function nearGroup(ctx, asg, i) {
     var gp = [i], k = asg[i];
     for (var q = 0; q < gp.length; q++) ctx.relOf[gp[q]].forEach(function (pi) {
@@ -534,7 +536,7 @@
     });
     return gp;
   }
-  // 実行後に新しく同じ組になる「離す」（強さによらず。画面で強さを添える）
+  // 実行後に新しく同じ組になる「離す」「離したい」（画面で分けて出す）
   function farBreaks(ctx, asg, changes) {
     var after = Int8Array.from(asg);
     changes.forEach(function (x) { after[x[0]] = x[1]; });
@@ -1176,7 +1178,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_9ba4fc477319';
+var SERVER_BUILD = 'BUILD_5bfa9cbd74aa';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1881,17 +1883,17 @@ function pairs_(fy, grade) {
   });
 }
 var PAIR_HEAD = ['type', 'a', 'b', 'k', 'memo', 'by', 'at', 'tags', 'incs', 'since', 'lv'];
-// つける・離すの添え物：memo＝経緯、tags＝定型の理由（「、」区切り）、incs＝添えた事案の番号（「,」区切り）、since＝何年生の時から、lv＝強さ（0 必ず・1 なるべく・2 できれば。空は0）
+// つける・離すの添え物：memo＝経緯、tags＝定型の理由（「、」区切り）、incs＝添えた事案の番号（「,」区切り）、since＝何年生の時から、lv＝1 なら離したい・つけたい（空は離す・つける）
 function pairExtra_(r, p) {
   p.memo = String(r.memo || '');
   p.tags = String(r.tags || '').split('、').filter(Boolean);
   p.incs = String(r.incs || '').split(',').filter(Boolean).map(Number);
   if (+r.since) p.since = +r.since;
-  var lv = +r.lv | 0; if (lv > 0 && lv < CONFIG.PAIR_LV.length && p.t !== 'fix') p.lv = lv;
+  if ((+r.lv | 0) > 0 && p.t !== 'fix') p.lv = 1;
   return p;
 }
 function pairCells_(p, grade) {
-  return { memo: plainText_(String(p.memo || ''), 1000), tags: (p.tags || []).map(String).join('、').slice(0, 200), incs: (p.incs || []).map(Number).filter(function (n) { return n > 0; }).join(','), since: +p.since || grade, lv: p.t !== 'fix' && (+p.lv | 0) > 0 && (+p.lv | 0) < CONFIG.PAIR_LV.length ? +p.lv | 0 : '' };
+  return { memo: plainText_(String(p.memo || ''), 1000), tags: (p.tags || []).map(String).join('、').slice(0, 200), incs: (p.incs || []).map(Number).filter(function (n) { return n > 0; }).join(','), since: +p.since || grade, lv: p.t !== 'fix' && (+p.lv | 0) > 0 ? 1 : '' };
 }
 // 前年度に決定した時に持ち越した組のうち、2人とも今この学年にいて、まだ採用していないもの
 function carry_(FY, grade, idset) {

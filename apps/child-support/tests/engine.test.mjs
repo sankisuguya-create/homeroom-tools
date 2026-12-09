@@ -372,47 +372,47 @@ test('兄弟：「5年 会田さとる」の形で出す。児童IDは残し、�
   assert.deepEqual(C.nextSibs([{ r: '兄', g: 5, n: 'a', id: 'S1' }])[0], { r: '兄', g: 6, n: 'a', id: 'S1' });
 });
 
-test('つける・離すの強さ：なるべく・できれば は守れる時は守り、破れても違反（✕）でなく△に出す', () => {
+test('離したい・つけたい：守れる時は守り、破れても違反（✕）でなく△に出す', () => {
   const R = E.rngOf(99), P = problem();
-  for (let q = 0; q < 20; q++) { const i = 40 + Math.floor(R() * 100), j = 40 + Math.floor(R() * 100); if (i !== j) P.pairs.push({ t: R() < .7 ? 'far' : 'near', i, j, lv: q % 2 ? 1 : 2 }); }
+  for (let q = 0; q < 20; q++) { const i = 40 + Math.floor(R() * 100), j = 40 + Math.floor(R() * 100); if (i !== j) P.pairs.push({ t: R() < .7 ? 'far' : 'near', i, j, lv: 1 }); }
   const ctx = E.prepare(P);
   for (const seed of [1, 2, 3]) {
     const asg = E.optimize(ctx, new Map(), seed * 7919), a = E.analyze(ctx, asg);
     assert.equal(a.bad.length, 0, a.bad.map(b => b.txt).join(' / '));
     assert.equal(a.soft.length, 0, a.soft.map(b => b.txt).join(' / '));
   }
-  // 破れた なるべく は soft に入り、bad には入らない。必ず守る条件を外しても、弱い段は効く
+  // 破れた 離したい は soft に入り、bad には入らない。必ず守る条件の「離す」を外しても、離したい は効く
   const Q = problem({ pairs: [{ t: 'far', i: 0, j: 1, lv: 1 }] }), c2 = E.prepare(Q, Object.assign(E.defaultGen(), { hard: { far: false } }));
   const asg = new Int8Array(144); for (let i = 0; i < 144; i++) asg[i] = i % 4; asg[1] = asg[0];
   const a = E.analyze(c2, asg);
   assert.equal(a.bad.filter(x => x.t === 'far').length, 0);
-  assert.equal(a.soft.length, 1); assert.match(a.soft[0].txt, /^離す（なるべく）：/);
+  assert.equal(a.soft.length, 1); assert.match(a.soft[0].txt, /^離したい：/);
   assert.ok(E.pairPen(c2, asg) > 0); assert.equal(E.hardPairViol(c2, asg), 0);
 });
 
-test('つける・離すの強さ：必ずと衝突すると弱い段が破れ、なるべく は できれば より先に守る', () => {
-  // 0と1は必ず離す。2は0にも1にもつけたいが両方は無理：なるべく（0と）を守り、できれば（1と）を破る
-  const P = problem({ pairs: [{ t: 'far', i: 0, j: 1 }, { t: 'near', i: 0, j: 2, lv: 1 }, { t: 'near', i: 1, j: 2, lv: 2 }] }), ctx = E.prepare(P);
+test('離したい・つけたい：離す・つけると衝突すると、離したい・つけたい が破れる', () => {
+  // 0と1は離す。2は0にも1にもつけたいが両方は無理：1つだけ破れ、離すは守る
+  const P = problem({ pairs: [{ t: 'far', i: 0, j: 1 }, { t: 'near', i: 0, j: 2, lv: 1 }, { t: 'near', i: 1, j: 2, lv: 1 }] }), ctx = E.prepare(P);
   for (const seed of [1, 2, 3]) {
     const asg = E.optimize(ctx, new Map(), seed * 104729), a = E.analyze(ctx, asg);
     assert.equal(a.bad.length, 0);
-    assert.equal(asg[0], asg[2], 'なるべく を守る');
-    assert.deepEqual(a.soft.map(x => x.lv), [2]);
+    assert.equal(a.soft.length, 1); assert.match(a.soft[0].txt, /^つけたい：/);
   }
-  // 男10人を できれば で数珠つなぎにしても、男女の差±1（必ず）は破らない
-  const B = problem({ pairs: [] }), boys = []; B.kids.forEach((s, i) => { if (s.male && boys.length < 10) boys.push(i); });
-  for (let q = 1; q < boys.length; q++) B.pairs.push({ t: 'near', i: boys[q - 1], j: boys[q], lv: 2 });
+  // 男25人（1組の男の人数より多い）を つけたい で数珠つなぎにしても、男女の差±1（必ず守る条件）は破らない
+  const B = problem({ pairs: [] }), boys = []; B.kids.forEach((s, i) => { if (s.male && boys.length < 25) boys.push(i); });
+  for (let q = 1; q < boys.length; q++) B.pairs.push({ t: 'near', i: boys[q - 1], j: boys[q], lv: 1 });
   const cb = E.prepare(B), ab = E.analyze(cb, E.optimize(cb, new Map(), 7));
   assert.equal(ab.bad.length, 0, ab.bad.map(b => b.txt).join(' / '));
   assert.ok(ab.soft.length > 0);
 });
 
-test('つける・離すの強さ：なるべく の「つける」は入れ替えで一緒に動かさない。離すの抵触は強さによらず拾う', () => {
-  const P = problem({ pairs: [{ t: 'near', i: 10, j: 11, lv: 1 }, { t: 'far', i: 0, j: 4, lv: 2 }] }), ctx = E.prepare(P);
+test('離したい・つけたい：つけたい は入れ替えで一緒に動かさない。離したい の抵触も拾う（画面で分けて出す）', () => {
+  const P = problem({ pairs: [{ t: 'near', i: 10, j: 11, lv: 1 }, { t: 'far', i: 0, j: 4, lv: 1 }] }), ctx = E.prepare(P);
   const asg = new Int8Array(144); for (let i = 0; i < 144; i++) asg[i] = i % 4; asg[11] = asg[10]; asg[4] = (asg[0] + 1) % 4;
   assert.deepEqual(E.nearGroup(ctx, asg, 10), [10]);
   const br = E.farBreaks(ctx, asg, [[4, asg[0]]]);
-  assert.equal(br.length, 1); assert.equal(E.lvOf(br[0]), 2);
+  assert.equal(br.length, 1); assert.equal(E.lvOf(br[0]), 1);
+  assert.deepEqual([C.pairName({ t: 'far' }), C.pairName({ t: 'far', lv: 1 }), C.pairName({ t: 'near', lv: 1 }), C.pairName({ t: 'fix', lv: 1 })], ['離す', '離したい', 'つけたい', '組に固定']);
 });
 
 test('離す候補：事案で一緒に関わった回数の多い順（同数は最近）。2人とも被害だけの事案と、今ある対は数えない', () => {

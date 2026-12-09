@@ -707,17 +707,17 @@ function pairs_(fy, grade) {
   });
 }
 var PAIR_HEAD = ['type', 'a', 'b', 'k', 'memo', 'by', 'at', 'tags', 'incs', 'since', 'lv'];
-// つける・離すの添え物：memo＝経緯、tags＝定型の理由（「、」区切り）、incs＝添えた事案の番号（「,」区切り）、since＝何年生の時から、lv＝強さ（0 必ず・1 なるべく・2 できれば。空は0）
+// つける・離すの添え物：memo＝経緯、tags＝定型の理由（「、」区切り）、incs＝添えた事案の番号（「,」区切り）、since＝何年生の時から、lv＝1 なら離したい・つけたい（空は離す・つける）
 function pairExtra_(r, p) {
   p.memo = String(r.memo || '');
   p.tags = String(r.tags || '').split('、').filter(Boolean);
   p.incs = String(r.incs || '').split(',').filter(Boolean).map(Number);
   if (+r.since) p.since = +r.since;
-  var lv = +r.lv | 0; if (lv > 0 && lv < CONFIG.PAIR_LV.length && p.t !== 'fix') p.lv = lv;
+  if ((+r.lv | 0) > 0 && p.t !== 'fix') p.lv = 1;
   return p;
 }
 function pairCells_(p, grade) {
-  return { memo: plainText_(String(p.memo || ''), 1000), tags: (p.tags || []).map(String).join('、').slice(0, 200), incs: (p.incs || []).map(Number).filter(function (n) { return n > 0; }).join(','), since: +p.since || grade, lv: p.t !== 'fix' && (+p.lv | 0) > 0 && (+p.lv | 0) < CONFIG.PAIR_LV.length ? +p.lv | 0 : '' };
+  return { memo: plainText_(String(p.memo || ''), 1000), tags: (p.tags || []).map(String).join('、').slice(0, 200), incs: (p.incs || []).map(Number).filter(function (n) { return n > 0; }).join(','), since: +p.since || grade, lv: p.t !== 'fix' && (+p.lv | 0) > 0 ? 1 : '' };
 }
 // 前年度に決定した時に持ち越した組のうち、2人とも今この学年にいて、まだ採用していないもの
 function carry_(FY, grade, idset) {

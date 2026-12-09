@@ -4,9 +4,9 @@
   'use strict';
   var C = g.CONFIG;
   var W_HARD = 1000;   // 必ず守る条件1件あたり
-  // つける・離すの強さごとの重み（PAIR_LV）。なるべく・できれば は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
-  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「必ずは破らない・弱い段も偏りを大きく崩さずに守れる時は守る」ことを確かめた値
-  var W_PAIR = [W_HARD, 60, 15];
+  // 離す・つける（lv 0）と、離したい・つけたい（lv 1）の重み。離したい・つけたい は、性別・旧学級などの偏り（重み×差の2乗、人数は40×差の2乗）と引き換えにする大きさ。
+  // 値に先行研究の根拠は無い。試験（tests/engine.test.mjs）で「離す・つけるは破らない・離したい・つけたいも偏りを大きく崩さずに守れる時は守る」ことを確かめた値
+  var W_PAIR = [W_HARD, 60];
   var W_SIZE = 40;     // 人数の偏り（常に効く）
   var W_CAP = 1e5;     // 上限超え1人あたり（必ず守る条件がオンのとき）
 
@@ -37,7 +37,7 @@
     return { w: w, hard: hard };
   }
 
-  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：強さ。無ければ0＝必ず）
+  // P: { kids:[{id,male,old,a,area}], pairs:[{t:'far'|'near',i,j,lv}|{t:'fix',i,k}], inc:[{kids:[i]}], nc }（lv：1＝離したい・つけたい。無ければ離す・つける）
   function prepare(P, gen) {
     gen = gen || defaultGen();
     var N = P.kids.length, nc = P.nc;
@@ -122,8 +122,8 @@
     if (p.t === 'near') return asg[p.i] !== asg[p.j];
     return asg[p.i] !== p.k; // fix
   }
-  function lvOf(p) { var v = p.t === 'fix' ? 0 : p.lv | 0; return v >= 0 && v < W_PAIR.length ? v : 0; }
-  // 破れた時の重み：必ず は設定の「必ず守る条件」がオンの時だけ。なるべく・できれば は設定によらず効く
+  function lvOf(p) { return p.t !== 'fix' && (p.lv | 0) > 0 ? 1 : 0; }
+  // 破れた時の重み：離す・つける は設定の「必ず守る条件」がオンの時だけ。離したい・つけたい は設定によらず効く
   function pairW(h, p) { var v = lvOf(p); return v ? W_PAIR[v] : h[p.t] ? W_HARD : 0; }
   // 必ず守る対で破れている数
   function hardPairViol(ctx, asg) {
@@ -131,7 +131,7 @@
     ctx.P.pairs.forEach(function (p) { if (!lvOf(p) && h[p.t] && pairBroken(p, asg)) n++; });
     return n;
   }
-  // 対の罰の合計（必ず＋なるべく＋できれば）
+  // 対の罰の合計（離す・つける＋離したい・つけたい）
   function pairPen(ctx, asg) {
     var t = 0, h = ctx.gen.hard;
     ctx.P.pairs.forEach(function (p) { if (pairBroken(p, asg)) t += pairW(h, p); });
@@ -222,14 +222,14 @@
     return asg;
   }
 
-  // 画面に出す違反（✕）と偏り（△）。soft：なるべく・できれば の対で破れているもの（△。違反には数えない）
+  // 画面に出す違反（✕）と偏り（△）。soft：離したい・つけたい で破れているもの（△。違反には数えない）
   function analyze(ctx, asg) {
     var c = counts(ctx, asg), bad = [], warn = [], soft = [], kids = ctx.P.kids, k, m;
     ctx.P.pairs.forEach(function (p) {
       if (!pairBroken(p, asg)) return;
       var v = lvOf(p);
       if (v) {
-        var lab = (p.t === 'far' ? '離す' : 'つける') + '（' + C.PAIR_LV[v].label + '）：';
+        var lab = C.pairName(p) + '：';
         soft.push({ t: p.t, lv: v, ids: [p.i, p.j], txt: p.t === 'far' ? lab + kids[p.i].name + ' と ' + kids[p.j].name + ' が同じ' + C.newClass(asg[p.i]) : lab + kids[p.i].name + '（' + C.newClass(asg[p.i]) + '）と ' + kids[p.j].name + '（' + C.newClass(asg[p.j]) + '）が別' });
         return;
       }
@@ -289,7 +289,7 @@
   }
 
   // ===== 入れ替え =====
-  // 「つける（必ず）」の相手が同じ組にいれば一緒に動かす。なるべく・できれば は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
+  // 「つける」の相手が同じ組にいれば一緒に動かす。つけたい は一緒に動かさない（入れ替えのたびに大勢が動くのを避ける）
   function nearGroup(ctx, asg, i) {
     var gp = [i], k = asg[i];
     for (var q = 0; q < gp.length; q++) ctx.relOf[gp[q]].forEach(function (pi) {
@@ -300,7 +300,7 @@
     });
     return gp;
   }
-  // 実行後に新しく同じ組になる「離す」（強さによらず。画面で強さを添える）
+  // 実行後に新しく同じ組になる「離す」「離したい」（画面で分けて出す）
   function farBreaks(ctx, asg, changes) {
     var after = Int8Array.from(asg);
     changes.forEach(function (x) { after[x[0]] = x[1]; });

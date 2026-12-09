@@ -173,8 +173,8 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const first = await p.locator('td.nm').first().getAttribute('data-kid');
   const corner = async loc => { const q = await loc.boundingBox(); await p.mouse.click(q.x + q.width - 4, q.y + q.height - 4); };
   await corner(p.locator('td.pr').first());
-  ok(await p.locator('.dlg[aria-label="つける・離す"] [data-padd="far"]').count() === 1, `${w}x${h} つける・離すの枠を押すと、その児童の窓が開く`);
-  await p.click('[data-padd="far"]');
+  ok(await p.locator('.dlg[aria-label="つける・離す"] [data-padd="far:0"]').count() === 1, `${w}x${h} つける・離すの枠を押すと、その児童の窓が開く`);
+  await p.click('[data-padd="far:0"]');
   const pq = await p.$('#pq'); await p.keyboard.type('あ');
   ok(await pq.evaluate(e => e.isConnected && document.activeElement === e), `${w}x${h} 相手の検索欄は打つたびに作り直さない（日本語入力が切れない）`);
   await p.fill('#pq', await p.locator('td.nm').nth(1).evaluate(e => (e.querySelector('.nmt') || e).textContent.slice(0, 2)));
@@ -217,27 +217,29 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.close();
 }
 
-// つける・離すの窓：強さを選べ、事案から離す候補が出る。候補を押すと欄に入り（なるべく・事案による・添えた事案）、保存すると強さが残る
+// つける・離すの窓：離す・離したい・つける・つけたい・組に固定を選べ、事案から候補が出る。候補を押すと欄に入り（離したい・事案による・添えた事案）、保存すると残る
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
   await p.keyboard.press('p'); await p.waitForSelector('.dlg[aria-label="つける・離す"]');
-  ok(await p.locator('.plv .lv').count() === 3, 'つける・離すの窓に強さ（必ず・なるべく・できれば）');
+  ok((await p.locator('.dlg .toggles .tg').allTextContents()).join() === '離す,離したい,つける,つけたい,組に固定', 'つける・離すの窓の種類に 離したい・つけたい');
+  ok(await p.evaluate(() => { const a = getComputedStyle(document.querySelector('.tg[data-pt="far:0"]')), b = getComputedStyle(document.querySelector('.tg[data-pt="far:1"]')); return a.borderStyle === 'solid' && b.borderStyle === 'dashed' && a.color !== b.color; }), '離したい は点線・灰色の字で、離すと見分けられる');
   const nc = await p.locator('[data-pcand]').count();
-  ok(nc >= 1 && nc <= 10, `事案から離す候補が出る（${nc}組、10組まで）`);
+  ok(nc >= 1 && nc <= 10, `事案から候補が出る（${nc}組、10組まで）`);
   const want = await p.evaluate(() => { const d = App.st.data, ids = {}; d.years.filter(y => y.fy === d.fy)[0].rows.forEach(r => { ids[r.id] = 1; }); (d.transfers || []).forEach(t => { ids[t.id] = 1; }); return Engine.incPairCands(d.incidents, ids, d.pairs, 1)[0]; });
   await p.locator('[data-pcand]').first().click();
-  ok(await p.locator('.plv .lv[aria-pressed="true"]').textContent() === 'なるべく', '事案の候補は「なるべく」を選んだ状態で入る');
+  ok(await p.locator('.toggles .tg[aria-pressed="true"]').textContent() === '離したい', '事案の候補は「離したい」を選んだ状態で入る');
   const n0 = await p.locator('[data-pdel]').count();
   await p.click('#padd');
   ok(await p.locator('[data-pdel]').count() === n0 + 1 && await p.locator('[data-pcand]').count() === nc - 1 + (nc === 10 ? 1 : 0), '追加すると表に入り、その2人は候補から消える');
-  const lvb = p.locator('[data-plvc]').last(); ok(await lvb.textContent() === 'なるべく', '表に強さが出る');
-  await lvb.click(); ok(await p.locator('[data-plvc]').last().textContent() === 'できれば', '表の強さは押すと替わる');
+  const kb = p.locator('[data-plvc]').last(); ok(await kb.textContent() === '離したい', '表に種類が出る');
+  await kb.click(); ok(await p.locator('[data-plvc]').last().textContent() === '離す', '表の種類は押すと 離す・離したい が替わる');
+  await p.locator('[data-plvc]').last().click();
   await p.click('#okbtn');
   await p.waitForFunction(() => /つける・離すを保存/.test(document.getElementById('toast').textContent));
-  ok(await p.evaluate(w => App.st.data.pairs.some(q => q.t === 'far' && q.a === w.a && q.b === w.b && q.lv === 2 && q.tags.indexOf('事案による') >= 0 && q.incs.length === w.n), want), '保存すると強さ・理由・添えた事案が残る');
+  ok(await p.evaluate(w => App.st.data.pairs.some(q => q.t === 'far' && q.a === w.a && q.b === w.b && q.lv === 1 && q.tags.indexOf('事案による') >= 0 && q.incs.length === w.n), want), '保存すると 離したい・理由・添えた事案が残る');
   ok(errs.length === 0, 'つける・離すの窓：画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
