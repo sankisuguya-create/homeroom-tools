@@ -1116,7 +1116,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_f5a7ea2bcc9b';
+var SERVER_BUILD = 'BUILD_cce21f1e9fd0';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1137,6 +1137,7 @@ function ensureIcon_() {
 }
 function iconUrl_() { var id = PropertiesService.getScriptProperties().getProperty('ICON_ID'); return id ? 'https://drive.google.com/uc?export=view&id=' + id + '&.png' : ''; }
 function doGet() {
+  resetCall_(); load_([], ['set:app', 'set:devwin']); // 確認に要る設定を、覚えから1回で読む
   var who = currentTeacher_();
   if (!who.ok || (!accessOf_(who.email).user && !deviceWindowSafe_())) {
     var msg = !who.ok ? 'このページは教員のアカウントで開いてください' : 'このアプリの利用者に登録されていません';
@@ -1155,18 +1156,22 @@ function doGet() {
 // ===== 利用者の確認 =====
 // 「自分として実行」でも、同じドメインの利用者のメールは取れる。教員のドメイン以外（児童など）は拒否する
 function currentTeacher_() {
+  if (WHO0_) return WHO0_;
   var email = '';
   try { email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) { email = ''; }
   // 教員は「…@edu.nishi.or.jp」ちょうど（サブドメインは不可）。児童のドメインと、数字8桁の名前は、どのドメインでも断る
   var at = email.lastIndexOf('@'), local = email.slice(0, at), domain = email.slice(at + 1);
   var student = domain === CONFIG.STUDENT_DOMAIN || /\.kyoiku\./.test('.' + domain) || /^\d{8}$/.test(local);
   var ok = at > 0 && domain === CONFIG.TEACHER_DOMAIN && !student;
-  return { ok: ok, email: email };
+  return (WHO0_ = { ok: ok, email: email });
 }
+var WHO0_ = null, WHO_ = '', OWNER_ = null; // 1回の呼び出しの間だけ覚える（同じ確認を繰り返さない）
+function resetCall_() { forget_(); WHO0_ = null; WHO_ = ''; OWNER_ = null; WANT_ = { t: [], m: [] }; PEND_ = {}; }
 // 利用者：教員のドメインで、かつ設定の教員の一覧に載っている人と所有者だけ（ドメインは市内共通なので、ドメインだけでは他校の職員も通る）
 // 管理者：所有者と、一覧で管理者に印を付けた人。一覧が空の間は所有者だけが使える
 function ownerEmail_() {
-  try { return String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) { return ''; }
+  if (OWNER_ != null) return OWNER_;
+  try { return (OWNER_ = String(Session.getEffectiveUser().getEmail() || '').trim().toLowerCase()); } catch (e) { return ''; }
 }
 function accessOf_(email) {
   email = String(email || '').toLowerCase();
@@ -1177,8 +1182,11 @@ function accessOf_(email) {
   return { user: isOwner || !!hit, admin: isOwner || !!(hit && hit.admin), owner: isOwner };
 }
 function requireTeacher_() {
+  if (WHO_) return WHO_;
   var who = currentTeacher_();
   if (!who.ok) throw userError_('教員のアカウントで開いてください');
+  // 確認に要る設定と、この呼び出しで使う表・値（want_）を、覚えから1回で読む
+  load_(WANT_.t, ['set:app', 'set:devices', 'set:devwin', 'set:view_' + who.email].concat(WANT_.m));
   var ac = accessOf_(who.email), win = deviceWindow_();
   // 受付の間に開いた教員は、利用者の一覧に足す（一般の受付なら一般、管理者の受付なら管理者）。校務の端末からに限る
   if (win && (!ac.user || (win.role === 'admin' && !ac.admin))) {
@@ -1189,7 +1197,7 @@ function requireTeacher_() {
   }
   if (!ac.user) throw userError_('このアプリの利用者に登録されていません。管理者に登録を頼んでください');
   checkDevice_(who.email);
-  return who.email;
+  return (WHO_ = who.email);
 }
 function deviceWindowSafe_() { try { return deviceWindow_(); } catch (e) { return null; } }
 function addUserByWindow_(email, admin) {
@@ -1228,7 +1236,7 @@ function checkDevice_(email) {
     if (hit.os !== info.os) throw userError_('DEVICE:この端末の種類（' + info.os + '）は、登録した時（' + hit.os + '）と違います');
     if (!hit.last || Date.now() - new Date(hit.last).getTime() > 6 * 3600000) { // 最後に使った日の書き込みは、鍵が空いていなければ今回は飛ばす（一斉に開いた時に全員が鍵を待たないように）
       var lk = LockService.getScriptLock();
-      try { if (lk.tryLock(300)) { try { forget_(); LOCKED_ = true; var l = devices_(); l.forEach(function (x) { if (x.h === h) x.last = new Date().toISOString(); }); setSetting_('devices', l); } finally { LOCKED_ = false; lk.releaseLock(); } } } catch (e) { /* 次に開いた時に書く */ }
+      try { if (lk.tryLock(300)) { try { forget_(); LOCKED_ = true; var l = devices_(); l.forEach(function (x) { if (x.h === h) x.last = new Date().toISOString(); }); setSetting_('devices', l); } finally { LOCKED_ = false; try { publish_(); } finally { lk.releaseLock(); } } } } catch (e) { /* 次に開いた時に書く */ }
     }
     DEVICE_CHECKED_ = email; return;
   }
@@ -1379,7 +1387,7 @@ function relabelAttrSheets_(mapBefore, dry) { // dry：書かずに、書き直�
     var next = cur.map(function (h) { var k = mapBefore.hasOwnProperty(h) ? mapBefore[h] : h; return attrPhysOf_(lb, k); });
     if (next.join('\u0001') !== cur.join('\u0001')) { n++; if (dry) return; sh.getRange(1, 1, 1, next.length).setValues([next]); }
   });
-  dirty_();
+  if (!dry) dirty_(); // 項目名が変わると、配慮項目の表の読み替えが全部変わる
   return n;
 }
 // シートに書く文字：= + - @ で始まると式として読まれるので、先頭に ' を付けて文字のまま残す
@@ -1396,74 +1404,157 @@ function db_() {
 function sheet_(ss, name, head) {
   var sh = ss.getSheetByName(name);
   if (!sh) {
-    dirty_(); sh = ss.insertSheet(name);
+    sh = ss.insertSheet(name);
     if (head) { head = physHead_(name, head); sh.getRange(1, 1, 1, head.length).setValues([head]); }
+    dirty_(name); dirty_('_sheets');
   }
   return sh;
 }
 // 表を読む：見出しの名前で列を引く。無い表は空
-// 1回の呼び出しの間だけ、読んだ表を覚える（設定などを何度も読むのを省く）。
-// 何かを書いたら全部忘れ、ロックを取った時も忘れる（ロックの前に読んだ古い値で判断しない）
-var READ_ = {}, DBV_ = null, LOCKED_ = false;
-function forget_() { READ_ = {}; DBV_ = null; }
-// 表を書き換えた：この実行の覚えを捨て、共有の覚え（CacheService）の版を進める（古い版の覚えは使われなくなり、時間で消える）
-function dirty_() { READ_ = {}; DBV_ = String(Date.now()) + Math.random().toString(36).slice(2, 6); try { CacheService.getScriptCache().put('dbv', DBV_, 21600); } catch (e) { /* 覚えが使えなくても書き込みは止めない */ } }
-function dbv_() {
-  if (DBV_) return DBV_;
-  try { DBV_ = CacheService.getScriptCache().get('dbv'); } catch (e) { DBV_ = null; }
-  if (!DBV_) { DBV_ = 'v' + Date.now(); try { CacheService.getScriptCache().put('dbv', DBV_, 21600); } catch (e) { /* 覚えなしで読む */ } }
-  return DBV_;
+// 1回の呼び出しの間だけ、読んだ表を覚える（設定などを何度も読むのを省く）。何かを書いたら忘れ、ロックを取った時も忘れる（ロックの前に読んだ古い値で判断しない）
+var READ_ = {}, SETMEM_ = {}, LOCKED_ = false;
+function forget_() { READ_ = {}; SETMEM_ = {}; FRESHSET_ = null; }
+// ===== 共有の覚え（CacheService） =====
+// 一斉に開いた時に、全員がスプレッドシートを読み直さないよう、表の中身を1時間覚える。
+// 版は表ごと（tv_表の名前）と全体（tv__all）。書いた表の版だけを進めるので、事案の書きかけを保存しても名簿の覚えは残る。
+// 版は書き終えて（flush して）から進める：版を先に進めると、書き終わる前の中身が新しい版として覚えられてしまう。
+// 覚えの見出し（tm_名前）＝{ v: 版, m: 分けた数 }、中身（tc_名前_版_番号）＝3万字ずつ（覚えの1つは100KB まで）。
+// 設定の小さな値（利用者の一覧・端末など）と、シートの名前の一覧も同じ仕組みで覚える（tm_名前 ＝ { v: 版, d: 値 }）
+var CTTL_ = 3600, VTTL_ = 21600, TCACHE_CHUNK_ = 30000, TCACHE_MAX_ = 30, PEND_ = {};
+function cache_() { return CacheService.getScriptCache(); }
+// 書いた：name の版を進める（省略＝全部）。鍵の内側では、鍵を離す前にまとめて進める
+function dirty_(name) {
+  forget_();
+  PEND_[name || '_all'] = 1;
+  if (!LOCKED_) publish_();
 }
-// 読み出し：一斉に開いた時に、全員がスプレッドシートを読み直さないよう、表の中身を5分覚える（書き込みのたびに版が進むので、書いた内容はすぐ見える）。
-// 鍵の内側（書き込みの処理）と記録の表は、いつも表から読む。覚えの1つは100KB までなので、3万字ずつに分けて置く
-var TCACHE_TTL_ = 300, TCACHE_CHUNK_ = 30000, TCACHE_MAX_ = 30;
+function publish_() {
+  var names = Object.keys(PEND_);
+  if (!names.length) return [];
+  PEND_ = {};
+  try { SpreadsheetApp.flush(); } catch (e) { /* 書き込みは済んでいる */ }
+  var v = String(Date.now()) + Math.random().toString(36).slice(2, 6), put = {};
+  names.forEach(function (n) { put['tv_' + n] = v; put['tm_' + n] = '-'; }); // 古い見出しも消す（版が覚えから落ちた時に、古い中身を使わないように）
+  try { cache_().putAll(put, VTTL_); } catch (e) { /* 覚えが使えなくても書き込みは止めない */ }
+  forget_();
+  return names;
+}
+// 書いた人が、その場で覚えを作り直す（次に開く人がスプレッドシートを読まずに済む）。鍵を離した後に呼ぶ
+function rewarm_(names) {
+  try {
+    forget_();
+    var memos = names.filter(function (n) { return n === '_sheets' || n.indexOf('set:') === 0; });
+    var tabs = names.filter(function (n) { return n !== '_all' && n !== 'log' && memos.indexOf(n) < 0; });
+    load_(tabs.length <= 6 ? tabs : [], memos);
+  } catch (e) { /* 作り直せなくても、次に読む人が作る */ }
+}
+function verOf_(got, name) { return (got['tv__all'] || '0') + '.' + (got['tv_' + name] || '0'); }
+function revive_(js) { return JSON.parse(js, function (k, v) { return v && typeof v === 'object' && v.hasOwnProperty('$d') ? new Date(v.$d) : v; }); }
+function pack_(o) { return JSON.stringify(o, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; }); }
+// まとめて読む：表（tabs）と小さな値（memos）の版と見出しを1回、表の中身を1回で取り（getAll）、
+// 覚えに無いものだけスプレッドシートから読んで覚える（putAll）。鍵の内側では何もしない（読む時に表から読む）
+function load_(tabs, memos) {
+  if (LOCKED_) return;
+  var uq = function (a) { return a.filter(function (n, i) { return a.indexOf(n) === i; }); };
+  tabs = uq(tabs || []).filter(function (n) { return n !== 'log' && !READ_[n]; });
+  memos = uq(memos || []).filter(function (n) { return !SETMEM_.hasOwnProperty(n); });
+  if (!tabs.length && !memos.length) return;
+  var c = null, got = {}, parts = {}, meta = {}, miss = [], put = {};
+  try {
+    c = cache_();
+    var keys = ['tv__all']; tabs.concat(memos).forEach(function (n) { keys.push('tv_' + n, 'tm_' + n); });
+    got = c.getAll(keys) || {};
+    var need = [];
+    tabs.forEach(function (n) {
+      var m = metaOf_(got, n);
+      if (m && m.m > 0) { meta[n] = m; for (var i = 0; i < m.m; i++) need.push('tc_' + n + '_' + m.v + '_' + i); }
+    });
+    if (need.length) parts = c.getAll(need) || {};
+  } catch (e) { c = null; got = {}; meta = {}; }
+  tabs.forEach(function (n) {
+    var m = meta[n];
+    if (m) {
+      var js = '';
+      for (var i = 0; i < m.m; i++) { var p = parts['tc_' + n + '_' + m.v + '_' + i]; if (p == null) { js = null; break; } js += p; }
+      if (js) { try { READ_[n] = tableOf_(n, revive_(js)); return; } catch (e) { /* 壊れていたら表から読む */ } }
+    }
+    miss.push(n);
+  });
+  miss.forEach(function (n) {
+    var t = READ_[n] = readNow_(n); // 版を取った後に読むので、覚える中身はその版より新しい
+    if (n === 'settings') FRESHSET_ = t; // 小さな値を作る時にも使える（版を取った後に読んだため）
+    if (!c) return;
+    var s2 = pack_({ head: t.head, rows: t.rows }), k = Math.ceil(s2.length / TCACHE_CHUNK_), v = verOf_(got, n);
+    if (!k || k > TCACHE_MAX_) return;
+    for (var j = 0; j < k; j++) put['tc_' + n + '_' + v + '_' + j] = s2.slice(j * TCACHE_CHUNK_, (j + 1) * TCACHE_CHUNK_);
+    put['tm_' + n] = JSON.stringify({ v: v, m: k });
+  });
+  memos.forEach(function (n) {
+    var m = c ? metaOf_(got, n) : null;
+    if (m) { SETMEM_[n] = m.d == null ? null : JSON.stringify(m.d); return; }
+    var d = memoNow_(n), js = d == null ? null : JSON.stringify(d);
+    SETMEM_[n] = js;
+    if (c && (js == null || js.length < 30000)) put['tm_' + n] = JSON.stringify({ v: verOf_(got, n), d: d == null ? null : d });
+  });
+  if (c && Object.keys(put).length) { try { putChunks_(c, put); } catch (e) { /* 覚えられなくても読み出しは返す */ } }
+}
+function metaOf_(got, n) {
+  var js = got['tm_' + n], m = null;
+  try { m = js && js !== '-' ? JSON.parse(js) : null; } catch (e) { m = null; }
+  return m && m.v === verOf_(got, n) ? m : null;
+}
+function prefetch_(names) { load_(names, []); }
+// 小さな値を、覚えが無い時に作る。設定は表から読み直す（覚えた設定の表は、版より古いことがあるため）
+var FRESHSET_ = null;
+function memoNow_(n) {
+  if (n === '_sheets') return db_().getSheets().map(function (sh) { return sh.getName(); });
+  if (n.indexOf('set:') === 0) { if (!FRESHSET_) FRESHSET_ = readNow_('settings'); return settingIn_(FRESHSET_, n.slice(4)); }
+  return null;
+}
+// 呼び出しの初めに、使う表と小さな値を伝えておく。requireTeacher_ が利用者の確認に要る値と一緒に1回で読む
+var WANT_ = { t: [], m: [] };
+function want_(tabs, memos) { WANT_ = { t: tabs || [], m: memos || [] }; }
+// putAll は1回に送る量を抑える（大きな表が続いても1回で溢れないように）。見出し（tm_）は中身の後に置く
+function putChunks_(c, put) {
+  var keys = Object.keys(put).sort(function (a, b) { return (a.indexOf('tm_') === 0) - (b.indexOf('tm_') === 0); }), batch = {}, size = 0, n = 0;
+  keys.forEach(function (k) {
+    if (size && (size + put[k].length > 300000 || n >= 8)) { c.putAll(batch, CTTL_); batch = {}; size = 0; n = 0; }
+    batch[k] = put[k]; size += put[k].length; n++;
+  });
+  if (size) c.putAll(batch, CTTL_);
+}
+function tableOf_(name, o) {
+  var t = { name: name, head: o.head, rows: o.rows };
+  Object.defineProperty(t, 'sh', { get: function () { return db_().getSheetByName(name); }, enumerable: true }); // 書く時だけシートを開く
+  return t;
+}
 function read_(name) {
   if (READ_[name]) return READ_[name];
-  return (READ_[name] = LOCKED_ || name === 'log' ? readNow_(name) : readCached_(name));
+  if (LOCKED_ || name === 'log') return (READ_[name] = readNow_(name)); // 鍵の内側（書き込みの処理）と記録の表は、いつも表から読む
+  prefetch_([name]);
+  return READ_[name] || (READ_[name] = readNow_(name));
 }
-function readCached_(name) {
-  var c = null, key = 't_' + dbv_() + '_' + name;
-  try {
-    c = CacheService.getScriptCache();
-    var n = +c.get(key) || 0, js = '';
-    if (n) {
-      for (var i = 0; i < n; i++) { var part = c.get(key + '_' + i); if (part == null) { js = null; break; } js += part; }
-      if (js) {
-        var o = JSON.parse(js, function (k, v) { return v && typeof v === 'object' && v.hasOwnProperty('$d') ? new Date(v.$d) : v; });
-        var t = { head: o.head, rows: o.rows };
-        Object.defineProperty(t, 'sh', { get: function () { return db_().getSheetByName(name); }, enumerable: true }); // 書く時だけシートを開く
-        return t;
-      }
-    }
-  } catch (e) { /* 覚えが壊れていたら表から読む */ }
-  var t2 = readNow_(name);
-  try {
-    if (c) {
-      var s2 = JSON.stringify({ head: t2.head, rows: t2.rows }, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; }), m = Math.ceil(s2.length / TCACHE_CHUNK_);
-      if (m && m <= TCACHE_MAX_) { for (var j = 0; j < m; j++) c.put(key + '_' + j, s2.slice(j * TCACHE_CHUNK_, (j + 1) * TCACHE_CHUNK_), TCACHE_TTL_); c.put(key, String(m), TCACHE_TTL_); }
-    }
-  } catch (e2) { /* 覚えられなくても読み出しは返す */ }
-  return t2;
-}
+// 管理者がスプレッドシートを直接書き換えた時に、スクリプトエディタから実行する（覚えを全部捨てる）
+function forgetCache() { editorOnly_(); dirty_(); return 'ok'; }
 function readNow_(name) {
   var sh = db_().getSheetByName(name);
-  if (!sh) return { sh: null, head: [], rows: [] };
+  if (!sh) return { name: name, sh: null, head: [], rows: [] };
   var v = sh.getDataRange().getValues();
-  if (!v.length) return { sh: sh, head: [], rows: [] };
+  if (!v.length) return { name: name, sh: sh, head: [], rows: [] };
   var head = logicHead_(name, v[0].map(String)), rows = []; // 配慮項目の表は、項目名の見出しを中のキー（k1 など）に読み替える
   for (var r = 1; r < v.length; r++) {
     var o = { _r: r + 1 };
     for (var c = 0; c < head.length; c++) o[head[c]] = v[r][c];
     rows.push(o);
   }
-  return { sh: sh, head: head, rows: rows };
+  return { name: name, sh: sh, head: head, rows: rows };
 }
 // 項目を足した時、既存のシートの見出しに無い列を右端に足す（古いシートでも書けるように）
 function ensureCols_(name, head) {
   var sh = sheet_(db_(), name, head);
   var w = Math.max(1, sh.getLastColumn()), cur = logicHead_(name, sh.getRange(1, 1, 1, w).getValues()[0].map(String));
   var miss = head.filter(function (h) { return cur.indexOf(h) < 0; });
-  if (miss.length) { dirty_(); sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([physHead_(name, miss)]); }
+  if (miss.length) { sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([physHead_(name, miss)]); dirty_(name); }
   return sh;
 }
 function rowOf_(head, o) { return head.map(function (h) { return o[h] === undefined ? '' : o[h]; }); }
@@ -1479,20 +1570,24 @@ function append_(name, head, objs) {
   var cur = logicHead_(name, sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String));
   if (!cur[0]) cur = head;
   textCols_(sh, cur, sh.getLastRow() + 1, objs.length);
-  dirty_(); sh.getRange(sh.getLastRow() + 1, 1, objs.length, cur.length).setValues(objs.map(function (o) { return rowOf_(cur, o); }));
+  sh.getRange(sh.getLastRow() + 1, 1, objs.length, cur.length).setValues(objs.map(function (o) { return rowOf_(cur, o); }));
+  dirty_(name);
 }
 // 書き戻しは変えた行の変えた列だけ（同時に別の行を直している人を上書きしない）
 function writeCell_(t, row, col, value) {
   var c = t.head.indexOf(col);
   if (c < 0) throw new Error('列がありません：' + col);
   if (TEXT_COLS_[col]) t.sh.getRange(row._r, c + 1).setNumberFormat('@');
-  dirty_(); t.sh.getRange(row._r, c + 1).setValue(value);
+  t.sh.getRange(row._r, c + 1).setValue(value);
+  dirty_(t.name);
 }
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw userError_('ほかの人が保存中です。少し待ってからもう一度');
   forget_(); LOCKED_ = true;
-  try { return fn(); } finally { LOCKED_ = false; lock.releaseLock(); }
+  var ok = false, names = [];
+  try { var r = fn(); ok = true; return r; }
+  finally { LOCKED_ = false; try { names = publish_(); } finally { lock.releaseLock(); } if (ok) rewarm_(names); } // 版を進めてから鍵を離す。書いた表の覚えは鍵を離してから作り直す
 }
 // 記録は appendRow で足す（シートの末尾への追加は1回で行われるので、一斉に書いても行を上書きし合わず、鍵も要らない）
 function log_(by, action, n) {
@@ -1500,35 +1595,56 @@ function log_(by, action, n) {
   sh.appendRow([new Date(), by, action, n == null ? '' : n]);
 }
 
-// 処理の時間を、操作ごとに数・合計・最大で数える（6時間。管理者の「記録」で見る）。数えるのに失敗しても処理は止めない
+// 処理の時間を、操作ごとに数・合計・最大で数える（6時間。管理者の「記録」で見る）。数えるのに失敗しても処理は止めない。
+// 同時に書くと読んで足して書く間に他の人の分が消えるので、8つの置き場に散らして書き、見る時に足し合わせる
+var PERF_N_ = 8;
 function perf_(name, ms) {
   try {
-    var c = CacheService.getScriptCache(), m = JSON.parse(c.get('perf') || '{}'), e = m[name] = m[name] || [0, 0, 0];
+    var c = cache_(), k = 'perf_' + Math.floor(Math.random() * PERF_N_), m = JSON.parse(c.get(k) || '{}'), e = m[name] = m[name] || [0, 0, 0];
     e[0]++; e[1] += ms; if (ms > e[2]) e[2] = ms;
     if (!m._since) m._since = new Date().toISOString();
-    c.put('perf', JSON.stringify(m), 21600);
+    c.put(k, JSON.stringify(m), 21600);
   } catch (e2) { /* 数えられなくてもよい */ }
 }
-var apiPerf_ = api_('apiPerf', function () { requireAdmin_(); try { return JSON.parse(CacheService.getScriptCache().get('perf') || '{}'); } catch (e) { return {}; } });
-// 学校の設定（利用者の一覧を含む）は、問い合わせのたびに読むので2分覚える。書いたら捨てる
-var SET_CACHE_ = { app: 1 };
+function perfAll_() {
+  var keys = [], out = {}, got = {};
+  for (var i = 0; i < PERF_N_; i++) keys.push('perf_' + i);
+  try { got = cache_().getAll(keys) || {}; } catch (e) { return {}; }
+  keys.forEach(function (k) {
+    var m; try { m = JSON.parse(got[k] || '{}'); } catch (e) { return; }
+    Object.keys(m).forEach(function (n) {
+      if (n === '_since') { if (!out._since || m._since < out._since) out._since = m._since; return; }
+      var a = out[n] = out[n] || [0, 0, 0], b = m[n]; a[0] += b[0]; a[1] += b[1]; if (b[2] > a[2]) a[2] = b[2];
+    });
+  });
+  return out;
+}
+var apiPerf_ = api_('apiPerf', function () { requireAdmin_(); return perfAll_(); });
+// 設定の小さな値（利用者の一覧・端末・受付・先生ごとの表示・組の数）は、1つずつ版を持って覚える。
+// 問い合わせのたびに使うので、案・書きかけを含む大きな設定の表を読まずに済むように
+function smallSetting_(key) { return /^(app|devices|devwin|view_.+|ncls_.+)$/.test(key); }
 function getSetting_(key, def) {
-  if (SET_CACHE_[key]) { try { var hit = CacheService.getScriptCache().get('set_' + key); if (hit) return JSON.parse(hit); } catch (e) { /* 覚えが使えなければ表を読む */ } }
-  var v = getSettingNow_(key, def);
-  if (SET_CACHE_[key]) { try { var js = JSON.stringify(v); if (js.length < 90000) CacheService.getScriptCache().put('set_' + key, js, 120); } catch (e) { /* 覚えられなくてもよい */ } }
-  return v;
+  if (LOCKED_ || !smallSetting_(key)) return getSettingNow_(key, def);
+  var n = 'set:' + key;
+  if (!SETMEM_.hasOwnProperty(n)) load_([], [n]);
+  var js = SETMEM_[n];
+  if (js == null) return def;
+  try { return JSON.parse(js); } catch (e) { return def; }
 }
-function getSettingNow_(key, def) {
-  var t = read_('settings');
-  for (var i = 0; i < t.rows.length; i++) if (t.rows[i].key === key) { try { return JSON.parse(t.rows[i].json); } catch (e) { return def; } }
-  return def;
+function settingIn_(t, key) {
+  for (var i = 0; i < t.rows.length; i++) if (t.rows[i].key === key) { try { return JSON.parse(t.rows[i].json); } catch (e) { return undefined; } }
+  return undefined;
 }
+function getSettingNow_(key, def) { var v = settingIn_(read_('settings'), key); return v === undefined ? def : v; }
 function setSetting_(key, value) {
-  if (SET_CACHE_[key]) { try { CacheService.getScriptCache().remove('set_' + key); } catch (e) { /* 覚えは2分で消える */ } }
-  if (value === null) { removeRows_('settings', function (r) { return r.key === key; }); return; } // 空にする時は行ごと消す（行が増え続けない）
-  var t = read_('settings');
-  for (var i = 0; i < t.rows.length; i++) if (t.rows[i].key === key) { writeCell_(t, t.rows[i], 'json', JSON.stringify(value)); return; }
-  append_('settings', TABLES_[0].head, [{ key: key, json: JSON.stringify(value) }]);
+  if (value === null) removeRows_('settings', function (r) { return r.key === key; }); // 空にする時は行ごと消す（行が増え続けない）
+  else {
+    var t = read_('settings'), hit = null;
+    for (var i = 0; i < t.rows.length; i++) if (t.rows[i].key === key) { hit = t.rows[i]; break; }
+    if (hit) writeCell_(t, hit, 'json', JSON.stringify(value));
+    else append_('settings', TABLES_[0].head, [{ key: key, json: JSON.stringify(value) }]);
+  }
+  if (smallSetting_(key)) dirty_('set:' + key);
 }
 
 // ===== 名簿・配慮項目の読み出し =====
@@ -1571,9 +1687,9 @@ function api_(name, fn) {
     var args = Array.prototype.slice.call(arguments);
     var last = args[args.length - 1];
     DEV_ = last && typeof last === 'object' && last.__dev ? args.pop().__dev : null; DEV_NEW_ = ''; DEVICE_CHECKED_ = '';
-    forget_();
+    resetCall_();
     var t0 = Date.now();
-    try { var v = fn.apply(null, args), ms = Date.now() - t0; perf_(name, ms); return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms }); } // ms：サーバーでかかった時間（遅い時の手がかり）
+    try { var v = fn.apply(null, args); publish_(); var ms = Date.now() - t0; perf_(name, ms); return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms }); } // ms：サーバーでかかった時間（遅い時の手がかり）
     catch (e) {
       var m = String(e && e.message || e), dev = m.indexOf('USER:DEVICE:') === 0;
       return JSON.stringify({ ok: false, build: SERVER_BUILD, user: m.indexOf('USER:') === 0, device: dev, err: m.replace(/^USER:(DEVICE:)?/, ''), dev: DEV_NEW_ || undefined }); // 登録の後で失敗しても、合い言葉は端末に渡す
@@ -1582,8 +1698,8 @@ function api_(name, fn) {
 }
 
 // fy：見る年度（省略は今年度）。今年度は新1年〜6年、ほかの年度は1〜6年。決定の印は今年度だけ
-var apiListGrades_ = api_('apiListGrades', function (fy0) {
-  requireTeacher_();
+var apiListGrades_ = api_('apiListGrades', function (fy0) { requireTeacher_(); return listGrades_(fy0); });
+function listGrades_(fy0) {
   var FY = CONFIG.fiscalYear(), fy = +fy0 || FY, by = {};
   rosterRows_(fy).forEach(function (r) {
     var g = by[r.grade] = by[r.grade] || { grade: r.grade, count: 0, classes: 0, decided: false };
@@ -1593,24 +1709,24 @@ var apiListGrades_ = api_('apiListGrades', function (fy0) {
   var out = [];
   CONFIG.GRADES.forEach(function (g) { if (g === 0 && fy !== FY) return; out.push(by[g] || { grade: g, count: 0, classes: 0, decided: false }); });
   return out;
-});
-// メニューを開く時の3つ（学年の一覧・設定・年度の一覧）を1回で返す（問い合わせの数を減らす）
-var apiMenu_ = api_('apiMenu', function (fy) {
-  var dv = DEV_ ? { __dev: DEV_ } : undefined; // 端末の合い言葉を中の3つにも渡す
-  var a = JSON.parse(apiListGrades_(fy || 0, dv)), b = JSON.parse(apiSettings_(dv)), c = JSON.parse(apiRosterYears_(dv));
-  DEV_ = dv ? dv.__dev : null; DEV_NEW_ = a.dev || b.dev || c.dev || '';
-  [a, b, c].forEach(function (r) { if (!r.ok) throw r.device ? userError_('DEVICE:' + r.err) : r.user ? userError_(r.err) : new Error(r.err); });
-  return { grades: a.v, settings: b.v, years: c.v };
+}
+// メニューを開く時の3つ（学年の一覧・設定・年度の一覧）を1回で返す（問い合わせの数を減らす）。確認と覚えの読み出しも1回
+var apiMenu_ = api_('apiMenu', function (fy0) {
+  var FY = CONFIG.fiscalYear(), fy = +fy0 || FY;
+  want_(['roster_' + fy, 'decisions'], ['_sheets'].concat(CONFIG.GRADES.map(function (g) { return 'set:ncls_' + fy + '_' + g; })));
+  var email = requireTeacher_();
+  return { grades: listGrades_(fy0 || 0), settings: settingsOf_(email), years: rosterYears_() };
 });
 // メニューで選べる年度：名簿のある年度と、今年度・来年度
-var apiRosterYears_ = api_('apiRosterYears', function () {
-  requireTeacher_();
+var apiRosterYears_ = api_('apiRosterYears', function () { requireTeacher_(); return rosterYears_(); });
+function rosterYears_() {
   var FY = CONFIG.fiscalYear(), set = {}; set[FY] = 1; set[FY + 1] = 1;
   rosterSheets_().forEach(function (fy) { set[fy] = 1; });
   return Object.keys(set).map(Number).sort();
-});
+}
 
 var apiBoot_ = api_('apiBoot', function (grade) {
+  bootWant_(+grade);
   readLog_('boot', +grade);
   requireTeacher_();
   grade = +grade;
@@ -1643,6 +1759,13 @@ var apiBoot_ = api_('apiBoot', function (grade) {
     decision: dec ? { plan: String(dec.plan), at: String(dec.at), names: namesOf_(dec, FY, grade), named: !!String(dec.names || '') } : null
   };
 });
+// 学年を開く時に読む表と値（requireTeacher_ が1回で読む）
+function bootWant_(grade) {
+  var FY = CONFIG.fiscalYear(), entry = FY - grade + 1, t = ['settings', 'incidents', 'incident_kids', 'decisions', 'pairs_' + FY + '_' + grade, 'pairs_carry', 'transfers'], m = [];
+  if (!(grade >= -1 && grade <= 12)) return;
+  for (var fy = Math.min(entry, FY); fy <= FY + 1; fy++) { t.push('roster_' + fy, 'attrs_' + fy); m.push('set:ncls_' + fy + '_' + (fy - entry + 1)); }
+  want_(t, m);
+}
 function transfers_(fy, grade) {
   return read_('transfers').rows.filter(function (r) { return +r.fy === fy && +r.grade === grade && String(r.id8); }).map(function (r) {
     return { id: String(r.id8), name: String(r.name), kana: String(r.kana), male: String(r.sex) === '男' };
@@ -2188,9 +2311,9 @@ function setAttrsBatch_(list) {
       Object.keys(c.cells).forEach(function (k) { var j = head.indexOf(k); if (j >= 0 && all[ri][j] !== c.cells[k]) { all[ri][j] = c.cells[k]; changed = true; } });
     });
     if (!changed) return;
-    dirty_();
     if (all.length > first) textCols_(sh, head, first + 1, all.length - first); // 足した行の児童IDの列を文字に（先頭の0を落とさない）
     sh.getRange(2, 1, all.length - 1, w).setValues(all.slice(1));
+    dirty_(name);
   });
 }
 function setAttrIn_(by, fy, grade, id, k, v, text, incs) {
@@ -2352,6 +2475,7 @@ var apiLoadDraft_ = api_('apiLoadDraft', function (grade) {
 
 // 全校の事案（事案の一覧で、ほかの学年を探す時）
 var apiAllIncidents_ = api_('apiAllIncidents', function () {
+  want_(['incidents', 'incident_kids']);
   readLog_('allIncidents', 0);
   requireTeacher_();
   return incidents_();
@@ -2360,6 +2484,7 @@ var apiAllIncidents_ = api_('apiAllIncidents', function () {
 // 全校の今年度の名簿（事案管理で、ほかの学年の児童を関係図に足すため。名前・よみ・性別・学年・組と、配慮項目の程度・内容の文）
 // 備考・経緯への事案の紐付けは渡さない（関係図のアイコンに要らない）
 var apiSchoolKids_ = api_('apiSchoolKids', function () {
+  want_(['roster_' + CONFIG.fiscalYear(), 'attrs_' + CONFIG.fiscalYear()]);
   readLog_('schoolKids', 0);
   requireTeacher_();
   var FY = CONFIG.fiscalYear(), am = attrsMap_(FY);
@@ -2478,7 +2603,7 @@ var apiSetClassNames_ = api_('apiSetClassNames', function (grade, names) {
         if (+r.grade === grade + 1 && ids[String(r.id8)]) { var k = old.indexOf(v); if (k >= 0) v = names[k]; }
         return [v];
       });
-      dirty_(); t.sh.getRange(2, c + 1, col.length, 1).setValues(col); // 1回で書く（行ごとに書くと遅い）
+      t.sh.getRange(2, c + 1, col.length, 1).setValues(col); dirty_(t.name); // 1回で書く（行ごとに書くと遅い）
     }
     ensureCols_('decisions', TABLES_[1].head);
     var d = read_('decisions');
@@ -2498,9 +2623,9 @@ function removeRows_(name, pred) {
   t.rows.forEach(function (r, i) { if (pred(r)) n++; else keep.push(all[i + 1]); });
   if (!n) return 0;
   var w = all[0].length;
-  dirty_();
   if (keep.length) { textCols_(t.sh, all[0].map(String), 2, keep.length); t.sh.getRange(2, 1, keep.length, w).setValues(keep); } // 詰めた行にも児童IDの列の書式を当てる
   t.sh.deleteRows(2 + keep.length, n);
+  dirty_(name);
   return n;
 }
 
@@ -2660,13 +2785,14 @@ function settings_() {
     teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0, incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: s.slots && s.slots.length ? s.slots : d.slots, school: String(s.school || ''), template: String(s.template || ''), appName: String(s.appName && s.appName !== 'SSS' ? s.appName : 'CSS'), formalName: String(s.formalName || '児童理解支援システム'), gaiji: s.gaiji || {} };
 }
-var apiSettings_ = api_('apiSettings', function () {
-  var email = requireTeacher_(), s = settings_(), ac = accessOf_(email), me = { email: email, grade: 0, cls: -1, admin: ac.admin, owner: ac.owner, ownerEmail: ac.admin ? ownerEmail_() : '' };
+var apiSettings_ = api_('apiSettings', function () { return settingsOf_(requireTeacher_()); });
+function settingsOf_(email) {
+  var s = settings_(), ac = accessOf_(email), me = { email: email, grade: 0, cls: -1, admin: ac.admin, owner: ac.owner, ownerEmail: ac.admin ? ownerEmail_() : '' };
   me.name = '';
   s.teachers.forEach(function (t) { if (String(t.email).toLowerCase() === email) { me.grade = +t.grade; me.cls = (+t.cls) - 1; me.name = String(t.name || ''); } });
   me.view = getSetting_('view_' + email, {});
   return { settings: s, me: me };
-});
+}
 // 自分の名前（記録に出す）を登録する。利用者の一覧に自分の行が無ければ（所有者）、名前だけの行を足す
 var apiSetMyName_ = api_('apiSetMyName', function (name) {
   var email = requireTeacher_(); name = safeText_(String(name || '').trim(), 20);
@@ -2761,8 +2887,13 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
 });
 
 // ===== 年度替わり：卒業・転出した児童の記録を消す =====
+function sheetNames_() {
+  if (LOCKED_) return db_().getSheets().map(function (sh) { return sh.getName(); });
+  if (!SETMEM_.hasOwnProperty('_sheets')) load_([], ['_sheets']);
+  return JSON.parse(SETMEM_._sheets || '[]');
+}
 function rosterSheets_() {
-  return db_().getSheets().map(function (sh) { return sh.getName(); }).filter(function (n) { return /^roster_\d{4}$/.test(n); })
+  return sheetNames_().filter(function (n) { return /^roster_\d{4}$/.test(n); })
     .map(function (n) { return +n.slice(7); }).sort();
 }
 // 今年度（と来年度）の名簿にいない児童。最後にいた年度から keepYears 年度を過ぎたものだけ
@@ -2849,7 +2980,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
       }
     });
     // やめた「AI用の書き出し」の対応表（記号と児童ID）が残っていれば、表ごと消す
-    var aix = db_().getSheetByName('ai_exports'); if (aix) { dirty_(); db_().deleteSheet(aix); }
+    var aix = db_().getSheetByName('ai_exports'); if (aix) { db_().deleteSheet(aix); dirty_('ai_exports'); dirty_('_sheets'); }
     log_(by, 'purge', ids.length);
     return { kids: ids.length, rows: n };
   });
