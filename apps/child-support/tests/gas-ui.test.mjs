@@ -161,6 +161,16 @@ gas.drive.share(DBID, { editors: [] });
 await p.click('[data-go="settings"]'); await p.click('[data-stab="log"]'); await p.waitForSelector('table.ro:not(.perf)');
 ok((await p.locator('table.ro:not(.perf)').textContent()).includes('開いた（学年）'), '記録のタブに開いた履歴');
 await p.waitForSelector('table.perf'); ok(/学年を開く/.test(await p.textContent('table.perf')), '記録のタブに、操作ごとのサーバーの処理時間');
+{ // 一斉に開いた時の試験：込み合っても、やり直して全員開ける。試験の呼び出しは処理時間の記録に数えない
+  const n0 = (gas.call('apiPerf').v.apiMenu || [0])[0];
+  p.once('dialog', d => d.accept());
+  await p.selectOption('#ltn', '10'); await p.evaluate(() => { window.__busy = 3; window.__busyHit = 0; });
+  await p.click('#ltgo'); await p.waitForSelector('.ltres', { timeout: 60000 });
+  ok(/10人とも開けました/.test(await p.textContent('.ltres')), '負荷の試験：10人とも開けた（' + (await p.textContent('.ltres')) + '）');
+  { const hit = await p.evaluate(() => window.__busyHit), nt = await p.textContent('.ltres ~ .note'); ok(hit === 3 && /やり直した呼び出し [1-3]件/.test(nt), '込み合った呼び出しは、やり直した数を出す（' + hit + '／' + nt + '）'); }
+  ok((gas.call('apiPerf').v.apiMenu || [0])[0] === n0, '試験の呼び出しは処理時間の記録に数えない');
+  await p.click('#ltwarm'); await p.waitForFunction(() => /覚えを作りました/.test(document.getElementById('toast').textContent));
+  ok(true, '今すぐ覚えを作る'); }
 
 // 端末の登録（仮実装）：Windows の端末で受付を開くと、その端末が登録される。Linux（この試験の環境＝Android のPC版表示と同じ扱い）は締め出される
 const winCtx = await browser.newContext({ viewport: { width: 1280, height: 720 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36' });

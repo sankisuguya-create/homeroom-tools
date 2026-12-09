@@ -25,7 +25,7 @@ test('画面が呼ぶ api はすべて function で宣言されている', () =>
 
 for (const [label, src] of [['そのまま', CODE], ['コメントを消した形', strip(CODE)]]) {
   test(`サーバー（${label}）：名簿・配慮項目・案・事案・決定と取り消し`, () => {
-    const { ctx, env, call, db, drive, props } = makeGas(src);
+    const { ctx, env, call, db, drive, props, cache } = makeGas(src);
     ctx.setup();
     const FY = ctx.CONFIG.fiscalYear();
     // 4年 2学級×4人
@@ -118,7 +118,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       const ids = gas_ids4(); const list = ids.flatMap(id => [{ fy: FY, grade: 4, id, k: 'k1', v: 1 }, { fy: FY, grade: 4, id, k: 'k4', v: 1, text: '電話' }]);
       const big = call('apiSetAttrs', list);
       sh.getDataRange = g0; sh.getRange = r0;
-      assert.ok(big.ok, big.err); assert.equal(nr, 1, '表を読むのは1回'); assert.equal(nw, 1, '書くのは1回');
+      assert.ok(big.ok, big.err); assert.equal(nr, 2, '表を読むのは、保存で1回と、鍵を離した後に覚えを作り直す1回'); assert.equal(nw, 1, '書くのは1回');
       const after = call('apiBoot', 4).v.years[0].rows;
       assert.ok(ids.every(id => after.find(r => r.id === id).a.k1 === 1), 'まとめて書いた値が読める');
       call('apiSetAttrs', ids.map(id => ({ fy: FY, grade: 4, id, k: 'k1', v: 0 }))); }
@@ -673,7 +673,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
 
     // 持ち越しの候補：前年度に決定した時の組のうち、2人とも今この学年にいて、未採用のもの
     db().getSheetByName('pairs_carry').data.push([FY - 1, 'far', '40000011', '40000021'], [FY - 1, 'near', '40000021', '40000022'], [FY - 2, 'far', '40000011', '40000022']);
-    ctx.dirty_(); // 表を直接書いた（アプリの外での書き換えは、覚えが切れる5分後に見える）
+    ctx.dirty_(); // 表を直接書いた（アプリの外での書き換えは、覚えが切れる1時間後か、forgetCache を実行した後に見える）
     const carry = call('apiBoot', 4).v.carry;
     assert.deepEqual(carry.map(p => [p.t, p.a, p.b]), [['far', '40000011', '40000021']], '採用済みと古い年度は出ない');
     { // 一斉に開いた時：2人目からは表を読み直さず、覚え（CacheService）から返す。日付も日付のまま戻る
@@ -684,5 +684,42 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       sh.getDataRange = g0;
       const t1 = ctx.read_('incidents'); ctx.forget_(); const t2 = ctx.read_('incidents');
       assert.ok(t2.rows.every((r, i) => !(t1.rows[i].at instanceof Date) || r.at instanceof Date), '日付の欄は日付で戻る'); assert.ok(t2.sh, '書く時はシートを開ける'); }
+    { // 版は表ごと：事案の書きかけを保存しても、名簿・配慮項目の覚えは残る。書いた表は、書いた人が覚えを作り直す
+      const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
+      call('apiBoot', 4); n = 0;
+      assert.ok(call('apiSaveDraft', 4, { ids: ['40000011'] }).ok);
+      call('apiBoot', 4); assert.equal(n, 0, '書きかけの保存の後も、名簿の表を読み直さない');
+      const as = db().getSheetByName('attrs_' + FY), a0 = as.getDataRange.bind(as); let na = 0; as.getDataRange = () => { na++; return a0(); };
+      assert.ok(call('apiSetAttrs', [{ fy: FY, grade: 4, id: '40000011', k: 'k1', v: 2 }]).ok);
+      const na1 = na; const b = call('apiBoot', 4).v;
+      assert.equal(na, na1, '書いた人が作り直したので、次に開く人は配慮項目の表を読まない');
+      assert.equal(b.years.find(y => y.fy === FY).rows.find(r => r.id === '40000011').a.k1, 2, '書いた値がすぐ見える');
+      call('apiSetAttrs', [{ fy: FY, grade: 4, id: '40000011', k: 'k1', v: 0 }]);
+      sh.getDataRange = g0; as.getDataRange = a0; }
+    { // 覚えがある時：学年を開くのに覚えを読む回数は数回（表ごとに読まない）。メニューも同じ
+      call('apiBoot', 4); call('apiMenu');
+      cache.__gets = 0; call('apiBoot', 4); const gb = cache.__gets;
+      assert.ok(gb <= 5, '学年を開く時に覚えを読む回数：' + gb);
+      cache.__gets = 0; call('apiMenu'); const gm = cache.__gets;
+      assert.ok(gm <= 3, 'メニューを開く時に覚えを読む回数：' + gm); }
+    { // 利用者の一覧を変えたら、すぐ効く（覚えは版で切れる）
+      const s0 = call('apiSettings').v.settings, keep = s0.teachers;
+      assert.ok(call('apiSaveSettings', Object.assign({}, s0, { teachers: keep.concat([{ email: 'late@edu.nishi.or.jp' }]) })).ok);
+      env.user = 'late@edu.nishi.or.jp'; assert.equal(call('apiListGrades').ok, true, '足した教員がすぐ使える');
+      env.user = 'tanaka@edu.nishi.or.jp'; assert.ok(call('apiSaveSettings', Object.assign({}, s0, { teachers: keep })).ok);
+      env.user = 'late@edu.nishi.or.jp'; assert.equal(call('apiListGrades').ok, false, '外した教員はすぐ使えない');
+      env.user = 'tanaka@edu.nishi.or.jp'; }
+    { // 覚えを先に作る：作った後は、覚えが空の状態からでも学年を開く時に表を読まない。管理者だけ
+      ctx.dirty_();
+      const w = call('apiWarm'); assert.ok(w.ok && w.v.tables >= 5, JSON.stringify(w));
+      const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
+      call('apiBoot', 4); call('apiMenu'); assert.equal(n, 0, '作った後は名簿の表を読まない');
+      assert.ok(call('apiProbeCold').ok); call('apiBoot', 4); assert.ok(n > 0, '試験の前に覚えを空にできる');
+      sh.getDataRange = g0;
+      assert.ok(/skip|tables/.test(ctx.warmCache()), '時刻のきっかけから呼べる');
+      env.user = 'sato@edu.nishi.or.jp'; assert.equal(call('apiWarm').ok, false, '管理者でなければ作れない'); assert.equal(call('apiProbeCold').ok, false);
+      env.user = 'tanaka@edu.nishi.or.jp'; }
+    { // 処理の時間：8つの置き場に散らして書き、見る時に足し合わせる
+      const p = call('apiPerf').v; assert.ok(p.apiBoot && p.apiBoot[0] >= 3, '学年を開いた数を数える'); assert.ok(p._since); }
   });
 }

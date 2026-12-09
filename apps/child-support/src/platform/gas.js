@@ -24,35 +24,38 @@
   // 端末の登録：合い言葉はこの端末のブラウザにだけ置く。毎回の呼び出しに、合い言葉と端末の種類を添える
   var DEV_KEY = 'classSplit.device';
   function devToken() { try { return localStorage.getItem(DEV_KEY) || ''; } catch (e) { return ''; } }
-  function devInfo() { var i = C.deviceInfo(navigator, screen); i.t = devToken(); return { __dev: i }; }
+  function devInfo(st) { var i = C.deviceInfo(navigator, screen); i.t = devToken(); if (st && st.probe) i.probe = 1; return { __dev: i }; }
   // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
   // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
   // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
   var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Suggestions|Photo|LoadDraft|FetchTitle)$/;
   var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
   var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
-  function call(name) {
-    var args = arguments, tries = 0;
-    var once = function () { return call1.apply(null, args); };
+  function call() { return callSt(null, Array.prototype.slice.call(arguments)); }
+  // st：負荷の試験で、やり直しの回数とサーバーの時間を数える入れ物（普段は null）
+  function callSt(st, args) {
+    var name = args[0], tries = 0;
+    var once = function () { return call1(st, args); };
     var again = function (e) {
       var m = String(e && e.message || e), ok = BUSY.test(m) || (READ_API.test(name) && TRANSIENT.test(m)); // 書き込みが時間切れで失敗した時は、中で書けている場合があるので、やり直さない
       if (!ok || e.device || tries >= 3) throw e;
-      tries++;
+      tries++; if (st) st.retries = tries;
       var wait = 700 * tries + Math.floor(Math.random() * 900); // ずらして、全員が同じ瞬間にやり直さないように
       if (g.console) console.info('[クラス替え] ' + name + '：込み合っているので ' + wait + 'ms 後にやり直します（' + tries + '回目）');
       return new Promise(function (r) { setTimeout(r, wait); }).then(once).catch(again);
     };
     return once().catch(again);
   }
-  function call1(name) {
-    var args = Array.prototype.slice.call(arguments, 1);
-    args.push(devInfo());
+  function call1(st, all) {
+    var name = all[0], args = all.slice(1);
+    args.push(devInfo(st));
     var t0 = Date.now();
     return new Promise(function (res, rej) {
       var run = g.google.script.run
         .withSuccessHandler(function (s) {
           var r = JSON.parse(s);
-          if (g.console && r.ms != null) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
+          if (st) st.ms = r.ms;
+          if (g.console && r.ms != null && !st) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
           warnBuild(r.build);
           if (r.dev) { try { localStorage.setItem(DEV_KEY, r.dev); } catch (x) { /* 保存できないと次から締め出される */ } }
           if (r.ok) res(r.v);
@@ -76,6 +79,22 @@
     rosterYears: function () { return call('apiRosterYears'); },
     menu: function (fy) { return call('apiMenu', fy || 0); }, // 学年の一覧・設定・年度の一覧を1回で
     perf: function () { return call('apiPerf'); },
+    warm: function () { return call('apiWarm'); },
+    // 負荷の試験：n人がメニューを開き、続けて学年を開く（spreadMs の間に散らして始める。0＝同時）。cold：先に覚えを空にする
+    loadTest: function (n, spreadMs, cold, onStep) {
+      var people = [], done = 0, t0;
+      var one = function (name, args) {
+        var st = { probe: true, name: name, retries: 0, ms: null, t: 0, err: '' }, s0 = Date.now();
+        return callSt(st, [name].concat(args)).then(function () { st.t = Date.now() - s0; return st; }, function (e) { st.t = Date.now() - s0; st.err = String(e && e.message || e); return st; });
+      };
+      return (cold ? call('apiProbeCold') : Promise.resolve()).then(function () {
+        t0 = Date.now();
+        for (var i = 0; i < n; i++) people.push(new Promise(function (r) { setTimeout(r, spreadMs ? Math.floor(Math.random() * spreadMs) : 0); }).then((function (i) {
+          return function () { return one('apiMenu', [0]).then(function (a) { return one('apiBoot', [1 + i % 6]).then(function (b) { done++; if (onStep) onStep(done, n); return [a, b]; }); }); };
+        })(i)));
+        return Promise.all(people);
+      }).then(function (r) { return { calls: [].concat.apply([], r), total: Date.now() - t0, n: n, spread: spreadMs, cold: !!cold }; });
+    },
     boot: function (grade) {
       return call('apiBoot', grade).then(function (d) {
         planVer[grade] = d.plans.ver || 0; pairsVer[grade] = d.pairsVer || 0;

@@ -1066,6 +1066,13 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .sxw [data-dopen]{width:288px}
 .sxck{display:inline-grid;place-items:center;width:48px;height:48px;cursor:pointer} /* チェックボックスは包む label を48pxにして当たり判定にする */
 .sxck input{width:24px;height:24px;margin:0}
+
+/* 一斉に開いた時の試験 */
+.ltbar{flex-wrap:wrap;gap:8px;align-items:center}
+.ltc{display:inline-flex;align-items:center;gap:6px}
+.ltres{font-weight:700;margin:8px 0 4px}
+.ltres.ok{color:var(--ink)}
+.ltres.ng{color:var(--alert)}
 /* ▲ css/18-settings.css ここまで ▲ */
 /* ▼ css/19-split-tree.css から ▼ */
 /* クラス分けの全体図（学年の決まり → 作り方 → 案）。ノードを押すと右の欄に中身と操作を出す */
@@ -3034,7 +3041,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_f5a7ea2bcc9b';
+  var PAGE_BUILD = 'BUILD_3b2565fd6abc';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3054,35 +3061,38 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   // 端末の登録：合い言葉はこの端末のブラウザにだけ置く。毎回の呼び出しに、合い言葉と端末の種類を添える
   var DEV_KEY = 'classSplit.device';
   function devToken() { try { return localStorage.getItem(DEV_KEY) || ''; } catch (e) { return ''; } }
-  function devInfo() { var i = C.deviceInfo(navigator, screen); i.t = devToken(); return { __dev: i }; }
+  function devInfo(st) { var i = C.deviceInfo(navigator, screen); i.t = devToken(); if (st && st.probe) i.probe = 1; return { __dev: i }; }
   // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
   // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
   // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
   var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Suggestions|Photo|LoadDraft|FetchTitle)$/;
   var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
   var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
-  function call(name) {
-    var args = arguments, tries = 0;
-    var once = function () { return call1.apply(null, args); };
+  function call() { return callSt(null, Array.prototype.slice.call(arguments)); }
+  // st：負荷の試験で、やり直しの回数とサーバーの時間を数える入れ物（普段は null）
+  function callSt(st, args) {
+    var name = args[0], tries = 0;
+    var once = function () { return call1(st, args); };
     var again = function (e) {
       var m = String(e && e.message || e), ok = BUSY.test(m) || (READ_API.test(name) && TRANSIENT.test(m)); // 書き込みが時間切れで失敗した時は、中で書けている場合があるので、やり直さない
       if (!ok || e.device || tries >= 3) throw e;
-      tries++;
+      tries++; if (st) st.retries = tries;
       var wait = 700 * tries + Math.floor(Math.random() * 900); // ずらして、全員が同じ瞬間にやり直さないように
       if (g.console) console.info('[クラス替え] ' + name + '：込み合っているので ' + wait + 'ms 後にやり直します（' + tries + '回目）');
       return new Promise(function (r) { setTimeout(r, wait); }).then(once).catch(again);
     };
     return once().catch(again);
   }
-  function call1(name) {
-    var args = Array.prototype.slice.call(arguments, 1);
-    args.push(devInfo());
+  function call1(st, all) {
+    var name = all[0], args = all.slice(1);
+    args.push(devInfo(st));
     var t0 = Date.now();
     return new Promise(function (res, rej) {
       var run = g.google.script.run
         .withSuccessHandler(function (s) {
           var r = JSON.parse(s);
-          if (g.console && r.ms != null) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
+          if (st) st.ms = r.ms;
+          if (g.console && r.ms != null && !st) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
           warnBuild(r.build);
           if (r.dev) { try { localStorage.setItem(DEV_KEY, r.dev); } catch (x) { /* 保存できないと次から締め出される */ } }
           if (r.ok) res(r.v);
@@ -3106,6 +3116,22 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     rosterYears: function () { return call('apiRosterYears'); },
     menu: function (fy) { return call('apiMenu', fy || 0); }, // 学年の一覧・設定・年度の一覧を1回で
     perf: function () { return call('apiPerf'); },
+    warm: function () { return call('apiWarm'); },
+    // 負荷の試験：n人がメニューを開き、続けて学年を開く（spreadMs の間に散らして始める。0＝同時）。cold：先に覚えを空にする
+    loadTest: function (n, spreadMs, cold, onStep) {
+      var people = [], done = 0, t0;
+      var one = function (name, args) {
+        var st = { probe: true, name: name, retries: 0, ms: null, t: 0, err: '' }, s0 = Date.now();
+        return callSt(st, [name].concat(args)).then(function () { st.t = Date.now() - s0; return st; }, function (e) { st.t = Date.now() - s0; st.err = String(e && e.message || e); return st; });
+      };
+      return (cold ? call('apiProbeCold') : Promise.resolve()).then(function () {
+        t0 = Date.now();
+        for (var i = 0; i < n; i++) people.push(new Promise(function (r) { setTimeout(r, spreadMs ? Math.floor(Math.random() * spreadMs) : 0); }).then((function (i) {
+          return function () { return one('apiMenu', [0]).then(function (a) { return one('apiBoot', [1 + i % 6]).then(function (b) { done++; if (onStep) onStep(done, n); return [a, b]; }); }); };
+        })(i)));
+        return Promise.all(people);
+      }).then(function (r) { return { calls: [].concat.apply([], r), total: Date.now() - t0, n: n, spread: spreadMs, cold: !!cold }; });
+    },
     boot: function (grade) {
       return call('apiBoot', grade).then(function (d) {
         planVer[grade] = d.plans.ver || 0; pairsVer[grade] = d.pairsVer || 0;
@@ -7843,13 +7869,43 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       return '<tr><td style="text-align:left">' + esc(PERF_LABEL[k] || k) + '</td><td>' + e[0] + '</td><td' + (avg > 3000 ? ' style="color:var(--alert);font-weight:700"' : '') + '>' + (avg / 1000).toFixed(1) + '秒</td><td>' + (e[2] / 1000).toFixed(1) + '秒</td></tr>';
     }).join('') + '</tbody></table><p class="note">平均が3秒を超える操作は赤で出します。サーバーの中でかかった時間で、通信の時間は含みません。</p>';
   }
+  // 一斉に開いた時の試験：所有者として動くので、1台から呼び出しを同時に出せば、同時に動ける数（30）の上限に当たるかを確かめられる
+  function loadBox() {
+    var esc = App.esc, pf = App.pf();
+    if (!pf.loadTest) return '';
+    var L = T.lt || (T.lt = { res: null, run: false }), r = L.res, out = '';
+    if (r) {
+      var stat = function (kind) {
+        var a = r.calls.filter(function (c) { return c.name === kind && !c.err; });
+        if (!a.length) return '<td>—</td><td>—</td><td>—</td>';
+        var avg = function (f) { return (a.reduce(function (s, c) { return s + f(c); }, 0) / a.length / 1000).toFixed(1); }, max = function (f) { return (Math.max.apply(null, a.map(f)) / 1000).toFixed(1); };
+        return '<td>' + avg(function (c) { return c.t; }) + '秒</td><td>' + max(function (c) { return c.t; }) + '秒</td><td>' + avg(function (c) { return c.ms || 0; }) + '秒</td>';
+      };
+      var bad = r.calls.filter(function (c) { return c.err; }), retried = r.calls.filter(function (c) { return c.retries; }).length;
+      var who = []; for (var i = 0; i < r.calls.length; i += 2) who.push(r.calls[i].t + r.calls[i + 1].t);
+      var slow = (Math.max.apply(null, who) / 1000).toFixed(1), failP = 0;
+      for (var j = 0; j < r.calls.length; j += 2) if (r.calls[j].err || r.calls[j + 1].err) failP++;
+      out = '<p class="ltres ' + (failP ? 'ng' : 'ok') + '">' + (failP ? '✕ ' + r.n + '人のうち ' + failP + '人が開けませんでした' : '○ ' + r.n + '人とも開けました。一番遅い人は ' + slow + '秒で学年まで開けました') + '</p>' +
+        '<table class="r ro perf"><thead><tr><th style="text-align:left">操作</th><th>往復 平均</th><th>往復 最大</th><th>サーバー 平均</th></tr></thead><tbody>' +
+        '<tr><td style="text-align:left">メニューを開く</td>' + stat('apiMenu') + '</tr><tr><td style="text-align:left">学年を開く</td>' + stat('apiBoot') + '</tr></tbody></table>' +
+        '<p class="note">' + r.n + '人・' + (r.spread ? (r.spread / 1000) + '秒の間に散らして' : '同時に') + '・' + (r.cold ? '覚えが空の状態から' : '覚えがある状態で') + '。全体 ' + (r.total / 1000).toFixed(1) + '秒。込み合ってやり直した呼び出し ' + retried + '件。' +
+        (bad.length ? '<br>失敗の例：' + esc(bad[0].err.slice(0, 120)) : '') + '</p>';
+    }
+    var sel = function (id, opts, v) { return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
+    return '<h3>一斉に開いた時の試験</h3>' +
+      '<div class="rbar ltbar">' + sel('ltn', [[10, '10人'], [30, '30人'], [50, '50人']], L.n || 50) + sel('lts', [[0, '同時に開く'], [20000, '20秒の間に開く']], L.s || 0) +
+      '<label class="ltc"><input type="checkbox" id="ltc"' + (L.c ? ' checked' : '') + '> 覚えを空にしてから（朝一番と同じ）</label>' +
+      '<button class="btn primary" id="ltgo"' + (L.run ? ' disabled' : '') + '>' + (L.run ? '試験中 <span id="ltstep">0/' + L.n + '</span>人' : '試す') + '</button>' +
+      '<button class="btn" id="ltwarm"' + (L.run ? ' disabled' : '') + '>今すぐ覚えを作る</button></div>' + out +
+      '<p class="note">1人＝メニューを開いて、続けて学年を開く。本物のデータを読みます（書き換えません）。1台の結果は本番より良く出ることがあるので、2〜3台で同時に押すと本番に近づきます。覚えは平日の昼間に30分ごとに自動で作ります。会議の直前に「今すぐ覚えを作る」を押すと確実です。</p>';
+  }
   function logTab() {
     var esc = App.esc;
     if (!T.log) {
       App.pf().readLog().then(function (l) { T.log = l; if (App.st.screen === 'settings' && T.tab === 'log') render(); }, function (e) { App.toast(String(e && e.message || e)); });
       return head('') + '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>';
     }
-    return head('このアプリで誰がいつ何をしたか（新しい順に200件）。') + perfBox() + box('lg', '記録', '', '同じ人が同じ学年を開き直した時は10分に1回だけ残します。見覚えのない人や時刻があれば、利用者の一覧を見直してください。') +
+    return head('このアプリで誰がいつ何をしたか（新しい順に200件）。') + perfBox() + loadBox() + box('lg', '記録', '', '同じ人が同じ学年を開き直した時は10分に1回だけ残します。見覚えのない人や時刻があれば、利用者の一覧を見直してください。') +
       (T.log.length ? '<table class="r ro"><thead><tr><th>日時</th><th style="text-align:left">教員</th><th style="text-align:left">したこと</th><th>数</th></tr></thead><tbody>' + T.log.map(function (r) {
         var d = new Date(r.at), at = isNaN(d) ? r.at : d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
         return '<tr><td>' + esc(at) + '</td><td style="text-align:left">' + esc(App.who(r.by)) + '</td><td style="text-align:left">' + esc(LOG_NAMES[r.action] || r.action) + '</td><td>' + esc(r.n) + '</td></tr>';
@@ -8007,6 +8063,19 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       if (t.closest('#sgclear')) {
         if (!confirm('目安箱の意見 ' + T.sugg.length + '件をすべて消します。先に「まとめてコピー」で写しましたか？')) return true;
         App.save(function () { return App.pf().clearSuggestions(); }).then(function (r) { T.sugg = null; render(); App.toast('意見を' + r.n + '件消しました'); });
+        return true;
+      }
+      if (t.closest('#ltgo')) {
+        var L = T.lt; L.n = +document.getElementById('ltn').value; L.s = +document.getElementById('lts').value; L.c = document.getElementById('ltc').checked;
+        if (!confirm(L.n + '人分の呼び出しを出して試します。本物のデータを読みます（書き換えません）。ほかの先生が使っている時間は避けてください。始めますか？')) return true;
+        L.run = true; L.res = null; render();
+        App.pf().loadTest(L.n, L.s, L.c, function (d, n) { var e = document.getElementById('ltstep'); if (e) e.textContent = d + '/' + n; })
+          .then(function (r) { L.res = r; }, function (e) { App.toast(String(e && e.message || e)); })
+          .then(function () { L.run = false; T.perf = null; if (App.st.screen === 'settings' && T.tab === 'log') render(); });
+        return true;
+      }
+      if (t.closest('#ltwarm')) {
+        App.pf().warm().then(function (r) { App.toast('覚えを作りました（表 ' + r.tables + '・' + (r.ms / 1000).toFixed(1) + '秒）'); }, function (e) { App.toast(String(e && e.message || e)); });
         return true;
       }
       if (t.closest('#plog')) { App.save(function () { return App.pf().pruneLog(); }).then(function (r) { App.toast('1年より古い記録を' + r.n + '件消しました'); }); return true; }

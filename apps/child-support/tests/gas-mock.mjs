@@ -70,7 +70,7 @@ export function makeGas(src) {
   const env = {
     user: 'tanaka@edu.nishi.or.jp',
     owner: 'tanaka@edu.nishi.or.jp', // スクリプトの所有者（自分として実行の「自分」）
-    SpreadsheetApp: { create: n => { const s = new SS(n); store[s.id] = s; return s; }, openById: id => store[id] },
+    SpreadsheetApp: { create: n => { const s = new SS(n); store[s.id] = s; return s; }, openById: id => store[id], flush: () => {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; } }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     DriveApp: {
@@ -85,9 +85,11 @@ export function makeGas(src) {
       getScriptId: () => 'SCRIPT1',
       getProjectTriggers: () => drive.triggers.map(h => ({ getHandlerFunction: () => h })),
       WeekDay: { SUNDAY: 'SUNDAY' },
-      newTrigger: h => { const b = { timeBased: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => { drive.triggers.push(h); return b; } }; return b; }
+      newTrigger: h => { const b = { timeBased: () => b, everyWeeks: () => b, everyMinutes: () => b, onWeekDay: () => b, atHour: () => b, create: () => { drive.triggers.push(h); return b; } }; return b; }
     },
-    CacheService: { getScriptCache: () => ({ get: k => cache[k] || null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) },
+    CacheService: { getScriptCache: () => ({ get: k => { cache.__gets = (cache.__gets || 0) + 1; return cache[k] ?? null; }, put: (k, v) => { cache.__puts = (cache.__puts || 0) + 1; cache[k] = v; }, remove: k => { delete cache[k]; },
+      getAll: ks => { cache.__gets = (cache.__gets || 0) + 1; const o = {}; ks.forEach(k => { if (cache[k] != null) o[k] = cache[k]; }); return o; },
+      putAll: o => { cache.__puts = (cache.__puts || 0) + 1; Object.keys(o).forEach(k => { cache[k] = o[k]; }); }, removeAll: ks => { ks.forEach(k => { delete cache[k]; }); } }) },
     Utilities: {
       formatDate: d => d.toISOString().slice(0, 10),
       getUuid: () => crypto.randomUUID(),
@@ -103,6 +105,6 @@ export function makeGas(src) {
   vm.runInContext(src, ctx);
   const call = (fn, ...a) => JSON.parse(ctx[fn](...a));
   const db = () => store[props.CLASS_SPLIT_DB_ID];
-  return { ctx, env, call, db, drive, props };
+  return { ctx, env, call, db, drive, props, cache };
 }
 
