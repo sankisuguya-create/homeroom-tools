@@ -51,11 +51,16 @@ const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.exposeFunction('gasCall', (name, args) => gas.ctx[name](...args));
 await p.addInitScript(() => {
   // google.script.run の形（withSuccessHandler・withFailureHandler・関数名で呼ぶ）を真似る
-  const make = (ok, ng) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => make(f, ng) : k === 'withFailureHandler' ? f => make(ok, f) : (...a) => window.gasCall(k, a).then(ok, ng) });
+  // window.__busy：その回数だけ、GAS の「同時実行が多すぎる」失敗（中身が動く前の失敗）を真似る
+  const make = (ok, ng) => new Proxy({}, { get: (_, k) => k === 'withSuccessHandler' ? f => make(f, ng) : k === 'withFailureHandler' ? f => make(ok, f) : (...a) => { if (window.__busy > 0) { window.__busy--; window.__busyHit = (window.__busyHit || 0) + 1; setTimeout(() => ng(new Error('Exception: Too many simultaneous invocations: Spreadsheets')), 10); return; } return window.gasCall(k, a).then(ok, ng); } });
   window.google = { script: { run: make(() => {}, () => {}) } };
 });
 await p.goto('file://' + path.join(DIST, 'Index.html'));
 await p.waitForSelector('.gbtn');
+{ const r = await p.evaluate(() => { window.__busy = 2; return Platforms.gas.menu(0).then(v => !!v, e => 'NG ' + e.message); });
+  ok(r === true && await p.evaluate(() => window.__busyHit) === 2, '一斉に開いて同時実行の上限に当たっても、少し待ってやり直して開ける'); }
+{ const r = await p.evaluate(() => { window.__busy = 5; return Platforms.gas.menu(0).then(() => 'ok', e => e.message); });
+  ok(/simultaneous/.test(r), '3回やり直しても込み合っていれば、失敗を知らせる'); await p.evaluate(() => { window.__busy = 0; }); }
 ok(await p.locator('[role=alert]').count() === 0, '版が一致（警告なし）');
 await p.click('[data-g="5"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('table.r');
 ok(await p.locator('table.r tbody tr').count() === 30, '名簿：1組30人');

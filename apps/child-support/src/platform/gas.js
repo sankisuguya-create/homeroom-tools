@@ -25,7 +25,26 @@
   var DEV_KEY = 'classSplit.device';
   function devToken() { try { return localStorage.getItem(DEV_KEY) || ''; } catch (e) { return ''; } }
   function devInfo() { var i = C.deviceInfo(navigator, screen); i.t = devToken(); return { __dev: i }; }
+  // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
+  // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
+  // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
+  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Suggestions|Photo|LoadDraft|FetchTitle)$/;
+  var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
+  var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
   function call(name) {
+    var args = arguments, tries = 0;
+    var once = function () { return call1.apply(null, args); };
+    var again = function (e) {
+      var m = String(e && e.message || e), ok = BUSY.test(m) || (READ_API.test(name) && TRANSIENT.test(m)); // 書き込みが時間切れで失敗した時は、中で書けている場合があるので、やり直さない
+      if (!ok || e.device || tries >= 3) throw e;
+      tries++;
+      var wait = 700 * tries + Math.floor(Math.random() * 900); // ずらして、全員が同じ瞬間にやり直さないように
+      if (g.console) console.info('[クラス替え] ' + name + '：込み合っているので ' + wait + 'ms 後にやり直します（' + tries + '回目）');
+      return new Promise(function (r) { setTimeout(r, wait); }).then(once).catch(again);
+    };
+    return once().catch(again);
+  }
+  function call1(name) {
     var args = Array.prototype.slice.call(arguments, 1);
     args.push(devInfo());
     var t0 = Date.now();
@@ -39,7 +58,7 @@
           if (r.ok) res(r.v);
           else { var e = new Error(r.err); e.noRetry = !!r.user; e.device = !!r.device; rej(e); }
         })
-        .withFailureHandler(function (e) { rej(e instanceof Error ? e : new Error(String(e))); });
+        .withFailureHandler(function (e) { var x = e instanceof Error ? e : new Error(String(e)); x.transport = true; rej(x); }); // 中身が動く前の失敗（同時実行の上限・通信）
       // サーバーに関数が無い＝画面とサーバーの版が違う（貼り忘れ・保存忘れ・デプロイの更新忘れ）。何が無いかを出す
       if (typeof run[name] !== 'function') {
         var e = new Error('サーバーに「' + name + '」がありません（画面の版 ' + PAGE_BUILD + '）。Code.gs・Index.html・appsscript.json の3つを同じ版で貼り直して保存し、「デプロイを管理 → 編集 → 新バージョン」で更新してください。');

@@ -196,7 +196,7 @@ function setup() {
   var props = PropertiesService.getScriptProperties();
   var id = props.getProperty(DB_PROP);
   var ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('クラス替え（データ）');
-  props.setProperty(DB_PROP, ss.getId());
+  props.setProperty(DB_PROP, ss.getId()); dirty_();
   TABLES_.forEach(function (t) { sheet_(ss, t.name, t.head); });
   var fy = CONFIG.fiscalYear();
   sheet_(ss, 'roster_' + fy, ROSTER_HEAD);
@@ -264,7 +264,7 @@ function relabelAttrSheets_(mapBefore, dry) { // dry：書かずに、書き直�
     var next = cur.map(function (h) { var k = mapBefore.hasOwnProperty(h) ? mapBefore[h] : h; return attrPhysOf_(lb, k); });
     if (next.join('\u0001') !== cur.join('\u0001')) { n++; if (dry) return; sh.getRange(1, 1, 1, next.length).setValues([next]); }
   });
-  forget_();
+  dirty_();
   return n;
 }
 // シートに書く文字：= + - @ で始まると式として読まれるので、先頭に ' を付けて文字のまま残す
@@ -281,7 +281,7 @@ function db_() {
 function sheet_(ss, name, head) {
   var sh = ss.getSheetByName(name);
   if (!sh) {
-    forget_(); sh = ss.insertSheet(name);
+    dirty_(); sh = ss.insertSheet(name);
     if (head) { head = physHead_(name, head); sh.getRange(1, 1, 1, head.length).setValues([head]); }
   }
   return sh;
@@ -289,11 +289,46 @@ function sheet_(ss, name, head) {
 // 表を読む：見出しの名前で列を引く。無い表は空
 // 1回の呼び出しの間だけ、読んだ表を覚える（設定などを何度も読むのを省く）。
 // 何かを書いたら全部忘れ、ロックを取った時も忘れる（ロックの前に読んだ古い値で判断しない）
-var READ_ = {};
-function forget_() { READ_ = {}; }
+var READ_ = {}, DBV_ = null, LOCKED_ = false;
+function forget_() { READ_ = {}; DBV_ = null; }
+// 表を書き換えた：この実行の覚えを捨て、共有の覚え（CacheService）の版を進める（古い版の覚えは使われなくなり、時間で消える）
+function dirty_() { READ_ = {}; DBV_ = String(Date.now()) + Math.random().toString(36).slice(2, 6); try { CacheService.getScriptCache().put('dbv', DBV_, 21600); } catch (e) { /* 覚えが使えなくても書き込みは止めない */ } }
+function dbv_() {
+  if (DBV_) return DBV_;
+  try { DBV_ = CacheService.getScriptCache().get('dbv'); } catch (e) { DBV_ = null; }
+  if (!DBV_) { DBV_ = 'v' + Date.now(); try { CacheService.getScriptCache().put('dbv', DBV_, 21600); } catch (e) { /* 覚えなしで読む */ } }
+  return DBV_;
+}
+// 読み出し：一斉に開いた時に、全員がスプレッドシートを読み直さないよう、表の中身を5分覚える（書き込みのたびに版が進むので、書いた内容はすぐ見える）。
+// 鍵の内側（書き込みの処理）と記録の表は、いつも表から読む。覚えの1つは100KB までなので、3万字ずつに分けて置く
+var TCACHE_TTL_ = 300, TCACHE_CHUNK_ = 30000, TCACHE_MAX_ = 30;
 function read_(name) {
   if (READ_[name]) return READ_[name];
-  return (READ_[name] = readNow_(name));
+  return (READ_[name] = LOCKED_ || name === 'log' ? readNow_(name) : readCached_(name));
+}
+function readCached_(name) {
+  var c = null, key = 't_' + dbv_() + '_' + name;
+  try {
+    c = CacheService.getScriptCache();
+    var n = +c.get(key) || 0, js = '';
+    if (n) {
+      for (var i = 0; i < n; i++) { var part = c.get(key + '_' + i); if (part == null) { js = null; break; } js += part; }
+      if (js) {
+        var o = JSON.parse(js, function (k, v) { return v && typeof v === 'object' && v.hasOwnProperty('$d') ? new Date(v.$d) : v; });
+        var t = { head: o.head, rows: o.rows };
+        Object.defineProperty(t, 'sh', { get: function () { return db_().getSheetByName(name); }, enumerable: true }); // 書く時だけシートを開く
+        return t;
+      }
+    }
+  } catch (e) { /* 覚えが壊れていたら表から読む */ }
+  var t2 = readNow_(name);
+  try {
+    if (c) {
+      var s2 = JSON.stringify({ head: t2.head, rows: t2.rows }, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; }), m = Math.ceil(s2.length / TCACHE_CHUNK_);
+      if (m && m <= TCACHE_MAX_) { for (var j = 0; j < m; j++) c.put(key + '_' + j, s2.slice(j * TCACHE_CHUNK_, (j + 1) * TCACHE_CHUNK_), TCACHE_TTL_); c.put(key, String(m), TCACHE_TTL_); }
+    }
+  } catch (e2) { /* 覚えられなくても読み出しは返す */ }
+  return t2;
 }
 function readNow_(name) {
   var sh = db_().getSheetByName(name);
@@ -313,7 +348,7 @@ function ensureCols_(name, head) {
   var sh = sheet_(db_(), name, head);
   var w = Math.max(1, sh.getLastColumn()), cur = logicHead_(name, sh.getRange(1, 1, 1, w).getValues()[0].map(String));
   var miss = head.filter(function (h) { return cur.indexOf(h) < 0; });
-  if (miss.length) { forget_(); sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([physHead_(name, miss)]); }
+  if (miss.length) { dirty_(); sh.getRange(1, cur[0] ? w + 1 : 1, 1, miss.length).setValues([physHead_(name, miss)]); }
   return sh;
 }
 function rowOf_(head, o) { return head.map(function (h) { return o[h] === undefined ? '' : o[h]; }); }
@@ -329,20 +364,20 @@ function append_(name, head, objs) {
   var cur = logicHead_(name, sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String));
   if (!cur[0]) cur = head;
   textCols_(sh, cur, sh.getLastRow() + 1, objs.length);
-  forget_(); sh.getRange(sh.getLastRow() + 1, 1, objs.length, cur.length).setValues(objs.map(function (o) { return rowOf_(cur, o); }));
+  dirty_(); sh.getRange(sh.getLastRow() + 1, 1, objs.length, cur.length).setValues(objs.map(function (o) { return rowOf_(cur, o); }));
 }
 // 書き戻しは変えた行の変えた列だけ（同時に別の行を直している人を上書きしない）
 function writeCell_(t, row, col, value) {
   var c = t.head.indexOf(col);
   if (c < 0) throw new Error('列がありません：' + col);
   if (TEXT_COLS_[col]) t.sh.getRange(row._r, c + 1).setNumberFormat('@');
-  forget_(); t.sh.getRange(row._r, c + 1).setValue(value);
+  dirty_(); t.sh.getRange(row._r, c + 1).setValue(value);
 }
 function withLock_(fn) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw userError_('ほかの人が保存中です。少し待ってからもう一度');
-  forget_();
-  try { return fn(); } finally { lock.releaseLock(); }
+  forget_(); LOCKED_ = true;
+  try { return fn(); } finally { LOCKED_ = false; lock.releaseLock(); }
 }
 function log_(by, action, n) { append_('log', TABLES_[5].head, [{ at: new Date(), by: by, action: action, n: n }]); }
 
@@ -1305,7 +1340,7 @@ var apiSetClassNames_ = api_('apiSetClassNames', function (grade, names) {
         if (+r.grade === grade + 1 && ids[String(r.id8)]) { var k = old.indexOf(v); if (k >= 0) v = names[k]; }
         return [v];
       });
-      forget_(); t.sh.getRange(2, c + 1, col.length, 1).setValues(col); // 1回で書く（行ごとに書くと遅い）
+      dirty_(); t.sh.getRange(2, c + 1, col.length, 1).setValues(col); // 1回で書く（行ごとに書くと遅い）
     }
     ensureCols_('decisions', TABLES_[1].head);
     var d = read_('decisions');
@@ -1325,7 +1360,7 @@ function removeRows_(name, pred) {
   t.rows.forEach(function (r, i) { if (pred(r)) n++; else keep.push(all[i + 1]); });
   if (!n) return 0;
   var w = all[0].length;
-  forget_();
+  dirty_();
   if (keep.length) { textCols_(t.sh, all[0].map(String), 2, keep.length); t.sh.getRange(2, 1, keep.length, w).setValues(keep); } // 詰めた行にも児童IDの列の書式を当てる
   t.sh.deleteRows(2 + keep.length, n);
   return n;
@@ -1364,7 +1399,9 @@ var apiSuggestions_ = api_('apiSuggestions', function () {
 function readLog_(action, n) {
   var by = requireTeacher_(), key = 'rl_' + by + '_' + action + '_' + n, c = CacheService.getScriptCache();
   try { if (c.get(key)) return by; } catch (e) { return by; }
-  try { log_(by, action, n); c.put(key, '1', 600); } catch (e) { /* 記録に失敗しても読み出しは止めない */ }
+  // 記録の行は鍵の内側で足す（一斉に開いた時に、同じ行へ書いて上書きし合わないように）。鍵が取れなければ今回は書かず、次に開いた時に書く
+  var lk = LockService.getScriptLock();
+  try { if (lk.tryLock(5000)) { try { log_(by, action, n); c.put(key, '1', 600); } finally { lk.releaseLock(); } } } catch (e) { /* 記録に失敗しても読み出しは止めない */ }
   return by;
 }
 var apiReadLog_ = api_('apiReadLog', function () {
@@ -1676,7 +1713,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
       }
     });
     // やめた「AI用の書き出し」の対応表（記号と児童ID）が残っていれば、表ごと消す
-    var aix = db_().getSheetByName('ai_exports'); if (aix) { forget_(); db_().deleteSheet(aix); }
+    var aix = db_().getSheetByName('ai_exports'); if (aix) { dirty_(); db_().deleteSheet(aix); }
     log_(by, 'purge', ids.length);
     return { kids: ids.length, rows: n };
   });

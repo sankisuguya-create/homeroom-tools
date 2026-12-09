@@ -657,7 +657,16 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
 
     // 持ち越しの候補：前年度に決定した時の組のうち、2人とも今この学年にいて、未採用のもの
     db().getSheetByName('pairs_carry').data.push([FY - 1, 'far', '40000011', '40000021'], [FY - 1, 'near', '40000021', '40000022'], [FY - 2, 'far', '40000011', '40000022']);
+    ctx.dirty_(); // 表を直接書いた（アプリの外での書き換えは、覚えが切れる5分後に見える）
     const carry = call('apiBoot', 4).v.carry;
     assert.deepEqual(carry.map(p => [p.t, p.a, p.b]), [['far', '40000011', '40000021']], '採用済みと古い年度は出ない');
+    { // 一斉に開いた時：2人目からは表を読み直さず、覚え（CacheService）から返す。日付も日付のまま戻る
+      const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
+      const b1 = call('apiBoot', 4).v, b2 = call('apiBoot', 4).v;
+      assert.equal(n, 0, '名簿の表を読み直さない'); assert.deepEqual(b2.years, b1.years, '同じ中身を返す');
+      ctx.dirty_(); call('apiBoot', 4); assert.ok(n > 0, '書き込みの後（版が進んだ後）は表から読み直す');
+      sh.getDataRange = g0;
+      const t1 = ctx.read_('incidents'); ctx.forget_(); const t2 = ctx.read_('incidents');
+      assert.ok(t2.rows.every((r, i) => !(t1.rows[i].at instanceof Date) || r.at instanceof Date), '日付の欄は日付で戻る'); assert.ok(t2.sh, '書く時はシートを開ける'); }
   });
 }
