@@ -709,6 +709,16 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       env.user = 'tanaka@edu.nishi.or.jp'; assert.ok(call('apiSaveSettings', Object.assign({}, s0, { teachers: keep })).ok);
       env.user = 'late@edu.nishi.or.jp'; assert.equal(call('apiListGrades').ok, false, '外した教員はすぐ使えない');
       env.user = 'tanaka@edu.nishi.or.jp'; }
+    { // 覚えを先に作る：作った後は、覚えが空の状態からでも学年を開く時に表を読まない。管理者だけ
+      ctx.dirty_();
+      const w = call('apiWarm'); assert.ok(w.ok && w.v.tables >= 5, JSON.stringify(w));
+      const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
+      call('apiBoot', 4); call('apiMenu'); assert.equal(n, 0, '作った後は名簿の表を読まない');
+      assert.ok(call('apiProbeCold').ok); call('apiBoot', 4); assert.ok(n > 0, '試験の前に覚えを空にできる');
+      sh.getDataRange = g0;
+      assert.ok(/skip|tables/.test(ctx.warmCache()), '時刻のきっかけから呼べる');
+      env.user = 'sato@edu.nishi.or.jp'; assert.equal(call('apiWarm').ok, false, '管理者でなければ作れない'); assert.equal(call('apiProbeCold').ok, false);
+      env.user = 'tanaka@edu.nishi.or.jp'; }
     { // 処理の時間：8つの置き場に散らして書き、見る時に足し合わせる
       const p = call('apiPerf').v; assert.ok(p.apiBoot && p.apiBoot[0] >= 3, '学年を開いた数を数える'); assert.ok(p._since); }
   });

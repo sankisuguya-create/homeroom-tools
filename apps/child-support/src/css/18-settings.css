@@ -84,3 +84,10 @@
 .sxw [data-dopen]{width:288px}
 .sxck{display:inline-grid;place-items:center;width:48px;height:48px;cursor:pointer} /* チェックボックスは包む label を48pxにして当たり判定にする */
 .sxck input{width:24px;height:24px;margin:0}
+
+/* 一斉に開いた時の試験 */
+.ltbar{flex-wrap:wrap;gap:8px;align-items:center}
+.ltc{display:inline-flex;align-items:center;gap:6px}
+.ltres{font-weight:700;margin:8px 0 4px}
+.ltres.ok{color:var(--ink)}
+.ltres.ng{color:var(--alert)}

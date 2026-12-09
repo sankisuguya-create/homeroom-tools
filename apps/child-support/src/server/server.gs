@@ -214,6 +214,7 @@ function setup() {
   SS_ = ss;
   if (relabelAttrSheets_(attrLogicMap_(), true)) { tryBackup_('見出しを項目名に移す前'); withLock_(function () { relabelAttrSheets_(attrLogicMap_()); }); }
   ensureWeeklyTrigger_();
+  try { ensureWarmTrigger_(); } catch (e) { /* selfTest で作り直せる */ }
   try { ensureIcon_(); } catch (e) { /* アイコンは selfTest で確かめる */ }
   return ss.getUrl();
 }
@@ -339,11 +340,11 @@ function revive_(js) { return JSON.parse(js, function (k, v) { return v && typeo
 function pack_(o) { return JSON.stringify(o, function (k, v) { return this[k] instanceof Date ? { $d: this[k].getTime() } : v; }); }
 // まとめて読む：表（tabs）と小さな値（memos）の版と見出しを1回、表の中身を1回で取り（getAll）、
 // 覚えに無いものだけスプレッドシートから読んで覚える（putAll）。鍵の内側では何もしない（読む時に表から読む）
-function load_(tabs, memos) {
+function load_(tabs, memos, force) {
   if (LOCKED_) return;
   var uq = function (a) { return a.filter(function (n, i) { return a.indexOf(n) === i; }); };
-  tabs = uq(tabs || []).filter(function (n) { return n !== 'log' && !READ_[n]; });
-  memos = uq(memos || []).filter(function (n) { return !SETMEM_.hasOwnProperty(n); });
+  tabs = uq(tabs || []).filter(function (n) { return n !== 'log' && (force || !READ_[n]); });
+  memos = uq(memos || []).filter(function (n) { return force || !SETMEM_.hasOwnProperty(n); });
   if (!tabs.length && !memos.length) return;
   var c = null, got = {}, parts = {}, meta = {}, miss = [], put = {};
   try {
@@ -352,7 +353,7 @@ function load_(tabs, memos) {
     got = c.getAll(keys) || {};
     var need = [];
     tabs.forEach(function (n) {
-      var m = metaOf_(got, n);
+      var m = force ? null : metaOf_(got, n);
       if (m && m.m > 0) { meta[n] = m; for (var i = 0; i < m.m; i++) need.push('tc_' + n + '_' + m.v + '_' + i); }
     });
     if (need.length) parts = c.getAll(need) || {};
@@ -376,13 +377,14 @@ function load_(tabs, memos) {
     put['tm_' + n] = JSON.stringify({ v: v, m: k });
   });
   memos.forEach(function (n) {
-    var m = c ? metaOf_(got, n) : null;
+    var m = c && !force ? metaOf_(got, n) : null;
     if (m) { SETMEM_[n] = m.d == null ? null : JSON.stringify(m.d); return; }
     var d = memoNow_(n), js = d == null ? null : JSON.stringify(d);
     SETMEM_[n] = js;
     if (c && (js == null || js.length < 30000)) put['tm_' + n] = JSON.stringify({ v: verOf_(got, n), d: d == null ? null : d });
   });
   if (c && Object.keys(put).length) { try { putChunks_(c, put); } catch (e) { /* 覚えられなくても読み出しは返す */ } }
+  return put;
 }
 function metaOf_(got, n) {
   var js = got['tm_' + n], m = null;
@@ -572,10 +574,10 @@ function api_(name, fn) {
   return function () {
     var args = Array.prototype.slice.call(arguments);
     var last = args[args.length - 1];
-    DEV_ = last && typeof last === 'object' && last.__dev ? args.pop().__dev : null; DEV_NEW_ = ''; DEVICE_CHECKED_ = '';
+    DEV_ = last && typeof last === 'object' && last.__dev ? args.pop().__dev : null; DEV_NEW_ = ''; DEVICE_CHECKED_ = ''; var dv0 = DEV_;
     resetCall_();
     var t0 = Date.now();
-    try { var v = fn.apply(null, args); publish_(); var ms = Date.now() - t0; perf_(name, ms); return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms }); } // ms：サーバーでかかった時間（遅い時の手がかり）
+    try { var v = fn.apply(null, args); publish_(); var ms = Date.now() - t0; if (!(dv0 && dv0.probe)) perf_(name, ms); /* 負荷の試験の呼び出しは数えない */ return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms }); } // ms：サーバーでかかった時間（遅い時の手がかり）
     catch (e) {
       var m = String(e && e.message || e), dev = m.indexOf('USER:DEVICE:') === 0;
       return JSON.stringify({ ok: false, build: SERVER_BUILD, user: m.indexOf('USER:') === 0, device: dev, err: m.replace(/^USER:(DEVICE:)?/, ''), dev: DEV_NEW_ || undefined }); // 登録の後で失敗しても、合い言葉は端末に渡す
@@ -1598,11 +1600,44 @@ function selfTest() {
   t('控え（ドライブにフォルダを作り、複製する）', function () { backup_('動作確認'); PropertiesService.getScriptProperties().setProperty('BACKUP_ERR', ''); return BACKUP_FOLDER; });
   t('タブのアイコン（ドライブに置いた画像）', function () { return ensureIcon_(); });
   t('毎週の控えのきっかけ', function () { ensureWeeklyTrigger_(); return ''; });
+  t('覚えを先に作るきっかけ（平日の昼間、30分ごと）', function () { ensureWarmTrigger_(); var r = warm_(); return '表 ' + r.tables + '・値 ' + r.values + '・' + (r.ms / 1000).toFixed(1) + '秒'; });
   t('共有の状態の読み取り', function () { var s = sharedWith_(DriveApp.getFileById(PropertiesService.getScriptProperties().getProperty(DB_PROP))); return s.length ? '所有者以外にも見えます：' + s.join('、') : '所有者だけ'; });
   var msg = out.join('\n');
   console.log(msg);
   return msg;
 }
+// ===== 覚えを先に作る =====
+// 朝一番・会議の前など、覚えが空の時に全員が一斉に開くと、全員がスプレッドシートを読みに行き、1回の処理が長くなって同時に動ける数（30）を超える。
+// 平日の昼間は30分ごとに、学年を開く・メニューを開くのに要る表と値を読み直して覚え直す（覚えは1時間で切れるので、切れる前に置き直す）
+var WARM_TABS_ = /^(roster|attrs)_\d{4}$|^pairs_\d{4}_-?\d+$|^(settings|incidents|incident_kids|decisions|pairs_carry|transfers)$/;
+function warm_() {
+  var t0 = Date.now(), FY = CONFIG.fiscalYear();
+  resetCall_();
+  var names = db_().getSheets().map(function (sh) { return sh.getName(); });
+  var tabs = names.filter(function (n) { return WARM_TABS_.test(n); });
+  var memos = ['_sheets', 'set:app', 'set:devices', 'set:devwin'], st = getSettingNow_('app', {});
+  [FY, FY + 1].forEach(function (fy) { CONFIG.GRADES.forEach(function (g) { memos.push('set:ncls_' + fy + '_' + g); }); });
+  (st.teachers || []).concat([{ email: ownerEmail_() }]).forEach(function (t) { var e = String(t.email || '').trim().toLowerCase(); if (e) memos.push('set:view_' + e); });
+  var put = load_(tabs, memos, true) || {}, kb = 0;
+  Object.keys(put).forEach(function (k) { kb += put[k].length; });
+  return { tables: tabs.length, values: memos.length, kchars: Math.round(kb / 1000), ms: Date.now() - t0 };
+}
+// 時刻のきっかけから呼ぶ（selfTest がきっかけを作る）。夜と土日は何もしない
+function warmCache() {
+  editorOnly_();
+  var d = new Date(), h = d.getHours(), w = d.getDay();
+  if (w === 0 || w === 6 || h < 6 || h >= 20) return 'skip';
+  return JSON.stringify(warm_());
+}
+function ensureWarmTrigger_() {
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'warmCache'; });
+  if (!has) ScriptApp.newTrigger('warmCache').timeBased().everyMinutes(30).create();
+}
+// 管理者のボタン：今すぐ覚えを作る（会議の直前など）
+var apiWarm_ = api_('apiWarm', function () { requireAdmin_(); return warm_(); });
+// 負荷の試験の前に、覚えを空にする（朝一番と同じ状態で試す）。表は書き換えない
+var apiProbeCold_ = api_('apiProbeCold', function () { requireAdmin_(); dirty_(); return { ok: true }; });
+
 // 毎週の控え（setup が時刻のきっかけを作る）
 function weeklyBackup() { editorOnly_(); tryBackup_('毎週'); try { pruneLog_(); } catch (e) { /* 控えは取れたので止めない */ } }
 function ensureWeeklyTrigger_() {
@@ -1939,6 +1974,8 @@ function apiUpdateKids() { return apiUpdateKids_.apply(null, arguments); }
 function apiGaijiFound() { return apiGaijiFound_.apply(null, arguments); }
 function apiMenu() { return apiMenu_.apply(null, arguments); }
 function apiPerf() { return apiPerf_.apply(null, arguments); }
+function apiWarm() { return apiWarm_.apply(null, arguments); }
+function apiProbeCold() { return apiProbeCold_.apply(null, arguments); }
 function apiAddPhoto() { return apiAddPhoto_.apply(null, arguments); }
 function apiRemovePhoto() { return apiRemovePhoto_.apply(null, arguments); }
 function apiPhoto() { return apiPhoto_.apply(null, arguments); }

@@ -85,7 +85,7 @@ export function makeGas(src) {
       getScriptId: () => 'SCRIPT1',
       getProjectTriggers: () => drive.triggers.map(h => ({ getHandlerFunction: () => h })),
       WeekDay: { SUNDAY: 'SUNDAY' },
-      newTrigger: h => { const b = { timeBased: () => b, everyWeeks: () => b, onWeekDay: () => b, atHour: () => b, create: () => { drive.triggers.push(h); return b; } }; return b; }
+      newTrigger: h => { const b = { timeBased: () => b, everyWeeks: () => b, everyMinutes: () => b, onWeekDay: () => b, atHour: () => b, create: () => { drive.triggers.push(h); return b; } }; return b; }
     },
     CacheService: { getScriptCache: () => ({ get: k => { cache.__gets = (cache.__gets || 0) + 1; return cache[k] ?? null; }, put: (k, v) => { cache.__puts = (cache.__puts || 0) + 1; cache[k] = v; }, remove: k => { delete cache[k]; },
       getAll: ks => { cache.__gets = (cache.__gets || 0) + 1; const o = {}; ks.forEach(k => { if (cache[k] != null) o[k] = cache[k]; }); return o; },
