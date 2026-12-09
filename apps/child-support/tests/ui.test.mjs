@@ -883,7 +883,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(/4クラスの場合/.test(await p.textContent('[data-tn="rule"]')), '最初の大枠の組の数は、名簿の組の数（4組）から始まる');
   await p.click('[data-tn="rule"]'); await p.click('#trcopy'); await p.fill('#tnm', '3組にした場合'); await p.keyboard.press('Enter');
   await p.click('[data-rnc="-1"]'); await p.waitForFunction(() => /3クラス・/.test(document.querySelector('.tree .tn[data-tn^="rx"]').textContent));
-  ok(await p.locator('.tree .tn[data-tn^="rx"]').count() === 1 && await p.locator('.tplus[data-tplus="R"]').count() === 0, '大枠を写すと1層目に2つ並ぶ（案が無い間は＋を出さない）');
+  ok(await p.locator('.tree .tn[data-tn^="rx"]').count() === 1 && await p.locator('.tplus[data-tplus="R"]').count() === 1, '大枠を写すと1層目に2つ並ぶ（大枠を足す＋は案が無くても出る）');
   ok(await p.locator('.tree .tn.dash[data-tn^="a"]').count() === 2, '新しい大枠にも、分け方は破線の「＋ 分け方を作る」で出る');
   await p.click('.tree .tn[data-tn^="a"]:not([data-tn="as"])'); await p.fill('#tnm', '3組用'); await p.keyboard.press('Enter'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
   await p.click('#tedit'); await p.waitForSelector('.board .chip');

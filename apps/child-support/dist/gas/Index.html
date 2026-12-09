@@ -3034,7 +3034,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_d664f66c591a';
+  var PAGE_BUILD = 'BUILD_f5a7ea2bcc9b';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3055,7 +3055,26 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   var DEV_KEY = 'classSplit.device';
   function devToken() { try { return localStorage.getItem(DEV_KEY) || ''; } catch (e) { return ''; } }
   function devInfo() { var i = C.deviceInfo(navigator, screen); i.t = devToken(); return { __dev: i }; }
+  // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
+  // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
+  // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
+  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Suggestions|Photo|LoadDraft|FetchTitle)$/;
+  var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
+  var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
   function call(name) {
+    var args = arguments, tries = 0;
+    var once = function () { return call1.apply(null, args); };
+    var again = function (e) {
+      var m = String(e && e.message || e), ok = BUSY.test(m) || (READ_API.test(name) && TRANSIENT.test(m)); // 書き込みが時間切れで失敗した時は、中で書けている場合があるので、やり直さない
+      if (!ok || e.device || tries >= 3) throw e;
+      tries++;
+      var wait = 700 * tries + Math.floor(Math.random() * 900); // ずらして、全員が同じ瞬間にやり直さないように
+      if (g.console) console.info('[クラス替え] ' + name + '：込み合っているので ' + wait + 'ms 後にやり直します（' + tries + '回目）');
+      return new Promise(function (r) { setTimeout(r, wait); }).then(once).catch(again);
+    };
+    return once().catch(again);
+  }
+  function call1(name) {
     var args = Array.prototype.slice.call(arguments, 1);
     args.push(devInfo());
     var t0 = Date.now();
@@ -3069,7 +3088,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
           if (r.ok) res(r.v);
           else { var e = new Error(r.err); e.noRetry = !!r.user; e.device = !!r.device; rej(e); }
         })
-        .withFailureHandler(function (e) { rej(e instanceof Error ? e : new Error(String(e))); });
+        .withFailureHandler(function (e) { var x = e instanceof Error ? e : new Error(String(e)); x.transport = true; rej(x); }); // 中身が動く前の失敗（同時実行の上限・通信）
       // サーバーに関数が無い＝画面とサーバーの版が違う（貼り忘れ・保存忘れ・デプロイの更新忘れ）。何が無いかを出す
       if (typeof run[name] !== 'function') {
         var e = new Error('サーバーに「' + name + '」がありません（画面の版 ' + PAGE_BUILD + '）。Code.gs・Index.html・appsscript.json の3つを同じ版で貼り直して保存し、「デプロイを管理 → 編集 → 新バージョン」で更新してください。');
@@ -7081,7 +7100,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
     var X0 = 34, X1 = X0 + NODE_W + 70, X2 = X1 + NODE_W + 70, Y0 = 150;
-    var h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptY = -1, decY = -1, X3 = X2 + PLAN_W + 70, X4 = X3 + PLAN_W + 70, lastRoot = 0;
+    var HINTED = false, h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptY = -1, decY = -1, X3 = X2 + PLAN_W + 70, X4 = X3 + PLAN_W + 70, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^案([A-Z])/) || [])[1] : null;
     S.roots.forEach(function (rt) {
       var rows = S.makes.filter(function (m) { return m.root === rt.id && shown(m); }).map(function (m) { var ps = S.plans.filter(function (p) { return p.make === m.id; }); return { m: m, ps: ps, h: Math.max(1, ps.length) * ph + (plus && ps.length ? PH : 0) }; });
@@ -7109,7 +7128,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         if (!r.ps.length && !ro) {
           h += tnode('n' + m.id, X2, my, PLAN_W, NODE_H, '<b>＋ 案を作る</b><small>押すと自動で組みます</small>', 'dash' + (!np ? ' go' : '') + (np >= MAX_PLANS ? ' off' : ''));
           E2.push([X1 + NODE_W, my + NODE_H / 2, X2, my + NODE_H / 2]);
-          if (!np) h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (my + NODE_H + 8) + 'px">↑ ここを押す</div>';
+          if (!np && !HINTED) { HINTED = true; h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (my + NODE_H + 8) + 'px">↑ ここを押す</div>'; } // 案を作る所が複数あっても、案内は最初の1つだけ
         }
         r.ps.forEach(function (p, i) {
           var nh = many ? THIN_H : NODE_H, py = y + i * ph + (ph - nh) / 2, vv = planViol(p), go = !seen && firstPlan && !ro;
@@ -7129,7 +7148,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         }
         y += r.h;
       });
-      if (plus) { // この大枠に分け方を足す（大枠の最初の分け方を写す）
+      if (!ro && rows.length) { // この大枠に分け方を足す（分け方が1つできたら出す。無い間は破線の「＋ 分け方を作る」）（大枠の最初の分け方を写す）
         var cx0 = X1 + PR + 2, cy0 = lastMake + PR + 8;
         EP.push([X0 + NODE_W, rootY + NODE_H / 2, cx0 - PR, cy0]);
         h += '<button class="tplus" data-tplus="r' + rt.id + '" style="left:' + (cx0 - PR) + 'px;top:' + (cy0 - PR) + 'px" title="分け方を足す（標準を写す）" aria-label="分け方を足す">＋</button>';
@@ -7137,7 +7156,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       }
       y = Math.max(y, rootY + NODE_H) + (multi ? 100 : 0); // 大枠どうしは離して、別の枝だと分かるように
     });
-    if (plus) { // 大枠を足す（組の数を変えて、固定をやり直す）
+    if (open && !ro) { // 大枠を足す（最初から出す）（組の数を変えて、固定をやり直す）
       var cx1 = X0 + PR + 2, cy1 = lastRoot + PR + 8;
       h += '<button class="tplus" data-tplus="R" style="left:' + (cx1 - PR) + 'px;top:' + (cy1 - PR) + 'px" title="大枠を足す（組の数を変えて試す）" aria-label="大枠を足す">＋</button>';
       y = Math.max(y, cy1 + PR + 8);
@@ -7475,11 +7494,18 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     if (v === null) return;
     e.preventDefault();
     if (!t.querySelector('option[value="' + v + '"]')) { App.toast('その組はありません（' + (all.length ? t.options.length - 1 : 0) + '組まで）'); return; }
-    if (+t.value !== v) { t.value = String(v); t.dispatchEvent(new Event('change', { bubbles: true })); }
+    if (+t.value !== v) { t.value = String(v); KEYCHG = true; t.dispatchEvent(new Event('change', { bubbles: true })); KEYCHG = false; }
     go(1);
   }
   document.addEventListener('keydown', fixKey, true);
+  // 選ぶ欄を開いて（クリック・Enter）組を選んだ時は、キーが窓に届かないので、変わったあとで次の児童の欄へ移る
+  var KEYCHG = false;
+  function nextFix(attr, id) {
+    var all = [].slice.call(document.querySelectorAll('.tpanel select[' + attr + ']')).map(function (x) { return x.getAttribute(attr); }), i = all.indexOf(id), nid = all[i + 1];
+    setTimeout(function () { var x = nid && document.querySelector('.tpanel select[' + attr + '="' + nid + '"]'); if (x && !App.dlg) { x.focus(); x.scrollIntoView({ block: 'nearest' }); } }, 0);
+  }
   function treeChange(t) {
+    if ((t.dataset.rfx || t.dataset.mfx) && !KEYCHG) nextFix(t.dataset.rfx ? 'data-rfx' : 'data-mfx', t.dataset.rfx || t.dataset.mfx);
     if (t.dataset.rfx) {
       var rt = curRoot(); if (!rt) return true;
       var r = Object.assign({}, rootFix(rt)), v = +t.value; if (v < 0) delete r[t.dataset.rfx]; else r[t.dataset.rfx] = v;

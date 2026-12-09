@@ -23,6 +23,7 @@ export function makeGas(src) {
     getRange(r, c, nr = 1, nc = 1) { return new Range(this, r, c, nr, nc); }
     getLastRow() { return this.data.length; }
     getLastColumn() { return this.width(); }
+    appendRow(row) { this.data.push(row.slice()); return this; }
     deleteRow(r) { this.data.splice(r - 1, 1); }
     deleteRows(r, n) { this.data.splice(r - 1, n); }
   }
