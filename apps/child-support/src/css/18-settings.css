@@ -91,3 +91,4 @@
 .ltres{font-weight:700;margin:8px 0 4px}
 .ltres.ok{color:var(--ink)}
 .ltres.ng{color:var(--alert)}
+.ltwarm.ng{color:var(--alert);font-weight:700}

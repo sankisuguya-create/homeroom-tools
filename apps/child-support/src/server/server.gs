@@ -52,7 +52,10 @@ function currentTeacher_() {
   return (WHO0_ = { ok: ok, email: email });
 }
 var WHO0_ = null, WHO_ = '', OWNER_ = null; // 1回の呼び出しの間だけ覚える（同じ確認を繰り返さない）
-function resetCall_() { forget_(); WHO0_ = null; WHO_ = ''; OWNER_ = null; WANT_ = { t: [], m: [] }; PEND_ = {}; }
+function resetCall_() { forget_(); WHO0_ = null; WHO_ = ''; OWNER_ = null; WANT_ = { t: [], m: [] }; PEND_ = {}; PH_ = null; PH0_ = Date.now(); SIZES_ = {}; }
+// 処理の内訳（どこに時間がかかったか）：ph_('名前') で、前の区切りからの時間を足す。応答の ph に入れて画面へ返す
+var PH_ = null, PH0_ = 0;
+function ph_(name) { var t = Date.now(); PH_ = PH_ || {}; PH_[name] = (PH_[name] || 0) + (t - PH0_); PH0_ = t; }
 // 利用者：教員のドメインで、かつ設定の教員の一覧に載っている人と所有者だけ（ドメインは市内共通なので、ドメインだけでは他校の職員も通る）
 // 管理者：所有者と、一覧で管理者に印を付けた人。一覧が空の間は所有者だけが使える
 function ownerEmail_() {
@@ -307,7 +310,7 @@ function forget_() { READ_ = {}; SETMEM_ = {}; FRESHSET_ = null; }
 // 版は書き終えて（flush して）から進める：版を先に進めると、書き終わる前の中身が新しい版として覚えられてしまう。
 // 覚えの見出し（tm_名前）＝{ v: 版, m: 分けた数 }、中身（tc_名前_版_番号）＝3万字ずつ（覚えの1つは100KB まで）。
 // 設定の小さな値（利用者の一覧・端末など）と、シートの名前の一覧も同じ仕組みで覚える（tm_名前 ＝ { v: 版, d: 値 }）
-var CTTL_ = 3600, VTTL_ = 21600, TCACHE_CHUNK_ = 30000, TCACHE_MAX_ = 30, PEND_ = {};
+var CTTL_ = 3600, VTTL_ = 21600, TCACHE_CHUNK_ = 30000, TCACHE_MAX_ = 30, PEND_ = {}, SIZES_ = {};
 function cache_() { return CacheService.getScriptCache(); }
 // 書いた：name の版を進める（省略＝全部）。鍵の内側では、鍵を離す前にまとめて進める
 function dirty_(name) {
@@ -372,7 +375,8 @@ function load_(tabs, memos, force) {
     if (n === 'settings') FRESHSET_ = t; // 小さな値を作る時にも使える（版を取った後に読んだため）
     if (!c) return;
     var s2 = pack_({ head: t.head, rows: t.rows }), k = Math.ceil(s2.length / TCACHE_CHUNK_), v = verOf_(got, n);
-    if (!k || k > TCACHE_MAX_) return;
+    SIZES_[n] = s2.length;
+    if (!k || k > TCACHE_MAX_) return; // 大きすぎて覚えられない（毎回表から読む）
     for (var j = 0; j < k; j++) put['tc_' + n + '_' + v + '_' + j] = s2.slice(j * TCACHE_CHUNK_, (j + 1) * TCACHE_CHUNK_);
     put['tm_' + n] = JSON.stringify({ v: v, m: k });
   });
@@ -577,7 +581,7 @@ function api_(name, fn) {
     DEV_ = last && typeof last === 'object' && last.__dev ? args.pop().__dev : null; DEV_NEW_ = ''; DEVICE_CHECKED_ = ''; var dv0 = DEV_;
     resetCall_();
     var t0 = Date.now();
-    try { var v = fn.apply(null, args); publish_(); var ms = Date.now() - t0; if (!(dv0 && dv0.probe)) perf_(name, ms); /* 負荷の試験の呼び出しは数えない */ return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms }); } // ms：サーバーでかかった時間（遅い時の手がかり）
+    try { var v = fn.apply(null, args); publish_(); var ms = Date.now() - t0; if (!(dv0 && dv0.probe)) perf_(name, ms); /* 負荷の試験の呼び出しは数えない */ return JSON.stringify({ ok: true, build: SERVER_BUILD, v: v, dev: DEV_NEW_ || undefined, ms: ms, ph: PH_ || undefined }); } // ms：サーバーでかかった時間（遅い時の手がかり）
     catch (e) {
       var m = String(e && e.message || e), dev = m.indexOf('USER:DEVICE:') === 0;
       return JSON.stringify({ ok: false, build: SERVER_BUILD, user: m.indexOf('USER:') === 0, device: dev, err: m.replace(/^USER:(DEVICE:)?/, ''), dev: DEV_NEW_ || undefined }); // 登録の後で失敗しても、合い言葉は端末に渡す
@@ -617,6 +621,7 @@ var apiBoot_ = api_('apiBoot', function (grade) {
   bootWant_(+grade);
   readLog_('boot', +grade);
   requireTeacher_();
+  ph_('load');
   grade = +grade;
   if (!(grade >= -1 && grade <= 12)) throw userError_('学年が違います'); // 新1年（0）〜過去の年度の卒業した学年まで
   var FY = CONFIG.fiscalYear(), entry = FY - grade + 1, years = [], kids = {}, idset = {};
@@ -633,10 +638,12 @@ var apiBoot_ = api_('apiBoot', function (grade) {
   // 兄弟の学年：結び付いた兄弟の児童は、今年度の名簿の学年を使う（年度が替われば自動で上がる）。名前も名簿のものに
   var nowG = {}; rosterRows_(FY).forEach(function (r) { nowG[r.id] = r; });
   years.forEach(function (y) { y.rows.forEach(function (r) { (r.a.sib || []).forEach(function (s) { var k = s.id && nowG[s.id]; if (k) { s.g = k.grade + (y.fy - FY); s.n = String(k.name).replace(/[<>&"'`]/g, '').slice(0, 20); } }); }); });
-  var incs = incidents_().filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); });
+  ph_('kids');
+  var incs = incidents_(idset);
+  ph_('inc');
   var dec = decisionOf_(FY, grade), ncls = {};
   years.forEach(function (y) { ncls[y.fy] = +getSetting_('ncls_' + y.fy + '_' + y.grade, 0) || 0; }); // 名簿の帯で決めた組の数（空の組を作れる）
-  return {
+  var out = {
     fy: FY, grade: grade, years: years, kids: kids, incidents: incs, ncls: ncls,
     pairs: pairs_(FY, grade),
     carry: carry_(FY, grade, idset),
@@ -646,6 +653,8 @@ var apiBoot_ = api_('apiBoot', function (grade) {
     pairsVer: (getSetting_('pairsver_' + FY + '_' + grade, { ver: 0 }).ver) || 0,
     decision: dec ? { plan: String(dec.plan), at: String(dec.at), names: namesOf_(dec, FY, grade), named: !!String(dec.names || '') } : null
   };
+  ph_('rest');
+  return out;
 });
 // 学年を開く時に読む表と値（requireTeacher_ が1回で読む）
 function bootWant_(grade) {
@@ -1075,17 +1084,21 @@ var apiPhoto_ = api_('apiPhoto', function (fid) {
 });
 // 事案の版：最後に直した時刻。直す時に読んだ時の版と比べ、ほかの先生が先に直していたら上書きしない
 function revOf_(at) { return at instanceof Date ? at.toISOString() : String(at || ''); }
-function incidents_() {
+// idset：その児童が関わる事案だけを返す（関係図・報告書を読み解く前に絞る。全校の分を毎回読み解くと、学年を開くたびに数秒かかっていた）。
+// light：児童と日付だけ使う所（数える・消す候補）は、関係図・報告書を読み解かない
+function incidents_(idset, light) {
   var kids = {}, roles = {};
   read_('incident_kids').rows.forEach(function (r) {
     (kids[r.inc_id] = kids[r.inc_id] || []).push(String(r.id8));
     if (r.role) (roles[r.inc_id] = roles[r.inc_id] || {})[String(r.id8)] = String(r.role);
   });
-  return read_('incidents').rows.filter(function (r) { return !r.deleted && r.inc_id !== ''; }).map(function (r) {
+  return read_('incidents').rows.filter(function (r) {
+    return !r.deleted && r.inc_id !== '' && (!idset || (kids[r.inc_id] || []).some(function (id) { return idset[id]; }));
+  }).map(function (r) {
     var dg = null;
-    if (r.diagram) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
+    if (r.diagram && !light) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
     var rp = null;
-    if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
+    if (r.report && !light) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
     return { id: +r.inc_id, rev: revOf_(r.at), by: String(r.by || ''), date: isoDate_(r.date), dateEnd: r.date_end ? isoDate_(r.date_end) : '', detail: String(r.detail || ''), type: String(r.type), title: String(r.title), url: String(r.url), ids: kids[r.inc_id] || [], roles: roles[r.inc_id] || {}, diagram: dg, report: rp, photos: jsonList_(r.photos), links: jsonList_(r.links) };
   });
 }
@@ -1391,7 +1404,7 @@ var apiSchoolIncidents_ = api_('apiSchoolIncidents', function () {
   var cur = {};
   rosterRows_(CONFIG.fiscalYear()).forEach(function (r) { cur[r.id] = r; });
   var cnt = {}, last = {};
-  incidents_().forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; if (!last[id] || x.date > last[id]) last[id] = x.date; }); });
+  incidents_(null, true).forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; if (!last[id] || x.date > last[id]) last[id] = x.date; }); });
   return Object.keys(cnt).filter(function (id) { return cur[id]; }).map(function (id) {
     var r = cur[id];
     return { id: id, name: r.name, male: r.male, grade: r.grade, cls: r.cls, no: r.no, count: cnt[id], last: last[id] };
@@ -1618,9 +1631,10 @@ function warm_() {
   var memos = ['_sheets', 'set:app', 'set:devices', 'set:devwin'], st = getSettingNow_('app', {});
   [FY, FY + 1].forEach(function (fy) { CONFIG.GRADES.forEach(function (g) { memos.push('set:ncls_' + fy + '_' + g); }); });
   (st.teachers || []).concat([{ email: ownerEmail_() }]).forEach(function (t) { var e = String(t.email || '').trim().toLowerCase(); if (e) memos.push('set:view_' + e); });
-  var put = load_(tabs, memos, true) || {}, kb = 0;
+  var put = load_(tabs, memos, true) || {}, kb = 0, lim = TCACHE_CHUNK_ * TCACHE_MAX_;
   Object.keys(put).forEach(function (k) { kb += put[k].length; });
-  return { tables: tabs.length, values: memos.length, kchars: Math.round(kb / 1000), ms: Date.now() - t0 };
+  var big = Object.keys(SIZES_).sort(function (a, b) { return SIZES_[b] - SIZES_[a]; }).slice(0, 5).map(function (n) { return { name: n, kchars: Math.round(SIZES_[n] / 1000), over: SIZES_[n] > lim }; });
+  return { tables: tabs.length, values: memos.length, kchars: Math.round(kb / 1000), ms: Date.now() - t0, big: big, limit: Math.round(lim / 1000) };
 }
 // 時刻のきっかけから呼ぶ（selfTest がきっかけを作る）。夜と土日は何もしない
 function warmCache() {
@@ -1827,7 +1841,7 @@ function leaveCandidates_() {
     rosterRows_(fy).forEach(function (r) { last[r.id] = { id: r.id, name: r.name, fy: fy, grade: r.grade, cls: r.cls, no: r.no }; });
   });
   var cnt = {};
-  incidents_().forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
+  incidents_(null, true).forEach(function (x) { x.ids.forEach(function (id) { cnt[id] = (cnt[id] || 0) + 1; }); });
   return Object.keys(last).filter(function (id) { return !now[id] && CONFIG.purgeable(last[id].fy, FY, keep, !!cnt[id], incKeep); }).map(function (id) {
     var x = last[id]; x.reason = x.grade === 6 ? '卒業' : x.grade === 0 ? '入学せず' : '転出'; x.incidents = cnt[id] || 0; return x;
   }).sort(function (a, b) { return a.fy - b.fy || a.grade - b.grade || a.cls - b.cls || a.no - b.no; });
@@ -1844,7 +1858,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
   // 画面の候補と同じ規則をサーバーでも確かめる（事案に関わった児童は設定の事案の年数より前に消さない）
   var st = settings_(), keep = st.keepYears, incKeep = st.incKeepYears, lastFy = {}, inc = {};
   rosterSheets_().forEach(function (fy) { if (fy < FY) rosterRows_(fy).forEach(function (r) { if (set[r.id]) lastFy[r.id] = fy; }); });
-  incidents_().forEach(function (x) { x.ids.forEach(function (id) { inc[id] = 1; }); });
+  incidents_(null, true).forEach(function (x) { x.ids.forEach(function (id) { inc[id] = 1; }); });
   ids.forEach(function (id) {
     if (lastFy[id] == null) throw userError_('過去の名簿にいない児童は消せません（' + id + '）');
     if (!CONFIG.purgeable(lastFy[id], FY, keep, !!inc[id], incKeep)) throw userError_('残す年数を過ぎていない児童は消せません（事案に関わった児童は卒業・転出から' + Math.max(keep, incKeep) + '年度）');

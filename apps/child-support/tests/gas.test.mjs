@@ -712,6 +712,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     { // 覚えを先に作る：作った後は、覚えが空の状態からでも学年を開く時に表を読まない。管理者だけ
       ctx.dirty_();
       const w = call('apiWarm'); assert.ok(w.ok && w.v.tables >= 5, JSON.stringify(w));
+      assert.ok(w.v.big.length && w.v.big.every(b => b.kchars >= 0 && b.over === false) && w.v.limit === 900, '大きい表と、覚えに入らない表を返す');
       const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
       call('apiBoot', 4); call('apiMenu'); assert.equal(n, 0, '作った後は名簿の表を読まない');
       assert.ok(call('apiProbeCold').ok); call('apiBoot', 4); assert.ok(n > 0, '試験の前に覚えを空にできる');
@@ -719,6 +720,14 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       assert.ok(/skip|tables/.test(ctx.warmCache()), '時刻のきっかけから呼べる');
       env.user = 'sato@edu.nishi.or.jp'; assert.equal(call('apiWarm').ok, false, '管理者でなければ作れない'); assert.equal(call('apiProbeCold').ok, false);
       env.user = 'tanaka@edu.nishi.or.jp'; }
+    { // 学年を開く：事案は先に絞ってから読み解く（返す中身は、全件を読み解いてから絞った時と同じ）。内訳を返す
+      const raw = JSON.parse(ctx.apiBoot(4)), b = raw.v, ids = {};
+      b.years.forEach(y => y.rows.forEach(r => { ids[r.id] = 1; }));
+      ctx.forget_(); const all = ctx.incidents_().filter(x => x.ids.some(id => ids[id]));
+      assert.equal(JSON.stringify(b.incidents), JSON.stringify(all), '絞ってから読み解いても同じ中身');
+      assert.ok(['load', 'kids', 'inc', 'rest'].every(k => raw.ph[k] >= 0), '内訳を返す：' + JSON.stringify(raw.ph));
+      ctx.forget_(); const light = ctx.incidents_(null, true);
+      assert.equal(light.length, ctx.incidents_().length); assert.ok(light.every(x => x.diagram === null && x.report === null), '数えるだけの所は読み解かない'); }
     { // 処理の時間：8つの置き場に散らして書き、見る時に足し合わせる
       const p = call('apiPerf').v; assert.ok(p.apiBoot && p.apiBoot[0] >= 3, '学年を開いた数を数える'); assert.ok(p._since); }
   });
