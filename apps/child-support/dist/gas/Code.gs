@@ -13,6 +13,8 @@
     PAIR_TAGS: ['家庭希望', '担任判断', '前担任から', '事案による', '学年で協議', '管理職の判断'], // つける・離すの定型の理由
     // 離す・つけるの弱い形（lv:1）。離す・つけるは破ると違反、離したい・つけたいは破ると△（ほかの偏りと引き換えになる時だけ破る）
     PAIR_NAMES: { far: ['離す', '離したい'], near: ['つける', 'つけたい'], fix: ['組に固定', '組に固定'] },
+    // 「？」の説明（0：離す・つける、1：離したい・つけたい）。持ち越し（決定で来年度の候補にする）は離す・つけるだけ
+    PAIR_HELP: ['絶対に守る条件。次年度に引き継ぐ。事案や家庭の求めによる。', 'できれば守る条件。次年度に引き継がない。日常の観察による。'],
     // クラス分けテストの点数：満点と、学年で上位何割を「賢い」にするかの既定（年度・学年ごとに直せる）
     SCORE_DEF: { max: 100, top: 0.1 }, // top＝段の刻み（1段＝賢い）
     TIER_MAX: 10, // 段は10段まで（刻みが細かくても、下の方はまとめる）
@@ -1178,7 +1180,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_5bfa9cbd74aa';
+var SERVER_BUILD = 'BUILD_6c9a094fb30a';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1901,7 +1903,7 @@ function carry_(FY, grade, idset) {
   pairs_(FY, grade).forEach(function (p) { have[key(p)] = 1; });
   return read_('pairs_carry').rows.filter(function (r) { return +r.fy === FY - 1 && idset[String(r.a)] && idset[String(r.b)]; })
     .map(function (r) { return pairExtra_(r, { t: String(r.type), a: String(r.a), b: String(r.b) }); })
-    .filter(function (p) { return !have[key(p)]; });
+    .filter(function (p) { return !have[key(p)] && !p.lv; });
 }
 
 // つける・離す・組に固定を、学年ごとにまとめて置き換える
@@ -2622,7 +2624,7 @@ var apiDecide_ = api_('apiDecide', function (grade, plan) {
     ensureCols_('attrs_' + nfy, attrsHead_());
     append_('attrs_' + nfy, attrsHead_(), rows.map(function (r) { var o = { id8: r.id }; CONFIG.ATTRS.forEach(function (at) { o[at.k] = r.a[at.k]; if ((at.side || at.ctx) && r.a[at.k + '_t']) o[at.k + '_t'] = plainText_(r.a[at.k + '_t'], 1000); if (at.ctx && r.a[at.k + '_i']) o[at.k + '_i'] = r.a[at.k + '_i'].join(','); }); if (r.a.sp) o.sp = 1; if (r.a.memo) o.memo = plainText_(r.a.memo, 400); if (r.a.sib && r.a.sib.length) o.sib = JSON.stringify(r.a.sib); return o; }));
     ensureCols_('pairs_carry', TABLES_[2].head);
-    append_('pairs_carry', TABLES_[2].head, pairs_(FY, grade).filter(function (p) { return p.t !== 'fix'; })
+    append_('pairs_carry', TABLES_[2].head, pairs_(FY, grade).filter(function (p) { return p.t !== 'fix' && !p.lv; }) // 離したい・つけたい は持ち越さない（日常の観察による。翌年は見直す）
       .map(function (p) { return Object.assign({ fy: FY, type: p.t, a: p.a, b: p.b }, pairCells_(p, grade)); })); // 経緯・理由・何年生からを次の年度へ持ち越す
     append_('decisions', TABLES_[1].head, [{ fy: FY, grade: grade, plan: String(plan.name), by: by, at: new Date().toISOString(), undone: '' }]);
     log_(by, 'decide', rows.length);

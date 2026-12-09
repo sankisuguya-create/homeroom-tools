@@ -143,10 +143,10 @@
     var p = opt.asg ? { asg: opt.asg, letter: '' } : S.plans[S.active], kids = S.P.kids, esc = App.esc;
     var named = S.decision && S.decision.named, names = namesOf();
     var clsName = opt.name || function (k) { return named ? names[k] + '組' : C.newClass(k) + (S.decision ? '' : '（案' + p.letter + '）'); };
-    var rel = kids.map(function () { return { far: [], near: [], farw: [], nearw: [] }; }); // farw・nearw：離したい・つけたい
+    var rel = kids.map(function () { return { far: [], near: [] }; });
     S.P.pairs.forEach(function (q) {
-      if (q.t !== 'far' && q.t !== 'near') return;
-      var k = q.t + (E.lvOf(q) ? 'w' : ''); rel[q.i][k].push(q.j); rel[q.j][k].push(q.i);
+      if ((q.t !== 'far' && q.t !== 'near') || E.lvOf(q)) return; // 離したい・つけたい は個人票に出さない（日常の観察による、その年だけの条件）
+      rel[q.i][q.t].push(q.j); rel[q.j][q.t].push(q.i);
     });
     var side = C.ATTRS.filter(function (at) { return at.side; });
     // 備考から家庭環境の言葉を抜いた残り（家庭環境は下の行にまとめて出すので、二度書かない）
@@ -156,8 +156,7 @@
       // 項目ごとに決まった位置に出す（無い項目は見えないアイコンで場所を取る）
       var ic = function (good) { return C.ATTRS.filter(function (at) { return !at.side && !at.good === !good; }).map(function (at) { var v = a[at.k] | 0; return v ? App.mark(at, v) : '<span class="ph" aria-hidden="true">' + App.mark(at, 1) + '</span>'; }).join(''); };
       var who = function (js) { return js.map(function (j) { return esc(kids[j].name); }).join('・'); };
-      var wl = function (js) { return js.length ? '<span class="pcw">（したい：' + who(js) + '）</span>' : ''; }; // 離したい・つけたい は（ ）で添える
-      var bot = (rel[i].far.length + rel[i].farw.length ? '<div><b>離</b> ' + who(rel[i].far) + wl(rel[i].farw) + '</div>' : '') + (rel[i].near.length + rel[i].nearw.length ? '<div><b>つ</b> ' + who(rel[i].near) + wl(rel[i].nearw) + '</div>' : '');
+      var bot = (rel[i].far.length ? '<div><b>離</b> ' + who(rel[i].far) + '</div>' : '') + (rel[i].near.length ? '<div><b>つ</b> ' + who(rel[i].near) + '</div>' : ''); // 離したい・つけたい は個人票に出さない
       var top = side.filter(function (at) { return a[at.k] | 0; }).map(function (at) { return '<div>' + App.mark(at, 1) + ' ' + esc(a[at.k + '_t'] || '') + '</div>'; }).join('') +
         (memoRest(a.memo) ? '<div><b>備考</b> ' + esc(memoRest(a.memo)) + '</div>' : '') +
         // 備考の欄のいちばん下：家庭環境（備考の定型の言葉から）と兄弟（備考の窓の兄弟から）。前の右端の「家庭環境」の枠をここにまとめた

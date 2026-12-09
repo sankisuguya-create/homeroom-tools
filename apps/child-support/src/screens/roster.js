@@ -616,7 +616,7 @@
     var form = function () {
       var rel = incsFor(F.b ? [id, F.b] : [id]);
       return '<div class="pform"><h3>' + (F.i != null ? '直す' : C.PAIR_NAMES[F.t][F.lv ? 1 : 0] + '相手を足す') + '</h3>' +
-        '<div class="toggles">' + [0, 1].map(function (v) { return '<button type="button" class="tg' + (v ? ' w' : '') + '" data-plv2="' + v + '" aria-pressed="' + (!!F.lv === !!v) + '">' + C.PAIR_NAMES[F.t][v] + '</button>'; }).join('') + '</div>' +
+        '<div class="toggles">' + [0, 1].map(function (v) { return '<button type="button" class="tg' + (v ? ' w' : '') + '" data-plv2="' + v + '" aria-pressed="' + (!!F.lv === !!v) + '">' + C.PAIR_NAMES[F.t][v] + '</button>' + App.pairQ(v); }).join('') + '</div>' +
         (F.b ? '<div class="row"><span class="picked"><span>' + esc(d.kids[F.b].name) + (F.i == null ? '<button type="button" data-pfb="" aria-label="外す">×</button>' : '') + '</span></span></div>' :
           '<input id="pq" placeholder="名前・よみで探す" autocomplete="off" value="' + esc(F.q || '') + '"><div class="sugg" id="psugg">' + suggHtml() + '</div>') +
         '<label>経緯<textarea id="pmemo2" rows="3" maxlength="1000" placeholder="なぜ離す（つける）のか、これまでの経緯">' + esc(F.memo) + '</textarea></label>' +
@@ -634,8 +634,8 @@
           var cards = function (L) { return '<div class="kcards">' + L.map(function (x) { return '<button type="button" class="kbtn' + (open === x.i ? ' on' : '') + (E.lvOf(x.p) ? ' soft' : '') + '" data-popen="' + x.i + '">' + App.kidCard(other(x.p)) + '<span class="ksince">' + since(x.p) + '</span></button>'; }).join('') + '</div>'; };
           var wl = C.PAIR_NAMES[t][1];
           // 離したい・つけたい は同じ枠の下に、灰色の小見出しと点線のカードで並べる（離す・つけるより地味に）
-          return '<div><h3><b class="' + cls + '">' + lab + '</b>（' + xs.length + '人）' + (edit && !F ? '<button type="button" class="btn" data-padd="' + t + ':0">＋ ' + lab + '相手を足す</button><button type="button" class="btn w" data-padd="' + t + ':1">＋ ' + wl + '相手を足す</button>' : '') + '</h3>' +
-            cards(xs) + (ws.length ? '<div class="wsec"><h4>' + wl + '（' + ws.length + '人）</h4>' + cards(ws) + '</div>' : '') +
+          return '<div><h3><b class="' + cls + '">' + lab + '</b>（' + xs.length + '人）' + App.pairQ(0) + (edit && !F ? '<button type="button" class="btn" data-padd="' + t + ':0">＋ ' + lab + '相手を足す</button><button type="button" class="btn w" data-padd="' + t + ':1">＋ ' + wl + '相手を足す</button>' : '') + '</h3>' +
+            cards(xs) + (ws.length ? '<div class="wsec"><h4>' + wl + '（' + ws.length + '人）' + App.pairQ(1) + '</h4>' + cards(ws) + '</div>' : '') +
             (t === 'far' && edit && !F ? (function () { var cs = candsOf(); return cs.length ? '<div class="pcand2"><span class="note">候補（押すと入る）</span>' + cs.map(function (c, ci) { return '<button type="button" class="btn" data-pcf="' + ci + '">' + esc(App.surname(d.kids[c.o].name)) + '<small>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</small></button>'; }).join('') + '</div>' : ''; })() : '') +
             all.filter(function (x) { return x.i === open; }).map(detail).join('') + '</div>';
         };
@@ -654,7 +654,7 @@
       click: function (t) {
         var x;
         if ((x = t.closest('[data-popen]'))) { var i = +x.dataset.popen; open = open === i ? null : i; App.refreshDlg(); return true; }
-        if ((x = t.closest('[data-pcf]'))) { var cf = candsOf()[+x.dataset.pcf]; if (cf) { F = { t: 'far', b: cf.o, q: '', memo: cf.tw ? '双子' : '', tags: cf.tw ? [] : ['事案による'], incs: cf.incs.slice(), showInc: !!cf.incs.length, lv: cf.tw ? 0 : 1 }; open = null; App.refreshDlg(); } return true; }
+        if ((x = t.closest('[data-pcf]'))) { var cf = candsOf()[+x.dataset.pcf]; if (cf) { F = { t: 'far', b: cf.o, q: '', memo: cf.tw ? '双子' : '', tags: cf.tw ? [] : ['事案による'], incs: cf.incs.slice(), showInc: !!cf.incs.length, lv: 0 }; open = null; App.refreshDlg(); } return true; }
         if ((x = t.closest('[data-plv2]'))) { F.lv = +x.dataset.plv2; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-padd]'))) { var ad = x.dataset.padd.split(':'); F = { t: ad[0], b: null, q: '', memo: '', tags: [], incs: [], showInc: false, lv: +ad[1] || 0 }; open = null; App.refreshDlg(); var q = App.$('pq'); if (q) q.focus(); return true; }
         if ((x = t.closest('[data-pedit]'))) { var p = list[+x.dataset.pedit]; F = { i: +x.dataset.pedit, t: p.t, b: other(p), memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), showInc: !!(p.incs || []).length, lv: p.lv | 0 }; App.refreshDlg(); return true; }

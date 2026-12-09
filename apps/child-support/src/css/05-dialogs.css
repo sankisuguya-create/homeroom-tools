@@ -48,6 +48,11 @@
 .pkind.w{border-style:dashed;color:var(--mute)}
 tr.w td{color:var(--mute)}
 .btn.w{border-style:dashed;color:var(--mute)}
+/* 離す・つける／離したい・つけたい の「？」と説明（押すと後ろに開く。横並びの中では次の行に出す） */
+.pq{width:1.6em;height:1.6em;border:1px solid var(--line);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:.8rem;font-weight:400;color:var(--mute);background:var(--panel);cursor:pointer;padding:0;margin:0 2px;vertical-align:middle}
+.pq[aria-expanded="true"]{border-color:var(--link);color:var(--link)}
+.pqt{display:block;flex-basis:100%;font-size:.85rem;font-weight:400;color:var(--ink);background:var(--soft);border-radius:4px;padding:4px 8px;margin:2px 0}
+.pqt[hidden]{display:none}
 .help table{border-collapse:collapse}
 .help td{padding:4px 10px;border-bottom:1px solid var(--line)}
 .dlg input[type=text]{padding:6px 8px;border:1px solid var(--line);border-radius:4px;font-size:1rem}

@@ -228,8 +228,10 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiDecide', 4, { name: 'x', assign }).ok, false, '転入生の組が無ければ決定しない');
     assign[tr.v.id] = 1;
     ctx.append_('roster_' + (FY + 1), ctx.ROSTER_HEAD, [{ id8: '40000011', name: '途中で止まった行', kana: '', sex: '男', grade: 5, 'class': 1, no: 1 }]); // 前の決定が途中で止まった
+    assert.ok(call('apiSavePairs', 4, [{ t: 'far', a: '40000011', b: '40000012' }, { t: 'near', a: '40000011', b: '40000013', lv: 1 }]).ok);
     const d = call('apiDecide', 4, { name: '案A（標準）', assign });
     assert.ok(d.ok, d.err);
+    { const cr = db().getSheetByName('pairs_carry').data.filter(r => +r[0] === FY); assert.deepEqual(cr.map(r => r[1]), ['far'], '決定で持ち越すのは離す・つけるだけ（つけたい は持ち越さない）'); }
     assert.equal(call('apiAddTransfer', 4, { name: 'y' }).ok, false, '決定後は足せない');
     assert.equal(call('apiDecide', 4, { name: 'x', assign }).ok, false);
     b = call('apiBoot', 4).v;
@@ -680,7 +682,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     const carry = call('apiBoot', 4).v.carry;
     assert.deepEqual(carry.map(p => [p.t, p.a, p.b]), [['far', '40000011', '40000021']], '採用済みと古い年度は出ない');
     db().getSheetByName('pairs_carry').data.push([FY - 1, 'far', '40000011', '40000022', '', '', '', 3, 2]); ctx.dirty_();
-    assert.equal(call('apiBoot', 4).v.carry.find(p => p.b === '40000022').lv, 1, '持ち越しの候補も 離したい を持つ');
+    assert.equal(call('apiBoot', 4).v.carry.find(p => p.b === '40000022'), undefined, '離したい・つけたい は持ち越しの候補に出さない');
     { // 一斉に開いた時：2人目からは表を読み直さず、覚え（CacheService）から返す。日付も日付のまま戻る
       const sh = db().getSheetByName('roster_' + FY), g0 = sh.getDataRange.bind(sh); let n = 0; sh.getDataRange = () => { n++; return g0(); };
       const b1 = call('apiBoot', 4).v, b2 = call('apiBoot', 4).v;

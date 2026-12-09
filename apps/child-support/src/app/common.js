@@ -139,6 +139,16 @@
     if (!n) return '';
     return '<span class="jn ' + (line ? 'jn1' : 'jn2') + '"' + (title ? ' title="' + App.esc(title) + '"' : '') + '><b>' + n + '</b><i>(' + v + ')</i></span>';
   };
+  // 離す・つける／離したい・つけたい の「？」：押すとすぐ後ろに説明を開く（窓の中でも効くよう、押した所で止める）
+  App.pairQ = function (lv) {
+    return '<button type="button" class="pq" data-pq="1" aria-label="' + (lv ? '離したい・つけたい' : '離す・つける') + 'の説明" aria-expanded="false">？</button><span class="pqt" hidden>' + App.esc(g.CONFIG.PAIR_HELP[lv ? 1 : 0]) + '</span>';
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-pq]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var t = b.nextElementSibling; if (!t || !t.classList.contains('pqt')) return;
+    t.hidden = !t.hidden; b.setAttribute('aria-expanded', String(!t.hidden));
+  }, true);
   App.surname = function (name) { return String(name || '').split(/[ 　]/)[0]; };
   App.classColor = function (k) { return k < 0 ? NO_CLASS : C.CLASS_COLORS[k % C.CLASS_COLORS.length]; };
 
