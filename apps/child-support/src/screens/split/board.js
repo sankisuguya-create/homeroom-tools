@@ -73,7 +73,7 @@
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), nc = S.P.nc;
     var vb = App.$('vbtn');
     vb.className = 'vio' + (a.bad.length ? ' has' : '');
-    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + a.warn.length + ' ▾<kbd>V</kbd>';
+    vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + (a.warn.length + a.soft.length) + ' ▾<kbd>V</kbd>';
     var rows = 1, per = [], k, i;
     for (k = 0; k < nc; k++) {
       var ids = [];
@@ -123,13 +123,13 @@
   function updateSel() {
     var board = App.$('board'), esc = App.esc;
     if (!board || S.view !== 'plan') return;
-    marked.forEach(function (el) { el.classList.remove('sel', 'rel-far', 'rel-near'); });
+    marked.forEach(function (el) { el.classList.remove('sel', 'rel-far', 'rel-near', 'rel-farw', 'rel-nearw'); });
     marked = [];
     var p = S.plans[S.active];
     var mark = function (i, cls) { var el = board.querySelector('.chip[data-i="' + i + '"]'); if (el) { el.classList.add(cls); marked.push(el); } };
     if (S.sel >= 0) {
       mark(S.sel, 'sel');
-      S.ctx.relOf[S.sel].forEach(function (pi) { var pr = S.P.pairs[pi]; if (pr.t !== 'fix') mark(pr.i === S.sel ? pr.j : pr.i, 'rel-' + pr.t); });
+      S.ctx.relOf[S.sel].forEach(function (pi) { var pr = S.P.pairs[pi]; if (pr.t !== 'fix') mark(pr.i === S.sel ? pr.j : pr.i, 'rel-' + pr.t + (E.lvOf(pr) ? 'w' : '')); }); // 離したい・つけたい は地味な印
     }
     board.querySelectorAll('.head').forEach(function (hd) { hd.classList.toggle('target', S.sel >= 0 && p.asg[S.sel] !== +hd.dataset.k); });
     var hint = App.$('hint');
@@ -178,6 +178,7 @@
     var rows = [
       { lab: '組の数', f: function (p) { return ncOf(p) + '組'; }, txt: true },
       { lab: '違反（離す・つける・固定・上限・必）', f: function (p, a) { return a.bad.length; }, bad: true },
+      { lab: '離したい・つけたいの未達', f: function (p, a) { return a.soft.length; } },
       { lab: '人数の差', f: function (p, a) { return E.spread(a.c, M); } },
       { lab: '男の数の差', f: function (p, a) { return E.spread(a.c, 0); } }
     ].concat(C.ATTRS.map(function (at, ai) { return { lab: at.label, f: function (p, a) { return E.spread(a.c, ai + 1); } }; })).concat([

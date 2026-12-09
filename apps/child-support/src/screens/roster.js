@@ -562,14 +562,16 @@
   var PAIR_MAX = 3;
   function partners(id) {
     var out = { far: [], near: [], fix: [] };
-    pairsOf(id).forEach(function (p) { if (p.t === 'fix') out.fix.push(p.k); else out[p.t].push(p.a === id ? p.b : p.a); });
+    pairsOf(id).forEach(function (p) { if (p.t === 'fix') out.fix.push(p.k); else out[p.t].push({ id: p.a === id ? p.b : p.a, lv: p.lv | 0 }); });
+    ['far', 'near'].forEach(function (k) { out[k].sort(function (a, b) { return a.lv - b.lv; }); }); // 離す・つける を先に、離したい・つけたい を後に
     return out;
   }
   function pairMarks(id) {
     var d = D(), P = partners(id), esc = App.esc;
     var row = function (k, lab, cls) {
       var list = P[k], vis = list.slice(0, PAIR_MAX);
-      return '<div class="pl"><b class="' + cls + '">' + lab + '</b>' + vis.map(function (o) { return '<span class="pk" data-kc="' + esc(o) + '">' + esc(App.surname(d.kids[o] ? d.kids[o].name : o)) + '</span>'; }).join('・') +
+      var onlyW = list.every(function (o) { return o.lv; }); // 離したい・つけたい だけなら印も地味に
+      return '<div class="pl"><b class="' + cls + (onlyW ? ' w' : '') + '">' + lab + '</b>' + vis.map(function (o) { return '<span class="pk' + (o.lv ? ' soft' : '') + '" data-kc="' + esc(o.id) + '"' + (o.lv ? ' title="' + C.PAIR_NAMES[k][1] + '"' : '') + '>' + esc(App.surname(d.kids[o.id] ? d.kids[o.id].name : o.id)) + '</span>'; }).join('・') +
         (list.length > PAIR_MAX ? '<span class="pmore">＋' + (list.length - PAIR_MAX) + '</span>' : '') + '</div>';
     };
     if (!P.far.length && !P.near.length && !P.fix.length) return '';
@@ -589,6 +591,15 @@
     var incsFor = function (ids) { return d.incidents.filter(function (x) { return ids.some(function (k) { return x.ids.indexOf(k) >= 0; }); }).sort(function (a, b) { return b.date < a.date ? -1 : 1; }); };
     var incLink = function (x) { return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title || '（名前なし）') + ' ↗</a><span class="note">' + App.span(x) + '</span>'; };
     var since = function (p) { var g0 = +p.since || d.grade; return g0 < d.grade ? g0 + '年生の時から継続' : g0 + '年生から'; };
+    // この児童の離す候補：双子と、事案で一緒に関わった回数の多い相手（5人まで）。今の表にある相手は出さない
+    var candsOf = function () {
+      var ids = {}; kids.forEach(function (k) { ids[k] = 1; });
+      var tw = E.twinCands(Y.rows.filter(function (r) { return d.kids[r.id]; }).map(function (r) { return { id: r.id, name: d.kids[r.id].name, a: r.a || {} }; }), d.grade, list)
+        .filter(function (c) { return c.a === id || c.b === id; }).map(function (c) { return { tw: 1, o: c.a === id ? c.b : c.a, incs: [] }; });
+      var ic = E.incPairCands(d.incidents || [], ids, list, 1e4).filter(function (c) { return c.a === id || c.b === id; }).slice(0, 5)
+        .map(function (c) { return { o: c.a === id ? c.b : c.a, n: c.n, incs: c.incs }; });
+      return tw.concat(ic).filter(function (c) { return d.kids[c.o]; });
+    };
     var save = function () { var grade = d.grade, data = list; App.save(function () { return App.pf().savePairs(grade, data); }).then(function () { d.pairs = JSON.parse(JSON.stringify(data)); render(); App.refreshDlg(); }); };
     var detail = function (x) {
       var p = x.p, incs = d.incidents.filter(function (y) { return (p.incs || []).indexOf(y.id) >= 0; });
@@ -604,7 +615,8 @@
     };
     var form = function () {
       var rel = incsFor(F.b ? [id, F.b] : [id]);
-      return '<div class="pform"><h3>' + (F.i != null ? '直す' : F.t === 'far' ? '離す相手を足す' : 'つける相手を足す') + '</h3>' +
+      return '<div class="pform"><h3>' + (F.i != null ? '直す' : C.PAIR_NAMES[F.t][F.lv ? 1 : 0] + '相手を足す') + '</h3>' +
+        '<div class="toggles">' + [0, 1].map(function (v) { return '<button type="button" class="tg' + (v ? ' w' : '') + '" data-plv2="' + v + '" aria-pressed="' + (!!F.lv === !!v) + '">' + C.PAIR_NAMES[F.t][v] + '</button>' + App.pairQ(v); }).join('') + '</div>' +
         (F.b ? '<div class="row"><span class="picked"><span>' + esc(d.kids[F.b].name) + (F.i == null ? '<button type="button" data-pfb="" aria-label="外す">×</button>' : '') + '</span></span></div>' :
           '<input id="pq" placeholder="名前・よみで探す" autocomplete="off" value="' + esc(F.q || '') + '"><div class="sugg" id="psugg">' + suggHtml() + '</div>') +
         '<label>経緯<textarea id="pmemo2" rows="3" maxlength="1000" placeholder="なぜ離す（つける）のか、これまでの経緯">' + esc(F.memo) + '</textarea></label>' +
@@ -618,10 +630,14 @@
       html: function () {
         var M = mine();
         var sec = function (t, lab, cls) {
-          var xs = M.filter(function (x) { return x.p.t === t; });
-          return '<div><h3><b class="' + cls + '">' + lab + '</b>（' + xs.length + '人）' + (edit && !F ? '<button type="button" class="btn" data-padd="' + t + '">＋ ' + lab + '相手を足す</button>' : '') + '</h3>' +
-            '<div class="kcards">' + xs.map(function (x) { return '<button type="button" class="kbtn' + (open === x.i ? ' on' : '') + '" data-popen="' + x.i + '">' + App.kidCard(other(x.p)) + '<span class="ksince">' + since(x.p) + '</span></button>'; }).join('') + '</div>' +
-            xs.filter(function (x) { return x.i === open; }).map(detail).join('') + '</div>';
+          var all = M.filter(function (x) { return x.p.t === t; }), xs = all.filter(function (x) { return !E.lvOf(x.p); }), ws = all.filter(function (x) { return E.lvOf(x.p); });
+          var cards = function (L) { return '<div class="kcards">' + L.map(function (x) { return '<button type="button" class="kbtn' + (open === x.i ? ' on' : '') + (E.lvOf(x.p) ? ' soft' : '') + '" data-popen="' + x.i + '">' + App.kidCard(other(x.p)) + '<span class="ksince">' + since(x.p) + '</span></button>'; }).join('') + '</div>'; };
+          var wl = C.PAIR_NAMES[t][1];
+          // 離したい・つけたい は同じ枠の下に、灰色の小見出しと点線のカードで並べる（離す・つけるより地味に）
+          return '<div><h3><b class="' + cls + '">' + lab + '</b>（' + xs.length + '人）' + App.pairQ(0) + (edit && !F ? '<button type="button" class="btn" data-padd="' + t + ':0">＋ ' + lab + '相手を足す</button><button type="button" class="btn w" data-padd="' + t + ':1">＋ ' + wl + '相手を足す</button>' : '') + '</h3>' +
+            cards(xs) + (ws.length ? '<div class="wsec"><h4>' + wl + '（' + ws.length + '人）' + App.pairQ(1) + '</h4>' + cards(ws) + '</div>' : '') +
+            (t === 'far' && edit && !F ? (function () { var cs = candsOf(); return cs.length ? '<div class="pcand2"><span class="note">候補（押すと入る）</span>' + cs.map(function (c, ci) { return '<button type="button" class="btn" data-pcf="' + ci + '">' + esc(App.surname(d.kids[c.o].name)) + '<small>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</small></button>'; }).join('') + '</div>' : ''; })() : '') +
+            all.filter(function (x) { return x.i === open; }).map(detail).join('') + '</div>';
         };
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="つける・離す" style="max-width:760px"><h2>' + esc(d.kids[id].name) + '<small class="note">（' + esc(curClassOf(id)) + '）</small> の、つける・離す</h2>' +
           '<div class="prd">' + sec('far', '離す', 'pf') + sec('near', 'つける', 'pn') + (F ? form() : '') + '</div>' +
@@ -638,18 +654,21 @@
       click: function (t) {
         var x;
         if ((x = t.closest('[data-popen]'))) { var i = +x.dataset.popen; open = open === i ? null : i; App.refreshDlg(); return true; }
-        if ((x = t.closest('[data-padd]'))) { F = { t: x.dataset.padd, b: null, q: '', memo: '', tags: [], incs: [], showInc: false }; open = null; App.refreshDlg(); var q = App.$('pq'); if (q) q.focus(); return true; }
-        if ((x = t.closest('[data-pedit]'))) { var p = list[+x.dataset.pedit]; F = { i: +x.dataset.pedit, t: p.t, b: other(p), memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), showInc: !!(p.incs || []).length }; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-pcf]'))) { var cf = candsOf()[+x.dataset.pcf]; if (cf) { F = { t: 'far', b: cf.o, q: '', memo: cf.tw ? '双子' : '', tags: cf.tw ? [] : ['事案による'], incs: cf.incs.slice(), showInc: !!cf.incs.length, lv: 0 }; open = null; App.refreshDlg(); } return true; }
+        if ((x = t.closest('[data-plv2]'))) { F.lv = +x.dataset.plv2; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-padd]'))) { var ad = x.dataset.padd.split(':'); F = { t: ad[0], b: null, q: '', memo: '', tags: [], incs: [], showInc: false, lv: +ad[1] || 0 }; open = null; App.refreshDlg(); var q = App.$('pq'); if (q) q.focus(); return true; }
+        if ((x = t.closest('[data-pedit]'))) { var p = list[+x.dataset.pedit]; F = { i: +x.dataset.pedit, t: p.t, b: other(p), memo: p.memo || '', tags: (p.tags || []).slice(), incs: (p.incs || []).slice(), showInc: !!(p.incs || []).length, lv: p.lv | 0 }; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pdel2]'))) { list.splice(+x.dataset.pdel2, 1); open = null; save(); return true; }
         if ((x = t.closest('[data-pfb]'))) { F.b = x.dataset.pfb || null; F.q = ''; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-ptag]'))) { var tg = x.dataset.ptag, j = F.tags.indexOf(tg); if (j >= 0) F.tags.splice(j, 1); else F.tags.push(tg); App.refreshDlg(); return true; }
         if (t.closest('[data-pcancel]')) { F = null; App.refreshDlg(); return true; }
         if (t.closest('[data-psave]') && F && F.b) {
           var memo = (App.$('pmemo2') || {}).value; if (memo != null) F.memo = memo;
-          if (F.i != null) Object.assign(list[F.i], { memo: F.memo.trim(), tags: F.tags, incs: F.incs });
+          if (F.i != null) { Object.assign(list[F.i], { memo: F.memo.trim(), tags: F.tags, incs: F.incs }); if (F.lv) list[F.i].lv = 1; else delete list[F.i].lv; }
           else {
             if (list.some(function (p) { return p.t !== 'fix' && ((p.a === id && p.b === F.b) || (p.a === F.b && p.b === id)); })) { App.toast('この2人の組はもうあります'); return true; }
-            list.push({ t: F.t, a: id, b: F.b, memo: F.memo.trim(), tags: F.tags, incs: F.incs, since: d.grade });
+            var np = { t: F.t, a: id, b: F.b, memo: F.memo.trim(), tags: F.tags, incs: F.incs, since: d.grade }; if (F.lv) np.lv = 1;
+            list.push(np);
           }
           F = null; save(); return true;
         }

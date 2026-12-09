@@ -14,8 +14,10 @@
         if (d.GA.length > 1 || (d.GB && d.GB.length > 1)) note += '<span>「つける」の相手と一緒に動かします。</span>';
         if (ex.length) note += '<span><b>' + ex.map(function (i) { return App.esc(S.P.kids[i].name); }).join('・') + '</b> は人数を合わせるため自動で選びました（偏りが最も小さくなる児童）。</span>' +
           (d.cands.length > d.cnt ? '<button class="btn" data-act="next">別の児童にする（' + ((d.ci / d.cnt | 0) + 1) + '/' + Math.floor(d.cands.length / d.cnt) + '）<kbd>Tab</kbd></button>' : '');
-        var br = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br0 = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
+        var br = br0.filter(function (q) { return !E.lvOf(q); }), brs = br0.filter(function (q) { return E.lvOf(q); }); // 離す は続けて入れ替える。離したい は知らせるだけ
         d.br = br; d.next = null;
+        if (brs.length) warn += '<div class="warnbox">△ ' + brs.map(function (q) { return App.esc(S.P.kids[q.i].name) + ' と ' + App.esc(S.P.kids[q.j].name); }).join('、') + '（離したい）が同じクラスになります</div>';
         if (br.length) {
           var tgt = E.farTargets(br, d.ch); d.next = tgt[0];
           warn = '<div class="farbox">離す児童と同じクラスになります。続けて離す児童の入れ替えに移ります。続行しますか？<div class="side" style="margin-top:6px"><div class="lab">離す児童（' + tgt.length + '人）</div>' +
@@ -143,7 +145,7 @@
     var clsName = opt.name || function (k) { return named ? names[k] + '組' : C.newClass(k) + (S.decision ? '' : '（案' + p.letter + '）'); };
     var rel = kids.map(function () { return { far: [], near: [] }; });
     S.P.pairs.forEach(function (q) {
-      if (q.t !== 'far' && q.t !== 'near') return;
+      if ((q.t !== 'far' && q.t !== 'near') || E.lvOf(q)) return; // 離したい・つけたい は個人票に出さない（日常の観察による、その年だけの条件）
       rel[q.i][q.t].push(q.j); rel[q.j][q.t].push(q.i);
     });
     var side = C.ATTRS.filter(function (at) { return at.side; });
@@ -154,7 +156,7 @@
       // 項目ごとに決まった位置に出す（無い項目は見えないアイコンで場所を取る）
       var ic = function (good) { return C.ATTRS.filter(function (at) { return !at.side && !at.good === !good; }).map(function (at) { var v = a[at.k] | 0; return v ? App.mark(at, v) : '<span class="ph" aria-hidden="true">' + App.mark(at, 1) + '</span>'; }).join(''); };
       var who = function (js) { return js.map(function (j) { return esc(kids[j].name); }).join('・'); };
-      var bot = (rel[i].far.length ? '<div><b>離</b> ' + who(rel[i].far) + '</div>' : '') + (rel[i].near.length ? '<div><b>つ</b> ' + who(rel[i].near) + '</div>' : '');
+      var bot = (rel[i].far.length ? '<div><b>離</b> ' + who(rel[i].far) + '</div>' : '') + (rel[i].near.length ? '<div><b>つ</b> ' + who(rel[i].near) + '</div>' : ''); // 離したい・つけたい は個人票に出さない
       var top = side.filter(function (at) { return a[at.k] | 0; }).map(function (at) { return '<div>' + App.mark(at, 1) + ' ' + esc(a[at.k + '_t'] || '') + '</div>'; }).join('') +
         (memoRest(a.memo) ? '<div><b>備考</b> ' + esc(memoRest(a.memo)) + '</div>' : '') +
         // 備考の欄のいちばん下：家庭環境（備考の定型の言葉から）と兄弟（備考の窓の兄弟から）。前の右端の「家庭環境」の枠をここにまとめた

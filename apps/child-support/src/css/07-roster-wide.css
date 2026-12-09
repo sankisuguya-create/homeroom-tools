@@ -22,6 +22,7 @@ table.r td.pr.ed:hover,table.r td.memo.ed:hover{background:var(--soft)}
 .prm .pf{color:var(--alert);border-color:var(--alert)}
 .prm .pn{color:var(--link);border-color:var(--link)}
 .prm .px{color:var(--sub);border-color:var(--sub)}
+:is(.prm,.prd) :is(b.pf,b.pn).w{color:var(--mute);border-color:var(--mute);border-style:dashed;font-weight:400} /* 離したい・つけたい だけの時の印 */
 /* 備考：1行で切り、全文はカーソルで出す（押すと書ける） */
 table.r :is(th,td).memo{text-align:left;min-width:10em;font-size:.85em}
 table.r td.memo>div{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}

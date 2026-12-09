@@ -371,3 +371,76 @@ test('兄弟：「5年 会田さとる」の形で出す。児童IDは残し、�
   assert.equal(C.normSibs([{ r: '兄', g: 5, n: 'a', id: 'S1' }])[0].id, 'S1');
   assert.deepEqual(C.nextSibs([{ r: '兄', g: 5, n: 'a', id: 'S1' }])[0], { r: '兄', g: 6, n: 'a', id: 'S1' });
 });
+
+test('離したい・つけたい：守れる時は守り、破れても違反（✕）でなく△に出す', () => {
+  const R = E.rngOf(99), P = problem();
+  for (let q = 0; q < 20; q++) { const i = 40 + Math.floor(R() * 100), j = 40 + Math.floor(R() * 100); if (i !== j) P.pairs.push({ t: R() < .7 ? 'far' : 'near', i, j, lv: 1 }); }
+  const ctx = E.prepare(P);
+  for (const seed of [1, 2, 3]) {
+    const asg = E.optimize(ctx, new Map(), seed * 7919), a = E.analyze(ctx, asg);
+    assert.equal(a.bad.length, 0, a.bad.map(b => b.txt).join(' / '));
+    assert.equal(a.soft.length, 0, a.soft.map(b => b.txt).join(' / '));
+  }
+  // 破れた 離したい は soft に入り、bad には入らない。必ず守る条件の「離す」を外しても、離したい は効く
+  const Q = problem({ pairs: [{ t: 'far', i: 0, j: 1, lv: 1 }] }), c2 = E.prepare(Q, Object.assign(E.defaultGen(), { hard: { far: false } }));
+  const asg = new Int8Array(144); for (let i = 0; i < 144; i++) asg[i] = i % 4; asg[1] = asg[0];
+  const a = E.analyze(c2, asg);
+  assert.equal(a.bad.filter(x => x.t === 'far').length, 0);
+  assert.equal(a.soft.length, 1); assert.match(a.soft[0].txt, /^離したい：/);
+  assert.ok(E.pairPen(c2, asg) > 0); assert.equal(E.hardPairViol(c2, asg), 0);
+});
+
+test('離したい・つけたい：離す・つけると衝突すると、離したい・つけたい が破れる', () => {
+  // 0と1は離す。2は0にも1にもつけたいが両方は無理：1つだけ破れ、離すは守る
+  const P = problem({ pairs: [{ t: 'far', i: 0, j: 1 }, { t: 'near', i: 0, j: 2, lv: 1 }, { t: 'near', i: 1, j: 2, lv: 1 }] }), ctx = E.prepare(P);
+  for (const seed of [1, 2, 3]) {
+    const asg = E.optimize(ctx, new Map(), seed * 104729), a = E.analyze(ctx, asg);
+    assert.equal(a.bad.length, 0);
+    assert.equal(a.soft.length, 1); assert.match(a.soft[0].txt, /^つけたい：/);
+  }
+  // 男25人（1組の男の人数より多い）を つけたい で数珠つなぎにしても、男女の差±1（必ず守る条件）は破らない
+  const B = problem({ pairs: [] }), boys = []; B.kids.forEach((s, i) => { if (s.male && boys.length < 25) boys.push(i); });
+  for (let q = 1; q < boys.length; q++) B.pairs.push({ t: 'near', i: boys[q - 1], j: boys[q], lv: 1 });
+  const cb = E.prepare(B), ab = E.analyze(cb, E.optimize(cb, new Map(), 7));
+  assert.equal(ab.bad.length, 0, ab.bad.map(b => b.txt).join(' / '));
+  assert.ok(ab.soft.length > 0);
+});
+
+test('離したい・つけたい：つけたい は入れ替えで一緒に動かさない。離したい の抵触も拾う（画面で分けて出す）', () => {
+  const P = problem({ pairs: [{ t: 'near', i: 10, j: 11, lv: 1 }, { t: 'far', i: 0, j: 4, lv: 1 }] }), ctx = E.prepare(P);
+  const asg = new Int8Array(144); for (let i = 0; i < 144; i++) asg[i] = i % 4; asg[11] = asg[10]; asg[4] = (asg[0] + 1) % 4;
+  assert.deepEqual(E.nearGroup(ctx, asg, 10), [10]);
+  const br = E.farBreaks(ctx, asg, [[4, asg[0]]]);
+  assert.equal(br.length, 1); assert.equal(E.lvOf(br[0]), 1);
+  assert.deepEqual([C.pairName({ t: 'far' }), C.pairName({ t: 'far', lv: 1 }), C.pairName({ t: 'near', lv: 1 }), C.pairName({ t: 'fix', lv: 1 })], ['離す', '離したい', 'つけたい', '組に固定']);
+});
+
+test('離す候補：事案で一緒に関わった回数の多い順（同数は最近）。2人とも被害だけの事案と、今ある対は数えない', () => {
+  const ids = { A: 1, B: 1, C: 1, D: 1 };
+  const incs = [
+    { id: 1, ids: ['A', 'B'], date: '2026-05-01', roles: { A: 'harm', B: 'victim' } },
+    { id: 2, ids: ['A', 'B', 'X'], date: '2026-06-01', roles: {} },
+    { id: 3, ids: ['C', 'D'], date: '2026-09-01' },
+    { id: 4, ids: ['B', 'C'], date: '2026-04-01', roles: { B: 'victim', C: 'victim' } },
+    { id: 5, ids: ['A', 'C'], date: '2026-10-01', roles: { A: 'mutual', C: 'mutual' } }
+  ];
+  const r = E.incPairCands(incs, ids, [], 10);
+  assert.deepEqual(r.map(c => c.a + c.b + c.n), ['AB2', 'AC1', 'CD1']);
+  assert.equal(r[0].last, '2026-06-01'); assert.deepEqual(r[0].incs, [1, 2]);
+  assert.deepEqual(E.incPairCands(incs, ids, [{ t: 'near', a: 'B', b: 'A' }], 10).map(c => c.a + c.b), ['AC', 'CD']);
+  assert.equal(E.incPairCands(incs, ids, [], 1).length, 1);
+});
+
+test('離す候補：双子（同じ学年の兄弟）を、児童IDか、学年と名前（1人だけ一致）で見つける', () => {
+  const kids = [
+    { id: 'a', name: '会田 そら', a: { sib: [{ r: '弟', g: 3, n: '会田うみ', id: 'b' }] } },
+    { id: 'b', name: '会田 うみ', a: { sib: [{ r: '兄', g: 3, n: '会田そら', id: 'a' }] } },
+    { id: 'c', name: '石井 はな', a: { sib: [{ r: '妹', g: 3, n: '石井 なな' }, { r: '兄', g: 5, n: '石井 たろう' }] } },
+    { id: 'd', name: '石井なな', a: {} },
+    { id: 'e', name: '山田 あい', a: { sib: [{ r: '妹', g: 3, n: '山田 ゆい' }] } },
+    { id: 'f', name: '山田 ゆい', a: {} }, { id: 'g', name: '山田ゆい', a: {} }
+  ];
+  assert.deepEqual(E.twinCands(kids, 3, []), [{ a: 'a', b: 'b' }, { a: 'c', b: 'd' }]); // 山田ゆいは2人いるので結び付けない
+  assert.deepEqual(E.twinCands(kids, 3, [{ t: 'far', a: 'b', b: 'a' }]), [{ a: 'c', b: 'd' }]);
+  assert.deepEqual(E.twinCands(kids, 4, []), [{ a: 'a', b: 'b' }]); // 名前で結ぶのは学年が同じ時だけ
+});

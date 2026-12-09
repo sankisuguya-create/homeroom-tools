@@ -7,6 +7,10 @@
     CAP: 36,          // 1学級の人数の上限
     NAME_CHARS: 6,    // クラス分けのカードに出す名前の文字数（空白を含む）。全部は名前にカーソルで出る
     PAIR_TAGS: ['家庭希望', '担任判断', '前担任から', '事案による', '学年で協議', '管理職の判断'], // つける・離すの定型の理由
+    // 離す・つけるの弱い形（lv:1）。離す・つけるは破ると違反、離したい・つけたいは破ると△（ほかの偏りと引き換えになる時だけ破る）
+    PAIR_NAMES: { far: ['離す', '離したい'], near: ['つける', 'つけたい'], fix: ['組に固定', '組に固定'] },
+    // 「？」の説明（0：離す・つける、1：離したい・つけたい）。持ち越し（決定で来年度の候補にする）は離す・つけるだけ
+    PAIR_HELP: ['絶対に守る条件。次年度に引き継ぐ。事案や家庭の求めによる。', 'できれば守る条件。次年度に引き継がない。日常の観察による。'],
     // クラス分けテストの点数：満点と、学年で上位何割を「賢い」にするかの既定（年度・学年ごとに直せる）
     SCORE_DEF: { max: 100, top: 0.1 }, // top＝段の刻み（1段＝賢い）
     TIER_MAX: 10, // 段は10段まで（刻みが細かくても、下の方はまとめる）
@@ -158,6 +162,8 @@
     // 「5年 会田さとる」の形（続柄は出さない。利用者の判断）
     return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); }).join('、');
   };
+  // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
+  CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
   CONFIG.familyWords = function (memo) {

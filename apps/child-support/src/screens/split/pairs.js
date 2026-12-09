@@ -60,7 +60,20 @@
     kids.forEach(function (s) { kidOf[s.id] = s; });
     var list = d.pairs.map(function (p) { return JSON.parse(JSON.stringify(p)); });
     var carry = (d.carry || []).slice();
-    var F = { t: 'far', a: o.a || null, b: null, k: 0, memo: '' };
+    var F = { t: 'far', a: o.a || null, b: null, k: 0, memo: '', lv: 0, incs: [], tags: [] };
+    var KINDS = [['far', 0], ['near', 0], ['far', 1], ['near', 1], ['fix', 0]]; // 離す・つける ？ 離したい・つけたい ？ 組に固定（強さごとに並べ、「？」を1つずつ）
+    // 候補：双子（名簿の兄弟の欄）と、事案で一緒に関わった回数の多い2人。今の表にある2人は出さない
+    var cands = function () {
+      var d = App.st.data, ids = {}, Y = (d.years || []).filter(function (y) { return y.fy === d.fy; })[0];
+      kids.forEach(function (s) { ids[s.id] = 1; });
+      var tw = Y ? E.twinCands(Y.rows.filter(function (r) { return ids[r.id] && d.kids[r.id]; }).map(function (r) { return { id: r.id, name: d.kids[r.id].name, a: r.a || {} }; }), d.grade, list) : [];
+      var ic = E.incPairCands(d.incidents || [], ids, list, 10), byId = {};
+      (d.incidents || []).forEach(function (x) { byId[x.id] = x; });
+      return tw.map(function (c) { return { tw: 1, a: c.a, b: c.b }; }).concat(ic.map(function (c) {
+        var rn = { harm: '加', victim: '被', mutual: '相' }, role = function (id) { var n = {}; c.incs.forEach(function (k) { var r = ((byId[k] || {}).roles || {})[id]; if (rn[r]) n[rn[r]] = (n[rn[r]] || 0) + 1; }); return ['加', '被', '相'].filter(function (q) { return n[q]; }).map(function (q) { return q + n[q]; }).join(''); };
+        return { a: c.a, b: c.b, n: c.n, last: c.last, incs: c.incs, ra: role(c.a), rb: role(c.b) };
+      }));
+    };
     var cl = function (s) { return s.cls < 0 ? (s.tr ? '転入' : 'クラスなし') : g.CONFIG.gradeLabel(App.st.grade) + (s.cls + 1) + '組'; }; // 今年度の学年と組（例：4年2組）
     var nm = function (id) { var s = kidOf[id]; return s ? s.name + '（' + cl(s) + '）' : id; };
     var desc = function (p) { return p.t === 'fix' ? nm(p.a) + ' → ' + C.newClass(p.k) : nm(p.a) + ' と ' + nm(p.b); };
@@ -80,16 +93,24 @@
       focus: F.a ? 'qb' : 'qa',
       html: function () {
         return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="つける・離す"><h2>つける・離す・組に固定</h2>' +
-          '<div class="form"><div class="toggles">' + ['far', 'near', 'fix'].map(function (t) { return '<button class="tg" data-pt="' + t + '" aria-pressed="' + (F.t === t) + '">' + PT[t] + '</button>'; }).join('') + '</div>' +
+          '<div class="form"><div class="toggles">' + KINDS.map(function (q) { return '<button class="tg' + (q[1] ? ' w' : '') + '" data-pt="' + q[0] + ':' + q[1] + '" aria-pressed="' + (F.t === q[0] && (F.lv | 0) === q[1]) + '">' + C.PAIR_NAMES[q[0]][q[1]] + '</button>' + (q[0] === 'near' ? App.pairQ(q[1]) : ''); }).join('') + '</div>' +
           '<div class="row" style="align-items:flex-start"><div>' + pick('a') + '</div><div>' + (F.t === 'fix' ?
             '<div class="lvs">' + Array.from({ length: o.nc }, function (_, k) { return '<button class="lv" data-pkc="' + k + '" aria-pressed="' + (F.k === k) + '">' + C.newClass(k) + '</button>'; }).join('') + '</div>' : pick('b')) + '</div></div>' +
           '<div class="row"><input id="pmemo" placeholder="メモ（任意・氏名は書かない）" value="' + esc(F.memo) + '" style="padding:4px 6px;border:1px solid var(--line);border-radius:4px"><button class="btn" id="padd"' + (canAdd() ? '' : ' disabled') + '>追加</button></div></div>' +
           '<div class="tw" style="max-height:220px"><table class="r ro"><thead><tr><th>種類</th><th style="text-align:left">児童</th><th style="text-align:left">メモ</th><th></th></tr></thead><tbody>' +
-          (list.map(function (p, i) { return '<tr><td>' + PT[p.t] + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
+          (list.map(function (p, i) { return '<tr' + (E.lvOf(p) ? ' class="w"' : '') + '><td>' + (p.t === 'fix' ? PT.fix : '<button class="pkind' + (E.lvOf(p) ? ' w' : '') + '" data-plvc="' + i + '" title="押すと ' + C.PAIR_NAMES[p.t][0] + '・' + C.PAIR_NAMES[p.t][1] + ' が替わる">' + C.pairName(p) + '</button>') + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td style="text-align:left">' + esc(p.memo || '') + '</td><td><button class="btn" data-pdel="' + i + '">削除</button></td></tr>'; }).join('') ||
             '<tr><td colspan="4" class="empty">まだありません</td></tr>') + '</tbody></table></div>' +
           (carry.length ? '<div><b>前年度からの候補</b>（採用すると上の表に入る）<div class="tw" style="max-height:140px"><table class="r ro"><tbody>' + carry.map(function (p, i) {
-            return '<tr><td>' + PT[p.t] + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
+            return '<tr' + (E.lvOf(p) ? ' class="w"' : '') + '><td>' + C.pairName(p) + '</td><td style="text-align:left">' + esc(desc(p)) + '</td><td><button class="btn" data-pcar="' + i + '">採用</button></td></tr>';
           }).join('') + '</tbody></table></div></div>' : '') +
+          (function () {
+            var cs = cands(); if (!cs.length) return '';
+            return '<div class="pcands"><b>離す・離したい の候補</b>（押すと上の欄に入る。種類を確かめて「追加」）<div class="tw" style="max-height:170px"><table class="r ro"><tbody>' + cs.map(function (c, i) {
+              return '<tr><td>' + (c.tw ? '双子' : '事案' + c.n + '件') + '</td><td style="text-align:left">' + esc(nm(c.a)) + ' と ' + esc(nm(c.b)) +
+                (c.tw ? '' : '<span class="note">　最後 ' + esc(c.last) + (c.ra || c.rb ? '・' + esc(App.surname(kidOf[c.a].name)) + (c.ra || '−') + '／' + esc(App.surname(kidOf[c.b].name)) + (c.rb || '−') : '') + '</span>') +
+                '</td><td><button class="btn" data-pcand="' + i + '">入れる</button></td></tr>';
+            }).join('') + '</tbody></table></div><div class="note">事案の候補は、同じ事案に関わった回数の多い順です（2人とも被害だけの事案は数えません）。</div></div>';
+          })() +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok" id="okbtn">保存する（' + list.length + '件）</button></div></div></div>';
       },
       input: function (t) {
@@ -98,14 +119,23 @@
       },
       click: function (t) {
         var x;
-        if ((x = t.closest('[data-pt]'))) { F.t = x.dataset.pt; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-pt]'))) { var kd = x.dataset.pt.split(':'); F.t = kd[0]; F.lv = +kd[1]; App.refreshDlg(); return true; }
+        if ((x = t.closest('[data-plvc]'))) { var pc = list[+x.dataset.plvc]; if (pc.lv) delete pc.lv; else pc.lv = 1; App.refreshDlg(); return true; } // 離す ⇄ 離したい
+        if ((x = t.closest('[data-pcand]'))) {
+          var cd = cands()[+x.dataset.pcand]; if (!cd) return true;
+          F = { t: 'far', a: cd.a, b: cd.b, k: F.k, memo: cd.tw ? '双子' : '', lv: 0, incs: cd.tw ? [] : cd.incs.slice(), tags: cd.tw ? [] : ['事案による'] }; // 双子・事案は「離す」（事案や家庭の求め）を初めに選んでおく
+          App.refreshDlg(); return true;
+        }
         if ((x = t.closest('[data-pk]'))) { var v = x.dataset.pk.split(':'); F[v[0]] = v[1]; App.refreshDlg(); var q = App.$(v[0] === 'a' ? 'qb' : 'qa'); if (q) q.focus(); return true; }
         if ((x = t.closest('[data-unpk]'))) { F[x.dataset.unpk] = null; App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pkc]'))) { F.k = +x.dataset.pkc; App.refreshDlg(); return true; }
         if (t.closest('#padd')) {
           if (!canAdd()) return true;
-          list.push(F.t === 'fix' ? { t: 'fix', a: F.a, k: F.k, memo: F.memo } : { t: F.t, a: F.a, b: F.b, memo: F.memo });
-          F = { t: F.t, a: null, b: null, k: F.k, memo: '' }; App.refreshDlg(); return true;
+          if (F.t !== 'fix' && list.some(function (p) { return p.t !== 'fix' && ((p.a === F.a && p.b === F.b) || (p.a === F.b && p.b === F.a)); })) { App.toast('この2人の組はもうあります'); return true; }
+          var np = F.t === 'fix' ? { t: 'fix', a: F.a, k: F.k, memo: F.memo } : { t: F.t, a: F.a, b: F.b, memo: F.memo, tags: F.tags.slice(), incs: F.incs.slice(), since: App.st.data.grade };
+          if (F.t !== 'fix' && F.lv) np.lv = 1;
+          list.push(np);
+          F = { t: F.t, a: null, b: null, k: F.k, memo: '', lv: F.lv, incs: [], tags: [] }; App.refreshDlg(); return true;
         }
         if ((x = t.closest('[data-pdel]'))) { list.splice(+x.dataset.pdel, 1); App.refreshDlg(); return true; }
         if ((x = t.closest('[data-pcar]'))) { var c = carry.splice(+x.dataset.pcar, 1)[0]; list.push(JSON.parse(JSON.stringify(c))); App.refreshDlg(); return true; } // 経緯・理由・何年生からも引き継ぐ
@@ -126,8 +156,9 @@
       html: function () {
         return '<div class="pop" data-close="1" style="background:transparent;align-items:flex-start;justify-content:flex-start"><div class="viol" style="top:' + (r.bottom + 4) + 'px;left:' + Math.max(8, r.left) + 'px"><ul>' +
           a.bad.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k bad">✕ 違反</span> ' + esc(x.txt) + '</li>'; }).join('') +
+          a.soft.map(function (x) { return '<li data-ids="' + x.ids.join(',') + '"><span class="k">△ したい</span> ' + esc(x.txt) + '</li>'; }).join('') +
           a.warn.map(function (x) { return '<li data-wk="' + x.k + '" data-wm="' + x.m + '"><span class="k">△ 偏り</span> ' + esc(x.txt) + '</li>'; }).join('') +
-          (a.bad.length + a.warn.length ? '' : '<li>違反・偏りはありません</li>') + '</ul></div></div>';
+          (a.bad.length + a.soft.length + a.warn.length ? '' : '<li>違反・偏りはありません</li>') + '</ul></div></div>';
       },
       noEnter: true,
       click: function (t) {

@@ -46,6 +46,12 @@
 .prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em}
 .prm .pk{cursor:help}
 .prm .pk:hover{text-decoration:underline}
+.prm .pk.soft{color:var(--mute);font-weight:400} /* 離したい・つけたい の相手：灰色・細字 */
+.kbtn.soft{border-style:dashed;opacity:.8}
+.pcand2{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:4px}
+.pcand2 .btn small{margin-left:4px;color:var(--mute)}
+.wsec{margin-top:6px}
+.wsec>h4{margin:0 0 4px;font-size:.9rem;font-weight:400;color:var(--mute)}
 .prm .pmore{color:var(--sub);margin-left:3px}
 .prd{display:flex;flex-direction:column;gap:10px}
 
@@ -60,8 +66,9 @@
 .kbtn{border:2px solid transparent;background:none;padding:2px;border-radius:10px;cursor:pointer;display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;font:inherit}
 .kbtn.on{border-color:var(--link)}
 .kbtn .ksince{font-size:.75rem;color:var(--sub);padding-left:4px}
-.prd h3{margin:0 0 4px;font-size:.95rem;display:flex;gap:8px;align-items:center}
+.prd h3{margin:0 0 4px;font-size:.95rem;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .prd h3 .btn{font-size:.8rem;padding:2px 8px;font-weight:400}
+.prd h3 .pqt{order:9;margin:0} /* 「？」の説明は見出しの行の下に出す（人数・足すボタンを押しつぶさない） */
 .pdet{margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:var(--soft)}
 .pmemo{white-space:pre-wrap}
 .pinc,.pinclist{display:flex;flex-direction:column;gap:3px;font-size:.9rem}
