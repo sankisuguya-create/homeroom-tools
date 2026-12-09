@@ -112,9 +112,10 @@ function checkDevice_(email) {
   if (hit) {
     // 合い言葉を写して別の種類の端末で使った時（例：携帯電話）は断る
     if (hit.os !== info.os) throw userError_('DEVICE:この端末の種類（' + info.os + '）は、登録した時（' + hit.os + '）と違います');
-    if (!hit.last || Date.now() - new Date(hit.last).getTime() > 6 * 3600000) withLock_(function () {
-      var l = devices_(); l.forEach(function (x) { if (x.h === h) x.last = new Date().toISOString(); }); setSetting_('devices', l);
-    });
+    if (!hit.last || Date.now() - new Date(hit.last).getTime() > 6 * 3600000) { // 最後に使った日の書き込みは、鍵が空いていなければ今回は飛ばす（一斉に開いた時に全員が鍵を待たないように）
+      var lk = LockService.getScriptLock();
+      try { if (lk.tryLock(300)) { try { forget_(); LOCKED_ = true; var l = devices_(); l.forEach(function (x) { if (x.h === h) x.last = new Date().toISOString(); }); setSetting_('devices', l); } finally { LOCKED_ = false; lk.releaseLock(); } } } catch (e) { /* 次に開いた時に書く */ }
+    }
     DEVICE_CHECKED_ = email; return;
   }
   var win = deviceWindow_();
@@ -379,7 +380,11 @@ function withLock_(fn) {
   forget_(); LOCKED_ = true;
   try { return fn(); } finally { LOCKED_ = false; lock.releaseLock(); }
 }
-function log_(by, action, n) { append_('log', TABLES_[5].head, [{ at: new Date(), by: by, action: action, n: n }]); }
+// 記録は appendRow で足す（シートの末尾への追加は1回で行われるので、一斉に書いても行を上書きし合わず、鍵も要らない）
+function log_(by, action, n) {
+  var sh = sheet_(db_(), 'log', TABLES_[5].head);
+  sh.appendRow([new Date(), by, action, n == null ? '' : n]);
+}
 
 // 処理の時間を、操作ごとに数・合計・最大で数える（6時間。管理者の「記録」で見る）。数えるのに失敗しても処理は止めない
 function perf_(name, ms) {
@@ -1399,9 +1404,7 @@ var apiSuggestions_ = api_('apiSuggestions', function () {
 function readLog_(action, n) {
   var by = requireTeacher_(), key = 'rl_' + by + '_' + action + '_' + n, c = CacheService.getScriptCache();
   try { if (c.get(key)) return by; } catch (e) { return by; }
-  // 記録の行は鍵の内側で足す（一斉に開いた時に、同じ行へ書いて上書きし合わないように）。鍵が取れなければ今回は書かず、次に開いた時に書く
-  var lk = LockService.getScriptLock();
-  try { if (lk.tryLock(5000)) { try { log_(by, action, n); c.put(key, '1', 600); } finally { lk.releaseLock(); } } } catch (e) { /* 記録に失敗しても読み出しは止めない */ }
+  try { log_(by, action, n); c.put(key, '1', 600); } catch (e) { /* 記録に失敗しても読み出しは止めない */ }
   return by;
 }
 var apiReadLog_ = api_('apiReadLog', function () {
