@@ -54,7 +54,7 @@
       var run = g.google.script.run
         .withSuccessHandler(function (s) {
           var r = JSON.parse(s);
-          if (st) st.ms = r.ms;
+          if (st) { st.ms = r.ms; st.ph = r.ph || null; }
           if (g.console && r.ms != null && !st) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
           warnBuild(r.build);
           if (r.dev) { try { localStorage.setItem(DEV_KEY, r.dev); } catch (x) { /* 保存できないと次から締め出される */ } }

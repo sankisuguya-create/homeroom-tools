@@ -1073,6 +1073,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .ltres{font-weight:700;margin:8px 0 4px}
 .ltres.ok{color:var(--ink)}
 .ltres.ng{color:var(--alert)}
+.ltwarm.ng{color:var(--alert);font-weight:700}
 /* ▲ css/18-settings.css ここまで ▲ */
 /* ▼ css/19-split-tree.css から ▼ */
 /* クラス分けの全体図（学年の決まり → 作り方 → 案）。ノードを押すと右の欄に中身と操作を出す */
@@ -3041,7 +3042,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_3b2565fd6abc';
+  var PAGE_BUILD = 'BUILD_4a8e87fba69a';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3091,7 +3092,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       var run = g.google.script.run
         .withSuccessHandler(function (s) {
           var r = JSON.parse(s);
-          if (st) st.ms = r.ms;
+          if (st) { st.ms = r.ms; st.ph = r.ph || null; }
           if (g.console && r.ms != null && !st) console.info('[クラス替え] ' + name + '：サーバー ' + r.ms + 'ms／往復 ' + (Date.now() - t0) + 'ms');
           warnBuild(r.build);
           if (r.dev) { try { localStorage.setItem(DEV_KEY, r.dev); } catch (x) { /* 保存できないと次から締め出される */ } }
@@ -7870,6 +7871,22 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     }).join('') + '</tbody></table><p class="note">平均が3秒を超える操作は赤で出します。サーバーの中でかかった時間で、通信の時間は含みません。</p>';
   }
   // 一斉に開いた時の試験：所有者として動くので、1台から呼び出しを同時に出せば、同時に動ける数（30）の上限に当たるかを確かめられる
+  // 学年を開く処理の内訳（サーバーの平均）：どこに時間がかかったか
+  var PH_LABEL = [['load', '確認と読み出し'], ['kids', '名簿と配慮'], ['inc', '事案'], ['rest', 'その他']];
+  function phases(r) {
+    var a = r.calls.filter(function (c) { return c.name === 'apiBoot' && !c.err && c.ph; });
+    if (!a.length) return '';
+    return '<p class="note ltph">学年を開く処理の内訳（サーバー平均）：' + PH_LABEL.map(function (p) {
+      return p[1] + ' ' + (a.reduce(function (s, c) { return s + (c.ph[p[0]] || 0); }, 0) / a.length / 1000).toFixed(1) + '秒';
+    }).join('・') + '</p>';
+  }
+  function warmNote(w) {
+    if (!w) return '';
+    var esc = App.esc, over = (w.big || []).filter(function (b) { return b.over; });
+    return '<p class="note ltwarm' + (over.length ? ' ng' : '') + '">覚えを作りました（表 ' + w.tables + '・' + (w.ms / 1000).toFixed(1) + '秒）。' +
+      (over.length ? '覚えに入らない表（' + w.limit + '千字を超える。毎回スプレッドシートから読む）：' + over.map(function (b) { return esc(b.name) + ' ' + b.kchars + '千字'; }).join('、') + '。' : '') +
+      '大きい表：' + (w.big || []).map(function (b) { return esc(b.name) + ' ' + b.kchars + '千字'; }).join('、') + '</p>';
+  }
   function loadBox() {
     var esc = App.esc, pf = App.pf();
     if (!pf.loadTest) return '';
@@ -7887,8 +7904,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       for (var j = 0; j < r.calls.length; j += 2) if (r.calls[j].err || r.calls[j + 1].err) failP++;
       out = '<p class="ltres ' + (failP ? 'ng' : 'ok') + '">' + (failP ? '✕ ' + r.n + '人のうち ' + failP + '人が開けませんでした' : '○ ' + r.n + '人とも開けました。一番遅い人は ' + slow + '秒で学年まで開けました') + '</p>' +
         '<table class="r ro perf"><thead><tr><th style="text-align:left">操作</th><th>往復 平均</th><th>往復 最大</th><th>サーバー 平均</th></tr></thead><tbody>' +
-        '<tr><td style="text-align:left">メニューを開く</td>' + stat('apiMenu') + '</tr><tr><td style="text-align:left">学年を開く</td>' + stat('apiBoot') + '</tr></tbody></table>' +
-        '<p class="note">' + r.n + '人・' + (r.spread ? (r.spread / 1000) + '秒の間に散らして' : '同時に') + '・' + (r.cold ? '覚えが空の状態から' : '覚えがある状態で') + '。全体 ' + (r.total / 1000).toFixed(1) + '秒。込み合ってやり直した呼び出し ' + retried + '件。' +
+        '<tr><td style="text-align:left">メニューを開く</td>' + stat('apiMenu') + '</tr><tr><td style="text-align:left">学年を開く</td>' + stat('apiBoot') + '</tr></tbody></table>' + phases(r) +
+        '<p class="note ltsum">' + r.n + '人・' + (r.spread ? (r.spread / 1000) + '秒の間に散らして' : '同時に') + '・' + (r.cold ? '覚えが空の状態から' : '覚えがある状態で') + '。全体 ' + (r.total / 1000).toFixed(1) + '秒。込み合ってやり直した呼び出し ' + retried + '件。' +
         (bad.length ? '<br>失敗の例：' + esc(bad[0].err.slice(0, 120)) : '') + '</p>';
     }
     var sel = function (id, opts, v) { return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
@@ -7896,7 +7913,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       '<div class="rbar ltbar">' + sel('ltn', [[10, '10人'], [30, '30人'], [50, '50人']], L.n || 50) + sel('lts', [[0, '同時に開く'], [20000, '20秒の間に開く']], L.s || 0) +
       '<label class="ltc"><input type="checkbox" id="ltc"' + (L.c ? ' checked' : '') + '> 覚えを空にしてから（朝一番と同じ）</label>' +
       '<button class="btn primary" id="ltgo"' + (L.run ? ' disabled' : '') + '>' + (L.run ? '試験中 <span id="ltstep">0/' + L.n + '</span>人' : '試す') + '</button>' +
-      '<button class="btn" id="ltwarm"' + (L.run ? ' disabled' : '') + '>今すぐ覚えを作る</button></div>' + out +
+      '<button class="btn" id="ltwarm"' + (L.run ? ' disabled' : '') + '>今すぐ覚えを作る</button></div>' + warmNote(L.warm) + out +
       '<p class="note">1人＝メニューを開いて、続けて学年を開く。本物のデータを読みます（書き換えません）。1台の結果は本番より良く出ることがあるので、2〜3台で同時に押すと本番に近づきます。覚えは平日の昼間に30分ごとに自動で作ります。会議の直前に「今すぐ覚えを作る」を押すと確実です。</p>';
   }
   function logTab() {
@@ -8075,7 +8092,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         return true;
       }
       if (t.closest('#ltwarm')) {
-        App.pf().warm().then(function (r) { App.toast('覚えを作りました（表 ' + r.tables + '・' + (r.ms / 1000).toFixed(1) + '秒）'); }, function (e) { App.toast(String(e && e.message || e)); });
+        App.pf().warm().then(function (r) { (T.lt = T.lt || {}).warm = r; App.toast('覚えを作りました（表 ' + r.tables + '・' + (r.ms / 1000).toFixed(1) + '秒）'); if (App.st.screen === 'settings' && T.tab === 'log') render(); }, function (e) { App.toast(String(e && e.message || e)); });
         return true;
       }
       if (t.closest('#plog')) { App.save(function () { return App.pf().pruneLog(); }).then(function (r) { App.toast('1年より古い記録を' + r.n + '件消しました'); }); return true; }
