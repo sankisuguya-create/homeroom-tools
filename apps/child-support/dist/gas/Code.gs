@@ -162,10 +162,11 @@
       return o;
     });
   };
-  CONFIG.sibText = function (list) {
-    // 「5年 会田さとる」の形（続柄は出さない。利用者の判断）
-    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); }).join('、');
+  // 兄弟1人ずつの「5年 会田さとる」（続柄は出さない。利用者の判断）。名簿の備考の2行目に1人1つの丸い札で出す
+  CONFIG.sibItems = function (list) {
+    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); });
   };
+  CONFIG.sibText = function (list) { return CONFIG.sibItems(list).join('、'); };
   // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
   CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
@@ -1180,7 +1181,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_6c9a094fb30a';
+var SERVER_BUILD = 'BUILD_b022b0179f1c';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2919,11 +2920,18 @@ var apiSetMyName_ = api_('apiSetMyName', function (name) {
     return { name: name };
   });
 });
-// 先生ごとのメニューの表示（出す・出さないだけ）
+// 先生ごとの表示：メニューに出す・出さない、名簿の列の幅（cw：列のキー → px。24〜600、40列まで。送られなければ今の値を残す）
 var apiSaveMyView_ = api_('apiSaveMyView', function (v) {
   var email = requireTeacher_(), o = {};
   ['rost', 'inc', 'split', 'recent', 'others'].forEach(function (k) { o[k] = !(v && v[k] === false); });
-  withLock_(function () { setSetting_('view_' + email, o); });
+  withLock_(function () {
+    var cw = v && v.cw && typeof v.cw === 'object' ? v.cw : getSetting_('view_' + email, {}).cw || {}, n = 0;
+    // 名簿の列の幅（先生ごと。列の名前→px）。送られなければ前の幅を残す（メニューの表示だけの保存で消さない）
+    var w2 = {};
+    Object.keys(cw).forEach(function (k) { var w = Math.round(+cw[k]); if (n < 40 && /^[a-z][a-z0-9]{0,11}$/.test(k) && w >= 24 && w <= 600) { w2[k] = w; n++; } });
+    if (n) o.cw = w2;
+    setSetting_('view_' + email, o);
+  });
   return o;
 });
 // 外字の置き換え表：外字（私用の文字 U+E000〜U+F8FF）1字 → 画面に出す字（1〜2字）。最大200組

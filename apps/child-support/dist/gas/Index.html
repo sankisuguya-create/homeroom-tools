@@ -99,6 +99,10 @@ kbd{font-family:Consolas,Menlo,var(--f);font-size:.8em;border:1px solid var(--li
 .tip tr.on td{font-weight:700}
 .tip .tn{margin:6px 0 0;padding:4px 8px;background:var(--panel,#f4f4f4);border-left:3px solid var(--ink);white-space:pre-wrap;font-weight:700}
 .tip p{margin:4px 0 0;color:var(--sub);font-size:.8rem}
+.tip.big{max-width:min(36rem,calc(100vw - 16px));font-size:1.25rem;line-height:1.7} /* 名簿の備考の全文：年配の先生にも読みやすい大きさ */
+.tip.big .tmemo{white-space:pre-wrap;word-break:break-all}
+.tip.big .tsib{margin-top:6px;font-size:1rem}
+.tip.big .tsib .spill{font-size:.9em}
 /* 学：角が欠けたボロボロの四角（利用者の選んだ案A） */
 .square>i{clip-path:polygon(14% 4%,62% 4%,70% 12%,96% 6%,92% 40%,97% 70%,84% 96%,40% 92%,24% 97%,4% 82%,8% 50%,3% 20%)}
 .circle>i{clip-path:circle(50%)}
@@ -423,7 +427,10 @@ body[data-screen="roster"] table.r th.spc{vertical-align:bottom}
 body[data-screen="roster"] table.r td.spc .spb{font-size:1.1em;padding:0 3px}
 /* つける・離す：数だけ。相手はカーソルで出す */
 body[data-screen="roster"] table.r th.pr{font-size:.78em;line-height:1.2;vertical-align:bottom}
+/* 既定の幅：事案数とつける離すは細め（相手は2行に折り返す）、そのぶん備考に回す。先生ごとに見出しの右端で変えられる（roster.js applyCw） */
 table.r td.pr{min-width:3.4em;max-width:16em;white-space:normal;text-align:left}
+body[data-screen="roster"] table.r :is(th.pr,td.pr){width:5.2em;max-width:5.2em}
+body[data-screen="roster"] table.r :is(th.jh,td.ji){width:3.2em;min-width:3.2em;max-width:3.2em;padding-left:2px;padding-right:2px}
 table.r td.pr.ed,table.r td.memo.ed{cursor:pointer}
 table.r td.pr.ed:hover,table.r td.memo.ed:hover{background:var(--soft)}
 
@@ -433,9 +440,18 @@ table.r td.pr.ed:hover,table.r td.memo.ed:hover{background:var(--soft)}
 .prm .pn{color:var(--link);border-color:var(--link)}
 .prm .px{color:var(--sub);border-color:var(--sub)}
 :is(.prm,.prd) :is(b.pf,b.pn).w{color:var(--mute);border-color:var(--mute);border-style:dashed;font-weight:400} /* 離したい・つけたい だけの時の印 */
-/* 備考：1行で切り、全文はカーソルで出す（押すと書ける） */
+/* 備考：1行目に備考の文、2行目に兄弟（小さな丸い札）。どちらも1行で切り、全文はカーソルで大きな字で出す（押すと書ける） */
 table.r :is(th,td).memo{text-align:left;min-width:10em;font-size:.85em}
-table.r td.memo>div{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
+body[data-screen="roster"] table.r :is(th,td).memo{width:100%} /* 表の余りの幅は全部ここへ（ほかの列に配らない） */
+table.r td.memo>div{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+table.r td.memo .mt{min-height:1.35em}
+table.r td.memo .msibs{margin-top:1px;line-height:1}
+.spill{display:inline-block;font-size:.78em;line-height:1.35;padding:0 .6em;margin-right:.3em;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
+/* 列の幅の取っ手：見出しの右端。見た目は細い線、押せる幅は12px（端をつまむ操作なので基準の48pxより細い。2回続けて押す・「名簿の管理」からも戻せる） */
+body[data-screen="roster"] #rtab th .cwh{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;touch-action:none;z-index:2}
+body[data-screen="roster"] #rtab th .cwh::after{content:'';position:absolute;top:20%;bottom:20%;right:2px;width:2px;border-radius:1px;background:transparent}
+body[data-screen="roster"] #rtab th:hover .cwh::after{background:var(--line)}
+body[data-screen="roster"] #rtab th .cwh:hover::after{background:var(--link)}
 /* 名前の列は枠の幅だけ。表の余りは備考の列が受ける */
 body[data-screen="roster"] table.r :is(th,td):nth-child(-n+3):not(.cell){width:1%}
 body[data-screen="roster"] table.r th .b{font-size:.8em}
@@ -477,7 +493,6 @@ table.h td.gcn .no{width:1.4em;text-align:right}
 .bigs .big:only-child{grid-column:1/-1}
 /* 性別の列：名前の列から分けた（並べ替えのため）。字1つ分の幅 */
 body[data-screen="roster"] table.r :is(th,td).sxc{width:3.6em;min-width:3.6em;max-width:3.6em;padding:0 2px;text-align:center}
-body[data-screen="roster"] table.r td.memo .msib{color:var(--sub);margin-left:.4em}
 .sibrow{display:flex;gap:6px;align-items:center;margin:4px 0}
 .sibrow input{flex:1;min-width:0;font:inherit;padding:3px 6px}
 /* 見出しは2段に収める（head2 で改行を入れる）。小さめの字で、折り返さない */
@@ -529,8 +544,9 @@ body[data-screen="roster"] table.r th{font-size:13px;line-height:1.2;vertical-al
 .form textarea#fDetail{font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;resize:vertical;width:100%;box-sizing:border-box}
 .inc .it .dt{font-size:.85rem;white-space:pre-wrap;color:var(--ink);max-height:4.5em;overflow:hidden}
 /* 名簿のつける・離す：苗字の羅列（小さめ。見やすさは窓とカードに任せる） */
-.prm{display:inline-flex;gap:3px;display:flex;flex-direction:column;gap:1px;font-size:.72em;line-height:1.35}
-.prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em}
+.prm{display:flex;flex-direction:column;gap:1px;font-size:.72em;line-height:1.35;width:0;min-width:100%} /* 幅0＋min-width100%：相手の名前で列を広げない（列の幅は先生が決める。入らない名前は…で切る） */
+.prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em;overflow:hidden;text-overflow:ellipsis}
+.prm .pl>b{flex:none}
 .prm .pk{cursor:help}
 .prm .pk:hover{text-decoration:underline}
 .prm .pk.soft{color:var(--mute);font-weight:400} /* 離したい・つけたい の相手：灰色・細字 */
@@ -1393,10 +1409,11 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       return o;
     });
   };
-  CONFIG.sibText = function (list) {
-    // 「5年 会田さとる」の形（続柄は出さない。利用者の判断）
-    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); }).join('、');
+  // 兄弟1人ずつの「5年 会田さとる」（続柄は出さない。利用者の判断）。名簿の備考の2行目に1人1つの丸い札で出す
+  CONFIG.sibItems = function (list) {
+    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); });
   };
+  CONFIG.sibText = function (list) { return CONFIG.sibItems(list).join('、'); };
   // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
   CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
@@ -3130,7 +3147,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_6c9a094fb30a';
+  var PAGE_BUILD = 'BUILD_b022b0179f1c';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3751,7 +3768,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   // 先生ごとのメニューの表示（どの件数と、最近の記録を出すか）。既定は全部出す
   var VIEW_KEYS = [['rost', '名簿の件数（配慮のある児童）'], ['inc', '事案の件数（対応中・今月）'], ['split', 'クラス分けの状態'], ['recent', '最近の記録'], ['others', '最近の記録に、ほかの先生の記録も出す']];
   App.myView = function () { var v = (App.me && App.me.view) || {}, o = {}; VIEW_KEYS.forEach(function (k) { o[k[0]] = v[k[0]] !== false; }); return o; };
-  App.saveMyView = function (v) { if (App.me) App.me.view = v; App.pf().saveMyView(v).catch(function () { App.toast('表示の設定を保存できませんでした'); }); }; // App.save だと学年のデータを読み直すので使わない
+  App.saveMyView = function (v) { var all = Object.assign({}, (App.me && App.me.view) || {}, v); if (App.me) App.me.view = all; App.pf().saveMyView(all).catch(function () { App.toast('表示の設定を保存できませんでした'); }); }; // App.save だと学年のデータを読み直すので使わない
   // 学年のデータから、ボタンの件数と最近の記録を作る。0件の札は出さない（いつも出ていると慣れて見なくなるため）
   App.menuSummary = function (d, v) {
     var esc = App.esc, C = g.CONFIG, FY = d.fy, from = FY + '-04-01', mon = new Date().toISOString().slice(0, 7);
@@ -4304,6 +4321,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       (edit ? App.ddItem('bulkB', '一覧表で直す…', '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
+      App.ddItem('cwReset', '列の幅を元に戻す', '見出しの右端で変えた列の幅を、すべて元に戻す（先生ごとに覚えている）', !Object.keys(cwOf()).length) +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
     h += '<div class="legend">' + C.ATTRS.map(function (at) { return '<span class="c">' + App.mark(at, 1) + at.label + '</span>'; }).join('') +
@@ -4314,6 +4332,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     App.$('toptools').innerHTML = (canEdit && R.scope !== 'school' ? '<button class="btn rlock" id="rlock" aria-pressed="' + LOCK + '" title="' + (LOCK ? 'ロック中：押すと名簿を編集できる' : '編集できる：押すとロックする（誤って触っても変わらない）') + '">' + (LOCK ? '🔒 ロック中' : '🔓 編集中') + '</button>' : '') +
       '<span class="tr">' + (R.scope !== 'school' ? '<label class="rfy">年度 <select id="rfy">' + yrs.map(function (fy) { return '<option value="' + fy + '"' + (fy === R.fy ? ' selected' : '') + '>' + fy + '</option>'; }).join('') + '</select></label>' : '') + '<button class="btn" id="rhelp" title="名簿の使い方">?</button></span>';
     App.fitNames(App.$('main'));
+    applyCw();
     kidPop();
   }
 
@@ -4376,8 +4395,41 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   function sth(k, cls, label, title, style) {
     var i = SORT.map(function (x) { return x.k; }).indexOf(k), on = i >= 0;
     return '<th class="' + cls + ' sorth' + (on ? ' on' : '') + '" data-csort="' + k + '"' + (style ? ' style="' + style + '"' : '') + ' title="' + (title ? title + '：' : '') + '押した順に並べる優先になる（もう一度で逆、3回目で外す）">' + label +
-      (on ? '<span class="sa"><b>' + (i + 1) + '</b>' + (SORT[i].dir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>';
+      (on ? '<span class="sa"><b>' + (i + 1) + '</b>' + (SORT[i].dir > 0 ? '▲' : '▼') + '</span>' : '') + '<span class="cwh" data-cw="' + k + '" title="ドラッグで幅を変える（2回続けて押すと元の幅）"></span></th>';
   }
+  // ===== 列の幅：先生ごとに覚える（App.me.view.cw：列のキー → px）。見出しの右端をドラッグで変え、2回続けて押すとその列を元の幅に =====
+  function cwOf() { return (App.me && App.me.view && App.me.view.cw) || {}; }
+  // 幅は見出しの並び（列のキー）から nth-child の規則を作って当てる（行ごとに書かない。140人でも規則は列の数だけ）
+  function applyCw(live) {
+    var st = document.getElementById('rcw');
+    if (!st) { st = document.createElement('style'); st.id = 'rcw'; document.head.appendChild(st); }
+    var t = App.$('rtab'), cw = Object.assign({}, cwOf(), live || {}), css = '';
+    if (t) t.querySelectorAll('thead th').forEach(function (th, i) {
+      var w = cw[th.dataset.csort]; if (!w) return;
+      css += '#rtab tr>:nth-child(' + (i + 1) + '){' + (th.dataset.csort === 'memo' ? '' : 'width:' + w + 'px;max-width:' + w + 'px;') + 'min-width:' + w + 'px}'; // 備考は width:100% のまま、表の残りの幅も受け取る
+    });
+    st.textContent = css;
+  }
+  function saveCw(k, w) {
+    var cw = Object.assign({}, cwOf());
+    if (k == null) cw = {}; else if (w == null) delete cw[k]; else cw[k] = w;
+    App.saveMyView({ cw: cw }); applyCw();
+  }
+  var CWD = null;
+  document.addEventListener('pointerdown', function (e) {
+    var hd = e.target.closest && e.target.closest('#rtab .cwh'); if (!hd) return;
+    e.preventDefault(); e.stopPropagation(); // 長押し・並べ替えに渡さない
+    CWD = { k: hd.dataset.cw, x: e.clientX, w: hd.parentNode.getBoundingClientRect().width, now: 0 };
+    try { hd.setPointerCapture(e.pointerId); } catch (er) { /* 取れなくても動かせる */ }
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!CWD) return;
+    var dx = e.clientX - CWD.x; if (!CWD.now && Math.abs(dx) < 3) return;
+    CWD.now = Math.max(24, Math.min(600, Math.round(CWD.w + dx)));
+    var lv = {}; lv[CWD.k] = CWD.now; applyCw(lv);
+  });
+  document.addEventListener('pointerup', function () { if (!CWD) return; var c = CWD; CWD = null; if (c.now) saveCw(c.k, c.now); });
+  document.addEventListener('dblclick', function (e) { var hd = e.target.closest && e.target.closest('#rtab .cwh'); if (hd && cwOf()[hd.dataset.cw]) saveCw(hd.dataset.cw, null); });
   function table(Y, edit) {
     var d = D(), esc = App.esc, showPairs = R.fy === d.fy, pe = pairEdit();
     var rows = Y.rows.filter(function (r) { return R.scope === 'grade' || r.cls === R.cls; }).map(function (r) {
@@ -4399,7 +4451,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     // 見出しの集計：表示中の児童の男女の数と、家庭数（学内に弟・妹がいない児童の数）
     var nM = 0, nF = 0, nFam = 0;
     rows.forEach(function (x) { var s0 = d.kids[x.r.id] || {}; if (s0.male) nM++; else nF++; if (!hasYoungerInSchool(x.r, Y.grade)) nFam++; });
-    var h = '<div class="tw"><table class="r ' + (edit ? '' : 'ro') + '"><thead><tr>' + (R.scope === 'grade' ? sth('cls', '', '組') : '') + sth('no', '', '番号') + sth('kana', '', '名前', 'よみの順', 'text-align:left') + sth('sex', 'sxc', '性別<br><small class="hcnt"><b class="cm">男' + nM + '</b><b class="cf">女' + nF + '</b></small>') + sth('sp', 'spc', '特支', '特別支援学級') +
+    var h = '<div class="tw"><table id="rtab" class="r ' + (edit ? '' : 'ro') + '"><thead><tr>' + (R.scope === 'grade' ? sth('cls', '', '組') : '') + sth('no', '', '番号') + sth('kana', '', '名前', 'よみの順', 'text-align:left') + sth('sex', 'sxc', '性別<br><small class="hcnt"><b class="cm">男' + nM + '</b><b class="cf">女' + nF + '</b></small>') + sth('sp', 'spc', '特支', '特別支援学級') +
       C.ATTRS.map(function (at) { return sth(at.k, 'an', head2(at.label)); }).join('') + sth('ji', 'jh', '事案数<br><small>(被害)</small>') + (showPairs ? sth('pr', 'pr', 'つける<br>離す') : '') + sth('memo', 'memo', '備考<small class="hfam" title="学内（1〜6年）に弟・妹がいない児童の数">家庭数 ' + nFam + '</small>') + '</tr></thead><tbody>';
     rows.forEach(function (x) {
       var r = x.r, s = d.kids[r.id];
@@ -4409,10 +4461,17 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
         C.ATTRS.map(function (at) { var v = r.a[at.k] | 0; return '<td class="cell' + (edit ? ' cc' : '') + (at.k === 'k7' && r.a.k7s ? ' auto' : '') + '" data-cell="' + r.id + '" data-k="' + at.k + '">' + (v ? App.mark(at, v, r.a[at.k + '_t']) : '') + '</td>'; }).join('') +
         '<td class="ji cc" data-kid="' + r.id + '">' + App.incBox(x.n, incsOf(r.id, R.fy).filter(function (y) { return App.isVictim(y, r.id); }).length, 'この年度の事案' + x.n + '件（かっこは被害の件数）', true) + '</td>' +
         (showPairs ? '<td class="pr' + (pe || pairsOf(r.id).length ? ' cc' : '') + '"' + (pe || pairsOf(r.id).length ? ' data-rpair="' + r.id + '"' : '') + '>' + pairMarks(r.id) + '</td>' : '') +
-        '<td class="memo' + (edit ? ' cc' : '') + '"' + (edit ? ' data-memo="' + r.id + '"' : '') + (r.a.memo || r.a.sib ? ' title="' + esc((r.a.memo || '') + (r.a.sib ? '　兄弟：' + C.sibText(r.a.sib) : '')) + '"' : '') + '><div>' + esc(r.a.memo || '') + (r.a.sib ? ' <small class="msib">兄弟：' + esc(C.sibText(r.a.sib)) + '</small>' : '') + '</div></td></tr>';
+        memoCell(r, edit) + '</tr>';
     });
     if (!rows.length) h += '<tr><td colspan="16" class="empty">該当する児童はいません</td></tr>';
     return h + '</tbody></table></div>';
+  }
+
+  // 備考の欄：1行目に備考の文、2行目に兄弟（1人1つの小さな丸い札）。カーソルを合わせると全文を大きな字で（main.js の説明の枠）
+  function memoCell(r, edit) {
+    var esc = App.esc, sib = C.sibItems(r.a.sib || []), memo = r.a.memo || '';
+    return '<td class="memo' + (edit ? ' cc' : '') + '"' + (edit ? ' data-memo="' + r.id + '"' : '') + (memo || sib.length ? ' data-mtip="' + esc(memo) + '" data-msib="' + esc(sib.join('\n')) + '"' : '') + '>' +
+      (memo || sib.length ? '<div class="mt">' + esc(memo) + '</div>' : '') + (sib.length ? '<div class="msibs">' + sib.map(function (x) { return '<span class="spill">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</td>';
   }
 
   // その児童の「離す」（上の段）「つける」（下の段）の相手：苗字を・区切りで3人まで、4人目からは＋に畳む。
@@ -4985,6 +5044,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       var td = t.closest('td.cc');
       // 事案・つける離す・備考は、欄のどこを押しても同じ窓
       if (td && ((e && inCorner(td, e)) || td.matches('.ji,.pr,.memo'))) { cornerDialog(td); return true; }
+      if (t.closest('.cwh')) return true; // 列の幅の取っ手は並べ替えにしない
       if ((x = t.closest('[data-csort]'))) {
         clickSort(x.dataset.csort); return true;
       }
@@ -5030,6 +5090,7 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
       if (t.closest('#trB')) { moveDialog('in', -1); return true; } // 転入児童：今年度の組にも、来年度の転入予定にも
       if (t.closest('#rhelp')) { helpDialog(); return true; }
       if (t.closest('#acadB')) { App.acadDialog(); return true; }
+      if (t.closest('#cwReset')) { saveCw(null); render(); App.toast('列の幅を元に戻しました'); return true; }
       if (t.closest('#unorder')) { SORT = []; saveSort(); render(); return true; }
       if (t.closest('[data-rpair],[data-memo]')) return true; // 文字や相手の入力は角から
       // 事案の登録・直すは事案管理の画面で行う（開いていた児童を入れておく）
@@ -8488,10 +8549,17 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
   var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
   var tipOn = null;
   document.addEventListener('mouseover', function (e) {
-    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc]');
+    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc],td[data-mtip]');
     if (b === tipOn) return;
     tipOn = b;
     if (!b) { tip.hidden = true; return; }
+    tip.className = 'tip';
+    if (b.dataset.mtip != null) { // 名簿の備考：全文を大きな字で（年配の先生にも読みやすく）。兄弟は下に丸い札
+      tip.className = 'tip big';
+      tip.innerHTML = (b.dataset.mtip ? '<div class="tmemo">' + App.esc(b.dataset.mtip) + '</div>' : '') +
+        (b.dataset.msib ? '<div class="tsib">' + b.dataset.msib.split('\n').map(function (x) { return '<span class="spill">' + App.esc(x) + '</span>'; }).join('') + '</div>' : '');
+      tip.hidden = false; place(b); return;
+    }
     var at = g.CONFIG.ATTRS.filter(function (x) { return x.k === b.dataset.a; })[0];
     if (b.dataset.kc) { tip.innerHTML = App.kidCard(b.dataset.kc); tip.hidden = false; place(b); return; } // 名前にカーソル：児童カード
     if (!at || !at.help) { tip.hidden = true; return; }
@@ -8505,9 +8573,11 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
     place(b);
   });
   function place(b) {
+    // 上に出す（下に出すと、続けて見たい下の行を隠すため）。上に入らない時だけ下
     var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    var x = Math.max(8, Math.min(r.left, innerWidth - w - 8)), y = r.bottom + 6;
-    if (y + h > innerHeight - 8) y = r.top - h - 6;
+    var x = Math.max(8, Math.min(r.left, innerWidth - w - 8)), y = r.top - h - 6;
+    if (y < 8) y = r.bottom + 6;
+    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - 8 - h);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
   addEventListener('scroll', function () { tip.hidden = true; tipOn = null; }, true);

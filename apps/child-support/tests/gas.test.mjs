@@ -314,6 +314,11 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.deepEqual(me.view, {});
     assert.deepEqual(call('apiSaveMyView', { recent: false, junk: 1 }).v, { rost: true, inc: true, split: true, recent: false, others: true });
     assert.equal(call('apiSettings').v.me.view.recent, false);
+    // 名簿の列の幅：名前と幅（24〜600px）を確かめて残す。幅を送らない保存では前の幅を残し、空を送ると消す
+    assert.deepEqual(call('apiSaveMyView', { recent: false, cw: { memo: 400.4, pr: 10, 'X<': 80, ji: 50 } }).v.cw, { memo: 400, ji: 50 });
+    assert.deepEqual(call('apiSaveMyView', { recent: true }).v.cw, { memo: 400, ji: 50 }, '幅を送らない保存で幅を消さない');
+    assert.deepEqual(call('apiSettings').v.me.view.cw, { memo: 400, ji: 50 });
+    assert.equal(call('apiSaveMyView', { recent: false, cw: {} }).v.cw, undefined, '空を送ると元の幅に戻る');
     assert.deepEqual([me.grade, me.cls], [4, 1], 'メールの大文字小文字を無視して担任を見つける');
     const hs = call('apiSaveSettings', { attrs: { k3: { label: '問題行動', s: '問', w: 3, help: ['トラブル', '  ', '深刻'] }, k5: { label: 'アレルギー', s: 'ア', w: 1, help: ['食物', '要配慮', 'これは捨てる'] } }, types: ['対人'] });
     assert.ok(hs.ok, hs.err);

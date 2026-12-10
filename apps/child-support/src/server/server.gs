@@ -1741,11 +1741,18 @@ var apiSetMyName_ = api_('apiSetMyName', function (name) {
     return { name: name };
   });
 });
-// 先生ごとのメニューの表示（出す・出さないだけ）
+// 先生ごとの表示：メニューに出す・出さない、名簿の列の幅（cw：列のキー → px。24〜600、40列まで。送られなければ今の値を残す）
 var apiSaveMyView_ = api_('apiSaveMyView', function (v) {
   var email = requireTeacher_(), o = {};
   ['rost', 'inc', 'split', 'recent', 'others'].forEach(function (k) { o[k] = !(v && v[k] === false); });
-  withLock_(function () { setSetting_('view_' + email, o); });
+  withLock_(function () {
+    var cw = v && v.cw && typeof v.cw === 'object' ? v.cw : getSetting_('view_' + email, {}).cw || {}, n = 0;
+    // 名簿の列の幅（先生ごと。列の名前→px）。送られなければ前の幅を残す（メニューの表示だけの保存で消さない）
+    var w2 = {};
+    Object.keys(cw).forEach(function (k) { var w = Math.round(+cw[k]); if (n < 40 && /^[a-z][a-z0-9]{0,11}$/.test(k) && w >= 24 && w <= 600) { w2[k] = w; n++; } });
+    if (n) o.cw = w2;
+    setSetting_('view_' + email, o);
+  });
   return o;
 });
 // 外字の置き換え表：外字（私用の文字 U+E000〜U+F8FF）1字 → 画面に出す字（1〜2字）。最大200組

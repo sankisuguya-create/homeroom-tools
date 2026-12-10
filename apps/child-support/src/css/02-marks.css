@@ -15,6 +15,10 @@
 .tip tr.on td{font-weight:700}
 .tip .tn{margin:6px 0 0;padding:4px 8px;background:var(--panel,#f4f4f4);border-left:3px solid var(--ink);white-space:pre-wrap;font-weight:700}
 .tip p{margin:4px 0 0;color:var(--sub);font-size:.8rem}
+.tip.big{max-width:min(36rem,calc(100vw - 16px));font-size:1.25rem;line-height:1.7} /* 名簿の備考の全文：年配の先生にも読みやすい大きさ */
+.tip.big .tmemo{white-space:pre-wrap;word-break:break-all}
+.tip.big .tsib{margin-top:6px;font-size:1rem}
+.tip.big .tsib .spill{font-size:.9em}
 /* 学：角が欠けたボロボロの四角（利用者の選んだ案A） */
 .square>i{clip-path:polygon(14% 4%,62% 4%,70% 12%,96% 6%,92% 40%,97% 70%,84% 96%,40% 92%,24% 97%,4% 82%,8% 50%,3% 20%)}
 .circle>i{clip-path:circle(50%)}
