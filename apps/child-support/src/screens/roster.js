@@ -446,6 +446,7 @@
       (edit ? App.ddItem('bulkB', '一覧表で直す…', '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
+      App.ddItem('cwReset', '列の幅を元に戻す', '見出しの右端で変えた列の幅を、すべて元に戻す（先生ごとに覚えている）', !Object.keys(cwOf()).length) +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
     h += '<div class="legend">' + C.ATTRS.map(function (at) { return '<span class="c">' + App.mark(at, 1) + at.label + '</span>'; }).join('') +
@@ -456,6 +457,7 @@
     App.$('toptools').innerHTML = (canEdit && R.scope !== 'school' ? '<button class="btn rlock" id="rlock" aria-pressed="' + LOCK + '" title="' + (LOCK ? 'ロック中：押すと名簿を編集できる' : '編集できる：押すとロックする（誤って触っても変わらない）') + '">' + (LOCK ? '🔒 ロック中' : '🔓 編集中') + '</button>' : '') +
       '<span class="tr">' + (R.scope !== 'school' ? '<label class="rfy">年度 <select id="rfy">' + yrs.map(function (fy) { return '<option value="' + fy + '"' + (fy === R.fy ? ' selected' : '') + '>' + fy + '</option>'; }).join('') + '</select></label>' : '') + '<button class="btn" id="rhelp" title="名簿の使い方">?</button></span>';
     App.fitNames(App.$('main'));
+    applyCw();
     kidPop();
   }
 
@@ -518,8 +520,41 @@
   function sth(k, cls, label, title, style) {
     var i = SORT.map(function (x) { return x.k; }).indexOf(k), on = i >= 0;
     return '<th class="' + cls + ' sorth' + (on ? ' on' : '') + '" data-csort="' + k + '"' + (style ? ' style="' + style + '"' : '') + ' title="' + (title ? title + '：' : '') + '押した順に並べる優先になる（もう一度で逆、3回目で外す）">' + label +
-      (on ? '<span class="sa"><b>' + (i + 1) + '</b>' + (SORT[i].dir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>';
+      (on ? '<span class="sa"><b>' + (i + 1) + '</b>' + (SORT[i].dir > 0 ? '▲' : '▼') + '</span>' : '') + '<span class="cwh" data-cw="' + k + '" title="ドラッグで幅を変える（2回続けて押すと元の幅）"></span></th>';
   }
+  // ===== 列の幅：先生ごとに覚える（App.me.view.cw：列のキー → px）。見出しの右端をドラッグで変え、2回続けて押すとその列を元の幅に =====
+  function cwOf() { return (App.me && App.me.view && App.me.view.cw) || {}; }
+  // 幅は見出しの並び（列のキー）から nth-child の規則を作って当てる（行ごとに書かない。140人でも規則は列の数だけ）
+  function applyCw(live) {
+    var st = document.getElementById('rcw');
+    if (!st) { st = document.createElement('style'); st.id = 'rcw'; document.head.appendChild(st); }
+    var t = App.$('rtab'), cw = Object.assign({}, cwOf(), live || {}), css = '';
+    if (t) t.querySelectorAll('thead th').forEach(function (th, i) {
+      var w = cw[th.dataset.csort]; if (!w) return;
+      css += '#rtab tr>:nth-child(' + (i + 1) + '){' + (th.dataset.csort === 'memo' ? '' : 'width:' + w + 'px;max-width:' + w + 'px;') + 'min-width:' + w + 'px}'; // 備考は width:100% のまま、表の残りの幅も受け取る
+    });
+    st.textContent = css;
+  }
+  function saveCw(k, w) {
+    var cw = Object.assign({}, cwOf());
+    if (k == null) cw = {}; else if (w == null) delete cw[k]; else cw[k] = w;
+    App.saveMyView({ cw: cw }); applyCw();
+  }
+  var CWD = null;
+  document.addEventListener('pointerdown', function (e) {
+    var hd = e.target.closest && e.target.closest('#rtab .cwh'); if (!hd) return;
+    e.preventDefault(); e.stopPropagation(); // 長押し・並べ替えに渡さない
+    CWD = { k: hd.dataset.cw, x: e.clientX, w: hd.parentNode.getBoundingClientRect().width, now: 0 };
+    try { hd.setPointerCapture(e.pointerId); } catch (er) { /* 取れなくても動かせる */ }
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!CWD) return;
+    var dx = e.clientX - CWD.x; if (!CWD.now && Math.abs(dx) < 3) return;
+    CWD.now = Math.max(24, Math.min(600, Math.round(CWD.w + dx)));
+    var lv = {}; lv[CWD.k] = CWD.now; applyCw(lv);
+  });
+  document.addEventListener('pointerup', function () { if (!CWD) return; var c = CWD; CWD = null; if (c.now) saveCw(c.k, c.now); });
+  document.addEventListener('dblclick', function (e) { var hd = e.target.closest && e.target.closest('#rtab .cwh'); if (hd && cwOf()[hd.dataset.cw]) saveCw(hd.dataset.cw, null); });
   function table(Y, edit) {
     var d = D(), esc = App.esc, showPairs = R.fy === d.fy, pe = pairEdit();
     var rows = Y.rows.filter(function (r) { return R.scope === 'grade' || r.cls === R.cls; }).map(function (r) {
@@ -541,7 +576,7 @@
     // 見出しの集計：表示中の児童の男女の数と、家庭数（学内に弟・妹がいない児童の数）
     var nM = 0, nF = 0, nFam = 0;
     rows.forEach(function (x) { var s0 = d.kids[x.r.id] || {}; if (s0.male) nM++; else nF++; if (!hasYoungerInSchool(x.r, Y.grade)) nFam++; });
-    var h = '<div class="tw"><table class="r ' + (edit ? '' : 'ro') + '"><thead><tr>' + (R.scope === 'grade' ? sth('cls', '', '組') : '') + sth('no', '', '番号') + sth('kana', '', '名前', 'よみの順', 'text-align:left') + sth('sex', 'sxc', '性別<br><small class="hcnt"><b class="cm">男' + nM + '</b><b class="cf">女' + nF + '</b></small>') + sth('sp', 'spc', '特支', '特別支援学級') +
+    var h = '<div class="tw"><table id="rtab" class="r ' + (edit ? '' : 'ro') + '"><thead><tr>' + (R.scope === 'grade' ? sth('cls', '', '組') : '') + sth('no', '', '番号') + sth('kana', '', '名前', 'よみの順', 'text-align:left') + sth('sex', 'sxc', '性別<br><small class="hcnt"><b class="cm">男' + nM + '</b><b class="cf">女' + nF + '</b></small>') + sth('sp', 'spc', '特支', '特別支援学級') +
       C.ATTRS.map(function (at) { return sth(at.k, 'an', head2(at.label)); }).join('') + sth('ji', 'jh', '事案数<br><small>(被害)</small>') + (showPairs ? sth('pr', 'pr', 'つける<br>離す') : '') + sth('memo', 'memo', '備考<small class="hfam" title="学内（1〜6年）に弟・妹がいない児童の数">家庭数 ' + nFam + '</small>') + '</tr></thead><tbody>';
     rows.forEach(function (x) {
       var r = x.r, s = d.kids[r.id];
@@ -551,10 +586,17 @@
         C.ATTRS.map(function (at) { var v = r.a[at.k] | 0; return '<td class="cell' + (edit ? ' cc' : '') + (at.k === 'k7' && r.a.k7s ? ' auto' : '') + '" data-cell="' + r.id + '" data-k="' + at.k + '">' + (v ? App.mark(at, v, r.a[at.k + '_t']) : '') + '</td>'; }).join('') +
         '<td class="ji cc" data-kid="' + r.id + '">' + App.incBox(x.n, incsOf(r.id, R.fy).filter(function (y) { return App.isVictim(y, r.id); }).length, 'この年度の事案' + x.n + '件（かっこは被害の件数）', true) + '</td>' +
         (showPairs ? '<td class="pr' + (pe || pairsOf(r.id).length ? ' cc' : '') + '"' + (pe || pairsOf(r.id).length ? ' data-rpair="' + r.id + '"' : '') + '>' + pairMarks(r.id) + '</td>' : '') +
-        '<td class="memo' + (edit ? ' cc' : '') + '"' + (edit ? ' data-memo="' + r.id + '"' : '') + (r.a.memo || r.a.sib ? ' title="' + esc((r.a.memo || '') + (r.a.sib ? '　兄弟：' + C.sibText(r.a.sib) : '')) + '"' : '') + '><div>' + esc(r.a.memo || '') + (r.a.sib ? ' <small class="msib">兄弟：' + esc(C.sibText(r.a.sib)) + '</small>' : '') + '</div></td></tr>';
+        memoCell(r, edit) + '</tr>';
     });
     if (!rows.length) h += '<tr><td colspan="16" class="empty">該当する児童はいません</td></tr>';
     return h + '</tbody></table></div>';
+  }
+
+  // 備考の欄：1行目に備考の文、2行目に兄弟（1人1つの小さな丸い札）。カーソルを合わせると全文を大きな字で（main.js の説明の枠）
+  function memoCell(r, edit) {
+    var esc = App.esc, sib = C.sibItems(r.a.sib || []), memo = r.a.memo || '';
+    return '<td class="memo' + (edit ? ' cc' : '') + '"' + (edit ? ' data-memo="' + r.id + '"' : '') + (memo || sib.length ? ' data-mtip="' + esc(memo) + '" data-msib="' + esc(sib.join('\n')) + '"' : '') + '>' +
+      (memo || sib.length ? '<div class="mt">' + esc(memo) + '</div>' : '') + (sib.length ? '<div class="msibs">' + sib.map(function (x) { return '<span class="spill">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</td>';
   }
 
   // その児童の「離す」（上の段）「つける」（下の段）の相手：苗字を・区切りで3人まで、4人目からは＋に畳む。
@@ -1127,6 +1169,7 @@
       var td = t.closest('td.cc');
       // 事案・つける離す・備考は、欄のどこを押しても同じ窓
       if (td && ((e && inCorner(td, e)) || td.matches('.ji,.pr,.memo'))) { cornerDialog(td); return true; }
+      if (t.closest('.cwh')) return true; // 列の幅の取っ手は並べ替えにしない
       if ((x = t.closest('[data-csort]'))) {
         clickSort(x.dataset.csort); return true;
       }
@@ -1172,6 +1215,7 @@
       if (t.closest('#trB')) { moveDialog('in', -1); return true; } // 転入児童：今年度の組にも、来年度の転入予定にも
       if (t.closest('#rhelp')) { helpDialog(); return true; }
       if (t.closest('#acadB')) { App.acadDialog(); return true; }
+      if (t.closest('#cwReset')) { saveCw(null); render(); App.toast('列の幅を元に戻しました'); return true; }
       if (t.closest('#unorder')) { SORT = []; saveSort(); render(); return true; }
       if (t.closest('[data-rpair],[data-memo]')) return true; // 文字や相手の入力は角から
       // 事案の登録・直すは事案管理の画面で行う（開いていた児童を入れておく）

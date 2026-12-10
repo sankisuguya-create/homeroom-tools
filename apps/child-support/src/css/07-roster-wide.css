@@ -13,7 +13,10 @@ body[data-screen="roster"] table.r th.spc{vertical-align:bottom}
 body[data-screen="roster"] table.r td.spc .spb{font-size:1.1em;padding:0 3px}
 /* つける・離す：数だけ。相手はカーソルで出す */
 body[data-screen="roster"] table.r th.pr{font-size:.78em;line-height:1.2;vertical-align:bottom}
+/* 既定の幅：事案数とつける離すは細め（相手は2行に折り返す）、そのぶん備考に回す。先生ごとに見出しの右端で変えられる（roster.js applyCw） */
 table.r td.pr{min-width:3.4em;max-width:16em;white-space:normal;text-align:left}
+body[data-screen="roster"] table.r :is(th.pr,td.pr){width:5.2em;max-width:5.2em}
+body[data-screen="roster"] table.r :is(th.jh,td.ji){width:3.2em;min-width:3.2em;max-width:3.2em;padding-left:2px;padding-right:2px}
 table.r td.pr.ed,table.r td.memo.ed{cursor:pointer}
 table.r td.pr.ed:hover,table.r td.memo.ed:hover{background:var(--soft)}
 
@@ -23,9 +26,18 @@ table.r td.pr.ed:hover,table.r td.memo.ed:hover{background:var(--soft)}
 .prm .pn{color:var(--link);border-color:var(--link)}
 .prm .px{color:var(--sub);border-color:var(--sub)}
 :is(.prm,.prd) :is(b.pf,b.pn).w{color:var(--mute);border-color:var(--mute);border-style:dashed;font-weight:400} /* 離したい・つけたい だけの時の印 */
-/* 備考：1行で切り、全文はカーソルで出す（押すと書ける） */
+/* 備考：1行目に備考の文、2行目に兄弟（小さな丸い札）。どちらも1行で切り、全文はカーソルで大きな字で出す（押すと書ける） */
 table.r :is(th,td).memo{text-align:left;min-width:10em;font-size:.85em}
-table.r td.memo>div{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis}
+body[data-screen="roster"] table.r :is(th,td).memo{width:100%} /* 表の余りの幅は全部ここへ（ほかの列に配らない） */
+table.r td.memo>div{width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+table.r td.memo .mt{min-height:1.35em}
+table.r td.memo .msibs{margin-top:1px;line-height:1}
+.spill{display:inline-block;font-size:.78em;line-height:1.35;padding:0 .6em;margin-right:.3em;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
+/* 列の幅の取っ手：見出しの右端。見た目は細い線、押せる幅は12px（端をつまむ操作なので基準の48pxより細い。2回続けて押す・「名簿の管理」からも戻せる） */
+body[data-screen="roster"] #rtab th .cwh{position:absolute;top:0;right:0;width:12px;height:100%;cursor:col-resize;touch-action:none;z-index:2}
+body[data-screen="roster"] #rtab th .cwh::after{content:'';position:absolute;top:20%;bottom:20%;right:2px;width:2px;border-radius:1px;background:transparent}
+body[data-screen="roster"] #rtab th:hover .cwh::after{background:var(--line)}
+body[data-screen="roster"] #rtab th .cwh:hover::after{background:var(--link)}
 /* 名前の列は枠の幅だけ。表の余りは備考の列が受ける */
 body[data-screen="roster"] table.r :is(th,td):nth-child(-n+3):not(.cell){width:1%}
 body[data-screen="roster"] table.r th .b{font-size:.8em}
@@ -67,7 +79,6 @@ table.h td.gcn .no{width:1.4em;text-align:right}
 .bigs .big:only-child{grid-column:1/-1}
 /* 性別の列：名前の列から分けた（並べ替えのため）。字1つ分の幅 */
 body[data-screen="roster"] table.r :is(th,td).sxc{width:3.6em;min-width:3.6em;max-width:3.6em;padding:0 2px;text-align:center}
-body[data-screen="roster"] table.r td.memo .msib{color:var(--sub);margin-left:.4em}
 .sibrow{display:flex;gap:6px;align-items:center;margin:4px 0}
 .sibrow input{flex:1;min-width:0;font:inherit;padding:3px 6px}
 /* 見出しは2段に収める（head2 で改行を入れる）。小さめの字で、折り返さない */

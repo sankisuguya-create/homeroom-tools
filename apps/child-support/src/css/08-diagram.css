@@ -42,8 +42,9 @@
 .form textarea#fDetail{font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;resize:vertical;width:100%;box-sizing:border-box}
 .inc .it .dt{font-size:.85rem;white-space:pre-wrap;color:var(--ink);max-height:4.5em;overflow:hidden}
 /* 名簿のつける・離す：苗字の羅列（小さめ。見やすさは窓とカードに任せる） */
-.prm{display:inline-flex;gap:3px;display:flex;flex-direction:column;gap:1px;font-size:.72em;line-height:1.35}
-.prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em}
+.prm{display:flex;flex-direction:column;gap:1px;font-size:.72em;line-height:1.35;width:0;min-width:100%} /* 幅0＋min-width100%：相手の名前で列を広げない（列の幅は先生が決める。入らない名前は…で切る） */
+.prm .pl{display:flex;gap:2px;align-items:center;white-space:nowrap;min-height:1.35em;overflow:hidden;text-overflow:ellipsis}
+.prm .pl>b{flex:none}
 .prm .pk{cursor:help}
 .prm .pk:hover{text-decoration:underline}
 .prm .pk.soft{color:var(--mute);font-weight:400} /* 離したい・つけたい の相手：灰色・細字 */

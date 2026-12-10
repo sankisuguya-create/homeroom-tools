@@ -138,10 +138,17 @@
   var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
   var tipOn = null;
   document.addEventListener('mouseover', function (e) {
-    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc]');
+    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc],td[data-mtip]');
     if (b === tipOn) return;
     tipOn = b;
     if (!b) { tip.hidden = true; return; }
+    tip.className = 'tip';
+    if (b.dataset.mtip != null) { // 名簿の備考：全文を大きな字で（年配の先生にも読みやすく）。兄弟は下に丸い札
+      tip.className = 'tip big';
+      tip.innerHTML = (b.dataset.mtip ? '<div class="tmemo">' + App.esc(b.dataset.mtip) + '</div>' : '') +
+        (b.dataset.msib ? '<div class="tsib">' + b.dataset.msib.split('\n').map(function (x) { return '<span class="spill">' + App.esc(x) + '</span>'; }).join('') + '</div>' : '');
+      tip.hidden = false; place(b); return;
+    }
     var at = g.CONFIG.ATTRS.filter(function (x) { return x.k === b.dataset.a; })[0];
     if (b.dataset.kc) { tip.innerHTML = App.kidCard(b.dataset.kc); tip.hidden = false; place(b); return; } // 名前にカーソル：児童カード
     if (!at || !at.help) { tip.hidden = true; return; }
@@ -155,9 +162,11 @@
     place(b);
   });
   function place(b) {
+    // 上に出す（下に出すと、続けて見たい下の行を隠すため）。上に入らない時だけ下
     var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
-    var x = Math.max(8, Math.min(r.left, innerWidth - w - 8)), y = r.bottom + 6;
-    if (y + h > innerHeight - 8) y = r.top - h - 6;
+    var x = Math.max(8, Math.min(r.left, innerWidth - w - 8)), y = r.top - h - 6;
+    if (y < 8) y = r.bottom + 6;
+    if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - 8 - h);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
   addEventListener('scroll', function () { tip.hidden = true; tipOn = null; }, true);

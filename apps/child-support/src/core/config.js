@@ -158,10 +158,11 @@
       return o;
     });
   };
-  CONFIG.sibText = function (list) {
-    // 「5年 会田さとる」の形（続柄は出さない。利用者の判断）
-    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); }).join('、');
+  // 兄弟1人ずつの「5年 会田さとる」（続柄は出さない。利用者の判断）。名簿の備考の2行目に1人1つの丸い札で出す
+  CONFIG.sibItems = function (list) {
+    return CONFIG.normSibs(list).map(function (x) { var gl = CONFIG.SIB_GRADES.filter(function (q) { return q[0] === x.g; })[0]; return (gl ? gl[1] : '') + (x.n ? ' ' + x.n : ''); });
   };
+  CONFIG.sibText = function (list) { return CONFIG.sibItems(list).join('、'); };
   // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
   CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };

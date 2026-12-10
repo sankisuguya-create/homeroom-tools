@@ -5,7 +5,7 @@
   // 先生ごとのメニューの表示（どの件数と、最近の記録を出すか）。既定は全部出す
   var VIEW_KEYS = [['rost', '名簿の件数（配慮のある児童）'], ['inc', '事案の件数（対応中・今月）'], ['split', 'クラス分けの状態'], ['recent', '最近の記録'], ['others', '最近の記録に、ほかの先生の記録も出す']];
   App.myView = function () { var v = (App.me && App.me.view) || {}, o = {}; VIEW_KEYS.forEach(function (k) { o[k[0]] = v[k[0]] !== false; }); return o; };
-  App.saveMyView = function (v) { if (App.me) App.me.view = v; App.pf().saveMyView(v).catch(function () { App.toast('表示の設定を保存できませんでした'); }); }; // App.save だと学年のデータを読み直すので使わない
+  App.saveMyView = function (v) { var all = Object.assign({}, (App.me && App.me.view) || {}, v); if (App.me) App.me.view = all; App.pf().saveMyView(all).catch(function () { App.toast('表示の設定を保存できませんでした'); }); }; // App.save だと学年のデータを読み直すので使わない
   // 学年のデータから、ボタンの件数と最近の記録を作る。0件の札は出さない（いつも出ていると慣れて見なくなるため）
   App.menuSummary = function (d, v) {
     var esc = App.esc, C = g.CONFIG, FY = d.fy, from = FY + '-04-01', mon = new Date().toISOString().slice(0, 7);

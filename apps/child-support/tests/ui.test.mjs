@@ -584,7 +584,39 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.locator('td.memo.cc').nth(1).click(); await p.waitForSelector('#mtx');
   await p.click('[data-sbadd]'); await p.selectOption('[data-sbr="0"]', '姉'); await p.selectOption('[data-sbg="0"]', '7'); await p.fill('[data-sbn="0"]', 'ハナ');
   await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => !document.getElementById('mtx'));
-  ok(await p.locator('td.memo .msib', { hasText: '中1 ハナ' }).count() === 1, '備考の窓で兄弟を足すと、名簿の備考の欄に出る');
+  ok(await p.locator('td.memo .msibs .spill', { hasText: '中1 ハナ' }).count() === 1, '備考の窓で兄弟を足すと、名簿の備考の欄に出る');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
+// 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・「列の幅を元に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
+{
+  const p = await newPage({ viewport: { width: 1366, height: 900 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('#rtab td.memo');
+  const wOf = sel => p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().width), sel);
+  const pr0 = await wOf('#rtab th.pr'), memo0 = await wOf('#rtab th.memo');
+  ok(memo0 > pr0 * 3, '既定では備考の欄が広い ' + pr0 + '/' + memo0);
+  const h = await p.locator('#rtab th.pr .cwh').boundingBox();
+  await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await p.mouse.down();
+  await p.mouse.move(h.x + 80, h.y + h.height / 2, { steps: 4 }); await p.mouse.up();
+  const pr1 = await wOf('#rtab th.pr');
+  ok(pr1 > pr0 + 40, 'ドラッグで列が広がる ' + pr0 + '→' + pr1);
+  ok(await p.evaluate(() => !!(App.me.view.cw && App.me.view.cw.pr)), '幅を先生ごとの表示の設定に残す');
+  ok(await p.evaluate(() => document.querySelector('[data-csort]') && !document.querySelector('#rtab th.pr .srt.on, #rtab th.pr[aria-sort="ascending"]')), 'ドラッグで並べ替えが起きない');
+  await p.click('[data-go="menu"]').catch(() => {}); await p.evaluate(() => App.go('roster')); await p.waitForSelector('#rtab th.pr');
+  ok(Math.abs(await wOf('#rtab th.pr') - pr1) <= 2, '画面を開き直しても幅が残る');
+  await p.dblclick('#rtab th.pr .cwh');
+  ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '取っ手を2回続けて押すと元の幅');
+  // 備考：1行目に文、2行目に兄弟の札。カーソルで上に大きな字の窓
+  const cell = p.locator('#rtab td.memo[data-mtip]').first();
+  ok(await cell.locator('.mt').count() === 1, '備考の1行目は文');
+  const sibCell = p.locator('#rtab td.memo:has(.spill)').first();
+  ok(await sibCell.count() === 1, '兄弟は2行目に丸い札で出る');
+  await cell.hover(); await p.waitForFunction(() => { const t = document.querySelector('.tip.big'); return t && !t.hidden; });
+  const g = await p.evaluate(() => { const t = document.querySelector('.tip.big').getBoundingClientRect(), c = document.querySelector('#rtab td.memo[data-mtip]').getBoundingClientRect(); return { above: t.bottom <= c.top + 1, fs: parseFloat(getComputedStyle(document.querySelector('.tip.big')).fontSize) }; });
+  ok(g.above, '備考の全文はセルの上に出る');
+  ok(g.fs >= 18, '備考の全文は大きな字 ' + g.fs);
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
