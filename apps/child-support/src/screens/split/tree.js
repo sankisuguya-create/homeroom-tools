@@ -137,8 +137,9 @@
       S.makes.length < 2 ? '別の分け方を試したくなったら、分け方の下の＋を押す。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
-    var X0 = 34, X1 = X0 + NODE_W + 64, X2 = X1 + NODE_W + 64, Y0 = 104;
-    var X3 = X2 + PLAN_W + 64, X4 = X3 + PLAN_W + 64, X5 = X4 + PLAN_W + 64;
+    var COL_W = 256, BX0 = 0, BX1 = 270, BX2 = BX1 + COL_W, BX3 = BX2 + COL_W, BX4 = BX3 + COL_W, BX5 = BX4 + COL_W;
+    var X0 = 32, X1 = BX1 + Math.round((COL_W - 6 - NODE_W) / 2), X2 = BX2 + Math.round((COL_W - 6 - PLAN_W) / 2), Y0 = 104;
+    var X3 = BX3 + Math.round((COL_W - 6 - PLAN_W) / 2), X4 = BX4 + Math.round((COL_W - 6 - PLAN_W) / 2), X5 = BX5 + Math.round((COL_W - 6 - PLAN_W) / 2);
     var HINTED = false, h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptX = -1, adoptY = -1, decX = -1, decY = -1, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^(?:原案|調整|案)([A-Z])/) || [])[1] : null;
     var draftsOf = function (mid) { return S.plans.filter(function (p) { return p.make === mid && !p.parent; }); };
@@ -241,7 +242,7 @@
       h += '<div class="tkhint" style="left:' + (X4 - 16) + 'px;top:' + (Y0 + 4) + 'px">案を押して<br>「仮決めにする」と<br>ここへ線が伸びます</div>';
     }
     JUSTADOPT = false;
-    var BX = [0, X1 - 32, X2 - 32, X3 - 32, X4 - 32, X5 - 32, X5 + PLAN_W + 140];
+    var BX = [BX0, BX1, BX2, BX3, BX4, BX5, BX5 + COL_W];
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
       var w = k === BN.length - 1 ? 'max(' + (BX[k + 1] - BX[k]) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
