@@ -155,8 +155,8 @@
       rows.forEach(function (r) { mys.push(curY + r.body / 2 - NODE_H / 2); curY += r.h; });
       var rootY = mys.length ? (mys[0] + mys[mys.length - 1]) / 2 : y0, lastMake = 0;
       var key = rt.id === 'g' ? 'rule' : 'r' + rt.id, nf = Object.keys(rootFix(rt)).length;
-      if (!open) { rootY = y0; h += '<div class="thint" style="left:' + (X0 + 8) + 'px;top:' + (rootY + NODE_H + 8) + 'px">↑ ここから始めます</div>'; }
-      h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + App.esc(rootName(rt)) + '</b><small>' + rt.nc + 'クラス・固定 ' + nf + '人</small>' + GEAR, open ? '' : 'go');
+      if (!open) rootY = y0;
+      h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + App.esc(rootName(rt)) + '</b><small>' + rt.nc + 'クラス・固定 ' + nf + '人</small>' + GEAR, open ? '' : 'dash go');
       if (!open) { y = rootY + NODE_H + 40; return; }
       lastRoot = Math.max(lastRoot, rootY + NODE_H);
       if (!rows.length) { // まだ分け方が無い：破線の「＋ 分け方を作る」（押すと名前を付けて、設定の窓を開く）
@@ -164,7 +164,6 @@
         if (am && !ro) {
           h += tnode('a' + am.id, X1, ay, NODE_W, NODE_H, '<b>＋ 分け方を作る</b><small>名前を付けて、ひな形を選びます</small>', 'dash' + (!np ? ' go' : ''));
           E2.push([X0 + NODE_W, rootY + NODE_H / 2, X1, ay + NODE_H / 2]);
-          if (!np) h += '<div class="thint" style="left:' + (X1 + 8) + 'px;top:' + (ay + NODE_H + 8) + 'px">↑ ここを押す</div>';
           lastMake = ay + NODE_H; y = Math.max(y, ay + NODE_H + 20);
         }
       }
@@ -177,7 +176,6 @@
         if (!r.ds.length && !ro) {
           h += tnode('n' + m.id, X2, my, PLAN_W, NODE_H, '<b>＋ 原案を作る</b><small>押すと自動で組みます</small>', 'dash' + (!np ? ' go' : '') + (np >= MAX_PLANS ? ' off' : ''));
           E2.push([X1 + NODE_W, my + NODE_H / 2, X2, my + NODE_H / 2]);
-          if (!np && !HINTED) { HINTED = true; h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (my + NODE_H + 8) + 'px">↑ ここを押す</div>'; }
         }
         var dy = y;
         r.ds.forEach(function (dr) {
@@ -186,7 +184,6 @@
           h += tnode('p' + p.letter, X2, py, PLAN_W, nh, '<b>' + TIC.plan + '原案' + App.esc(p.letter) + (p.name ? '「' + App.esc(p.name) + '」' : '') + tag + '</b><small>' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</small>' + GEAR,
             'plan' + (many ? ' thin' : '') + (vv.v ? ' bad' : '') + (S.adopt === p.letter ? ' adopt' : '') + (go ? ' go' : ''));
           E2.push([X1 + NODE_W, my + NODE_H / 2, X2, py + nh / 2]);
-          if (go) h += '<div class="thint" style="left:' + (X2 + 8) + 'px;top:' + (py + nh + 8) + 'px">↑ 押して中を見る</div>';
           if (S.adopt === p.letter) { adoptX = X2 + PLAN_W; adoptY = py + nh / 2; }
           if (decLetter === p.letter) { decX = X2 + PLAN_W; decY = py + nh / 2; }
           firstPlan = false;
