@@ -150,7 +150,7 @@
     t.hidden = !t.hidden; b.setAttribute('aria-expanded', String(!t.hidden));
   }, true);
   App.surname = function (name) { return String(name || '').split(/[ 　]/)[0]; };
-  App.vivid = (function () { try { return localStorage.getItem('classSplit.vivid') === '1'; } catch (e) { return false; } })();
+  App.vivid = (function () { try { return localStorage.getItem('classSplit.vivid') !== '0'; } catch (e) { return true; } })();
   if (document.body) document.body.classList.toggle('vivid', App.vivid);
   App.setVivid = function (v) {
     App.vivid = !!v;

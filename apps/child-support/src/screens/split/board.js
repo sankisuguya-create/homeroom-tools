@@ -43,7 +43,9 @@
     // ボタンは「その他」の窓に隠さず、作業の順に帯に並べる：直す → 条件 → 見せ方 → 出す → 決める
     var np = S.view !== 'plan', b = function (id, label, title, cls, off) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" id="' + id + '"' + (title ? ' title="' + title + '" aria-label="' + title + '"' : '') + (off ? ' disabled' : '') + '>' + label + '</button>'; };
     // 並び順と印刷はアイコンだけ（説明はカーソルで）
-    var IC_VIVID = '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>';
+    var IC_VIVID = App.vivid
+      ? '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>'
+      : '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>';
     var spCnt = 0; for (var si = 0; si < S.ctx.N; si++) if (S.ctx.SP[si]) spCnt++;
     var spBtn = !np && spCnt ? '<button class="btn sptog" id="sptog" aria-expanded="' + !SP_FOLD + '" title="特別支援学級（交流級）の帯を表示／畳む">交流級 ' + spCnt + (SP_FOLD ? ' ▾' : ' ▴') + '</button>' : '';
     var vivBtn = '<button class="btn icb" id="vividB" aria-pressed="' + !!App.vivid + '" title="' + (App.vivid ? '配色：高コントラスト（押すと落ち着いた配色へ）' : '配色：落ち着いた配色（押すと高コントラスト配色へ）') + '" aria-label="配色の切り替え">' + IC_VIVID + '</button>';
