@@ -150,7 +150,9 @@
         var bodyH = ds.length ? ds.reduce(function (a, d0) { return a + d0.h; }, 0) : ph;
         return { m: m, ds: ds, body: bodyH, h: bodyH + (plus && ds.length ? PH : 0) };
       });
-      var y0 = y, tot = rows.reduce(function (a, r) { return a + r.h; }, 0), rootY = y0 + Math.max(0, tot / 2 - NODE_H / 2), lastMake = 0;
+      var y0 = y, curY = y0, mys = [];
+      rows.forEach(function (r) { mys.push(curY + r.body / 2 - NODE_H / 2); curY += r.h; });
+      var rootY = mys.length ? (mys[0] + mys[mys.length - 1]) / 2 : y0, lastMake = 0;
       var key = rt.id === 'g' ? 'rule' : 'r' + rt.id, nf = Object.keys(rootFix(rt)).length;
       if (!open) { rootY = y0; h += '<div class="thint" style="left:' + (X0 + 8) + 'px;top:' + (rootY + NODE_H + 8) + 'px">↑ ここから始めます</div>'; }
       h += tnode(key, X0, rootY, NODE_W, NODE_H, '<b>' + TIC.rule + App.esc(rootName(rt)) + '</b><small>' + rt.nc + 'クラス・固定 ' + nf + '人</small>' + GEAR, open ? '' : 'go');
