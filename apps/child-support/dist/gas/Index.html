@@ -248,7 +248,9 @@ th.memo{position:relative}
 .st .c{display:inline-flex;gap:2px;align-items:center}
 .sub2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px}
 .gcol{display:flex;flex-direction:column;gap:2px;min-height:0;min-width:0}
-.gcol>.chip{height:var(--rowh);flex:none;box-sizing:border-box}
+.gcol .chip{height:var(--rowh);flex:none;box-sizing:border-box}
+.ngrp{display:flex;flex-direction:column;gap:2px;padding:1.5px;margin:-1.5px;border:1.5px solid rgba(15,94,168,.40);border-radius:7px;background:rgba(215,232,248,.22)}
+.ngrp.w{border-style:dashed;border-color:rgba(97,104,112,.45);background:rgba(241,243,245,.30)}
 /* 児童カード：男＝長方形、女＝ピル型。左端は旧学級の色の帯（旧番号）、地は旧学級の薄い色 */
 .chip{display:grid;grid-template-columns:var(--bandw) minmax(0,1fr) var(--jrw);grid-template-rows:1fr 1fr;min-width:0;border:1px solid #C9D1D9;
   cursor:pointer;--bandw:calc(var(--rowh)*.40);--jrw:calc(var(--rowh)*.5);font-size:calc(var(--rowh)*.36);line-height:1;user-select:none;position:relative;background:var(--ol,var(--panel));
@@ -3214,7 +3216,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_de47abbd7204';
+  var PAGE_BUILD = 'BUILD_30129dd75bbc';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6504,12 +6506,39 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     vb.className = 'vio' + (a.bad.length ? ' has' : (a.warn.length + a.soft.length) ? ' warn' : '');
     vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + (a.warn.length + a.soft.length) + ' ▾<kbd>V</kbd>';
     var rows = 1, per = [], k, i;
+    // 同じ組にいる「つける」「つけたい」の児童を連結グループ化し、上下に隣り合わせて列をまたがないよう配置する
+    var nearAdj = {};
+    S.P.pairs.forEach(function (pr) {
+      if (pr.t !== 'near') return;
+      var w = E.lvOf(pr) ? 1 : 0;
+      (nearAdj[pr.i] = nearAdj[pr.i] || []).push([pr.j, w]);
+      (nearAdj[pr.j] = nearAdj[pr.j] || []).push([pr.i, w]);
+    });
     for (k = 0; k < nc; k++) {
-      var ids = [];
-      for (i = 0; i < S.ctx.N; i++) if (p.asg[i] === k && !S.ctx.SP[i]) ids.push(i); // 特別支援学級の児童は下の別の欄（交流級）に出す
+      var ids = [], inCls = {};
+      for (i = 0; i < S.ctx.N; i++) if (p.asg[i] === k && !S.ctx.SP[i]) { ids.push(i); inCls[i] = 1; } // 特別支援学級の児童は下の別の欄（交流級）に出す
       ids.sort(byOrder);
-      var half = Math.ceil(ids.length / 2);
-      per.push([ids.slice(0, half), ids.slice(half)]); rows = Math.max(rows, half);
+      var seenN = {}, blocks = [];
+      ids.forEach(function (s0) {
+        if (seenN[s0]) return;
+        var q = [s0], comp = [], hasStrong = false; seenN[s0] = 1;
+        while (q.length) {
+          var u = q.shift(); comp.push(u);
+          (nearAdj[u] || []).forEach(function (e) {
+            if (!inCls[e[0]]) return;
+            if (!e[1]) hasStrong = true;
+            if (!seenN[e[0]]) { seenN[e[0]] = 1; q.push(e[0]); }
+          });
+        }
+        comp.sort(byOrder);
+        blocks.push({ ids: comp, weak: comp.length > 1 && !hasStrong });
+      });
+      var half = Math.ceil(ids.length / 2), c0 = [], c1 = [], n0 = 0, n1 = 0;
+      blocks.forEach(function (b) {
+        if (n0 === 0 || n0 + b.ids.length <= half || (n0 < half && (n0 + b.ids.length - half) < (half - n0))) { c0.push(b); n0 += b.ids.length; }
+        else { c1.push(b); n1 += b.ids.length; }
+      });
+      per.push([c0, c1]); rows = Math.max(rows, n0, n1);
     }
     var spIn = new Array(nc).fill(0), spList = [];
     for (i = 0; i < S.ctx.N; i++) if (S.ctx.SP[i]) { spIn[p.asg[i]]++; spList.push(i); }
@@ -6541,7 +6570,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var rf = rootFix(rootOf(p)), mf = makeOf(p).fix || {};
     var isFixed = function (i) { var id = S.P.kids[i].id; return p.locks.has(i) || (id in rf) || (id in mf); };
     for (k = 0; k < nc; k++) for (var g2 = 0; g2 < 2; g2++)
-      gcols[k * 2 + g2].innerHTML = per[k][g2].map(function (i) { return chipHTML(i, isFixed(i) ? 'locked' : ''); }).join('');
+      gcols[k * 2 + g2].innerHTML = per[k][g2].map(function (b) {
+        var inner = b.ids.map(function (i) { return chipHTML(i, isFixed(i) ? 'locked' : ''); }).join('');
+        return b.ids.length > 1 ? '<div class="ngrp' + (b.weak ? ' w' : '') + '" title="' + (b.weak ? 'つけたい' : 'つける') + '">' + inner + '</div>' : inner;
+      }).join('');
     updateSel();
     applyHl();
     applyZoom();

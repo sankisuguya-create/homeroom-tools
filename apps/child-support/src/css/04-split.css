@@ -37,7 +37,9 @@
 .st .c{display:inline-flex;gap:2px;align-items:center}
 .sub2{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px}
 .gcol{display:flex;flex-direction:column;gap:2px;min-height:0;min-width:0}
-.gcol>.chip{height:var(--rowh);flex:none;box-sizing:border-box}
+.gcol .chip{height:var(--rowh);flex:none;box-sizing:border-box}
+.ngrp{display:flex;flex-direction:column;gap:2px;padding:1.5px;margin:-1.5px;border:1.5px solid rgba(15,94,168,.40);border-radius:7px;background:rgba(215,232,248,.22)}
+.ngrp.w{border-style:dashed;border-color:rgba(97,104,112,.45);background:rgba(241,243,245,.30)}
 /* 児童カード：男＝長方形、女＝ピル型。左端は旧学級の色の帯（旧番号）、地は旧学級の薄い色 */
 .chip{display:grid;grid-template-columns:var(--bandw) minmax(0,1fr) var(--jrw);grid-template-rows:1fr 1fr;min-width:0;border:1px solid #C9D1D9;
   cursor:pointer;--bandw:calc(var(--rowh)*.40);--jrw:calc(var(--rowh)*.5);font-size:calc(var(--rowh)*.36);line-height:1;user-select:none;position:relative;background:var(--ol,var(--panel));
