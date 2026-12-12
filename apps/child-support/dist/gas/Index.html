@@ -3220,7 +3220,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_ae83ab261b50';
+  var PAGE_BUILD = 'BUILD_1f23ac44748d';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -7619,7 +7619,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
       var w = k === BN.length - 1 ? 'max(' + (COL_W + 240) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
-      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>';
+      var cmpB = k === 2 && nDraft > 1 ? '<button class="btn tcmpb" id="tcmpDraft">並べて比べる</button>' : k === 3 && np > 1 && nAdj > 0 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '';
+      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + cmpB + '</div>';
     }).join('');
     var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
@@ -7663,17 +7664,18 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   }
   function barNote() { return '<p class="note">四角1つ＝1人（大きい四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
   function sizesOf(p) { var sz = new Array(ncOf(p)).fill(0); for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++; return sz; }
-  // 案を並べて比べる：3層（原案）と4層（調整案）のすべてを系統順に並べる。カードの背景色を各層の色に合わせる
-  function cmpDialog() {
+  // 案を並べて比べる：onlyDraft=true なら3層（原案）どうしのみ、false なら3層・4層のすべてを系統順に並べる
+  function cmpDialog(onlyDraft) {
     var ordered = [];
     S.plans.filter(function (p) { return !p.parent; }).forEach(function (d0) {
       ordered.push(d0);
-      S.plans.filter(function (q) { return q.parent === d0.letter; }).forEach(function (q) { ordered.push(q); });
+      if (!onlyDraft) S.plans.filter(function (q) { return q.parent === d0.letter; }).forEach(function (q) { ordered.push(q); });
     });
-    S.plans.forEach(function (p) { if (ordered.indexOf(p) < 0) ordered.push(p); });
+    if (!onlyDraft) S.plans.forEach(function (p) { if (ordered.indexOf(p) < 0) ordered.push(p); });
+    var ttl = onlyDraft ? '原案どうしを並べて比べる' : '案を並べて比べる（原案・調整案すべて）';
     App.openDlg({
       html: function () {
-        return '<div class="pop" data-close="1"><div class="dlg tcmp" role="dialog" aria-modal="true" aria-label="案を並べて比べる"><h2>案を並べて比べる（原案・調整案すべて）</h2><div class="tcgrid">' + ordered.map(function (p) {
+        return '<div class="pop" data-close="1"><div class="dlg tcmp" role="dialog" aria-modal="true" aria-label="' + ttl + '"><h2>' + ttl + '</h2><div class="tcgrid">' + ordered.map(function (p) {
           var vv = planViol(p), layerCls = p.parent ? ' tcf-adj' : ' tcf-draft';
           var sub = makeOf(p).name + (p.parent ? '・原案' + p.parent + 'から' : '');
           return '<div class="tcf' + layerCls + (S.adopt === p.letter ? ' adopt' : '') + '" role="button" tabindex="0" data-tcp="' + p.letter + '"><div class="tch"><b>' + App.esc(planTag(p)) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + '</b><small>' + App.esc(sub) + '</small><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</span></div>' + classBars(p, sizesOf(p)) + '</div>';
@@ -7885,7 +7887,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     }
     if (t.closest("#tpx")) { TSEL = null; renderTree(); return true; }
     if (t.closest('#truleSave')) { flush(); return true; }
-    if (t.closest('#tcmp')) { cmpDialog(); return true; }
+    if (t.closest('#tcmpDraft')) { cmpDialog(true); return true; }
+    if (t.closest('#tcmp')) { cmpDialog(false); return true; }
     if (TSEL === 'k' || TSEL === 'd') {
       var dl0 = decLetter0(), ki = S.plans.findIndex(function (q) { return q.letter === (dl0 || S.adopt); });
       if (ki >= 0) { S.active = ki; syncNc(); }
