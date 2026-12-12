@@ -50,7 +50,7 @@
   function repBadge(rp) {
     if (!rp.reported) return '';
     var t = esc(Rp.md(rp.reported)) + 'に報告済み';
-    return '<span class="irbadge" title="' + t + '" aria-label="' + t + '">報<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l5 5L21 5" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 13l5 5L21 5" stroke="#1E5FC0" stroke-width="3.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    return '<span class="irbadge" title="' + t + '" aria-label="' + t + '">報<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   }
   // いじめの報告の段階：決めていなければ、様式Ⅱ用の追記があれば様式Ⅱ、なければ様式Ⅰ
   function levelOf(x) {

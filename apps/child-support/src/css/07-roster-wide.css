@@ -1,6 +1,5 @@
 /* 名簿の表の大きさ・児童の窓・並び順 */
-/* ===== 名簿：表を広く・大きく。＋のアイコンは大きく、ふつうのアイコンは少しだけ小さく ===== */
-body[data-screen="roster"] .layout{grid-template-columns:minmax(0,1fr)}
+/* 名簿：表を広く・大きく。＋のアイコンは大きく、ふつうのアイコンは少しだけ小さく */
 body[data-screen="roster"] table.r{font-size:17px}
 body[data-screen="roster"] table.r :is(th,td){border-right:1px solid #E3E8ED;padding:5px 6px}
 /* マスの幅と高さを固定し、＋のアイコンは描くときだけ拡大する（行の高さ・列の幅を変えない） */
@@ -68,15 +67,6 @@ table.h td.gcn .no{width:1.4em;text-align:right}
 /* カードの事案の数：押すと記録の窓 */
 .board .chip .jn{cursor:zoom-in}
 .board .chip .jn:hover{background:#fff;outline:2px solid var(--ink)}
-/* メニュー：よく使う「名簿」を大きく、「クラス分け」は右に細く（使う頻度を大きさで示す） */
-.bigs{display:grid;grid-template-columns:1fr 1fr;gap:12px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
-.bigs .big[data-go="roster"]{padding:34px 28px;min-height:9em;justify-content:center}
-.bigs .big[data-go="roster"] b{font-size:2rem}
-.bigs .big[data-go="roster"] span{font-size:1rem}
-.bigs .big[data-go="split"]{padding:16px}
-.bigs .big[data-go="split"] b{font-size:1.1rem}
-.bigs .big[data-go="split"] span{font-size:.8rem}
-.bigs .big:only-child{grid-column:1/-1}
 /* 性別の列：名前の列から分けた（並べ替えのため）。字1つ分の幅 */
 body[data-screen="roster"] table.r :is(th,td).sxc{width:3.6em;min-width:3.6em;max-width:3.6em;padding:0 2px;text-align:center}
 .sibrow{display:flex;gap:6px;align-items:center;margin:4px 0}

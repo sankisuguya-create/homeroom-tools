@@ -126,7 +126,7 @@ await p.click('#padd');
 await p.click('#okbtn');
 await p.waitForFunction(() => /保存しました/.test(document.getElementById('toast').textContent));
 ok(gas.call('apiBoot', 5).v.pairs.length === 1, 'つける・離すがシートに入った');
-ok(await p.locator('#gen').count() === 1, '保存後もクラス分けの画面のまま');
+ok(await p.locator('#adoptB').count() === 1, '保存後もクラス分けの画面のまま');
 
 // 版ずれの警告
 const p2 = await newPage();
@@ -147,7 +147,8 @@ await p.goto('file://' + path.join(DIST, 'Index.html')); await p.waitForSelector
 await p.click('[data-go="settings"]'); await p.waitForSelector('[data-stab="view"]');
 ok(await p.locator('[data-stab="attrs"], [data-stab="year"], #ssave').count() === 0, '管理者でない教員には学校の設定と年度替わりを出さない');
 await toMenu(p); await p.click('[data-g="5"]'); await p.click('[data-go="split"]'); await intoSplit(p);
-ok(await p.locator('#decide[disabled]').count() === 1, '管理者でない教員には「決定」を押させない');
+await p.click('#totree'); await p.waitForSelector('.tree'); await p.click('#tadopt');
+ok(await p.locator('#tdecide[disabled]').count() === 1, '管理者でない教員には「決定」を押させない');
 gas.env.user = 'stranger@edu.nishi.or.jp';
 ok(gas.call('apiListGrades').ok === false, '一覧に無い教員は読めない');
 gas.env.user = gas.env.owner;

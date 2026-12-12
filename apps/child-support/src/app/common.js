@@ -150,7 +150,18 @@
     t.hidden = !t.hidden; b.setAttribute('aria-expanded', String(!t.hidden));
   }, true);
   App.surname = function (name) { return String(name || '').split(/[ 　]/)[0]; };
-  App.classColor = function (k) { return k < 0 ? NO_CLASS : C.CLASS_COLORS[k % C.CLASS_COLORS.length]; };
+  App.vivid = (function () { try { return localStorage.getItem('classSplit.vivid') === '1'; } catch (e) { return false; } })();
+  if (document.body) document.body.classList.toggle('vivid', App.vivid);
+  App.setVivid = function (v) {
+    App.vivid = !!v;
+    if (document.body) document.body.classList.toggle('vivid', App.vivid);
+    try { localStorage.setItem('classSplit.vivid', App.vivid ? '1' : '0'); } catch (e) {}
+  };
+  App.classColor = function (k) {
+    if (k < 0) return NO_CLASS;
+    var pal = App.vivid && C.CLASS_COLORS_VIVID ? C.CLASS_COLORS_VIVID : C.CLASS_COLORS;
+    return pal[k % pal.length];
+  };
 
   var toastT = 0;
   App.toast = function (msg, undoFn, stay, label) {

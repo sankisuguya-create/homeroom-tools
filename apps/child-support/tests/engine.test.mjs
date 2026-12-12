@@ -105,11 +105,13 @@ test('離す：抵触を見つけ、続けて入れ替える相手は動かな�
   assert.deepEqual(E.farTargets(br, ch), [4]);
 });
 
-test('固定した児童は入れ替えられない', () => {
+test('固定した児童も手動では入れ替えでき、lockedHitで知らせる', () => {
   const ctx = E.prepare(problem());
   const asg = E.optimize(ctx, new Map(), 3);
   const b = [...asg.keys()].find(i => asg[i] !== asg[50] && E.nearGroup(ctx, asg, i).length === 1);
-  assert.ok(E.buildSwap(ctx, asg, new Set([50]), 50, b).err);
+  const d = E.buildSwap(ctx, asg, new Set([50]), 50, b);
+  assert.ok(!d.err);
+  assert.deepEqual(d.lockedHit, [50]);
 });
 
 test('組の事案数は同じ事案を1件と数える', () => {

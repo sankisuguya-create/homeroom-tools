@@ -364,8 +364,7 @@
     var ka = asg[a], kb = asg[b];
     var GA = nearGroup(ctx, asg, a), GB = nearGroup(ctx, asg, b);
     var hit = GA.concat(GB).filter(function (i) { return locks.has(i); });
-    if (hit.length) return { err: ctx.P.kids[hit[0]].name + ' は固定しています。先に固定を外してください（L）' };
-    var d = { type: 'swap', ka: ka, kb: kb, GA: GA, GB: GB, extraSide: null, cands: [], ci: 0, cnt: 0 };
+    var d = { type: 'swap', ka: ka, kb: kb, GA: GA, GB: GB, lockedHit: hit, extraSide: null, cands: [], ci: 0, cnt: 0 };
     var need = GA.length - GB.length;
     if (need !== 0) {
       // 少ない側の組から、偏りが最も小さくなる児童を自動で補う
@@ -398,8 +397,7 @@
   function buildMove(ctx, asg, locks, a, k) {
     var G = nearGroup(ctx, asg, a);
     var hit = G.filter(function (i) { return locks.has(i); });
-    if (hit.length) return { err: ctx.P.kids[hit[0]].name + ' は固定しています。先に固定を外してください（L）' };
-    return { type: 'move', ka: asg[a], kb: k, GA: G, ch: G.map(function (i) { return [i, k]; }) };
+    return { type: 'move', ka: asg[a], kb: k, GA: G, lockedHit: hit, ch: G.map(function (i) { return [i, k]; }) };
   }
 
   // ===== 案の名前 =====

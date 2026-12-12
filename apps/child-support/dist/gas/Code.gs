@@ -64,15 +64,31 @@
       { k: 'cap',  label: '人数の上限' },
       { k: 'sex',  label: '男女の差±1' }
     ],
-    // 旧学級の色：c＝帯 t＝帯の文字 l＝カードの地。赤1組・黄2組・青3組・緑4組
+    // 旧学級の色：c＝左端の帯 t＝帯の文字 l＝カードの地（既定は白地に統一し、広い面の4色塗りを避ける：color-coding 準拠）
     CLASS_COLORS: [
+      { c: '#C84B5A', t: '#FFFFFF', l: '#FFFFFF' },
+      { c: '#E5BE3B', t: '#1A1A1A', l: '#FFFFFF' },
+      { c: '#1F69B8', t: '#FFFFFF', l: '#FFFFFF' },
+      { c: '#5A9432', t: '#FFFFFF', l: '#FFFFFF' }
+    ],
+    // 高コントラスト配色（上部バーの色切替アイコンで旧配色に切り替えた時）
+    CLASS_COLORS_VIVID: [
       { c: '#D7263D', t: '#FFFFFF', l: '#FCE6E8' },
       { c: '#F2C200', t: '#1A1A1A', l: '#FFF5CC' },
       { c: '#1E6FD9', t: '#FFFFFF', l: '#E3EEFC' },
       { c: '#2E9E4F', t: '#FFFFFF', l: '#E2F3E7' }
     ],
     AREAS: ['東', '西', '南', '北'],
-    INCIDENT_TYPES: ['対人', '物損', 'いじめ', 'けが', '虞犯', 'その他'],
+    INCIDENT_TYPES: ['いざこざ', '対人', '物損', 'いじめ', 'けが', '虞犯', 'その他'],
+    INCIDENT_TYPE_HELP: {
+      'いざこざ': '日常的な軽い口論や小競り合いなど。記録として残しますが、クラス分けの事案数には含めません。',
+      '対人': '暴力・暴言・無視など、他者とのトラブル（いじめ以外の対人問題）。',
+      '物損': '学校や他人の持ち物の破損・落書き・紛失など。',
+      'いじめ': '相手が心身の苦痛を感じている行為（市教委への報告対象）。',
+      'けが': '児童のけが・事故（安全管理・保護者連絡の記録）。',
+      '虞犯': 'ぐはん：万引き・家出・喫煙・危険行為など、非行につながるおそれのある行為。',
+      'その他': '上記に当てはまらない出来事や気になる言動の記録。'
+    },
     TYPE_RUBY: { '虞犯': 'ぐはん' }, // 事案の種別のふりがな（画面で漢字の上に出す）
     // 事案の記録の時間帯（学校の時程）。設定で並びと名前を変えられる
     TIME_SLOTS: ['朝休み', '1校時', '2校時', '中休み', '3校時', '4校時', '給食', '昼休み', '掃除', '5校時', '6校時', '放課後'],
@@ -603,8 +619,7 @@
     var ka = asg[a], kb = asg[b];
     var GA = nearGroup(ctx, asg, a), GB = nearGroup(ctx, asg, b);
     var hit = GA.concat(GB).filter(function (i) { return locks.has(i); });
-    if (hit.length) return { err: ctx.P.kids[hit[0]].name + ' は固定しています。先に固定を外してください（L）' };
-    var d = { type: 'swap', ka: ka, kb: kb, GA: GA, GB: GB, extraSide: null, cands: [], ci: 0, cnt: 0 };
+    var d = { type: 'swap', ka: ka, kb: kb, GA: GA, GB: GB, lockedHit: hit, extraSide: null, cands: [], ci: 0, cnt: 0 };
     var need = GA.length - GB.length;
     if (need !== 0) {
       // 少ない側の組から、偏りが最も小さくなる児童を自動で補う
@@ -637,8 +652,7 @@
   function buildMove(ctx, asg, locks, a, k) {
     var G = nearGroup(ctx, asg, a);
     var hit = G.filter(function (i) { return locks.has(i); });
-    if (hit.length) return { err: ctx.P.kids[hit[0]].name + ' は固定しています。先に固定を外してください（L）' };
-    return { type: 'move', ka: asg[a], kb: k, GA: G, ch: G.map(function (i) { return [i, k]; }) };
+    return { type: 'move', ka: asg[a], kb: k, GA: G, lockedHit: hit, ch: G.map(function (i) { return [i, k]; }) };
   }
 
   // ===== 案の名前 =====
@@ -1181,7 +1195,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_b022b0179f1c';
+var SERVER_BUILD = 'BUILD_15cd97405d21';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====

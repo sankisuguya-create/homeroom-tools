@@ -8,23 +8,28 @@
 .tab.vbad{color:var(--alert);font-weight:700}
 .btn.icb{padding:4px 8px;display:inline-flex;align-items:center}
 .bic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tab .x{border:0;background:none;color:var(--sub);cursor:pointer;padding:0 2px;line-height:1}
 .tab.cmp{border-style:dashed}
-.vio{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-.vio.has{border-color:var(--alert);color:var(--alert);background:var(--alert-soft);font-weight:700}
+.vio{border:1.5px solid #9AA5B1;background:var(--panel);color:#1A1A1A;border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap;font-weight:700}
+.vio:hover{background:var(--soft);border-color:#64748B}
+.vio.warn{border-color:#C98216;color:#7C4300;background:#FFF7E0}
+.vio.warn:hover{background:#FDEEC4}
+.vio.has{border-color:#D92D20;color:#B42318;background:#FEF2F2}
+.vio.has:hover{background:#FDE2E1}
 .hint{flex:1;min-width:0;font-size:.95rem;color:var(--ink);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hint b{color:var(--ink)}
-.hint.follow{color:var(--ink);font-weight:700}
+.hint.follow{color:#8A4B00;font-weight:700;background:#FFF4E0;border:1px solid #F0C475;border-radius:6px;padding:3px 10px}
 .decided{background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:.9rem;display:flex;gap:10px;align-items:center}
 .board{flex:1;min-height:0;overflow:hidden;position:relative}
-.cols{height:100%;display:grid;grid-template-columns:repeat(var(--nc),minmax(0,1fr));gap:6px}
+.cols{height:100%;display:grid;grid-template-columns:repeat(var(--nc),minmax(0,1fr));gap:8px}
 
-.head{padding:2px 8px;border-bottom:1px solid var(--line);cursor:pointer}
-.head.target{background:var(--fill)}
-.h1{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-variant-numeric:tabular-nums;white-space:nowrap}
-.h1 b{font-size:1.1rem}
+.head{padding:4px 8px;border-bottom:1px solid var(--line);cursor:pointer;background:rgba(255,255,255,.72);transition:background .16s ease,box-shadow .16s ease}
+.head:hover{background:#F0F5FA}
+.head.target{background:#E6F0FA;box-shadow:inset 0 -2px 0 var(--link)}
+.head.target:hover{background:#D6E8FA}
+.h1{display:flex;flex-wrap:nowrap;gap:0 .42em;align-items:center;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;height:1.7em;line-height:1.2;font-size:min(.9rem,calc((100cqw - 16px) / 24))}
+.h1 b{font-size:1.08em}
 .h1 .w{color:var(--alert);font-weight:700}
-.jis{border:1.5px dashed #1A1A1A;border-radius:3px;padding:0 5px;font-size:.85rem}
+.jis{border:1.5px dashed #24292F;border-radius:3px;padding:0 4px;font-size:.86em;line-height:1.15;flex:none}
 .st{display:flex;flex-wrap:nowrap;gap:0 .4em;font-size:min(.8rem,calc((100cqw - 16px) / 37));white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;align-items:center}
 .st .w{color:var(--alert);font-weight:700}
 .st .w::after{content:"△"}
@@ -34,17 +39,18 @@
 .gcol{display:flex;flex-direction:column;gap:2px;min-height:0;min-width:0}
 .gcol>.chip{height:var(--rowh);flex:none;box-sizing:border-box}
 /* 児童カード：男＝長方形、女＝ピル型。左端は旧学級の色の帯（旧番号）、地は旧学級の薄い色 */
-.chip{display:grid;grid-template-columns:var(--bandw) minmax(0,1fr) var(--jrw);grid-template-rows:1fr 1fr;min-width:0;border:1px solid var(--line);
-  cursor:pointer;--bandw:calc(var(--rowh)*.31);--jrw:calc(var(--rowh)*.5);font-size:calc(var(--rowh)*.36);line-height:1;user-select:none;position:relative;background:var(--ol,var(--panel))}
-.chip.m{border-radius:2px}
+.chip{display:grid;grid-template-columns:var(--bandw) minmax(0,1fr) var(--jrw);grid-template-rows:1fr 1fr;min-width:0;border:1px solid #C9D1D9;
+  cursor:pointer;--bandw:calc(var(--rowh)*.40);--jrw:calc(var(--rowh)*.5);font-size:calc(var(--rowh)*.36);line-height:1;user-select:none;position:relative;background:var(--ol,var(--panel));
+  transition:transform .12s ease,box-shadow .14s ease,border-color .14s ease}
+.chip.m{border-radius:4px}
 .chip.f{border-radius:999px}
 /* 帯の角はカードの角に合わせる（アイコンをはみ出させるので、カードで切り取らない） */
-.chip.m .old{border-radius:1px 0 0 1px}
+.chip.m .old{border-radius:3px 0 0 3px}
 .chip.f .old{border-radius:999px 0 0 999px}
-.chip:hover{border-color:var(--sub)}
-.chip.sel{border:3px solid var(--link);box-shadow:inset 0 0 0 2px #fff}
-.chip.locked{background:repeating-linear-gradient(135deg,var(--ol) 0 5px,#0000001f 5px 6px)}
-.chip.locked .nm::before{content:"固 ";color:var(--sub);font-weight:400}
+.chip:hover{border-color:rgba(29,99,184,.55);box-shadow:0 2px 6px rgba(15,23,42,.10);transform:translateY(-1px);z-index:3}
+.chip.sel{border:2.5px solid var(--link);box-shadow:0 0 0 3px rgba(29,99,184,.22),0 3px 10px rgba(29,99,184,.18);transform:translateY(-1px);z-index:4}
+.chip.locked{background:repeating-linear-gradient(135deg,var(--ol,var(--panel)) 0 6px,rgba(36,41,47,.07) 6px 8px);border-color:rgba(36,41,47,.38)}
+.chip.locked .nm::before{content:"固";display:inline-block;background:#24292F;color:#fff;font-size:.76em;font-weight:700;border-radius:3px;padding:1px 3px;margin-right:3px;vertical-align:1px;line-height:1.1}
 .chip.rel-far .nm::after{content:" 離";color:var(--alert)}
 .chip.rel-near .nm::after{content:" つ";color:var(--link)}
 .chip.rel-far{outline:4px solid var(--alert);outline-offset:-4px}
@@ -53,10 +59,13 @@
 .chip.rel-farw .nm::after{content:" 離";color:var(--mute);font-weight:400}
 .chip.rel-nearw .nm::after{content:" つ";color:var(--mute);font-weight:400}
 .chip:is(.rel-farw,.rel-nearw){outline:2px dotted var(--mute);outline-offset:-2px}
-.chip.flash{animation:fl 1.1s ease-out 2}
-@keyframes fl{0%{box-shadow:0 0 0 4px var(--fill-b)}100%{box-shadow:0 0 0 0 transparent}}
-@media (prefers-reduced-motion:reduce){.chip.flash{animation:none;box-shadow:0 0 0 4px var(--fill-b)}}
-.old{grid-row:1/3;background:var(--oc);color:var(--ot);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.5em;font-variant-numeric:tabular-nums}
+.board.flashing .chip:not(.flash){opacity:.30;transition:opacity .18s ease}
+.chip.flash{outline:3px solid #D97706;outline-offset:1px;box-shadow:0 0 0 6px rgba(217,119,6,.28),0 4px 14px rgba(15,23,42,.18);animation:fl 1.05s ease-in-out 3;z-index:6}
+@keyframes fl{0%,100%{transform:scale(1);box-shadow:0 0 0 5px rgba(217,119,6,.24),0 4px 12px rgba(15,23,42,.16)}50%{transform:scale(1.035);box-shadow:0 0 0 8px rgba(217,119,6,.42),0 6px 18px rgba(15,23,42,.22)}}
+@media (prefers-reduced-motion:reduce){.chip:hover,.chip.sel,.chip.flash{transform:none}.chip.flash{animation:none;outline:3px solid #D97706;box-shadow:0 0 0 4px rgba(217,119,6,.32)}}
+.old{grid-row:1/3;background:var(--oc);color:var(--ot);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-weight:700;font-size:.46em;line-height:1;font-variant-numeric:tabular-nums}
+.old i,.old b{font-style:normal;font-weight:700;font-size:1em;line-height:1}
+.old u{display:block;width:1.4px;height:.42em;background:currentColor;border-radius:1px;text-decoration:none}
 .l1{display:flex;align-items:center;gap:3px;padding:0 4px 1px;min-width:0}
 .nm{font-weight:700;white-space:nowrap;overflow:hidden;font-size:calc(var(--rowh)*.38);letter-spacing:-.02em}
 .side .chip .nm{font-size:20px}
@@ -98,11 +107,18 @@ table.cmp td.small{font-size:.8rem;white-space:normal;max-width:14em;text-align:
 /* 帯の操作のボタンは1つのまとまりとして右に寄せる（折り返す時もまとまりごと次の行へ） */
 .bar .bacts{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:nowrap}
 /* 特別支援学級の児童の交流級：盤面の組の下に1行で並べる */
-.spstrip{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:4px 6px;background:#FFE0BF;color:#1A1A1A;border-radius:6px;font-size:.8rem}
+.spstrip{margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:4px 8px;background:#FFE0BF;color:#1A1A1A;border-radius:6px;font-size:.8rem}
+.spstrip[hidden]{display:none}
+.spstrip .spfold{margin-left:auto;border:1px solid #C78D4E;background:#FFF4E6;color:#5A3408;border-radius:5px;padding:1px 8px;font:inherit;font-size:.76rem;cursor:pointer}
+.spstrip .spfold:hover{background:#FFE8CC}
+.btn.sptog{background:#FFF3E2;border-color:#D9A066;color:#5A3408;font-weight:700}
+.btn.sptog[aria-expanded="true"]{background:#FFE0BF;border-color:#C7823B}
+.btn.icb[aria-pressed="true"]{background:#1A1A1A;color:#fff;border-color:#1A1A1A}
+.btn.adoptbtn[aria-pressed="true"]{background:var(--link);color:#fff;border-color:var(--link);font-weight:700}
 .spstrip .spk{display:inline-flex;align-items:center;gap:3px}
 .spstrip .spname{margin-right:2px}.spstrip .spname small{margin-left:3px;color:#5a4a3a}
 .spstrip .lv{padding:1px 6px;font-size:.75rem}
-.head .spn{background:#FFE0BF;color:#1A1A1A;border-radius:3px;padding:0 3px}
+.head .spn{background:#FFE0BF;color:#1A1A1A;border-radius:3px;padding:1px 4px;font-size:.82em;line-height:1.15;flex:none}
 .bar .bgap{display:inline-block;width:20px}
 .bar .bmain{height:40px;padding:0 18px;font-size:15px}
 .bar .bsm{min-width:32px;padding:0 6px}

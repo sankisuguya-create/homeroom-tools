@@ -119,7 +119,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const swapped = await p.evaluate(([a, b]) => { const S = App.screens.split.state(), q = S.plans[S.active].asg; return [q[a], q[b]]; }, pair);
   ok(swapped[0] === pair[3] && swapped[1] === pair[2], `${w}x${h} 入れ替わった`);
   { const sent0 = await p.evaluate(() => { window.__plansSent = 0; const pf = App.pf(), f = pf.savePlans; pf.savePlans = function () { window.__plansSent++; return f.apply(pf, arguments); }; return 0; });
-    ok(/保存（\d+件）/.test(await p.textContent('#ssave')) && await p.evaluate(() => window.__plansSent) === 0, `${w}x${h} 盤面を動かしても送らず、帯の「保存」にためる`);
+    ok(/保存(する)?（\d+件）/.test(await p.textContent('#ssave')) && await p.evaluate(() => window.__plansSent) === 0, `${w}x${h} 盤面を動かしても送らず、帯の「保存する」にためる`);
     await p.click('#ssave'); await p.waitForFunction(() => /保存済み/.test(document.getElementById('ssave').textContent) && !document.getElementById('busy'));
     ok(await p.evaluate(() => window.__plansSent) === 1, `${w}x${h} 「保存」で案を1回送る`); }
   await p.keyboard.press('Control+z');
@@ -295,7 +295,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
   await p.click('[data-g="4"]'); await p.click('[data-go="split"]'); await intoSplit(p);
-  ok(await p.locator('#decide[disabled]').count() === 1, '仮決めしていない案は決定できない');
+  ok(await p.locator('#adoptB[aria-pressed="false"]').count() === 1, '初期状態では仮決定されていない');
   await adoptDecide(p);
   await p.fill('#cword', '4年のクラス替えを決定'); await p.click('[data-act="ok"]');
   await p.waitForFunction(() => /来年度の名簿を作成しています/.test(document.body.innerText));
@@ -675,7 +675,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok((await p.locator('[data-g="0"]').textContent()).includes('40人'), 'メニューに人数が出る');
   await p.click('[data-go="split"]'); await intoSplit(p);
   ok(await p.locator('.board .chip').count() === 40, '新1年のクラス分けの盤面に40人');
-  await p.click('#totree'); await p.waitForSelector('.tree'); ok((await p.locator('[data-go="menu"]:visible').first().textContent()).includes('新1年'), '全体図の戻るボタンに「新1年」');
+  await p.click('#totree'); await p.waitForSelector('.tree'); ok((await p.locator('#crumb').textContent()).includes('新1年'), '全体図の上部パンくずに「新1年」');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
@@ -890,7 +890,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.evaluate(() => { const pf = App.pf(), f = pf.setAttrs; window.__calls = 0; window.__list = null; pf.setAttrs = function (list) { window.__calls++; window.__list = list; return new Promise(r => setTimeout(r, 600)).then(() => f.call(pf, list)); }; });
   const cell = p.locator('td.cell[data-k="k2"]').first();
   await cell.click(); await cell.click(); await cell.click();
-  ok(await p.evaluate(() => window.__calls) === 0 && /保存（1件）/.test(await p.textContent('#rsave')), '欄を押しても送らず、「保存（1件）」にためる');
+  ok(await p.evaluate(() => window.__calls) === 0 && /保存(する)?（1件）/.test(await p.textContent('#rsave')), '欄を押しても送らず、「保存する（1件）」にためる');
   await p.click('#rsave'); await p.waitForSelector('#busy', { timeout: 2000 });
   ok(/保存中/.test(await p.textContent('#busy')) && await p.locator('#busy .ldots').count() === 1, '保存を押すと、画面の中央に「保存中」と回る点を重ねる');
   ok(!(await p.locator('#save').isVisible()) || !/保存中/.test(await p.textContent('#save')) || await p.evaluate(() => getComputedStyle(document.getElementById('save')).visibility === 'hidden'), '中央に出している間、上の「保存中」は出さない（二重にしない）');
@@ -975,7 +975,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   // 学年の決まり：一覧で組を選んで保存すると、合わない案に違反が出る
   await p.click('[data-tn="rule"]');
   const kid = await p.evaluate(() => { const S = App.screens.split.state(), p0 = S.plans[0], i = S.P.kids.findIndex((s, j) => !s.tr && !S.ctx.SP[j]); return { id: S.P.kids[i].id, k: (p0.asg[i] + 1) % p0.nc }; });
-  await p.selectOption('[data-rfx="' + kid.id + '"]', String(kid.k)); await p.click('#truleSave');
+  await p.selectOption('[data-rfx="' + kid.id + '"]', String(kid.k)); await p.click('#ssave');
   await p.waitForFunction(() => !document.body.classList.contains('busywait') && document.querySelector('.tree'));
   ok(await p.locator('.tree .tn.plan.bad').count() >= 1, '学年の決まりを変えると、合わない案に違反が出る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
@@ -1059,7 +1059,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[data-g="5"]'); await p.waitForSelector('.mrecent .mrow');
   ok(await p.locator('.bigs3 > .big').count() === 3 && await p.locator('.bigs3 .big span:not(.mchips)').count() === 0, '3つのボタンに説明文は無い');
   ok(/対応中 \d+件/.test(await p.locator('[data-go="incidents"] .mchips').textContent()), '事案のボタンに対応中の件数');
-  const bx = await p.locator('.bigs3 > .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(bx[1].left < bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは同じ高さで少し重なる');
+  const bx = await p.locator('.bigs3 > .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(Math.abs(bx[0].width - bx[2].width) < 2 && bx[1].left >= bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは均等割りで同じ高さ');
   const w5 = (await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width;
   await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' }); await p.waitForSelector('.bigs3 [data-go="roster"]'); // 描き直しの途中で測らない
   const w6 = await p.waitForFunction(() => { const e = document.querySelector('.bigs3 [data-go="roster"]'); return e && e.getBoundingClientRect().width; }).then(h => h.jsonValue()); // 描き直しで一瞬消えても、出てから測る

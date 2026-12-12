@@ -3,8 +3,8 @@
    色分けは投影と色覚検証を白地で行ったため、明るい配色1種に固定する（docs/design.md §5） */
 :root{
   color-scheme:light;
-  --bg:#eef1f4; --panel:#ffffff; --ink:#1A1A1A; --sub:#1A1A1A; --mute:#5F6670; --line:#c9d1d9; --soft:#F1F3F5;
-  --link:#0F5EA8; --alert:#C0330A; --alert-soft:#fbe7e1; --fill:#D7E8F8; --fill-b:#FBE3B4;
+  --bg:#EEF1F4; --panel:#FFFFFF; --ink:#1A1A1A; --sub:#545D66; --mute:#616870; --line:#C9D1D9; --soft:#F1F3F5;
+  --link:#0F5EA8; --alert:#C0330A; --alert-soft:#FBE7E1; --fill:#D7E8F8; --fill-b:#FBE3B4;
   /* 校務PC(Windows)・Chromebook・Mac の順。入っていない名前が続くと探す処理で描画が重くなる */
   --f:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;
   --rowh:30px; --ic:12px; --slot:18px; --slotL:18px;
@@ -13,27 +13,37 @@ html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f);margin:0;font-size:15px;line-height:1.45;
   padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px));padding-block:6px;
   box-sizing:border-box;display:flex;flex-direction:column}
-body.fit{overflow:hidden}
+body.fit,body[data-screen="split"]{overflow:hidden}
 body.fit .top{display:none}
-/* 試行中：画面の上端に太い帯と、ボタンの色で、本番でないことを常に見せる */
+/* 試行中：背景色を試行版色に切り替え、斜めの「試行版」ウォータープリントと上端の帯で本番でないことを自然に認知させる */
 .btn.trial{font-weight:700}
 .btn.trial[aria-pressed="true"]{background:#A85800;color:#fff;border-color:#A85800}
-body.trying{box-shadow:inset 0 6px 0 #A85800;padding-top:12px}
-body.trying .demo{color:#A85800;font-weight:700;margin-left:0}
+body.trying{--bg:#F6EFE4;box-shadow:inset 0 4px 0 #B86B11}
+body.vivid.trying[data-screen="split"],body.vivid.trying[data-screen="roster"]{background:#1D160F}
+body.trying .demo{color:#8F4B00;font-weight:700;margin-left:0}
+body.trying>:is(.top,#app){position:relative;z-index:1}
+.twm{position:fixed;inset:-45%;z-index:0;pointer-events:none;user-select:none;display:grid;grid-template-columns:repeat(9,230px);grid-auto-rows:132px;align-content:center;justify-content:center;transform:rotate(-24deg);overflow:hidden}
+.twm[hidden]{display:none}
+.twm span{display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;letter-spacing:.22em;color:rgba(168,88,0,.085);white-space:nowrap}
+.twm span.alt{transform:translateX(115px)}
+body.vivid.trying .twm span{color:rgba(255,196,120,.07)}
 button,input,select{font:inherit;color:inherit}
 a{color:var(--link)}
 kbd{font-family:Consolas,Menlo,var(--f);font-size:.8em;border:1px solid var(--line);border-bottom-width:2px;border-radius:3px;padding:0 4px;background:var(--panel)}
 #app{flex:1;min-height:0;display:flex;flex-direction:column}
 #main{flex:1;min-height:0;display:flex;flex-direction:column}
-.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:6px}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0;margin-top:-6px;position:sticky;top:0;z-index:12;background:var(--bg);border-bottom:1px solid rgba(201,209,217,.65)}
 .top h1{font-size:1.1rem;margin:0}
-.crumb{color:var(--sub)}
-.crumb button{border:0;background:none;color:var(--link);text-decoration:underline;cursor:pointer;padding:0}
+.crumb{color:var(--sub);display:inline-flex;align-items:center;gap:4px}
+.crumb button{border:0;background:none;color:var(--link);text-decoration:underline;cursor:pointer;padding:4px 6px;min-height:32px;border-radius:6px;display:inline-flex;align-items:center}
+.crumb button:hover{background:var(--fill)}
 .demo{font-size:.8rem;color:var(--sub);margin-left:auto}
 .save{font-size:.8rem;color:var(--sub)}
 .save.err{color:var(--alert);font-weight:700}
-.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
-.btn:disabled{opacity:.4;cursor:default}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap;transition:background .14s ease,border-color .14s ease,transform .1s ease,box-shadow .14s ease}
+.btn:hover:not(:disabled){background:var(--soft);border-color:#BAC4D0}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.62;color:#52606D;background:#F4F6F8;cursor:default}
 .btn.primary{background:var(--link);color:#fff;border-color:var(--link);font-weight:700}
 .btn.danger{color:var(--alert);border-color:var(--alert);font-weight:700}
 .btn.primary kbd{background:transparent;color:#fff;border-color:#ffffff99}
