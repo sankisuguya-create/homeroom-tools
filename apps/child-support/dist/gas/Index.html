@@ -1263,6 +1263,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tband.b3{background:#eef3f2}
 .tree .tband.b4{background:#f3ecf4}
 .tree .tband.b5{background:#ececec;border-radius:12px 0 0 12px}
+.tree .tband.b5 .tbh{right:auto;width:250px}
 .tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
 .tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -3216,7 +3217,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_0eb30220dbfb';
+  var PAGE_BUILD = 'BUILD_5bca52d1208e';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -7614,7 +7615,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var BX = [BX0, BX1, BX2, BX3, BX4, BX5, BX5 + COL_W];
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
-      var w = k === BN.length - 1 ? 'max(' + (BX[k + 1] - BX[k]) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
+      var w = k === BN.length - 1 ? 'max(' + (COL_W + 240) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
       return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>';
     }).join('');
     var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {

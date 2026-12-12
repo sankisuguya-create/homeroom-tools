@@ -242,7 +242,7 @@
     var BX = [BX0, BX1, BX2, BX3, BX4, BX5, BX5 + COL_W];
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
-      var w = k === BN.length - 1 ? 'max(' + (BX[k + 1] - BX[k]) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
+      var w = k === BN.length - 1 ? 'max(' + (COL_W + 240) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
       return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>';
     }).join('');
     var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {

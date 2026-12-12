@@ -119,6 +119,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tband.b3{background:#eef3f2}
 .tree .tband.b4{background:#f3ecf4}
 .tree .tband.b5{background:#ececec;border-radius:12px 0 0 12px}
+.tree .tband.b5 .tbh{right:auto;width:250px}
 .tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
 .tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
