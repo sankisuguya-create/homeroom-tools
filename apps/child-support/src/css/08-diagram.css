@@ -11,6 +11,11 @@
 .dg-ah{fill:#C0330A}
 .dg-eh{stroke:transparent;stroke-width:14;fill:none}
 .dg-n{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px;font-weight:700;white-space:nowrap;cursor:grab;font-size:15px;z-index:2}
+.dg-x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:4}
+.dg-n:hover .dg-x,.dg-n:focus-within .dg-x{display:inline-flex}
+.dg-x:hover{border-color:#B00020;color:#B00020;background:#fff5f5}
+.dg.ro .dg-x,.dg.ro .dg-arwgo{display:none}
+.dg-arwgo{padding:2px 10px;font-size:.85rem;border-color:var(--link);color:var(--link);font-weight:700}
 .dg-n.from{outline:3px solid #C0330A}
 .dg-n.pick{outline:3px solid var(--link);background:var(--fill)}
 

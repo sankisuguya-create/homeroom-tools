@@ -385,6 +385,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('[data-rw^="s1:sd:"][data-rw$=":t"]').count() === 1 && (await p.inputValue('#rw-s1-sd-0')).startsWith(C_STEP1), '2つ目の手順も同じ行の続きに入り、新しい行には進まない');
   // 写真を選ぶと端末で縮めて手元に置き、保存で送る。動画・音声はリンクを貼る
   { const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8DwnxEIGP7//8/AAAAvtgT7tKSbDgAAAABJRU5ErkJggg==', 'base64');
+    await p.click('.iphotodet > summary');
     await p.setInputFiles('#fPhoto', { name: 'a.png', mimeType: 'image/png', buffer: png });
     await p.waitForFunction(() => { const el = document.querySelector('img[data-phnew]'); return el && el.src.startsWith('data:image/jpeg'); }, null, { timeout: 5000 });
     ok(true, '写真を選ぶと、縮めた見本が出る');
@@ -414,7 +415,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     ok(await p.locator('.icard').count() === all - yes && await p.locator('.icard .irbadge').count() === 0, '「未報告」を選ぶと、バッジの無い事案だけ');
     await p.click('#ihset'); await p.click('[data-hgr]'); await p.keyboard.press('Escape');
   } await p.locator('.icard').first().click();
-  await p.click('[data-iout="f1"]'); await p.waitForSelector('.iout');
+  await p.click('[data-dd="ioutm"]'); await p.click('[data-iout="f1"]'); await p.waitForSelector('.iout');
   ok(await p.locator('#itmpl').count() === 1, '試行でも様式の Excel を選んで出力できる');
   ok(await p.locator('.icopy td', { hasText: '朝休み、訴えがあった' }).count() === 1 && await p.locator('.icopy td', { hasText: 'H22' }).count() === 1, '様式Ⅰのコピー用の表に時系列と態様の○が出る');
   await p.keyboard.press('Escape');
@@ -433,7 +434,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('#iadd2');
   ok(await p.locator('.isec[data-sec^="s2v:"]').count() === 2, '被害の児童が2人なら、様式Ⅱの「被害児童・保護者の様子」は2つの欄');
   await p.click('#cancelInc');
-  await p.click('[data-iout="f2"]'); await p.waitForSelector('.iout');
+  await p.click('[data-dd="ioutm"]'); await p.click('[data-iout="f2"]'); await p.waitForSelector('.iout');
   ok(await p.locator('#ixls[disabled]').count() === 1, '被害児童を選ぶまで Excel は作れない');
   await p.locator('[data-ivic]').nth(1).check();
   ok(await p.locator('#ixls', { hasText: '1人分' }).count() === 1 && await p.locator('.ivic .note', { hasText: await p.locator('.ivic label').nth(1).innerText().then(s => s.trim()) }).count() === 1, '選んだ児童の分だけ作り、表もその児童の分になる');

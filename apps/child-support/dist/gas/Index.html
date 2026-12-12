@@ -543,6 +543,11 @@ body[data-screen="roster"] table.r th{font-size:13px;line-height:1.2;vertical-al
 .dg-ah{fill:#C0330A}
 .dg-eh{stroke:transparent;stroke-width:14;fill:none}
 .dg-n{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px;font-weight:700;white-space:nowrap;cursor:grab;font-size:15px;z-index:2}
+.dg-x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:4}
+.dg-n:hover .dg-x,.dg-n:focus-within .dg-x{display:inline-flex}
+.dg-x:hover{border-color:#B00020;color:#B00020;background:#fff5f5}
+.dg.ro .dg-x,.dg.ro .dg-arwgo{display:none}
+.dg-arwgo{padding:2px 10px;font-size:.85rem;border-color:var(--link);color:var(--link);font-weight:700}
 .dg-n.from{outline:3px solid #C0330A}
 .dg-n.pick{outline:3px solid var(--link);background:var(--fill)}
 
@@ -799,6 +804,12 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 .ilink{font-size:.9rem}
 .phbig{max-width:96vw}
 .phbig img{max-width:100%;max-height:78vh;display:block;margin:0 auto}
+/* フォーム末尾の保存バー：長い入力でも迷わず保存できるよう下端に固定 */
+.iform>.row:last-child{position:sticky;bottom:0;z-index:5;background:rgba(255,255,255,.97);border-top:1px solid var(--line);margin:14px -16px -12px;padding:10px 16px}
+/* 削除などの破壊的操作：閲覧画面の末尾に離して誤操作を防ぐ */
+.idanger{margin-top:24px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.iphotodet{margin:8px 0}
+.iphotodet[open]>summary{margin-bottom:4px}
 /* ▲ css/09-incidents.css ここまで ▲ */
 /* ▼ css/10-print.css から ▼ */
 /* 個人票の印刷 */
@@ -921,6 +932,11 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 /* 絞り込みのボタン：検索欄の右に、文字の入った大きなボタン。絞り込み中は枠と文字を青に */
 .ihf{cursor:pointer;font:inherit;color:var(--ink);white-space:nowrap}
 .ihf.on{border-color:var(--link);color:var(--link);background:var(--link-soft,#EAF2FD)}
+/* 絞り込み中の条件チップ：何で絞っているかを一覧上で即座に把握・解除 */
+.ichips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
+.ichips[hidden]{display:none}
+.ichip{border:1px solid var(--link);background:var(--fill);color:var(--link);border-radius:999px;padding:2px 10px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.ichip:hover{background:#dceafb}
 /* ▲ css/11-incidents-home.css ここまで ▲ */
 /* ▼ css/12-acad.css から ▼ */
 /* 学力の窓（点数・順位） */
@@ -3220,7 +3236,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_1f23ac44748d';
+  var PAGE_BUILD = 'BUILD_0e978053753c';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3706,14 +3722,15 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var esc = App.esc, s = kidOf(n.id), r = rowOf(n.id), cls = 'dg-n' + (st.from === 'k:' + n.id ? ' from' : '') + (st.pick.indexOf(n.id) >= 0 ? ' pick' : '');
     var style = 'left:' + (n.x / W * 100) + '%;top:' + (n.y / H * 100) + '%';
     if (s.unknown) cls += ' unk';
+    var xbtn = '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
     // カードでない時も、男女の形（女子は左が丸い）と左端の旧学級の色は付ける
-    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + '</div>';
+    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
     // アレルギー・身体的配慮は事案に関わりにくいので、この画面では出さない
     var oc = App.classColor(r ? r.cls : -1), marks = r ? g.CONFIG.ATTRS.filter(function (at) { return (r.a[at.k] | 0) && at.k !== 'k5' && at.k !== 'k6'; }).map(function (at) { return App.mark(at, r.a[at.k] | 0, r.a[at.k + '_t']); }).join('') : '';
     // アイコンの無い児童も同じ高さにする：見えないアイコンを1つ置いて段の高さを取る
     if (!marks) marks = '<span class="ph" aria-hidden="true">' + App.mark(g.CONFIG.ATTRS[0], 1) + '</span>';
     return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
-      '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span></div>';
+      '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span>' + xbtn + '</div>';
   }
 
   function mount(el, st, onChange) {
@@ -3729,7 +3746,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       '<div class="dg-hint note">' + ({ move: '児童やグループの記号をドラッグして動かします。', arrow: '矢印の元（加害の側）→ 先（被害の側）の順に、児童かグループの記号を押します。', group: '囲む児童を押して選び、「囲む」を押します。', del: '消す児童・グループの記号・矢印を押します。' })[st.mode] + '</div>' +
       '<div class="dg-canvas"><svg class="dg-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"></svg>' +
       d.nodes.map(function (n) { return nodeHtml(st, n); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
-      '<div class="dg-sum">' + (d.edges.length ? '' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
+      '<div class="dg-sum">' + (d.edges.length ? '' : d.nodes.length >= 2 && st.mode !== 'arrow' ? '<button type="button" class="btn dg-arwgo" data-dmarw="1">→ 矢印（加害→被害）を引く</button>' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
       ['harm', 'victim', 'mutual', 'related'].filter(function (k) { return by[k].length; }).map(function (k) { return '<span><em class="r-' + k + '">' + E.ROLE_NAMES[k] + '</em>' + by[k].map(esc).join('・') + '</span>'; }).join('') + '</div>';
     var cv = el.querySelector('.dg-canvas'), svg = el.querySelector('.dg-svg');
     var h0 = loadH(); if (h0) cv.style.height = h0 + 'px';
@@ -3746,7 +3763,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     // 押す・ドラッグする（タッチとペンも同じ）
     var drag = null;
     cv.onpointerdown = function (e) {
-      var t = e.target, nd = t.closest('[data-dn]'), gl = t.closest('[data-dg]'), eg = t.closest('[data-de]');
+      var t = e.target; if (t.closest('[data-dx]')) return;
+      var nd = t.closest('[data-dn]'), gl = t.closest('[data-dg]'), eg = t.closest('[data-de]');
       var key = nd ? 'k:' + nd.dataset.dn : gl ? 'g:' + gl.dataset.dg : null;
       if (st.mode === 'move' && key) {
         var ids = nd ? [nd.dataset.dn] : (d.groups.filter(function (x) { return x.g === gl.dataset.dg; })[0] || { members: [] }).members;
@@ -3780,7 +3798,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     cv.onpointerup = cv.onpointercancel = function () { if (drag) { drag = null; onChange(st); } };
     el.onclick = function (e) {
       var t = e.target, x;
-      if ((x = t.closest('[data-dm]'))) { st.mode = x.dataset.dm; st.from = null; st.pick = []; redo(); }
+      if ((x = t.closest('[data-dx]'))) {
+        e.stopPropagation();
+        d.nodes = d.nodes.filter(function (n) { return n.id !== x.dataset.dx; });
+        st.d = d = E.normDiagram(d); redo();
+      } else if (t.closest('[data-dmarw]')) { st.mode = 'arrow'; st.from = null; st.pick = []; redo(); }
+      else if ((x = t.closest('[data-dm]'))) { st.mode = x.dataset.dm; st.from = null; st.pick = []; redo(); }
       else if (t.closest('[data-dtidy]')) {
         // 整える：押した時だけ並べ直す（置いた位置を勝手に変えない）。知らせの「戻す」で元の配置へ
         var prev = JSON.parse(JSON.stringify(d)), next = E.tidyDiagram(d);
@@ -5306,8 +5329,20 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var n = (homeOthers() ? 1 : 0) + (HOME.types || []).length + (HOME.levels || []).length + (HOME.status || []).length + (HOME.rep || []).length;
     return SVG('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>') + '<b>' + (n ? '絞り込み中（' + n + '）' : '絞り込み') + '</b>';
   }
+  function homeChipsHtml() {
+    if (!homeFiltered()) return '';
+    var out = [], chip = function (key, label) { out.push('<button type="button" class="ichip" data-hrm="' + esc(key) + '" title="押してこの絞り込みを外す">' + esc(label) + ' ×</button>'); };
+    if (homeOthers()) { var gs = homeGrades(); chip('grades', gs.length === 6 ? '全学年' : gs.join('・') + '年'); }
+    (HOME.types || []).forEach(function (t) { chip('types:' + t, t); });
+    (HOME.levels || []).forEach(function (k) { var b = C.BULLY_LEVELS.filter(function (x) { return x.k === k; })[0]; if (b) chip('levels:' + k, 'いじめ・' + b.label); });
+    (HOME.status || []).forEach(function (k) { var s0 = C.STATUS.filter(function (x) { return x.k === k; })[0]; if (s0) chip('status:' + k, s0.label); });
+    (HOME.rep || []).forEach(function (k) { chip('rep:' + k, k === 'yes' ? '報告済み' : '未報告'); });
+    if (out.length > 1) out.push('<button type="button" class="linkbtn" data-hrm="all">すべて解除</button>');
+    return out.join('');
+  }
   function refreshCards() {
     var fb = App.$('ihset'); if (fb) { fb.innerHTML = homeFilterLabel(); fb.classList.toggle('on', !!homeFiltered()); }
+    var ch = App.$('ichips'); if (ch) { ch.hidden = !homeFiltered(); ch.innerHTML = homeChipsHtml(); }
     var cs = App.$('icards'); if (!cs) return;
     var q = (I.q || '').trim(), list = homeList(), shown = list.filter(function (x) { return matchQ(x, q); });
     cs.innerHTML = cardsHtml(shown);
@@ -5485,6 +5520,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       '<button type="button" class="big ihb ihf' + (dflt ? '' : ' on') + '" id="ihset" title="学年・種別・いじめの段階・対応の状況・報告で絞り込む">' + homeFilterLabel() + '</button>' +
       '<label class="big ihb ihsort">' + SVG('<path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/>') + '<span>並び替え</span><select id="isort">' + SORTS.map(function (s0) { return '<option value="' + s0.k + '"' + ((HOME.sort || 'imp') === s0.k ? ' selected' : '') + '>' + esc(s0.label) + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="inoterow"><div class="note" id="inote">' + homeNote(list, shown, q) + '</div><button class="linkbtn" id="itrashbox">🗑 ゴミ箱を見る</button></div>'; // 件数の文は検索のたびに書き換わるので、ゴミ箱のボタンは外に置く
+    h += '<div class="ichips" id="ichips"' + (homeFiltered() ? '' : ' hidden') + '>' + homeChipsHtml() + '</div>';
     h += '<div class="icards" id="icards">' + cardsHtml(shown) + '</div>';
     return h;
   }
@@ -5522,8 +5558,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   function viewHtml(x) {
     var rp = x.report || Rp.emptyReport(), b = isBully(x.type);
     var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
-      '<div class="iacts"><button class="btn ib" id="iedit">' + IC.edit + '直す</button><button class="btn ib" id="iadd2">' + IC.addNote + 'その後の経緯を追記（様式Ⅱ用）</button><span class="sp"></span><span class="lab">出力</span>' +
-      '<button class="btn ib" data-iout="light">' + IC.file + '簡易報告書</button><button class="btn ib" data-iout="f1">' + IC.file + '様式Ⅰ</button><button class="btn ib" data-iout="f2">' + IC.file + '様式Ⅱ</button><button class="btn" id="itrash" title="この事案をゴミ箱へ（あとで戻せる）">🗑 ゴミ箱へ</button></div>' +
+      '<div class="iacts"><button class="btn ib" id="iedit">' + IC.edit + '直す</button><button class="btn ib" id="iadd2">' + IC.addNote + 'その後の経緯を追記（様式Ⅱ用）</button><span class="sp"></span>' +
+      App.ddMenu('ioutm', '報告書を出力', App.ddItem('', '簡易報告書', '', false, ' data-iout="light"') + App.ddItem('', '様式Ⅰ', '', false, ' data-iout="f1"') + App.ddItem('', '様式Ⅱ', '', false, ' data-iout="f2"')) + '</div>' +
       // 対応の状況と、いじめの報告の段階（押すとすぐ保存）
       '<div class="istat"><span class="lab">対応</span>' + C.STATUS.map(function (s0) { return '<button class="lv ib st-' + s0.k + '" data-ist="' + s0.k + '" aria-pressed="' + (rp.status === s0.k) + '">' + ST_IC[s0.k] + esc(s0.label) + '</button>'; }).join('') +
       '<span class="lab">報告</span><button class="lv ib irpb" data-irep="1" aria-pressed="' + !!rp.reported + '">' + REP_IC + (rp.reported ? esc(Rp.md(rp.reported)) + 'に報告済み' : '未報告') + '</button>' +
@@ -5544,6 +5580,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       h += '<section><h3>関係機関との連携</h3><div>' + (esc(s2.kikan) || '<span class="note">（記入なし）</span>') + '</div></section>';
     }
     if (x.detail) h += '<section><h3>詳細（以前の記録）</h3><div class="dt">' + esc(x.detail) + '</div></section>';
+    h += '<div class="idanger"><button class="btn danger" id="itrash" title="この事案をゴミ箱へ（あとで戻せる）">🗑 この事案をゴミ箱へ</button></div>';
     return h;
   }
 
@@ -5647,16 +5684,18 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     ['hk', 'kk', 'sd'].forEach(function (k) { h += secHtml('s1', k, rp.s1[k]); });
     // 写真・動画・音声：写真はここで選ぶ（端末で縮めて、保存の時にドライブへ）。動画・音声はドライブに置いてリンクを貼る
     var ph = (f.newPhotos || []), had = f.edit != null ? ((incOf(f.edit) || {}).photos || []).length : 0;
-    h += '<div class="iphoto"><label>写真（1つの事案に10枚まで。' + (had ? '今 ' + had + '枚。' : '') + '保存すると学校のドライブに置き、所有者だけが開けます）</label>' +
+    var ln0 = (f.links != null ? f.links : (f.edit != null ? (incOf(f.edit) || {}).links || [] : [])).filter(Boolean);
+    var pCnt = ph.length + had, pOpen = pCnt > 0 || ln0.length > 0;
+    h += '<details class="iopt iphotodet"' + (pOpen ? ' open' : '') + '><summary>写真・動画リンクを添える' + (pCnt ? '（写真 ' + pCnt + '枚）' : '') + (ln0.length ? '（リンク ' + ln0.length + '件）' : '') + '</summary><div class="iphoto"><label>写真（1つの事案に10枚まで。' + (had ? '今 ' + had + '枚。' : '') + '保存すると学校のドライブに置き、所有者だけが開けます）</label>' +
       '<div class="iphrow">' + ph.map(function (p, i) { return '<span class="iphoto1"><img data-phnew="' + i + '" alt="選んだ写真"><button type="button" class="iphx" data-phx="' + i + '" aria-label="外す">×</button></span>'; }).join('') +
       (ph.length ? (setTimeout(function () { document.querySelectorAll('img[data-phnew]').forEach(function (el) { var q = (I.form && I.form.newPhotos || [])[+el.dataset.phnew]; if (q) el.src = q.data; }); }, 0), '') : '') +
       '<label class="btn iphadd">＋ 写真を選ぶ<input id="fPhoto" type="file" accept="image/*" multiple hidden></label></div>' +
-      '<label>動画・音声などのリンク（ドライブに置いたファイルのリンクを、1行に1つ）<textarea id="fLinks" rows="2" placeholder="drive.google.com/… を貼る">' + esc((f.links != null ? f.links : (f.edit != null ? (incOf(f.edit) || {}).links || [] : [])).join('\n')) + '</textarea></label></div>';
+      '<label>動画・音声などのリンク（ドライブに置いたファイルのリンクを、1行に1つ）<textarea id="fLinks" rows="2" placeholder="drive.google.com/… を貼る">' + esc(ln0.join('\n')) + '</textarea></label></div></details>';
     h += '<details class="iopt"><summary>文書のURL・題名（任意）</summary><label>文書のURL<input id="fUrl" value="' + esc(f.url || '') + '" placeholder="docs.google.com/… を貼る"></label>' +
       '<label>題名（空なら「種別の事案」）<input id="fTitle" value="' + esc(f.title || '') + '" maxlength="80" placeholder="児童の氏名は入れない"></label></details>' +
       (f.detail ? '<label>詳細（以前の記録）<textarea id="fDetail" rows="4" maxlength="5000">' + esc(f.detail) + '</textarea></label>' : '') +
       '<div class="note">事実を書き、推測や人柄の評価は書きません（保護者から開示を求められることがある記録です）。期間は記録の行の日付から決まります。</div>' +
-      '<div class="row"><button type="button" class="btn" id="cancelInc">やめる</button><button class="btn primary">' + (f.edit ? '直す' : '登録する') + '</button></div></form>';
+      '<div class="row"><button type="button" class="btn" id="cancelInc">やめる</button><button class="btn primary">保存する</button></div></form>';
     return h;
   }
   function add2Html(x) {
@@ -6172,6 +6211,13 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       if ((x = t.closest('[data-kdel]'))) { snap(); I.form.dg.d.nodes = I.form.dg.d.nodes.filter(function (n) { return n.id !== x.dataset.kdel; }); rerenderPane(); saveDraftSoon(); return true; }
       if (t.closest('#fQset')) { srchDialog(); return true; }
       if (t.closest('#ihset')) { homeDialog(); return true; }
+      if ((x = t.closest('[data-hrm]'))) {
+        var rm = x.dataset.hrm;
+        if (rm === 'all') { HOME.grades = []; HOME.types = []; HOME.levels = []; HOME.status = []; HOME.rep = []; }
+        else if (rm === 'grades') { HOME.grades = []; }
+        else { var sp = rm.indexOf(':'), fk = rm.slice(0, sp), fv = rm.slice(sp + 1); if (HOME[fk]) HOME[fk] = HOME[fk].filter(function (v) { return v !== fv; }); }
+        saveHome(); refreshCards(); return true;
+      }
       if (t.closest('#fUnk')) { snap();
         var n = 1; while (I.form.dg.d.nodes.some(function (nd) { return nd.id === '?' + n; })) n++;
         App.Diagram.add(I.form.dg, '?' + n); mountDg(); saveDraftSoon(); return true;

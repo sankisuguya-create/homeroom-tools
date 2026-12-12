@@ -95,16 +95,18 @@
     ['hk', 'kk', 'sd'].forEach(function (k) { h += secHtml('s1', k, rp.s1[k]); });
     // 写真・動画・音声：写真はここで選ぶ（端末で縮めて、保存の時にドライブへ）。動画・音声はドライブに置いてリンクを貼る
     var ph = (f.newPhotos || []), had = f.edit != null ? ((incOf(f.edit) || {}).photos || []).length : 0;
-    h += '<div class="iphoto"><label>写真（1つの事案に10枚まで。' + (had ? '今 ' + had + '枚。' : '') + '保存すると学校のドライブに置き、所有者だけが開けます）</label>' +
+    var ln0 = (f.links != null ? f.links : (f.edit != null ? (incOf(f.edit) || {}).links || [] : [])).filter(Boolean);
+    var pCnt = ph.length + had, pOpen = pCnt > 0 || ln0.length > 0;
+    h += '<details class="iopt iphotodet"' + (pOpen ? ' open' : '') + '><summary>写真・動画リンクを添える' + (pCnt ? '（写真 ' + pCnt + '枚）' : '') + (ln0.length ? '（リンク ' + ln0.length + '件）' : '') + '</summary><div class="iphoto"><label>写真（1つの事案に10枚まで。' + (had ? '今 ' + had + '枚。' : '') + '保存すると学校のドライブに置き、所有者だけが開けます）</label>' +
       '<div class="iphrow">' + ph.map(function (p, i) { return '<span class="iphoto1"><img data-phnew="' + i + '" alt="選んだ写真"><button type="button" class="iphx" data-phx="' + i + '" aria-label="外す">×</button></span>'; }).join('') +
       (ph.length ? (setTimeout(function () { document.querySelectorAll('img[data-phnew]').forEach(function (el) { var q = (I.form && I.form.newPhotos || [])[+el.dataset.phnew]; if (q) el.src = q.data; }); }, 0), '') : '') +
       '<label class="btn iphadd">＋ 写真を選ぶ<input id="fPhoto" type="file" accept="image/*" multiple hidden></label></div>' +
-      '<label>動画・音声などのリンク（ドライブに置いたファイルのリンクを、1行に1つ）<textarea id="fLinks" rows="2" placeholder="drive.google.com/… を貼る">' + esc((f.links != null ? f.links : (f.edit != null ? (incOf(f.edit) || {}).links || [] : [])).join('\n')) + '</textarea></label></div>';
+      '<label>動画・音声などのリンク（ドライブに置いたファイルのリンクを、1行に1つ）<textarea id="fLinks" rows="2" placeholder="drive.google.com/… を貼る">' + esc(ln0.join('\n')) + '</textarea></label></div></details>';
     h += '<details class="iopt"><summary>文書のURL・題名（任意）</summary><label>文書のURL<input id="fUrl" value="' + esc(f.url || '') + '" placeholder="docs.google.com/… を貼る"></label>' +
       '<label>題名（空なら「種別の事案」）<input id="fTitle" value="' + esc(f.title || '') + '" maxlength="80" placeholder="児童の氏名は入れない"></label></details>' +
       (f.detail ? '<label>詳細（以前の記録）<textarea id="fDetail" rows="4" maxlength="5000">' + esc(f.detail) + '</textarea></label>' : '') +
       '<div class="note">事実を書き、推測や人柄の評価は書きません（保護者から開示を求められることがある記録です）。期間は記録の行の日付から決まります。</div>' +
-      '<div class="row"><button type="button" class="btn" id="cancelInc">やめる</button><button class="btn primary">' + (f.edit ? '直す' : '登録する') + '</button></div></form>';
+      '<div class="row"><button type="button" class="btn" id="cancelInc">やめる</button><button class="btn primary">保存する</button></div></form>';
     return h;
   }
   function add2Html(x) {

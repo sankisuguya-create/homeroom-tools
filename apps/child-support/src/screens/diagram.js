@@ -38,14 +38,15 @@
     var esc = App.esc, s = kidOf(n.id), r = rowOf(n.id), cls = 'dg-n' + (st.from === 'k:' + n.id ? ' from' : '') + (st.pick.indexOf(n.id) >= 0 ? ' pick' : '');
     var style = 'left:' + (n.x / W * 100) + '%;top:' + (n.y / H * 100) + '%';
     if (s.unknown) cls += ' unk';
+    var xbtn = '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
     // カードでない時も、男女の形（女子は左が丸い）と左端の旧学級の色は付ける
-    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + '</div>';
+    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
     // アレルギー・身体的配慮は事案に関わりにくいので、この画面では出さない
     var oc = App.classColor(r ? r.cls : -1), marks = r ? g.CONFIG.ATTRS.filter(function (at) { return (r.a[at.k] | 0) && at.k !== 'k5' && at.k !== 'k6'; }).map(function (at) { return App.mark(at, r.a[at.k] | 0, r.a[at.k + '_t']); }).join('') : '';
     // アイコンの無い児童も同じ高さにする：見えないアイコンを1つ置いて段の高さを取る
     if (!marks) marks = '<span class="ph" aria-hidden="true">' + App.mark(g.CONFIG.ATTRS[0], 1) + '</span>';
     return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
-      '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span></div>';
+      '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span>' + xbtn + '</div>';
   }
 
   function mount(el, st, onChange) {
@@ -61,7 +62,7 @@
       '<div class="dg-hint note">' + ({ move: '児童やグループの記号をドラッグして動かします。', arrow: '矢印の元（加害の側）→ 先（被害の側）の順に、児童かグループの記号を押します。', group: '囲む児童を押して選び、「囲む」を押します。', del: '消す児童・グループの記号・矢印を押します。' })[st.mode] + '</div>' +
       '<div class="dg-canvas"><svg class="dg-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"></svg>' +
       d.nodes.map(function (n) { return nodeHtml(st, n); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
-      '<div class="dg-sum">' + (d.edges.length ? '' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
+      '<div class="dg-sum">' + (d.edges.length ? '' : d.nodes.length >= 2 && st.mode !== 'arrow' ? '<button type="button" class="btn dg-arwgo" data-dmarw="1">→ 矢印（加害→被害）を引く</button>' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
       ['harm', 'victim', 'mutual', 'related'].filter(function (k) { return by[k].length; }).map(function (k) { return '<span><em class="r-' + k + '">' + E.ROLE_NAMES[k] + '</em>' + by[k].map(esc).join('・') + '</span>'; }).join('') + '</div>';
     var cv = el.querySelector('.dg-canvas'), svg = el.querySelector('.dg-svg');
     var h0 = loadH(); if (h0) cv.style.height = h0 + 'px';
@@ -78,7 +79,8 @@
     // 押す・ドラッグする（タッチとペンも同じ）
     var drag = null;
     cv.onpointerdown = function (e) {
-      var t = e.target, nd = t.closest('[data-dn]'), gl = t.closest('[data-dg]'), eg = t.closest('[data-de]');
+      var t = e.target; if (t.closest('[data-dx]')) return;
+      var nd = t.closest('[data-dn]'), gl = t.closest('[data-dg]'), eg = t.closest('[data-de]');
       var key = nd ? 'k:' + nd.dataset.dn : gl ? 'g:' + gl.dataset.dg : null;
       if (st.mode === 'move' && key) {
         var ids = nd ? [nd.dataset.dn] : (d.groups.filter(function (x) { return x.g === gl.dataset.dg; })[0] || { members: [] }).members;
@@ -112,7 +114,12 @@
     cv.onpointerup = cv.onpointercancel = function () { if (drag) { drag = null; onChange(st); } };
     el.onclick = function (e) {
       var t = e.target, x;
-      if ((x = t.closest('[data-dm]'))) { st.mode = x.dataset.dm; st.from = null; st.pick = []; redo(); }
+      if ((x = t.closest('[data-dx]'))) {
+        e.stopPropagation();
+        d.nodes = d.nodes.filter(function (n) { return n.id !== x.dataset.dx; });
+        st.d = d = E.normDiagram(d); redo();
+      } else if (t.closest('[data-dmarw]')) { st.mode = 'arrow'; st.from = null; st.pick = []; redo(); }
+      else if ((x = t.closest('[data-dm]'))) { st.mode = x.dataset.dm; st.from = null; st.pick = []; redo(); }
       else if (t.closest('[data-dtidy]')) {
         // 整える：押した時だけ並べ直す（置いた位置を勝手に変えない）。知らせの「戻す」で元の配置へ
         var prev = JSON.parse(JSON.stringify(d)), next = E.tidyDiagram(d);

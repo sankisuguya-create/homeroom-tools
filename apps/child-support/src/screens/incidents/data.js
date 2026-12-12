@@ -53,8 +53,20 @@
     var n = (homeOthers() ? 1 : 0) + (HOME.types || []).length + (HOME.levels || []).length + (HOME.status || []).length + (HOME.rep || []).length;
     return SVG('<path d="M4 5h16l-6 7v6l-4 2v-8z"/>') + '<b>' + (n ? '絞り込み中（' + n + '）' : '絞り込み') + '</b>';
   }
+  function homeChipsHtml() {
+    if (!homeFiltered()) return '';
+    var out = [], chip = function (key, label) { out.push('<button type="button" class="ichip" data-hrm="' + esc(key) + '" title="押してこの絞り込みを外す">' + esc(label) + ' ×</button>'); };
+    if (homeOthers()) { var gs = homeGrades(); chip('grades', gs.length === 6 ? '全学年' : gs.join('・') + '年'); }
+    (HOME.types || []).forEach(function (t) { chip('types:' + t, t); });
+    (HOME.levels || []).forEach(function (k) { var b = C.BULLY_LEVELS.filter(function (x) { return x.k === k; })[0]; if (b) chip('levels:' + k, 'いじめ・' + b.label); });
+    (HOME.status || []).forEach(function (k) { var s0 = C.STATUS.filter(function (x) { return x.k === k; })[0]; if (s0) chip('status:' + k, s0.label); });
+    (HOME.rep || []).forEach(function (k) { chip('rep:' + k, k === 'yes' ? '報告済み' : '未報告'); });
+    if (out.length > 1) out.push('<button type="button" class="linkbtn" data-hrm="all">すべて解除</button>');
+    return out.join('');
+  }
   function refreshCards() {
     var fb = App.$('ihset'); if (fb) { fb.innerHTML = homeFilterLabel(); fb.classList.toggle('on', !!homeFiltered()); }
+    var ch = App.$('ichips'); if (ch) { ch.hidden = !homeFiltered(); ch.innerHTML = homeChipsHtml(); }
     var cs = App.$('icards'); if (!cs) return;
     var q = (I.q || '').trim(), list = homeList(), shown = list.filter(function (x) { return matchQ(x, q); });
     cs.innerHTML = cardsHtml(shown);

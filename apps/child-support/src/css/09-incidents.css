@@ -138,3 +138,9 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 .ilink{font-size:.9rem}
 .phbig{max-width:96vw}
 .phbig img{max-width:100%;max-height:78vh;display:block;margin:0 auto}
+/* フォーム末尾の保存バー：長い入力でも迷わず保存できるよう下端に固定 */
+.iform>.row:last-child{position:sticky;bottom:0;z-index:5;background:rgba(255,255,255,.97);border-top:1px solid var(--line);margin:14px -16px -12px;padding:10px 16px}
+/* 削除などの破壊的操作：閲覧画面の末尾に離して誤操作を防ぐ */
+.idanger{margin-top:24px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.iphotodet{margin:8px 0}
+.iphotodet[open]>summary{margin-bottom:4px}

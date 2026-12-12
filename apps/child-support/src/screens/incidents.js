@@ -148,6 +148,13 @@
       if ((x = t.closest('[data-kdel]'))) { snap(); I.form.dg.d.nodes = I.form.dg.d.nodes.filter(function (n) { return n.id !== x.dataset.kdel; }); rerenderPane(); saveDraftSoon(); return true; }
       if (t.closest('#fQset')) { srchDialog(); return true; }
       if (t.closest('#ihset')) { homeDialog(); return true; }
+      if ((x = t.closest('[data-hrm]'))) {
+        var rm = x.dataset.hrm;
+        if (rm === 'all') { HOME.grades = []; HOME.types = []; HOME.levels = []; HOME.status = []; HOME.rep = []; }
+        else if (rm === 'grades') { HOME.grades = []; }
+        else { var sp = rm.indexOf(':'), fk = rm.slice(0, sp), fv = rm.slice(sp + 1); if (HOME[fk]) HOME[fk] = HOME[fk].filter(function (v) { return v !== fv; }); }
+        saveHome(); refreshCards(); return true;
+      }
       if (t.closest('#fUnk')) { snap();
         var n = 1; while (I.form.dg.d.nodes.some(function (nd) { return nd.id === '?' + n; })) n++;
         App.Diagram.add(I.form.dg, '?' + n); mountDg(); saveDraftSoon(); return true;

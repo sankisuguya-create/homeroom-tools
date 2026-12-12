@@ -65,3 +65,8 @@
 /* 絞り込みのボタン：検索欄の右に、文字の入った大きなボタン。絞り込み中は枠と文字を青に */
 .ihf{cursor:pointer;font:inherit;color:var(--ink);white-space:nowrap}
 .ihf.on{border-color:var(--link);color:var(--link);background:var(--link-soft,#EAF2FD)}
+/* 絞り込み中の条件チップ：何で絞っているかを一覧上で即座に把握・解除 */
+.ichips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 6px}
+.ichips[hidden]{display:none}
+.ichip{border:1px solid var(--link);background:var(--fill);color:var(--link);border-radius:999px;padding:2px 10px;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+.ichip:hover{background:#dceafb}
