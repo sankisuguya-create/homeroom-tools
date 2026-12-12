@@ -287,13 +287,20 @@
   }
   function barNote() { return '<p class="note">四角1つ＝1人（大きい四角＝＋）：' + barAttrs().map(function (x) { return x.label; }).join('・') + '（上から。名前の左のマスと同じ色）</p>'; }
   function sizesOf(p) { var sz = new Array(ncOf(p)).fill(0); for (var i = 0; i < p.asg.length; i++) sz[p.asg[i]]++; return sz; }
-  // 案を並べて比べる：案ごとの枠（違反と組ごとの四角）を横に並べる。枠を押すとその案を開く
+  // 案を並べて比べる：3層（原案）と4層（調整案）のすべてを系統順に並べる。カードの背景色を各層の色に合わせる
   function cmpDialog() {
+    var ordered = [];
+    S.plans.filter(function (p) { return !p.parent; }).forEach(function (d0) {
+      ordered.push(d0);
+      S.plans.filter(function (q) { return q.parent === d0.letter; }).forEach(function (q) { ordered.push(q); });
+    });
+    S.plans.forEach(function (p) { if (ordered.indexOf(p) < 0) ordered.push(p); });
     App.openDlg({
       html: function () {
-        return '<div class="pop" data-close="1"><div class="dlg tcmp" role="dialog" aria-modal="true" aria-label="案を並べて比べる"><h2>案を並べて比べる</h2><div class="tcgrid">' + S.plans.map(function (p) {
-          var vv = planViol(p);
-          return '<div class="tcf' + (S.adopt === p.letter ? ' adopt' : '') + '" role="button" tabindex="0" data-tcp="' + p.letter + '"><div class="tch"><b>案' + App.esc(p.letter) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + '</b><small>' + App.esc(makeOf(p).name) + '</small><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</span></div>' + classBars(p, sizesOf(p)) + '</div>';
+        return '<div class="pop" data-close="1"><div class="dlg tcmp" role="dialog" aria-modal="true" aria-label="案を並べて比べる"><h2>案を並べて比べる（原案・調整案すべて）</h2><div class="tcgrid">' + ordered.map(function (p) {
+          var vv = planViol(p), layerCls = p.parent ? ' tcf-adj' : ' tcf-draft';
+          var sub = makeOf(p).name + (p.parent ? '・原案' + p.parent + 'から' : '');
+          return '<div class="tcf' + layerCls + (S.adopt === p.letter ? ' adopt' : '') + '" role="button" tabindex="0" data-tcp="' + p.letter + '"><div class="tch"><b>' + App.esc(planTag(p)) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + '</b><small>' + App.esc(sub) + '</small><span class="' + (vv.v ? 'bad' : '') + '">' + (vv.v ? '違反 ' + vv.v : '違反なし') + '</span></div>' + classBars(p, sizesOf(p)) + '</div>';
         }).join('') + '</div>' + barNote() + '<div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>';
       },
       click: function (t) { var x = t.closest('[data-tcp]'); if (!x) return false; App.closeDlg(); TSEL = 'p' + x.dataset.tcp; TSEEN[App.st.grade] = true; renderTree(); return true; },

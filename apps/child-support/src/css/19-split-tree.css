@@ -97,6 +97,9 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .dlg.tcmp{max-width:min(1300px,96vw);width:96vw}
 .tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-height:70vh;overflow:auto}
 .tcf{border:2px solid #9aa3ab;border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
+.tcf.tcf-draft{background:#f6f0e8}
+.tcf.tcf-adj{background:#eef3f2}
+.tcf .tcls{border-top-color:rgba(26,26,26,.12)}
 .tcf:hover,.tcf:focus-visible{border-color:#1a1a1a}
 .tcf.adopt{border-width:3px;border-color:#1a1a1a}
 .tch{display:flex;align-items:baseline;gap:8px;padding-bottom:4px}
