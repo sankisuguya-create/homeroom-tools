@@ -11,7 +11,7 @@
 /* ▼ css/01-base.css から ▼ */
 /* 土台（色の名前・文字・ボタン）とメニュー */
 /* 配置: メニュー → 名簿（年度・組・範囲の切替＋右に児童の記録）／クラス分け（全員を1画面に並べる盤面）。
-   色分けは投影と色覚検証を白地で行ったため、明るい配色1種に固定する（docs/design.md §5） */
+   色分けは投影と色覚検証を白地で行ったため、ここの色は明るい配色。名簿・クラス分けだけは既定で高コントラスト（06-dark.css。特例）にする（docs/design.md「クラス分けの盤面」） */
 :root{
   color-scheme:light;
   --bg:#EEF1F4; --panel:#FFFFFF; --ink:#1A1A1A; --sub:#545D66; --mute:#616870; --line:#C9D1D9; --soft:#F1F3F5;
@@ -32,7 +32,7 @@ body.fit .top{display:none}
 body.trying{--bg:#F6EFE4;box-shadow:inset 0 4px 0 #B86B11}
 body.vivid.trying[data-screen="split"],body.vivid.trying[data-screen="roster"]{background:#1D160F}
 body.trying .demo{color:#8F4B00;font-weight:700;margin-left:0}
-body.trying>:is(.top,#app){position:relative;z-index:1}
+body.trying>#app{position:relative;z-index:1} /* .top は sticky のまま（透かしより上は z-index:12 で足りる） */
 .twm{position:fixed;inset:-45%;z-index:0;pointer-events:none;user-select:none;display:grid;grid-template-columns:repeat(9,230px);grid-auto-rows:132px;align-content:center;justify-content:center;transform:rotate(-24deg);overflow:hidden}
 .twm[hidden]{display:none}
 .twm span{display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;letter-spacing:.22em;color:rgba(168,88,0,.085);white-space:nowrap}
@@ -425,7 +425,8 @@ tr.w td{color:var(--mute)}
 .kedlg{gap:6px}.kedlg .setrow{margin:2px 0}.kedlg .rbar{margin:0}
 /* ▲ css/05-dialogs.css ここまで ▲ */
 /* ▼ css/06-dark.css から ▼ */
-/* 新しい組の列枠と名簿の縦罫線（既定は全画面を明るい配色1種に統一。body.vivid 時のみ旧・高コントラスト黒枠配色へ切替） */
+/* 新しい組の列枠と名簿の縦罫線。名簿・クラス分けの既定は高コントラスト（body.vivid：黒い外周＋高彩度カード。この2画面だけの特例＝利用者の判断 2026-12）。
+   上部バーの◐で落ち着いた配色（白地）に切り替えられる（端末ごとに記憶） */
 .col{container-type:inline-size;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-width:0;min-height:0;background:#FFFFFF;box-shadow:0 1px 2px rgba(15,23,42,.04);overflow:hidden}
 /* 新しい組の枠：隣り合う組の境界が自然に分かるよう、無彩色の白とごく淡い灰を交互にする */
 .col.nc1{background:#F4F6F9}
@@ -440,7 +441,8 @@ body.vivid[data-screen="split"] .top,body.vivid[data-screen="roster"] .top{backg
 body.vivid[data-screen="split"] .crumb button,body.vivid[data-screen="roster"] .crumb button{color:#79C0FF}
 body.vivid[data-screen="split"] .crumb button:hover,body.vivid[data-screen="roster"] .crumb button:hover{background:#212830}
 body.vivid[data-screen="split"] .hint:not(.follow){color:#ECECEC}
-body.vivid :is(.btn,.tab,.lv,.frozen,.col,.tw,.dlg,.tip,table.cmp,table.r,.nonebox,.spbox,#printbox,.tree){color:var(--ink);--sub:#1A1A1A}
+/* 黒い外周の中の白い板は黒い字に戻す。:where で詳細度を低く保ち、各部品の字の色（青い「保存する」の白字・違反の赤字など）を上書きしない */
+body.vivid :where(.btn,.tab,.lv,.frozen,.col,.tw,.dlg,.tip,table.cmp,table.r,.nonebox,.spbox,#printbox,.tree){color:var(--ink);--sub:#1A1A1A}
 body.vivid[data-screen] :is(.dlg,.nonebox,.spbox,table.r,.col,.tree) :is(.rbar,.bar,.legend,.top){--sub:#1A1A1A}
 body.vivid[data-screen="split"] .bar .btn:not(.primary):not(.sptog):not(.adoptbtn),body.vivid[data-screen="split"] .bar .tab{background:#F5F7FA;border-color:#9AA5B1;color:#1A1A1A}
 body.vivid[data-screen="split"] .bar .btn:disabled{opacity:.78;background:#2D333B;border-color:#545D66;color:#C9D1D9}
@@ -1172,7 +1174,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn small{color:var(--sub);font-size:12px;white-space:nowrap}
 .tree .tn:hover,.tree .tn:focus-visible{border-color:#24292F;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.10)}
 .tree .tn.sel{border-color:#1D63B8;box-shadow:0 0 0 3px rgba(29,99,184,.22)}
-.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933;animation:tnpulse 2.2s ease-in-out infinite}
+.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933;animation:tnpulse 2.2s ease-in-out 3} /* 3回で止める（光り続けると4GB機で描き直しが続く） */
 @keyframes tnpulse{0%,100%{box-shadow:0 0 0 4px rgba(30,111,217,.22)}50%{box-shadow:0 0 0 9px rgba(30,111,217,.08)}}
 @media (prefers-reduced-motion:reduce){.tree .tn:hover,.tree .tn:focus-visible{transform:none}.tree .tn.go{animation:none}}
 .tree .tn.dash{border-style:dashed;color:#1E6FD9;background:#F5F9FF;text-align:center}
@@ -1386,14 +1388,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       { k: 'cap',  label: '人数の上限' },
       { k: 'sex',  label: '男女の差±1' }
     ],
-    // 旧学級の色：c＝左端の帯 t＝帯の文字 l＝カードの地（既定は白地に統一し、広い面の4色塗りを避ける：color-coding 準拠）
+    // 旧学級の色：c＝左端の帯 t＝帯の文字 l＝カードの地。落ち着いた配色（◐で切り替え）では白地に統一し、広い面の4色塗りを避ける
     CLASS_COLORS: [
       { c: '#C84B5A', t: '#FFFFFF', l: '#FFFFFF' },
       { c: '#E5BE3B', t: '#1A1A1A', l: '#FFFFFF' },
       { c: '#1F69B8', t: '#FFFFFF', l: '#FFFFFF' },
       { c: '#5A9432', t: '#FFFFFF', l: '#FFFFFF' }
     ],
-    // 高コントラスト配色（上部バーの色切替アイコンで旧配色に切り替えた時）
+    // 高コントラスト配色：名簿・クラス分けの既定（特例。利用者の判断 2026-12）
     CLASS_COLORS_VIVID: [
       { c: '#D7263D', t: '#FFFFFF', l: '#FCE6E8' },
       { c: '#F2C200', t: '#1A1A1A', l: '#FFF5CC' },
@@ -3236,7 +3238,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_0e978053753c';
+  var PAGE_BUILD = 'BUILD_1a35a00a3e13';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -6491,7 +6493,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       });
       return out;
     };
-    var jn = App.incBox(S.ji[i], S.jv[i], '事案' + S.ji[i] + '件・そのうち被害' + S.jv[i] + '件（押すと経年の記録と事案）');
+    var jn = App.incBox(S.ji[i], S.jv[i], '事案' + S.ji[i] + '件（いざこざを除く）・そのうち被害' + S.jv[i] + '件（押すと経年の記録と事案）');
     var oldLbl = s.tr || s.old < 0 ? '転' : '<i>' + (s.old + 1) + '</i><u></u><b>' + s.no + '</b>';
     return '<div class="chip ' + (s.male ? 'm' : 'f') + (s.tr ? ' trn' : '') + ' ' + (cls || '') + '" style="--oc:' + oc.c + ';--ot:' + oc.t + ';--ol:' + bg + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + tt + '">' +
       '<span class="old" title="' + tt + '">' + oldLbl + '</span><span class="l1"><span class="nm" title="' + tt + '">' + esc(Array.from(s.name).slice(0, C.NAME_CHARS).join('')) + '</span>' + (extra || '') + '<span class="bs gd">' + slot(function (at) { return at.good; }) + '</span></span>' +
@@ -6733,6 +6735,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         else { left = d.GA; arrow = '→'; title = C.newClass(d.kb) + 'へ移しますか？'; }
         if (d.GA.length > 1 || (d.GB && d.GB.length > 1)) note += '<span>「つける」の相手と一緒に動かします。</span>';
         if (d.lockedHit && d.lockedHit.length) note += '<span><b>' + d.lockedHit.map(function (i) { return App.esc(S.P.kids[i].name); }).join('・') + '</b> は固定中です（手動で移動できます）。</span>';
+        var fh = fixHits(d.ch); // 大枠・分け方の固定：この枠では知らせるだけ。固定を変えるかは次の確認で選ぶ
+        if (fh.length) note += '<span><b>' + fh.filter(function (x, j) { return fh.findIndex(function (y) { return y.i === x.i; }) === j; }).map(function (x) { return App.esc(x.name); }).join('・') + '</b> は' + (fh.some(function (x) { return x.rule; }) ? '大枠' : '分け方') + 'で組を固定しています。次の確認で、固定を変えるかを選びます。</span>';
         if (ex.length) note += '<span><b>' + ex.map(function (i) { return App.esc(S.P.kids[i].name); }).join('・') + '</b> は人数を合わせるため自動で選びました（偏りが最も小さくなる児童）。</span>' +
           (d.cands.length > d.cnt ? '<button class="btn" data-act="next">別の児童にする（' + ((d.ci / d.cnt | 0) + 1) + '/' + Math.floor(d.cands.length / d.cnt) + '）<kbd>Tab</kbd></button>' : '');
         var br0 = E.farBreaks(S.ctx, p.asg, d.ch), warn = '';
@@ -7187,10 +7191,18 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 /* クラス分け：操作（入れ替え・戻す・固定・複製・全画面）。screens/split.js の中に差し込まれる（同じ閉じた範囲の変数を使う）。単独では動かない */
   // ===== 操作 =====
   function apply(p, ch) { ch.forEach(function (x) { p.asg[x[0]] = x[1]; }); }
+  // 原案は動かさない（動かすと調整案を作る）。案が上限まであって調整案を作れない時は、動かす前に断る
+  function draftFull() {
+    var p = S.plans[S.active];
+    if (!p || p.parent || S.plans.length < MAX_PLANS) return false;
+    App.toast('案が' + MAX_PLANS + 'あるため、原案' + p.letter + 'を残したまま調整案を作れません。いらない案を消してから動かしてください');
+    return true;
+  }
   function doMove(changes, msg) {
     var p = S.plans[S.active], branched = null;
+    if (draftFull()) return;
     // 3層（原案）からの修正は原案を残したまま4層（調整案）を自動生成して反映する
-    if (!p.parent && S.plans.length < MAX_PLANS) {
+    if (!p.parent) {
       var q = { nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
       S.plans.push(q); S.active = S.plans.length - 1; branched = p.letter; p = q;
     }
@@ -7208,6 +7220,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     if (S.sel < 0) { S.sel = i; updateSel(); return; }
     if (S.sel === i) { S.sel = -1; S.follow = null; updateSel(); return; }
     if (p.asg[S.sel] === p.asg[i]) { if (S.follow != null) { App.toast('別の組の児童を選んでください'); return; } S.sel = i; updateSel(); return; }
+    if (draftFull()) return;
     var d = E.buildSwap(ctxFor(p.gen), p.asg, p.locks, S.sel, i); // 補う児童は、その案を作った重みで選ぶ
     if (d.err) App.toast(d.err); else swapDialog(d);
   }
@@ -7215,6 +7228,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     if (S.decision) return;
     var p = S.plans[S.active];
     if (S.sel < 0 || p.asg[S.sel] === k) return;
+    if (draftFull()) return;
     var d = E.buildMove(S.ctx, p.asg, p.locks, S.sel, k);
     if (d.err) App.toast(d.err); else swapDialog(d);
   }
@@ -7265,9 +7279,11 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       onOk: function () {
         App.closeDlg();
         var at = S.plans.indexOf(p); if (at < 0) return;
-        var prevAdopt = S.adopt, removed = [p].concat(kids);
+        var prevAdopt = S.adopt, removed = [p].concat(kids), actP = S.plans[S.active];
         S.plans = S.plans.filter(function (q) { return removed.indexOf(q) < 0; });
-        if (S.active >= S.plans.length) S.active = Math.max(0, S.plans.length - 1);
+        // 開いていた案が残っていれば、その案を指し直す（前の案を消すと番号がずれるため）。消えた時は同じ位置の案
+        var ai = S.plans.indexOf(actP);
+        S.active = ai >= 0 ? ai : Math.max(0, Math.min(at, S.plans.length - 1));
         if (loseAdopt) S.adopt = null;
         if (S.view === 'tree') TSEL = null;
         S.sel = -1; S.follow = null; render(); persist(); flush(); // 案の削除・複製・作成・名前はボタンで決めるので、すぐ保存する
@@ -7461,7 +7477,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     { k: 'lh', name: '重い組と軽い組をつくる', note: 'A組を重く、最後の組を軽くする', f: function (g) { g.tilt = Object.assign(tiltAll('0', 1), tiltAll('-1', -1)); } },
     { k: 'k4', name: '保護者の分散重視', note: '保護者対応の児童を、より厳密に分散する', f: function (g) { g.w.k4 = 3; } },
     { k: 'k3', name: '問題行動の分散重視', note: '問題行動の児童を、より厳密に分散する', f: function (g) { g.w.k3 = 3; } },
-    { k: 'acad', name: '学力重視', note: '学力しんどさ・賢い・学力の段を、より厳密に分散する', f: function (g) { g.w.k1 = 3; g.w.k7 = 3; g.w.acad = 3; } }
+    { k: 'acad', name: '学力重視', note: '点数・順位から決めた学力の段を、より厳密にそろえる（点数を入れた学年で効く）', f: function (g) { g.w.acad = 3; } } // 学力しんどさ・賢いは標準でも「強」
   ];
   function presetGen(ps) { var g = E.defaultGen(); ps.f(g); return g; }
   function presetOf(m) { return PRESETS.filter(function (ps) { return sameGen(m.gen, presetGen(ps)); })[0] || null; }
@@ -7662,11 +7678,11 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     }
     JUSTADOPT = false;
     var BX = [BX0, BX1, BX2, BX3, BX4, BX5, BX5 + COL_W];
-    var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
+    var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (np ? '（全' + np + '/' + MAX_PLANS + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
       var w = k === BN.length - 1 ? 'max(' + (COL_W + 240) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
       var cmpB = k === 2 && nDraft > 1 ? '<button class="btn tcmpb" id="tcmpDraft">並べて比べる</button>' : k === 3 && np > 1 && nAdj > 0 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '';
-      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + cmpB + '</div>';
+      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh"' + (k === 2 && np ? ' title="原案と調整案を合わせた数（' + MAX_PLANS + 'まで）"' : '') + '>' + n + '</div>' + cmpB + '</div>';
     }).join('');
     var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
@@ -7775,7 +7791,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var pz = presetOf(m), fx = Object.keys(m.fix), diffs = pz ? [] : makeDiff(m);
       h += '<div class="tsec">分け方を選ぶ</div><div class="tpre">' + PRESETS.map(function (ps) {
         return '<button class="pb tps" data-mps="' + ps.k + '" aria-pressed="' + (pz === ps) + '"' + (ro ? ' disabled' : '') + '>' + ps.name + '<small>' + ps.note.replace(/最後の組/g, C.newClass(m.nc - 1)) + '</small></button>';
-      }).join('') + '</div><p class="note tdiff" title="' + (diffs.length ? '詳細設定で変更：' + esc(diffs.join('・')) : '') + '">' + (pz ? 'ひな形：' + esc(pz.name) : '詳細設定で変更中（' + diffs.map(esc).join('・') + '）') + '</p>';
+      }).join('') + '</div><p class="note tdiff" title="' + (diffs.length ? '詳細設定で変更：' + esc(diffs.join('・')) : '') + '">' + (pz ? 'ひな形：' + esc(pz.name) : '詳細設定で変更中（' + diffs.map(esc).join('・') + '）') + '</p>' +
+        ((m.gen.w.acad | 0) > (def.w.acad | 0) && !S.P.kids.some(function (s) { return (s.a && s.a.tier | 0) >= 2; }) ? '<p class="note bad">この学年は点数・順位が入っていないため、学力の段は効きません（名簿の「名簿の管理 → 学力（点数・順位）」で入れます）。</p>' : '');
       h += '<details class="tw2"><summary><span>詳細設定' + (diffs.length ? '（変更 ' + diffs.length + '）' : '') + '</span><i class="tsw" aria-hidden="true"></i></summary>' +
         tiltTable(m, ro) + C.ATTRS.concat(C.EXTRA).map(function (x) {
         var v = m.gen.w[x.k] | 0, dv = def.w[x.k] | 0;
@@ -7983,10 +8000,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         nameDialog('複製する分け方の名前', m.name === '標準' ? '' : m.name + 'の複製', function (v) {
           var n = { id: 'm' + Date.now().toString(36), name: v, made: true, root: m.root, nc: m.nc, gen: JSON.parse(JSON.stringify(m.gen)), fix: JSON.parse(JSON.stringify(m.fix)) };
           S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を複製しました。重みや組の数を変えて、案を作ってください');
-        }, true);
+        }); // 複製は元の設定を写すので、名前案（初期設定つき）は出さない
         return true;
       }
-      if (t.closest('#tren')) { nameDialog('分け方の名前', m.name, function (v) { m.name = v; persist(); flush(); renderTree(); }, true); return true; }
+      if (t.closest('#tren')) { nameDialog('分け方の名前', m.name, function (v) { m.name = v; persist(); flush(); renderTree(); }); return true; } // 名前を変えるだけ（設定は変えない）
       if (t.closest('#tdelm')) {
         var ps = S.plans.filter(function (q) { return q.make === m.id; });
         confirmDialog('分け方「' + App.esc(m.name) + '」を消す', '<div class="warnbox">この分け方を削除すると、これより右にある原案・調整案（計' + ps.length + 'つ）および仮決定もすべて消失します。元に戻せません。</div>', '消す', '消す', function () {
@@ -8124,7 +8141,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       if ((x = t.closest('[data-spx]'))) { // 特別支援学級の児童の交流級を選ぶ
         if (S.decision) return true;
         var q = x.dataset.spx.split(':'), i0 = +q[0], k0 = +q[1];
-        if (S.plans[S.active].asg[i0] !== k0) doMove([[i0, k0]], S.P.kids[i0].name + 'の交流級を' + C.newClass(k0) + 'に');
+        if (S.plans[S.active].asg[i0] !== k0 && !draftFull()) doMove([[i0, k0]], S.P.kids[i0].name + 'の交流級を' + C.newClass(k0) + 'に');
         return true;
       }
       if ((x = t.closest('[data-del]'))) {
@@ -8150,8 +8167,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       if (t.closest('.head .spn') && SP_FOLD && S.sel < 0) { setSpFold(false); render(); return true; }
       if (t.closest('#adoptB')) {
         var pa = S.plans[S.active]; if (!pa || S.decision || App.st.grade >= 6) return true;
-        var wasAd = S.adopt === pa.letter; S.adopt = wasAd ? null : pa.letter; persist(); render();
-        App.toast(wasAd ? '仮決定を解除しました' : '案' + pa.letter + 'を仮決定にしました（全体図から本決定できます）');
+        var wasAd = S.adopt === pa.letter; S.adopt = wasAd ? null : pa.letter; persist(); flush(); render(); // 全体図の仮決めと同じく、すぐ保存する
+        App.toast(wasAd ? '仮決定を解除しました' : planTag(pa) + 'を仮決定にしました（全体図から本決定できます）');
         return true;
       }
       if (t.closest('#decide')) { decideDialog(); return true; }
@@ -8908,7 +8925,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   App.st.grade = 5;
   // 試行：本番の画面でダミーデータに切り替えて操作を試す（保存はサーバーに送らない）。見本でも試行版の見た目を切り替えられるようにする
   App.canTry = !!(g.Platforms.gas && g.Platforms.demo);
-  App.previewTry = !App.canTry && typeof location !== 'undefined' && location.protocol !== 'file:';
+  App.previewTry = false; // 見本（GAS以外）では、試行版の見た目は押した時だけ
   var twm = document.createElement('div'); twm.className = 'twm'; twm.hidden = true; twm.setAttribute('aria-hidden', 'true');
   (function () {
     var s = '';
@@ -8928,7 +8945,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       b.title = App.canTry ? (on ? '本番のデータに戻る' : 'ダミーデータで操作を試す（保存されません）') : (on ? '通常の背景表示に戻す' : '試行版（透かし・背景色）の表示にする');
     });
     App.$('demo').hidden = !(App.mode === 'demo');
-    App.$('demo').textContent = on ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
+    App.$('demo').textContent = App.canTry ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
   };
   App.toggleTrial = function () {
     if (!App.canTry) { App.previewTry = !App.previewTry; App.paintTrial(); return; }

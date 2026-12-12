@@ -12,7 +12,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn small{color:var(--sub);font-size:12px;white-space:nowrap}
 .tree .tn:hover,.tree .tn:focus-visible{border-color:#24292F;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.10)}
 .tree .tn.sel{border-color:#1D63B8;box-shadow:0 0 0 3px rgba(29,99,184,.22)}
-.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933;animation:tnpulse 2.2s ease-in-out infinite}
+.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933;animation:tnpulse 2.2s ease-in-out 3} /* 3回で止める（光り続けると4GB機で描き直しが続く） */
 @keyframes tnpulse{0%,100%{box-shadow:0 0 0 4px rgba(30,111,217,.22)}50%{box-shadow:0 0 0 9px rgba(30,111,217,.08)}}
 @media (prefers-reduced-motion:reduce){.tree .tn:hover,.tree .tn:focus-visible{transform:none}.tree .tn.go{animation:none}}
 .tree .tn.dash{border-style:dashed;color:#1E6FD9;background:#F5F9FF;text-align:center}

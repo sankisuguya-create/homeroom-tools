@@ -101,7 +101,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.waitForFunction(n => document.querySelectorAll('.tab[data-p]').length === n + 1, before);
   const name = await p.locator('.tab[data-p]').last().getAttribute('title'), lab = (await p.locator('.tab[data-p]').last().textContent()).trim();
   ok(/保の分散重視/.test(name), `${w}x${h} 案の名前に方針が付く（カーソルで出る）：${name.trim().slice(0, 30)}`);
-  ok(/^案[A-Z]/.test(lab) && /違反 \d+・偏り△ \d+/.test(name), `${w}x${h} タブは「案A」だけで、違反の数はカーソルで出る：${lab}`);
+  ok(/^(原案|調整)[A-Z]/.test(lab) && /違反 \d+・偏り△ \d+/.test(name), `${w}x${h} タブは「原案A」「調整C」だけで、違反の数はカーソルで出る：${lab}`);
 
   // 入れ替え：2人を選ぶと確認の枠、Enterで実行、Ctrl+Zで戻る
   const pair = await p.evaluate(() => {
@@ -406,7 +406,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('#ihome'); ok(await p.locator('.icard .irbadge').count() > 0, '報告済みの事案は、カードの右上にバッジが出る');
   {
     const cb = await p.locator('.icard:has(.irbadge)').first().boundingBox(), bb = await p.locator('.icard .irbadge').first().boundingBox();
-    ok(bb.x + bb.width > cb.x + cb.width && bb.y < cb.y, 'バッジはカードの右上の枠に重なる');
+    ok(bb.y < cb.y && bb.y + bb.height > cb.y && bb.x + bb.width <= cb.x + cb.width && bb.x > cb.x + cb.width / 2, 'バッジはカードの上の枠に重なり、右寄せで枠の内側に収まる（控えめな小タグ）');
     const all = await p.locator('.icard').count();
     await p.click('#ihset'); await p.click('[data-hf="rep:yes"]'); await p.keyboard.press('Escape');
     const yes = await p.locator('.icard').count();
@@ -487,7 +487,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     for (const i of ids.slice(0, 3)) { await p.focus('.tpanel select[data-rfx="' + i + '"]'); await p.evaluate(() => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true, cancelable: true }))); await p.waitForTimeout(100); } }
   await p.click('[data-tn="as"]'); await p.fill('#tnm', '基本'); await p.keyboard.press('Enter'); await p.waitForSelector('[data-mps="lh"]');
   ok(await p.locator('.tree .tn.sel[data-tn="ms"]').count() === 1 && /基本/.test(await p.textContent('.tpanel h3')) && await p.locator('.tree .tn.go[data-tn^="n"]').count() === 1, '「＋ 分け方を作る」で名前を付けると、その分け方の設定の窓が開き、「案を作る」が光る');
-  ok(await p.locator('.tpanel [data-mps]').count() === 6 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形6つから選び、重みは閉じた詳細設定に入れる');
+  ok(await p.locator('.tpanel [data-mps]').count() === 7 && await p.locator('.tpanel details.tw2:not([open])').count() === 1, '分け方はひな形7つから選び、重みは閉じた詳細設定に入れる');
   await intoSplit(p);
   ok(await p.locator('.bar #order').count() === 1, '並び順は上の帯の「その他」にある');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
@@ -892,6 +892,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const cell = p.locator('td.cell[data-k="k2"]').first();
   await cell.click(); await cell.click(); await cell.click();
   ok(await p.evaluate(() => window.__calls) === 0 && /保存(する)?（1件）/.test(await p.textContent('#rsave')), '欄を押しても送らず、「保存する（1件）」にためる');
+  ok(await p.evaluate(() => document.body.classList.contains('vivid') && getComputedStyle(document.getElementById('rsave')).color === 'rgb(255, 255, 255)'), '既定の高コントラスト配色でも、青い「保存する」は白字');
   await p.click('#rsave'); await p.waitForSelector('#busy', { timeout: 2000 });
   ok(/保存中/.test(await p.textContent('#busy')) && await p.locator('#busy .ldots').count() === 1, '保存を押すと、画面の中央に「保存中」と回る点を重ねる');
   ok(!(await p.locator('#save').isVisible()) || !/保存中/.test(await p.textContent('#save')) || await p.evaluate(() => getComputedStyle(document.getElementById('save')).visibility === 'hidden'), '中央に出している間、上の「保存中」は出さない（二重にしない）');
@@ -972,7 +973,21 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('.tree .tn[data-tn^="m"]').count() === 2, '全体図に作り方が2つ並ぶ');
   for (let i = 0; i < 8; i++) { await p.click('[data-tn="ms"]'); await p.click('#tmk'); await p.waitForFunction(() => !document.body.classList.contains('busywait')); }
   await p.click('[data-tn="ms"]');
-  ok(await p.locator('#tmk[disabled]').count() === 1 && /（10\/10）/.test(await p.textContent('.tband.b2 .tbh')), '案は10まで：10あると作るボタンが押せず、数を出す');
+  ok(await p.locator('#tmk[disabled]').count() === 1 && /（全10\/10）/.test(await p.textContent('.tband.b2 .tbh')), '案は10まで：10あると作るボタンが押せず、原案と調整案を合わせた数を出す');
+  // 上限の時、原案を動かすと断る（原案を黙って書き換えない）
+  { const L = await p.evaluate(() => App.screens.split.state().plans.filter(q => !q.parent)[0].letter);
+    await p.click('[data-tn="p' + L + '"]'); await p.click('#tedit'); await p.waitForSelector('.board .chip');
+    const sig0 = await p.evaluate(() => { const S = App.screens.split.state(); return Array.from(S.plans[S.active].asg).join(','); });
+    const pr = await p.evaluate(() => { const S = App.screens.split.state(), q = S.plans[S.active].asg, c = [...document.querySelectorAll('.board .chip')].map(e => +e.dataset.i), a = c[0]; return [a, c.find(i => q[i] !== q[a])]; });
+    await p.click('.board .chip[data-i="' + pr[0] + '"]'); await p.click('.board .chip[data-i="' + pr[1] + '"]');
+    const r = await p.evaluate(() => { const S = App.screens.split.state(); return { n: S.plans.length, sig: Array.from(S.plans[S.active].asg).join(','), dlg: !!document.querySelector('.dlg'), t: document.getElementById('toast').textContent }; });
+    ok(r.n === 10 && r.sig === sig0 && !r.dlg && /調整案を作れません/.test(r.t), '案が10ある時、原案を動かすと断り、原案は変わらない');
+    await p.keyboard.press('Escape'); await p.click('#totree'); await p.waitForSelector('.tree'); }
+  // 前の案を消しても、開いていた案はそのまま
+  { const r0 = await p.evaluate(() => { const S = App.screens.split.state(); S.active = 5; return [S.plans[5].letter, S.plans[1].letter]; });
+    await p.click('[data-tn="p' + r0[1] + '"]'); await p.click('#tdelp'); await p.click('[data-act="ok"]');
+    await p.waitForFunction(() => !document.body.classList.contains('busywait'));
+    ok(await p.evaluate(() => { const S = App.screens.split.state(); return S.plans[S.active].letter; }) === r0[0], '前の案を消しても、開いていた案はそのまま'); }
   // 学年の決まり：一覧で組を選んで保存すると、合わない案に違反が出る
   await p.click('[data-tn="rule"]');
   const kid = await p.evaluate(() => { const S = App.screens.split.state(), p0 = S.plans[0], i = S.P.kids.findIndex((s, j) => !s.tr && !S.ctx.SP[j]); return { id: S.P.kids[i].id, k: (p0.asg[i] + 1) % p0.nc }; });

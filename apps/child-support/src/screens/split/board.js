@@ -18,7 +18,7 @@
       });
       return out;
     };
-    var jn = App.incBox(S.ji[i], S.jv[i], '事案' + S.ji[i] + '件・そのうち被害' + S.jv[i] + '件（押すと経年の記録と事案）');
+    var jn = App.incBox(S.ji[i], S.jv[i], '事案' + S.ji[i] + '件（いざこざを除く）・そのうち被害' + S.jv[i] + '件（押すと経年の記録と事案）');
     var oldLbl = s.tr || s.old < 0 ? '転' : '<i>' + (s.old + 1) + '</i><u></u><b>' + s.no + '</b>';
     return '<div class="chip ' + (s.male ? 'm' : 'f') + (s.tr ? ' trn' : '') + ' ' + (cls || '') + '" style="--oc:' + oc.c + ';--ot:' + oc.t + ';--ol:' + bg + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + tt + '">' +
       '<span class="old" title="' + tt + '">' + oldLbl + '</span><span class="l1"><span class="nm" title="' + tt + '">' + esc(Array.from(s.name).slice(0, C.NAME_CHARS).join('')) + '</span>' + (extra || '') + '<span class="bs gd">' + slot(function (at) { return at.good; }) + '</span></span>' +

@@ -39,7 +39,7 @@
     { k: 'lh', name: '重い組と軽い組をつくる', note: 'A組を重く、最後の組を軽くする', f: function (g) { g.tilt = Object.assign(tiltAll('0', 1), tiltAll('-1', -1)); } },
     { k: 'k4', name: '保護者の分散重視', note: '保護者対応の児童を、より厳密に分散する', f: function (g) { g.w.k4 = 3; } },
     { k: 'k3', name: '問題行動の分散重視', note: '問題行動の児童を、より厳密に分散する', f: function (g) { g.w.k3 = 3; } },
-    { k: 'acad', name: '学力重視', note: '学力しんどさ・賢い・学力の段を、より厳密に分散する', f: function (g) { g.w.k1 = 3; g.w.k7 = 3; g.w.acad = 3; } }
+    { k: 'acad', name: '学力重視', note: '点数・順位から決めた学力の段を、より厳密にそろえる（点数を入れた学年で効く）', f: function (g) { g.w.acad = 3; } } // 学力しんどさ・賢いは標準でも「強」
   ];
   function presetGen(ps) { var g = E.defaultGen(); ps.f(g); return g; }
   function presetOf(m) { return PRESETS.filter(function (ps) { return sameGen(m.gen, presetGen(ps)); })[0] || null; }
@@ -240,11 +240,11 @@
     }
     JUSTADOPT = false;
     var BX = [BX0, BX1, BX2, BX3, BX4, BX5, BX5 + COL_W];
-    var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
+    var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (np ? '（全' + np + '/' + MAX_PLANS + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
     var bands = BN.map(function (n, k) {
       var w = k === BN.length - 1 ? 'max(' + (COL_W + 240) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
       var cmpB = k === 2 && nDraft > 1 ? '<button class="btn tcmpb" id="tcmpDraft">並べて比べる</button>' : k === 3 && np > 1 && nAdj > 0 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '';
-      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + cmpB + '</div>';
+      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh"' + (k === 2 && np ? ' title="原案と調整案を合わせた数（' + MAX_PLANS + 'まで）"' : '') + '>' + n + '</div>' + cmpB + '</div>';
     }).join('');
     var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
@@ -353,7 +353,8 @@
       var pz = presetOf(m), fx = Object.keys(m.fix), diffs = pz ? [] : makeDiff(m);
       h += '<div class="tsec">分け方を選ぶ</div><div class="tpre">' + PRESETS.map(function (ps) {
         return '<button class="pb tps" data-mps="' + ps.k + '" aria-pressed="' + (pz === ps) + '"' + (ro ? ' disabled' : '') + '>' + ps.name + '<small>' + ps.note.replace(/最後の組/g, C.newClass(m.nc - 1)) + '</small></button>';
-      }).join('') + '</div><p class="note tdiff" title="' + (diffs.length ? '詳細設定で変更：' + esc(diffs.join('・')) : '') + '">' + (pz ? 'ひな形：' + esc(pz.name) : '詳細設定で変更中（' + diffs.map(esc).join('・') + '）') + '</p>';
+      }).join('') + '</div><p class="note tdiff" title="' + (diffs.length ? '詳細設定で変更：' + esc(diffs.join('・')) : '') + '">' + (pz ? 'ひな形：' + esc(pz.name) : '詳細設定で変更中（' + diffs.map(esc).join('・') + '）') + '</p>' +
+        ((m.gen.w.acad | 0) > (def.w.acad | 0) && !S.P.kids.some(function (s) { return (s.a && s.a.tier | 0) >= 2; }) ? '<p class="note bad">この学年は点数・順位が入っていないため、学力の段は効きません（名簿の「名簿の管理 → 学力（点数・順位）」で入れます）。</p>' : '');
       h += '<details class="tw2"><summary><span>詳細設定' + (diffs.length ? '（変更 ' + diffs.length + '）' : '') + '</span><i class="tsw" aria-hidden="true"></i></summary>' +
         tiltTable(m, ro) + C.ATTRS.concat(C.EXTRA).map(function (x) {
         var v = m.gen.w[x.k] | 0, dv = def.w[x.k] | 0;
@@ -561,10 +562,10 @@
         nameDialog('複製する分け方の名前', m.name === '標準' ? '' : m.name + 'の複製', function (v) {
           var n = { id: 'm' + Date.now().toString(36), name: v, made: true, root: m.root, nc: m.nc, gen: JSON.parse(JSON.stringify(m.gen)), fix: JSON.parse(JSON.stringify(m.fix)) };
           S.makes.push(n); TSEL = 'm' + n.id; persist(); flush(); renderTree(); App.toast('「' + v + '」を複製しました。重みや組の数を変えて、案を作ってください');
-        }, true);
+        }); // 複製は元の設定を写すので、名前案（初期設定つき）は出さない
         return true;
       }
-      if (t.closest('#tren')) { nameDialog('分け方の名前', m.name, function (v) { m.name = v; persist(); flush(); renderTree(); }, true); return true; }
+      if (t.closest('#tren')) { nameDialog('分け方の名前', m.name, function (v) { m.name = v; persist(); flush(); renderTree(); }); return true; } // 名前を変えるだけ（設定は変えない）
       if (t.closest('#tdelm')) {
         var ps = S.plans.filter(function (q) { return q.make === m.id; });
         confirmDialog('分け方「' + App.esc(m.name) + '」を消す', '<div class="warnbox">この分け方を削除すると、これより右にある原案・調整案（計' + ps.length + 'つ）および仮決定もすべて消失します。元に戻せません。</div>', '消す', '消す', function () {

@@ -1,10 +1,18 @@
 /* クラス分け：操作（入れ替え・戻す・固定・複製・全画面）。screens/split.js の中に差し込まれる（同じ閉じた範囲の変数を使う）。単独では動かない */
   // ===== 操作 =====
   function apply(p, ch) { ch.forEach(function (x) { p.asg[x[0]] = x[1]; }); }
+  // 原案は動かさない（動かすと調整案を作る）。案が上限まであって調整案を作れない時は、動かす前に断る
+  function draftFull() {
+    var p = S.plans[S.active];
+    if (!p || p.parent || S.plans.length < MAX_PLANS) return false;
+    App.toast('案が' + MAX_PLANS + 'あるため、原案' + p.letter + 'を残したまま調整案を作れません。いらない案を消してから動かしてください');
+    return true;
+  }
   function doMove(changes, msg) {
     var p = S.plans[S.active], branched = null;
+    if (draftFull()) return;
     // 3層（原案）からの修正は原案を残したまま4層（調整案）を自動生成して反映する
-    if (!p.parent && S.plans.length < MAX_PLANS) {
+    if (!p.parent) {
       var q = { nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
       S.plans.push(q); S.active = S.plans.length - 1; branched = p.letter; p = q;
     }
@@ -22,6 +30,7 @@
     if (S.sel < 0) { S.sel = i; updateSel(); return; }
     if (S.sel === i) { S.sel = -1; S.follow = null; updateSel(); return; }
     if (p.asg[S.sel] === p.asg[i]) { if (S.follow != null) { App.toast('別の組の児童を選んでください'); return; } S.sel = i; updateSel(); return; }
+    if (draftFull()) return;
     var d = E.buildSwap(ctxFor(p.gen), p.asg, p.locks, S.sel, i); // 補う児童は、その案を作った重みで選ぶ
     if (d.err) App.toast(d.err); else swapDialog(d);
   }
@@ -29,6 +38,7 @@
     if (S.decision) return;
     var p = S.plans[S.active];
     if (S.sel < 0 || p.asg[S.sel] === k) return;
+    if (draftFull()) return;
     var d = E.buildMove(S.ctx, p.asg, p.locks, S.sel, k);
     if (d.err) App.toast(d.err); else swapDialog(d);
   }
@@ -79,9 +89,11 @@
       onOk: function () {
         App.closeDlg();
         var at = S.plans.indexOf(p); if (at < 0) return;
-        var prevAdopt = S.adopt, removed = [p].concat(kids);
+        var prevAdopt = S.adopt, removed = [p].concat(kids), actP = S.plans[S.active];
         S.plans = S.plans.filter(function (q) { return removed.indexOf(q) < 0; });
-        if (S.active >= S.plans.length) S.active = Math.max(0, S.plans.length - 1);
+        // 開いていた案が残っていれば、その案を指し直す（前の案を消すと番号がずれるため）。消えた時は同じ位置の案
+        var ai = S.plans.indexOf(actP);
+        S.active = ai >= 0 ? ai : Math.max(0, Math.min(at, S.plans.length - 1));
         if (loseAdopt) S.adopt = null;
         if (S.view === 'tree') TSEL = null;
         S.sel = -1; S.follow = null; render(); persist(); flush(); // 案の削除・複製・作成・名前はボタンで決めるので、すぐ保存する

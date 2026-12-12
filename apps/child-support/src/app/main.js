@@ -196,7 +196,7 @@
   App.st.grade = 5;
   // 試行：本番の画面でダミーデータに切り替えて操作を試す（保存はサーバーに送らない）。見本でも試行版の見た目を切り替えられるようにする
   App.canTry = !!(g.Platforms.gas && g.Platforms.demo);
-  App.previewTry = !App.canTry && typeof location !== 'undefined' && location.protocol !== 'file:';
+  App.previewTry = false; // 見本（GAS以外）では、試行版の見た目は押した時だけ
   var twm = document.createElement('div'); twm.className = 'twm'; twm.hidden = true; twm.setAttribute('aria-hidden', 'true');
   (function () {
     var s = '';
@@ -216,7 +216,7 @@
       b.title = App.canTry ? (on ? '本番のデータに戻る' : 'ダミーデータで操作を試す（保存されません）') : (on ? '通常の背景表示に戻す' : '試行版（透かし・背景色）の表示にする');
     });
     App.$('demo').hidden = !(App.mode === 'demo');
-    App.$('demo').textContent = on ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
+    App.$('demo').textContent = App.canTry ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
   };
   App.toggleTrial = function () {
     if (!App.canTry) { App.previewTry = !App.previewTry; App.paintTrial(); return; }

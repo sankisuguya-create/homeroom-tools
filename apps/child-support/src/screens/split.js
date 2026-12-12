@@ -209,7 +209,7 @@
       if ((x = t.closest('[data-spx]'))) { // 特別支援学級の児童の交流級を選ぶ
         if (S.decision) return true;
         var q = x.dataset.spx.split(':'), i0 = +q[0], k0 = +q[1];
-        if (S.plans[S.active].asg[i0] !== k0) doMove([[i0, k0]], S.P.kids[i0].name + 'の交流級を' + C.newClass(k0) + 'に');
+        if (S.plans[S.active].asg[i0] !== k0 && !draftFull()) doMove([[i0, k0]], S.P.kids[i0].name + 'の交流級を' + C.newClass(k0) + 'に');
         return true;
       }
       if ((x = t.closest('[data-del]'))) {
@@ -235,8 +235,8 @@
       if (t.closest('.head .spn') && SP_FOLD && S.sel < 0) { setSpFold(false); render(); return true; }
       if (t.closest('#adoptB')) {
         var pa = S.plans[S.active]; if (!pa || S.decision || App.st.grade >= 6) return true;
-        var wasAd = S.adopt === pa.letter; S.adopt = wasAd ? null : pa.letter; persist(); render();
-        App.toast(wasAd ? '仮決定を解除しました' : '案' + pa.letter + 'を仮決定にしました（全体図から本決定できます）');
+        var wasAd = S.adopt === pa.letter; S.adopt = wasAd ? null : pa.letter; persist(); flush(); render(); // 全体図の仮決めと同じく、すぐ保存する
+        App.toast(wasAd ? '仮決定を解除しました' : planTag(pa) + 'を仮決定にしました（全体図から本決定できます）');
         return true;
       }
       if (t.closest('#decide')) { decideDialog(); return true; }
