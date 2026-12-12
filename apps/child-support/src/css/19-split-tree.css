@@ -1,16 +1,20 @@
 /* クラス分けの全体図（学年の決まり → 作り方 → 案）。ノードを押すと右の欄に中身と操作を出す */
 .bar .ttl{font-size:16px;margin:0 6px}
 .tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
+body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
-.tree .tsay{position:absolute;left:24px;top:10px;font-size:17px;right:16px;z-index:1}
+.tree .tsay{position:absolute;left:50%;bottom:max(72px,14vh);transform:translateX(-50%);z-index:8;max-width:min(640px,calc(100% - 32px));padding:14px 24px;border-radius:12px;background:rgba(255,255,255,.97);border:1.5px solid #9AA5B1;box-shadow:0 8px 24px rgba(15,23,42,.15);font-size:17px;font-weight:700;color:var(--ink);line-height:1.55;text-align:center;pointer-events:none}
+.tree.open .tsay{left:calc((100% - 380px) / 2);max-width:min(580px,calc(100% - 412px))}
 .tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
 .tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
-.tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden}
+.tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden;transition:transform .14s ease,box-shadow .16s ease,border-color .14s ease}
 .tree .tn b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tree .tn small{color:var(--sub);font-size:12px;white-space:nowrap}
-.tree .tn:hover,.tree .tn:focus-visible{border-color:#1a1a1a}
-.tree .tn.sel{border-color:#1a1a1a;box-shadow:0 0 0 3px #1a1a1a33}
-.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933}
+.tree .tn:hover,.tree .tn:focus-visible{border-color:#24292F;transform:translateY(-1px);box-shadow:0 4px 12px rgba(15,23,42,.10)}
+.tree .tn.sel{border-color:#1D63B8;box-shadow:0 0 0 3px rgba(29,99,184,.22)}
+.tree .tn.go{border-color:#1E6FD9;box-shadow:0 0 0 5px #1E6FD933;animation:tnpulse 2.2s ease-in-out infinite}
+@keyframes tnpulse{0%,100%{box-shadow:0 0 0 4px rgba(30,111,217,.22)}50%{box-shadow:0 0 0 9px rgba(30,111,217,.08)}}
+@media (prefers-reduced-motion:reduce){.tree .tn:hover,.tree .tn:focus-visible{transform:none}.tree .tn.go{animation:none}}
 .tree .tn.dash{border-style:dashed;color:#1E6FD9;background:#F5F9FF;text-align:center}
 .tree .tn.off{opacity:.45;cursor:not-allowed}
 .tree .tn.bad{border-color:#D7263D}
@@ -20,9 +24,11 @@
 .tree .tn.thin b{font-size:14px}
 .tkb{display:inline-block;background:#1a1a1a;color:#fff;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:middle;line-height:18px}
 .ted{display:inline-block;border:1px solid #9aa3ab;color:var(--sub);font-size:11px;font-weight:400;border-radius:4px;padding:0 5px;margin-left:4px;vertical-align:middle;line-height:16px}
-.tree .thint{position:absolute;color:#1E6FD9;font-weight:700;font-size:13px;pointer-events:none;white-space:nowrap}
 .tree .tfoot{position:absolute;left:24px;color:var(--sub);font-size:12px}
 .tree .tpanel{width:380px;flex:none;border-left:1px solid var(--line);background:#fff;overflow:auto;padding:12px 16px 24px;position:relative;box-sizing:border-box}
+.tree .tpanel.enter{animation:tpanin .11s ease-out}
+@keyframes tpanin{from{opacity:.82;transform:translateX(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tree .tpanel.enter{animation:none}}
 .tpanel h3{margin:0 0 6px;font-size:17px;padding-right:40px}
 .tpanel .tx{position:absolute;right:10px;top:8px;min-width:36px}
 .tpanel .tr2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-top:1px solid #eceff2}
@@ -34,13 +40,35 @@
 .tpanel .tw2 .tsw{position:relative;flex:none;width:48px;height:26px;border-radius:13px;background:#8a929b;transition:background .15s}
 .tpanel .tw2 .tsw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .15s}
 .tpanel .tw2[open] .tsw{background:#1E6FD9}.tpanel .tw2[open] .tsw::after{transform:translateX(22px)}
-.tpanel .chg{color:#14498F;font-weight:700}
+.tpanel .tr2.wrow{flex-wrap:nowrap;justify-content:space-between}
+.tpanel .tr2.wrow>b{width:auto;min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpanel .tr2.wrow .lvs{flex:none}
+.tpanel .tr2.wrow .lv{min-width:2.35em;padding:2px 6px}
+.tpanel .tr2.wrow .lv.def:not([aria-pressed="true"]){text-decoration:underline;text-underline-offset:3px}
+.tpanel .tdiff{margin:4px 0 6px;min-height:1.45em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpanel .tr2.off{opacity:.45}
+.tnpicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tnpick{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 11px;font:inherit;font-size:.88rem;cursor:pointer;color:var(--ink)}
+.tnpick:hover{background:var(--fill);border-color:var(--link);color:var(--link)}
 .tpanel .bad{color:#D7263D;font-weight:700}
-.tpanel .tsec{margin-top:14px;font-weight:700;font-size:13px;color:var(--sub)}
-.tpanel .pb{display:block;width:100%;margin-top:8px;padding:10px 12px;border-radius:8px;border:1px solid #c5cbd1;background:#fff;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
-.tpanel .pb small{display:block;font-weight:400;font-size:12px}
-.tpanel .pb.p{background:#1E6FD9;color:#fff;border-color:#1E6FD9;font-weight:700;text-align:center}
-.tpanel .pb.dz{color:#C8102E;margin-top:16px}
+.tpanel .tsec{margin-top:14px;font-weight:700;font-size:12.5px;color:var(--sub);letter-spacing:.03em}
+.tpanel .pb{display:block;width:100%;margin-top:6px;padding:8px 11px;border-radius:7px;border:1px solid var(--line);background:#FAFBFD;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer;min-height:38px;transition:background .12s ease,border-color .12s ease}
+.tpanel .pb:hover:not(:disabled){background:#F0F4F8;border-color:#BAC4D0}
+.tpanel .pb small{display:block;font-weight:400;font-size:11.5px;color:var(--sub);margin-top:1px}
+.tpanel .pb.p{background:var(--link);color:#fff;border-color:var(--link);font-weight:700;text-align:center;min-height:42px;padding:9px 14px;margin-top:10px;box-shadow:0 1px 2px rgba(29,99,184,.18)}
+.tpanel .pb.p:hover:not(:disabled){background:#16529B;border-color:#16529B}
+.tpanel .pb.p small{color:rgba(255,255,255,.88)}
+.tpanel .tutil{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid #eceff2}
+.tpanel .tutil .pb{width:auto;flex:1 1 auto;margin-top:0;min-height:32px;padding:5px 10px;font-size:12.5px;text-align:center;background:#fff;color:var(--sub)}
+.tpanel .tutil .pb:hover:not(:disabled){color:var(--ink);background:var(--soft)}
+.tpanel .pb.adoptcta{margin-top:10px;border:2px solid #D97706;background:#FFF8E6;color:#7C3D00;font-weight:700;text-align:center;min-height:44px;padding:9px 12px;box-shadow:0 1px 3px rgba(217,119,6,.18)}
+.tpanel .pb.adoptcta:hover:not(:disabled){background:#FDEEC8;border-color:#B45309}
+.tpanel .pb.adoptcta small{color:#8A4B00}
+.tpanel .pb.adoptcta.on{background:#1A1A1A;border-color:#1A1A1A;color:#fff;box-shadow:none}
+.tpanel .pb.adoptcta.on:hover:not(:disabled){background:#333;border-color:#333}
+.tpanel .pb.adoptcta.on small{color:rgba(255,255,255,.85)}
+.tpanel .pb.dz{width:auto;margin-top:8px;min-height:30px;padding:4px 8px;border-color:transparent;background:transparent;color:#B42318;font-size:12.5px;text-align:left}
+.tpanel .pb.dz:hover:not(:disabled){background:#FEF2F2;border-color:#F5C2C0}
 .tpanel .pb:disabled{opacity:.45;cursor:not-allowed}
 .tpanel .tacts{display:flex;gap:8px;margin:6px 0}
 .tpanel .ttw{max-height:calc(100vh - 260px);overflow:auto}
@@ -69,6 +97,9 @@
 .dlg.tcmp{max-width:min(1300px,96vw);width:96vw}
 .tcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;max-height:70vh;overflow:auto}
 .tcf{border:2px solid #9aa3ab;border-radius:8px;padding:6px 10px;cursor:pointer;background:#fff}
+.tcf.tcf-draft{background:#f6f0e8}
+.tcf.tcf-adj{background:#eef3f2}
+.tcf .tcls{border-top-color:rgba(26,26,26,.12)}
 .tcf:hover,.tcf:focus-visible{border-color:#1a1a1a}
 .tcf.adopt{border-width:3px;border-color:#1a1a1a}
 .tch{display:flex;align-items:baseline;gap:8px;padding-bottom:4px}
@@ -83,13 +114,15 @@
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
 .tree .tn:hover .tgear,.tree .tn.sel .tgear{stroke:#1a1a1a}
 .tree .tn.thin .tgear{bottom:auto;top:50%;margin-top:-7px}
-.tree .tband{position:absolute;top:4px;border-radius:12px}
-.tree .tband.b0{background:#eaf0f7}
+.tree .tband{position:absolute;top:0;border-radius:12px}
+.tree .tband.b0{background:#eaf0f7;border-radius:0 12px 12px 0}
 .tree .tband.b1{background:#edf3ec}
 .tree .tband.b2{background:#f6f0e8}
-.tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
-.tree .tband.b3{background:#f3ecf4}
-.tree .tband.b4{background:#ececec}
+.tree .tbh{position:absolute;top:16px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
+.tree .tband.b3{background:#eef3f2}
+.tree .tband.b4{background:#f3ecf4}
+.tree .tband.b5{background:#ececec;border-radius:12px 0 0 12px}
+.tree .tband.b5 .tbh{right:auto;width:250px}
 .tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
 .tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -98,7 +131,7 @@
 .tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
 .tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
-.tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
+.tree .tcmpb{position:absolute;top:42px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
 .tpanel .tps{text-align:left;margin:0}

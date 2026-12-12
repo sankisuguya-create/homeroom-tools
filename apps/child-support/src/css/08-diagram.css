@@ -11,6 +11,11 @@
 .dg-ah{fill:#C0330A}
 .dg-eh{stroke:transparent;stroke-width:14;fill:none}
 .dg-n{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px;font-weight:700;white-space:nowrap;cursor:grab;font-size:15px;z-index:2}
+.dg-x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:4}
+.dg-n:hover .dg-x,.dg-n:focus-within .dg-x{display:inline-flex}
+.dg-x:hover{border-color:#B00020;color:#B00020;background:#fff5f5}
+.dg.ro .dg-x,.dg.ro .dg-arwgo{display:none}
+.dg-arwgo{padding:2px 10px;font-size:.85rem;border-color:var(--link);color:var(--link);font-weight:700}
 .dg-n.from{outline:3px solid #C0330A}
 .dg-n.pick{outline:3px solid var(--link);background:var(--fill)}
 
@@ -103,7 +108,7 @@ table.r td.pr.cc:hover,table.r td.memo.cc:hover,table.r td.ji.cc:hover{backgroun
 .board .chip:not(.trn)::after{content:"";position:absolute;right:0;bottom:0;width:10px;height:10px;background:linear-gradient(135deg,transparent 50%,#9aa1a8 50%);pointer-events:none;z-index:3}
 .board .chip.f:not(.trn)::after{right:-1px;bottom:-1px}
 /* 入れ替えの確認：カードの大きさをそろえる */
-.side .chip{--rowh:52px;height:52px;cursor:default;width:min(100%,340px);box-sizing:border-box}
+.side .chip{--rowh:52px;--bandw:38px;height:52px;cursor:default;width:min(100%,340px);box-sizing:border-box}
 .side .chip .l2>.bs:first-child{--slot:1.9em}
 /* 事案の数：上に全部の件数、下の（ ）に被害の件数 */
 .jn.jn2{flex-direction:column;height:auto;min-height:1.25em;padding:1px .2em;gap:0;line-height:1.05}

@@ -136,17 +136,17 @@
   });
   // アイコンの説明：カーソルを合わせると、その項目の意味と＋の付け方を出す（枠は1つを使い回す）
   var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
-  var tipOn = null;
-  document.addEventListener('mouseover', function (e) {
-    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc],td[data-mtip]');
-    if (b === tipOn) return;
-    tipOn = b;
-    if (!b) { tip.hidden = true; return; }
+  var tipOn = null, tipTimer = 0;
+  function hideTip() { clearTimeout(tipTimer); tipTimer = 0; tip.hidden = true; tipOn = null; }
+  function showTip(b) {
     tip.className = 'tip';
     if (b.dataset.mtip != null) { // 名簿の備考：全文を大きな字で（年配の先生にも読みやすく）。兄弟は下に丸い札
+      var mt = b.dataset.mtip || '', ms = b.dataset.msib || '';
+      var clipped = b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1;
+      if (!mt && !clipped) { tip.hidden = true; return; } // 兄弟札だけでセル内に収まっていれば邪魔な拡大枠を出さない
       tip.className = 'tip big';
-      tip.innerHTML = (b.dataset.mtip ? '<div class="tmemo">' + App.esc(b.dataset.mtip) + '</div>' : '') +
-        (b.dataset.msib ? '<div class="tsib">' + b.dataset.msib.split('\n').map(function (x) { return '<span class="spill">' + App.esc(x) + '</span>'; }).join('') + '</div>' : '');
+      tip.innerHTML = (mt ? '<div class="tmemo">' + App.esc(mt) + '</div>' : '') +
+        (ms ? '<div class="tsib">' + ms.split('\n').map(function (x) { return '<span class="spill">' + App.esc(x) + '</span>'; }).join('') + '</div>' : '');
       tip.hidden = false; place(b); return;
     }
     var at = g.CONFIG.ATTRS.filter(function (x) { return x.k === b.dataset.a; })[0];
@@ -160,6 +160,19 @@
       (at.max > 1 ? '<p>' + (at.good ? '特に際立つ場合はプラスをつけてください。' : '担任の負担が明確に増える場合はプラスをつけてください。') + '</p>' : '');
     tip.hidden = false;
     place(b);
+  }
+  document.addEventListener('mouseover', function (e) {
+    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc],td[data-mtip]');
+    if (b === tipOn) return;
+    clearTimeout(tipTimer); tipTimer = 0;
+    tipOn = b;
+    if (!b) { tip.hidden = true; return; }
+    if (b.dataset.mtip != null) {
+      tip.hidden = true;
+      tipTimer = setTimeout(function () { if (tipOn === b) showTip(b); }, 260);
+    } else {
+      showTip(b);
+    }
   });
   function place(b) {
     // 上に出す（下に出すと、続けて見たい下の行を隠すため）。上に入らない時だけ下
@@ -169,7 +182,11 @@
     if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - 8 - h);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   }
-  addEventListener('scroll', function () { tip.hidden = true; tipOn = null; }, true);
+  addEventListener('scroll', hideTip, true);
+  document.addEventListener('mousedown', hideTip, true);
+  document.addEventListener('keydown', hideTip, true);
+  document.addEventListener('mouseleave', hideTip);
+  addEventListener('blur', hideTip);
 
   var rz = 0;
   addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { var s = App.screens[App.st.screen]; if (s && s.resize) s.resize(); }, 120); });
@@ -177,21 +194,32 @@
 
   // 開いた時は担当の学年を選んだ状態にする（本番は担任と学級の対応から。見本は6年）
   App.st.grade = 5;
-  // 試行：本番の画面でダミーデータに切り替えて操作を試す（保存はサーバーに送らない）
+  // 試行：本番の画面でダミーデータに切り替えて操作を試す（保存はサーバーに送らない）。見本でも試行版の見た目を切り替えられるようにする
   App.canTry = !!(g.Platforms.gas && g.Platforms.demo);
+  App.previewTry = !App.canTry && typeof location !== 'undefined' && location.protocol !== 'file:';
+  var twm = document.createElement('div'); twm.className = 'twm'; twm.hidden = true; twm.setAttribute('aria-hidden', 'true');
+  (function () {
+    var s = '';
+    for (var r = 0; r < 14; r++) for (var c = 0; c < 9; c++) s += '<span' + (r % 2 ? ' class="alt"' : '') + '>試行版</span>';
+    twm.innerHTML = s;
+  })();
+  document.body.insertBefore(twm, document.body.firstChild);
   App.paintTrial = function () {
-    var on = App.mode === 'demo';
-    document.body.classList.toggle('trying', on && App.canTry);
+    var on = App.canTry ? App.mode === 'demo' : !!App.previewTry;
+    document.body.classList.toggle('trying', on);
+    twm.hidden = !on;
+    var showBtn = App.canTry || (typeof location !== 'undefined' && location.protocol !== 'file:');
     document.querySelectorAll('.trial').forEach(function (b) {
-      b.hidden = !App.canTry;
+      b.hidden = !showBtn;
       b.textContent = on ? '試行をやめる' : '試行';
       b.setAttribute('aria-pressed', String(on));
-      b.title = on ? '本番のデータに戻る' : 'ダミーデータで操作を試す（保存されません）';
+      b.title = App.canTry ? (on ? '本番のデータに戻る' : 'ダミーデータで操作を試す（保存されません）') : (on ? '通常の背景表示に戻す' : '試行版（透かし・背景色）の表示にする');
     });
-    App.$('demo').hidden = !on;
-    App.$('demo').textContent = App.canTry ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
+    App.$('demo').hidden = !(App.mode === 'demo');
+    App.$('demo').textContent = on ? '試行中：ダミーデータです。保存されません。' : '見本：架空の児童。保存は画面を閉じるまで。';
   };
   App.toggleTrial = function () {
+    if (!App.canTry) { App.previewTry = !App.previewTry; App.paintTrial(); return; }
     App.mode = App.mode === 'demo' ? 'gas' : 'demo';
     App.sv = undefined; App.saveState();
     App.paintTrial();

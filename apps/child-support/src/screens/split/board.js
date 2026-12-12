@@ -19,12 +19,15 @@
       return out;
     };
     var jn = App.incBox(S.ji[i], S.jv[i], '事案' + S.ji[i] + '件・そのうち被害' + S.jv[i] + '件（押すと経年の記録と事案）');
+    var oldLbl = s.tr || s.old < 0 ? '転' : '<i>' + (s.old + 1) + '</i><u></u><b>' + s.no + '</b>';
     return '<div class="chip ' + (s.male ? 'm' : 'f') + (s.tr ? ' trn' : '') + ' ' + (cls || '') + '" style="--oc:' + oc.c + ';--ot:' + oc.t + ';--ol:' + bg + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + tt + '">' +
-      '<span class="old" title="' + tt + '">' + (s.tr ? '転' : s.no) + '</span><span class="l1"><span class="nm" title="' + tt + '">' + esc(Array.from(s.name).slice(0, C.NAME_CHARS).join('')) + '</span>' + (extra || '') + '<span class="bs gd">' + slot(function (at) { return at.good; }) + '</span></span>' +
+      '<span class="old" title="' + tt + '">' + oldLbl + '</span><span class="l1"><span class="nm" title="' + tt + '">' + esc(Array.from(s.name).slice(0, C.NAME_CHARS).join('')) + '</span>' + (extra || '') + '<span class="bs gd">' + slot(function (at) { return at.good; }) + '</span></span>' +
       '<span class="l2"><span class="bs">' + slot(function (at) { return !at.good && !at.side; }) + '</span><span class="bs gd">' + slot(function (at) { return at.side; }) + '</span></span>' +
       '<span class="jr">' + jn + '</span></div>';
   }
 
+  var SP_FOLD = (function () { try { return localStorage.getItem('classSplit.spFold') === '1'; } catch (e) { return false; } })();
+  function setSpFold(v) { SP_FOLD = !!v; try { localStorage.setItem('classSplit.spFold', SP_FOLD ? '1' : '0'); } catch (e) {} }
   function renderBar() {
     var h = '<button class="btn trial"></button><button class="btn" id="totree" title="学年の決まり・作り方・案の全体図に戻る">← 全体図</button><div class="tabs" role="tablist">';
     S.plans.forEach(function (p, pi) {
@@ -32,29 +35,33 @@
       // タブは「案A」だけ。名前・違反と偏りの数・近道はカーソルで出す（違反がある案は字を赤く）
       var tip = planName(p) + '\n違反 ' + v + '・偏り△ ' + a.warn.length + (pi < 9 ? '\n切り替え：' + (pi + 1) + ' キー' : '') + '\nダブルクリックで名前を変える';
       h += '<span class="tab' + (v ? ' vbad' : '') + '" role="tab" tabindex="0" data-p="' + pi + '" aria-selected="' + (S.view === 'plan' && pi === S.active) + '" title="' + App.esc(tip) + '" aria-label="' + App.esc(planName(p) + '。違反' + v + '・偏り' + a.warn.length) + '">' +
-        '案' + App.esc(p.letter) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') +
-        (S.plans.length > 1 && !S.decision ? '<button class="x" data-del="' + pi + '" aria-label="' + p.letter + 'を削除">×</button>' : '') + '</span>';
+        App.esc(planTag(p)) + (S.adopt === p.letter ? '<span class="tkb">仮決め</span>' : '') + '</span>';
     });
     h += '<span class="tab cmp" role="tab" tabindex="0" data-cmp="1" aria-selected="' + (S.view === 'cmp') + '" title="' + S.plans.length + '案を比べる（0 キー）">比較</span></div>';
     var p = S.plans[S.active], ro = !!S.decision;
-    h += '<button class="vio" id="vbtn"' + (S.view === 'cmp' ? ' hidden' : '') + '></button><span class="hint" id="hint"></span><button class="btn' + (pend ? ' primary' : '') + '" id="ssave"' + (pend ? '' : ' disabled') + ' title="盤面の変更をまとめて保存する">' + (pend ? '保存（' + PN + '件）' : '保存済み') + '</button><span class="save" id="save2" aria-live="polite"></span>';
+    h += '<button class="vio" id="vbtn"' + (S.view === 'cmp' ? ' hidden' : '') + '></button><span class="hint" id="hint"></span><button class="btn' + (pend ? ' primary' : '') + '" id="ssave"' + (pend ? '' : ' disabled') + ' title="盤面の変更をまとめて保存する">' + (pend ? '保存する（' + PN + '件）' : '保存済み') + '</button><span class="save" id="save2" aria-live="polite"></span>';
     // ボタンは「その他」の窓に隠さず、作業の順に帯に並べる：直す → 条件 → 見せ方 → 出す → 決める
     var np = S.view !== 'plan', b = function (id, label, title, cls, off) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" id="' + id + '"' + (title ? ' title="' + title + '" aria-label="' + title + '"' : '') + (off ? ' disabled' : '') + '>' + label + '</button>'; };
     // 並び順と印刷はアイコンだけ（説明はカーソルで）
-    var IC_ORD = '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M17 20V4M13.5 7.5 17 4l3.5 3.5"/></svg>';
-    var IC_PRT = '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/></svg>';
-    h += '<span class="bacts">';
+    var IC_VIVID = App.vivid
+      ? '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>'
+      : '<svg class="bic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>';
+    var spCnt = 0; for (var si = 0; si < S.ctx.N; si++) if (S.ctx.SP[si]) spCnt++;
+    var spBtn = !np && spCnt ? '<button class="btn sptog" id="sptog" aria-expanded="' + !SP_FOLD + '" title="特別支援学級（交流級）の帯を表示／畳む">交流級 ' + spCnt + (SP_FOLD ? ' ▾' : ' ▴') + '</button>' : '';
+    var vivBtn = '<button class="btn icb" id="vividB" aria-pressed="' + !!App.vivid + '" title="' + (App.vivid ? '配色：高コントラスト（押すと落ち着いた配色へ）' : '配色：落ち着いた配色（押すと高コントラスト配色へ）') + '" aria-label="配色の切り替え">' + IC_VIVID + '</button>';
+    h += '<span class="bacts">' + spBtn;
     var adm = !!(App.me && App.me.admin), ADM = '（管理者だけができます）'; // 決定・取り消し・組の番号は管理者だけ（サーバーでも断る）
-    // 帯は1段に収める：毎日の操作だけを出し、まれな操作は「その他 ▾」に畳む。主の操作（案を作る）だけを大きく、決定は間を空けて置く
+    // 帯は1段に収める：毎日の操作だけを出し、まれな操作は「その他 ▾」に畳む
     var dd = App.ddItem, IT = function (id, label, title, off) { return dd(id, label, title, off); };
+    var isAd = !!(p && S.adopt === p.letter);
     if (ro) h += '<span class="decided" title="' + App.esc(namesText()) + '">決定済み（' + App.esc(S.decision.plan) + '）</span>' +
       b('cnames', '組の番号を決める…', adm ? '' : ADM, 'primary', !adm) +
       App.ddMenu('smenu', 'その他', IT('prt', '個人票を印刷…', '', np) + IT('xlsOut', 'Excel で出す（次年度組編成）', '') + IT('fs', '全画面（F）', '') + IT('hbtn', '使い方・ショートカット（?）', '')) +
-      '<span class="bgap"></span>' + b('undoDecide', '決定を取り消す…', adm ? '' : ADM, 'danger', !adm);
+      vivBtn + '<span class="bgap"></span>' + b('undoDecide', '決定を取り消す…', adm ? '' : ADM, 'danger', !adm);
     else h += b('undo', '↶', '戻す（Ctrl+Z）', 'bsm', np || !p.hist.length) + b('redo', '↷', 'やり直す（Ctrl+Y）', 'bsm', np || !p.fut.length) +
       b('pairs', 'つける離す', 'つける・離す・組に固定（P）') +
-      App.ddMenu('smenu', 'その他', IT('dup', 'この案を複製（D）', '', np) + IT('order', '組の中の並び順…', '', np) + IT('prt', '個人票を印刷…', '', np) + IT('fs', '全画面（F）', '') + IT('hbtn', '使い方・ショートカット（?）', '')) +
-      '<span class="bgap"></span>' + b('decide', '決定…', App.st.grade >= 6 ? '6年は決定しません' : !adm ? '決定は' + ADM : S.adopt !== (p && p.letter) ? '仮決めの案だけ決定できます（全体図で案を押して「仮決めにする」）' : 'この案でクラス替えを決める（来年度の名簿を作る）', 'warnbtn', np || App.st.grade >= 6 || !adm || S.adopt !== (p && p.letter)) + b('gen', '案を作る', '（G）', 'primary bmain');
+      App.ddMenu('smenu', 'その他', IT('dup', 'この案を複製（D）', '', np) + IT('order', '組の中の並び順…', '', np) + IT('prt', '個人票を印刷…', '', np) + IT('fs', '全画面（F）', '') + IT('hbtn', '使い方・ショートカット（?）', '') + IT('delp', 'この案を削除…', '', np || S.plans.length <= 1)) +
+      vivBtn + '<span class="bgap"></span><button class="btn adoptbtn" id="adoptB" aria-pressed="' + isAd + '" title="' + (App.st.grade >= 6 ? '6年はクラス替えをしません' : isAd ? '仮決定中（押すと仮決定を解除。本決定は全体図で行います）' : 'この案を仮決定にする（本決定は全体図で行います）') + '"' + (np || App.st.grade >= 6 ? ' disabled' : '') + '>' + (isAd ? '✓ 仮決定' : '仮決定') + '</button>';
     return '<div class="bar">' + h + '</span></div>';
   }
 
@@ -66,21 +73,49 @@
   }
   function render() {
     syncNc(); // 開いている案の組の数に合わせる
-    if (S.view === 'tree' || !S.plans.length) { S.view = 'tree'; renderTree(); return; }
+    if (S.view === 'tree' || !S.plans.length) { S.view = 'tree'; document.body.classList.remove('fit'); renderTree(); return; }
+    document.body.classList.add('fit');
     App.$('main').innerHTML = renderBar() + '<div id="spstrip"></div><div id="board" class="board"></div><div class="legend" id="legend"></div>';
     App.saveState(); App.paintTrial();
     if (S.view === 'cmp') { renderCmp(); return; }
     var p = S.plans[S.active], a = E.analyze(S.ctx, p.asg), nc = S.P.nc;
     var vb = App.$('vbtn');
-    vb.className = 'vio' + (a.bad.length ? ' has' : '');
+    vb.className = 'vio' + (a.bad.length ? ' has' : (a.warn.length + a.soft.length) ? ' warn' : '');
     vb.innerHTML = (a.bad.length ? '✕ 違反 ' + a.bad.length : '違反なし') + '・△ ' + (a.warn.length + a.soft.length) + ' ▾<kbd>V</kbd>';
     var rows = 1, per = [], k, i;
+    // 同じ組にいる「つける」「つけたい」の児童を連結グループ化し、上下に隣り合わせて列をまたがないよう配置する
+    var nearAdj = {};
+    S.P.pairs.forEach(function (pr) {
+      if (pr.t !== 'near') return;
+      var w = E.lvOf(pr) ? 1 : 0;
+      (nearAdj[pr.i] = nearAdj[pr.i] || []).push([pr.j, w]);
+      (nearAdj[pr.j] = nearAdj[pr.j] || []).push([pr.i, w]);
+    });
     for (k = 0; k < nc; k++) {
-      var ids = [];
-      for (i = 0; i < S.ctx.N; i++) if (p.asg[i] === k && !S.ctx.SP[i]) ids.push(i); // 特別支援学級の児童は下の別の欄（交流級）に出す
+      var ids = [], inCls = {};
+      for (i = 0; i < S.ctx.N; i++) if (p.asg[i] === k && !S.ctx.SP[i]) { ids.push(i); inCls[i] = 1; } // 特別支援学級の児童は下の別の欄（交流級）に出す
       ids.sort(byOrder);
-      var half = Math.ceil(ids.length / 2);
-      per.push([ids.slice(0, half), ids.slice(half)]); rows = Math.max(rows, half);
+      var seenN = {}, blocks = [];
+      ids.forEach(function (s0) {
+        if (seenN[s0]) return;
+        var q = [s0], comp = [], hasStrong = false; seenN[s0] = 1;
+        while (q.length) {
+          var u = q.shift(); comp.push(u);
+          (nearAdj[u] || []).forEach(function (e) {
+            if (!inCls[e[0]]) return;
+            if (!e[1]) hasStrong = true;
+            if (!seenN[e[0]]) { seenN[e[0]] = 1; q.push(e[0]); }
+          });
+        }
+        comp.sort(byOrder);
+        blocks.push({ ids: comp, weak: comp.length > 1 && !hasStrong });
+      });
+      var half = Math.ceil(ids.length / 2), c0 = [], c1 = [], n0 = 0, n1 = 0;
+      blocks.forEach(function (b) {
+        if (n0 === 0 || n0 + b.ids.length <= half || (n0 < half && (n0 + b.ids.length - half) < (half - n0))) { c0.push(b); n0 += b.ids.length; }
+        else { c1.push(b); n1 += b.ids.length; }
+      });
+      per.push([c0, c1]); rows = Math.max(rows, n0, n1);
     }
     var spIn = new Array(nc).fill(0), spList = [];
     for (i = 0; i < S.ctx.N; i++) if (S.ctx.SP[i]) { spIn[p.asg[i]]++; spList.push(i); }
@@ -101,16 +136,21 @@
       var s = S.P.kids[i];
       return '<span class="spk" data-i="' + i + '"><span class="spname">' + App.esc(s.name) + (s.a.spn ? '<small>' + App.esc(s.a.spn) + '</small>' : '') + '</span>' +
         Array.from({ length: nc }, function (_, k2) { return '<button class="lv" data-spx="' + i + ':' + k2 + '" aria-pressed="' + (p.asg[i] === k2) + '"' + (S.decision ? ' disabled' : '') + '>' + C.newClass(k2) + '</button>'; }).join('') + '</span>';
-    }).join('');
-    var spEl = App.$('spstrip'); spEl.className = sph ? 'spstrip' : ''; spEl.innerHTML = sph; // 盤面の高さを測る前に入れる
+    }).join('') + '<button type="button" class="spfold" id="spfold" title="この帯を畳んで盤面を広げる">▲ 畳む</button>';
+    var spEl = App.$('spstrip'); spEl.className = sph ? 'spstrip' : ''; spEl.hidden = !!(sph && SP_FOLD); spEl.innerHTML = sph; // 盤面の高さを測る前に入れる
     App.$('board').innerHTML = h + '</div>';
     // 凡例は計測の前に入れる（後から折り返すと盤面が縮み、最後の児童がはみ出す）
     App.$('legend').innerHTML = C.ATTRS.map(function (at) { return '<span class="c">' + App.mark(at, 1) + at.label + '</span>'; }).join('') +
       '<span class="c"><span class="lg" style="background:#FFE0BF"></span>特別支援学級</span><span class="c"><span class="lg tr"></span>転入生</span>';
     fit(rows);
     var gcols = App.$('board').querySelectorAll('.gcol');
+    var rf = rootFix(rootOf(p)), mf = makeOf(p).fix || {};
+    var isFixed = function (i) { var id = S.P.kids[i].id; return p.locks.has(i) || (id in rf) || (id in mf); };
     for (k = 0; k < nc; k++) for (var g2 = 0; g2 < 2; g2++)
-      gcols[k * 2 + g2].innerHTML = per[k][g2].map(function (i) { return chipHTML(i, p.locks.has(i) ? 'locked' : ''); }).join('');
+      gcols[k * 2 + g2].innerHTML = per[k][g2].map(function (b) {
+        var inner = b.ids.map(function (i) { return chipHTML(i, isFixed(i) ? 'locked' : ''); }).join('');
+        return b.ids.length > 1 ? '<div class="ngrp' + (b.weak ? ' w' : '') + '" title="' + (b.weak ? 'つけたい' : 'つける') + '">' + inner + '</div>' : inner;
+      }).join('');
     updateSel();
     applyHl();
     applyZoom();

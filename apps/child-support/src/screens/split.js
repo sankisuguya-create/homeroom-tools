@@ -26,8 +26,11 @@
       if (p.t === 'fix') pairs.push({ t: 'fix', i: idx[p.a], k: p.k });
       else if (p.b in idx) pairs.push({ t: p.t, i: idx[p.a], j: idx[p.b], lv: p.lv | 0 });
     });
-    // 事案数は在籍中の全期間で数える（同じ事案は1件）
-    var inc = d.incidents.map(function (x) { return { kids: x.ids.filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }), src: x }; })
+    // 事案数は在籍中の全期間で数える（同じ事案は1件）。種別が「いざこざ」のみの事案はクラス分けの参照に含めない
+    var inc = d.incidents.filter(function (x) {
+      var ts = String(x.type || '').split('・').filter(Boolean);
+      return !(ts.length && ts.every(function (t) { return t === 'いざこざ'; }));
+    }).map(function (x) { return { kids: x.ids.filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }), src: x }; })
       .filter(function (x) { return x.kids.length; });
     var oldN = 0; kids.forEach(function (s) { if (s.old + 1 > oldN) oldN = s.old + 1; });
     var nc = Math.min(C.MAX_CLASSES, Math.max(2, oldN, (d.ncls || {})[d.fy] | 0)); // 名簿の帯で決めた組の数も入れる
@@ -50,7 +53,7 @@
       // 案を作った後に足した転入生は、その案でいちばん人数の少ない組に入れる
       miss.forEach(function (i) { var k = sz.indexOf(Math.min.apply(null, sz)); asg[i] = k; sz[k]++; });
       var locks = new Set((sp.locks || []).filter(function (id) { return id in idx; }).map(function (id) { return idx[id]; }));
-      S.plans.push({ nc: pnc, letter: sp.letter, name: sp.name, auto: sp.auto, gen: sp.gen || E.defaultGen(), asg: asg, locks: locks, hist: [], fut: [], edits: sp.edits | 0, from: sp.from || null, make: sp.make || null });
+      S.plans.push({ nc: pnc, letter: sp.letter, name: sp.name, auto: sp.auto, gen: sp.gen || E.defaultGen(), asg: asg, locks: locks, hist: [], fut: [], edits: sp.edits | 0, from: sp.from || null, make: sp.make || null, parent: sp.parent || null });
       var li = LET.indexOf(sp.letter); if (li + 1 > S.letIdx) S.letIdx = li + 1;
     });
     loadMakes(d.planMeta); // 作り方と仮決め（全体図）
@@ -73,23 +76,35 @@
   // 盤面の「案を作る」：全体図に戻り、今の案の作り方を開く（作り方を変えて作る）
   function toMake() { var p = S.plans[S.active], mid = p ? p.make : 's'; S.makes.forEach(function (m) { if (m.id === mid) m.made = true; }); TSEL = 'm' + mid; S.view = 'tree'; S.sel = -1; S.follow = null; render(); }
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
-  function planName(p) { return '案' + p.letter + '（' + (p.name || p.auto) + '）'; }
+  function planTag(p) { return (p.parent ? '調整' : '原案') + p.letter; }
+  function planName(p) { return planTag(p) + '（' + (p.name || p.auto) + '）'; }
 
   function serialize() {
     return S.plans.map(function (p) {
       var assign = {}; S.P.kids.forEach(function (s, i) { assign[s.id] = p.asg[i]; });
-      return { nc: ncOf(p), letter: p.letter, name: p.name || '', auto: p.auto, gen: p.gen, assign: assign, locks: Array.from(p.locks).map(function (i) { return S.P.kids[i].id; }), edits: p.edits, from: p.from, make: p.make || 's' };
+      return { nc: ncOf(p), letter: p.letter, name: p.name || '', auto: p.auto, gen: p.gen, assign: assign, locks: Array.from(p.locks).map(function (i) { return S.P.kids[i].id; }), edits: p.edits, from: p.from, make: p.make || 's', parent: p.parent || null };
     });
   }
   // 案の保存は「保存」ボタンで送る（盤面を動かすたびには送らない）。学年と中身は最後に動かした時点で決める
   var pend = null, PN = 0;
   function saveBtn() {
     var b = App.$('ssave'); if (!b) return;
-    b.disabled = !pend; b.classList.toggle('primary', !!pend); b.textContent = pend ? '保存（' + PN + '件）' : '保存済み';
+    b.disabled = !pend; b.classList.toggle('primary', !!pend); b.textContent = pend ? '保存する（' + PN + '件）' : '保存済み';
   }
   function persist() {
-    var grade = App.st.grade, S0 = S; PN++;
-    pend = function () { pend = null; PN = 0; saveBtn(); var cur = S; S = S0; var data = serialize(), meta = serializeMeta(); S = cur; return App.save(function () { return App.pf().savePlans(grade, data, meta); }); };
+    var grade = App.st.grade, S0 = S, rule0 = RULE ? Object.assign({}, RULE) : null; PN++;
+    pend = function () {
+      pend = null; PN = 0; saveBtn();
+      var cur = S; S = S0; var data = serialize(), meta = serializeMeta(); S = cur;
+      if (rule0) {
+        var list = App.st.data.pairs.filter(function (q) { return q.t !== 'fix' || (q.a in rule0 && rule0[q.a] === (q.k | 0)); }).map(function (q) { return JSON.parse(JSON.stringify(q)); });
+        Object.keys(rule0).forEach(function (id) { if (!list.some(function (q) { return q.t === 'fix' && q.a === id; })) list.push({ t: 'fix', a: id, k: rule0[id], memo: '' }); });
+        KEEP = { view: S0.view, letter: S0.plans[S0.active] && S0.plans[S0.active].letter };
+        return App.save(function () { return App.pf().savePlans(grade, data, meta).then(function () { return App.pf().savePairs(grade, list); }); })
+          .then(function () { if (RULE) RULE = null; return App.reload(); }).then(function () { App.toast('保存しました'); });
+      }
+      return App.save(function () { return App.pf().savePlans(grade, data, meta); });
+    };
     saveBtn();
   }
   function flush() { return pend ? pend() : Promise.resolve(); }
@@ -103,7 +118,7 @@
     locked = new Map(Array.from(locked || []).filter(function (e) { return e[1] < ctx.nc; })); // 組を減らした時、無くなる組への固定は外す
     var asg = E.optimize(ctx, locked, (Date.now() & 0xffff) * 7919 + S.letIdx);
     var p = { nc: ctx.nc, letter: LET[S.letIdx++ % 26], name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
-      locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from, make: mk };
+      locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from, make: mk, parent: null };
     S.plans.push(p); S.active = S.plans.length - 1; S.view = 'plan'; S.sel = -1; S.follow = null;
     return { p: p, ms: Math.round(performance.now() - t0) };
   }
@@ -215,6 +230,15 @@
       if (t.closest('#trans')) { transDialog(); return true; }
       if (t.closest('#order')) { orderDialog(); return true; }
       if (t.closest('#prt')) { printCards(); return true; }
+      if (t.closest('#vividB')) { App.setVivid(!App.vivid); render(); App.toast(App.vivid ? '高コントラスト配色に切り替えました' : '落ち着いた配色に切り替えました'); return true; }
+      if (t.closest('#sptog,#spfold')) { setSpFold(!SP_FOLD); render(); return true; }
+      if (t.closest('.head .spn') && SP_FOLD && S.sel < 0) { setSpFold(false); render(); return true; }
+      if (t.closest('#adoptB')) {
+        var pa = S.plans[S.active]; if (!pa || S.decision || App.st.grade >= 6) return true;
+        var wasAd = S.adopt === pa.letter; S.adopt = wasAd ? null : pa.letter; persist(); render();
+        App.toast(wasAd ? '仮決定を解除しました' : '案' + pa.letter + 'を仮決定にしました（全体図から本決定できます）');
+        return true;
+      }
       if (t.closest('#decide')) { decideDialog(); return true; }
       if (t.closest('#undoDecide')) { undoDecideDialog(); return true; }
       // カードの事案の数を押すと、その児童の経年の記録と事案を窓で見る（児童は選ばない）
