@@ -137,7 +137,7 @@
       S.makes.length < 2 ? '別の分け方を試したくなったら、分け方の下の＋を押す。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
-    var X0 = 34, X1 = X0 + NODE_W + 64, X2 = X1 + NODE_W + 64, Y0 = 150;
+    var X0 = 34, X1 = X0 + NODE_W + 64, X2 = X1 + NODE_W + 64, Y0 = 104;
     var X3 = X2 + PLAN_W + 64, X4 = X3 + PLAN_W + 64, X5 = X4 + PLAN_W + 64;
     var HINTED = false, h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptX = -1, adoptY = -1, decX = -1, decY = -1, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^(?:原案|調整|案)([A-Z])/) || [])[1] : null;
@@ -239,15 +239,19 @@
       h += '<div class="tkhint" style="left:' + (X4 - 16) + 'px;top:' + (Y0 + 4) + 'px">案を押して<br>「仮決めにする」と<br>ここへ線が伸びます</div>';
     }
     JUSTADOPT = false;
-    var BX = [12, X1 - 32, X2 - 32, X3 - 32, X4 - 32, X5 - 32, X5 + PLAN_W + 120];
+    var BX = [0, X1 - 32, X2 - 32, X3 - 32, X4 - 32, X5 - 32, X5 + PLAN_W + 140];
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
-    var bands = BN.map(function (n, k) { return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + (BX[k + 1] - BX[k] - 6) + 'px;height:max(' + (y + 60) + 'px,calc(100% - 8px))"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>'; }).join('');
-    var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
+    var bands = BN.map(function (n, k) {
+      var w = k === BN.length - 1 ? 'max(' + (BX[k + 1] - BX[k]) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
+      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>';
+    }).join('');
+    var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + AL + '</svg>';
     var foot = '';
     var op0 = App.$('tpanel'), st0 = op0 && !op0.hidden ? op0.scrollTop : 0, sg0 = App.$('tstage'), sx0 = sg0 ? [sg0.scrollLeft, sg0.scrollTop] : null, same = TSEL && TSEL === PANELSEL, dop0 = !!document.querySelector('.tpanel details.tw2[open]');
-    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + '<div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
+    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + svg + h + foot + '</div>' +
+      (say ? '<div class="tsay" role="status">' + say + '</div>' : '') +
       '<aside class="tpanel' + (TSEL && !same ? ' enter' : '') + '" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
     // 描き直しても、同じノードの窓ならスクロールの位置を保つ（詳細設定のボタンを押すたびに上へ戻らないように）
     if (same && App.$('tpanel')) { if (dop0) keepDetails(); App.$('tpanel').scrollTop = st0; }

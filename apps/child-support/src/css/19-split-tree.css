@@ -3,7 +3,8 @@
 .tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
 body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
-.tree .tsay{position:absolute;left:24px;top:10px;font-size:17px;right:16px;z-index:1}
+.tree .tsay{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;max-width:min(580px,calc(100% - 32px));padding:10px 18px;border-radius:10px;background:rgba(255,255,255,.96);border:1.5px solid #9AA5B1;box-shadow:0 6px 20px rgba(15,23,42,.14);font-size:15px;font-weight:700;color:var(--ink);line-height:1.5;text-align:center;pointer-events:none}
+.tree.open .tsay{left:calc((100% - 380px) / 2);max-width:min(540px,calc(100% - 412px))}
 .tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
 .tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
 .tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden;transition:transform .14s ease,box-shadow .16s ease,border-color .14s ease}
@@ -111,14 +112,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
 .tree .tn:hover .tgear,.tree .tn.sel .tgear{stroke:#1a1a1a}
 .tree .tn.thin .tgear{bottom:auto;top:50%;margin-top:-7px}
-.tree .tband{position:absolute;top:4px;border-radius:12px}
-.tree .tband.b0{background:#eaf0f7}
+.tree .tband{position:absolute;top:0;border-radius:12px}
+.tree .tband.b0{background:#eaf0f7;border-radius:0 12px 12px 0}
 .tree .tband.b1{background:#edf3ec}
 .tree .tband.b2{background:#f6f0e8}
-.tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
+.tree .tbh{position:absolute;top:16px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
 .tree .tband.b3{background:#eef3f2}
 .tree .tband.b4{background:#f3ecf4}
-.tree .tband.b5{background:#ececec}
+.tree .tband.b5{background:#ececec;border-radius:12px 0 0 12px}
 .tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
 .tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -127,7 +128,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
 .tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
-.tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
+.tree .tcmpb{position:absolute;top:42px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
 .tpanel .tps{text-align:left;margin:0}

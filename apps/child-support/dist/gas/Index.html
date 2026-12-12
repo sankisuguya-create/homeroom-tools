@@ -1147,7 +1147,8 @@ table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;m
 .tree{position:relative;flex:1;min-height:0;display:flex;background:#f4f5f6;color:var(--ink);--sub:#555;border-radius:6px;overflow:hidden}
 body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tstage{position:relative;flex:1;min-width:0;overflow:auto}
-.tree .tsay{position:absolute;left:24px;top:10px;font-size:17px;right:16px;z-index:1}
+.tree .tsay{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:8;max-width:min(580px,calc(100% - 32px));padding:10px 18px;border-radius:10px;background:rgba(255,255,255,.96);border:1.5px solid #9AA5B1;box-shadow:0 6px 20px rgba(15,23,42,.14);font-size:15px;font-weight:700;color:var(--ink);line-height:1.5;text-align:center;pointer-events:none}
+.tree.open .tsay{left:calc((100% - 380px) / 2);max-width:min(540px,calc(100% - 412px))}
 .tree .tsvg{position:absolute;left:0;top:0;pointer-events:none}
 .tree .tsvg path{stroke:#9aa3ab;stroke-width:2;fill:none}
 .tree .tn{position:absolute;box-sizing:border-box;border:2px solid #9aa3ab;background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;user-select:none;overflow:hidden;transition:transform .14s ease,box-shadow .16s ease,border-color .14s ease}
@@ -1255,14 +1256,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn .tgear{position:absolute;right:6px;bottom:5px;width:15px;height:15px;fill:none;stroke:#6b7480;stroke-width:1.8}
 .tree .tn:hover .tgear,.tree .tn.sel .tgear{stroke:#1a1a1a}
 .tree .tn.thin .tgear{bottom:auto;top:50%;margin-top:-7px}
-.tree .tband{position:absolute;top:4px;border-radius:12px}
-.tree .tband.b0{background:#eaf0f7}
+.tree .tband{position:absolute;top:0;border-radius:12px}
+.tree .tband.b0{background:#eaf0f7;border-radius:0 12px 12px 0}
 .tree .tband.b1{background:#edf3ec}
 .tree .tband.b2{background:#f6f0e8}
-.tree .tbh{position:absolute;top:44px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
+.tree .tbh{position:absolute;top:16px;left:0;right:0;text-align:center;font-weight:700;font-size:14px;color:#3d4650;letter-spacing:.1em}
 .tree .tband.b3{background:#eef3f2}
 .tree .tband.b4{background:#f3ecf4}
-.tree .tband.b5{background:#ececec}
+.tree .tband.b5{background:#ececec;border-radius:12px 0 0 12px}
 .tree .tsvg path.tadl{stroke:#1a1a1a;stroke-width:3;stroke-dasharray:1;stroke-dashoffset:0}
 .tree .tsvg path.tadl.grow{animation:tgrow .7s ease-out both}
 @keyframes tgrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
@@ -1271,7 +1272,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .tree .tn.fin small{color:#fff}
 .tree .tn.fin .tgear{stroke:#ddd}
 .tree .tkhint{position:absolute;width:170px;color:var(--sub);font-size:12px;line-height:1.6;text-align:center}
-.tree .tcmpb{position:absolute;top:68px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
+.tree .tcmpb{position:absolute;top:42px;left:50%;transform:translateX(-50%);min-height:28px;padding:0 12px;font-size:13px}
 /* 分け方のひな形：選んでいるものを青い枠で */
 .tpanel .tpre{display:grid;gap:6px;margin:4px 0 8px}
 .tpanel .tps{text-align:left;margin:0}
@@ -3216,7 +3217,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_30129dd75bbc';
+  var PAGE_BUILD = 'BUILD_99ff1007a5a1';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -7509,7 +7510,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       S.makes.length < 2 ? '別の分け方を試したくなったら、分け方の下の＋を押す。' : '';
     // ⊕（枝を足す）は、最初の案ができてから出す（初めの画面を軽くする）。同じ層の最後のノードの直下に小さく置き、親から破線の曲線でつなぐ
     var plus = np > 0 && !ro, PH = plus ? 30 : 0, PR = 12;
-    var X0 = 34, X1 = X0 + NODE_W + 64, X2 = X1 + NODE_W + 64, Y0 = 150;
+    var X0 = 34, X1 = X0 + NODE_W + 64, X2 = X1 + NODE_W + 64, Y0 = 104;
     var X3 = X2 + PLAN_W + 64, X4 = X3 + PLAN_W + 64, X5 = X4 + PLAN_W + 64;
     var HINTED = false, h = '', E2 = [], EP = [], y = Y0, firstPlan = true, adoptX = -1, adoptY = -1, decX = -1, decY = -1, lastRoot = 0;
     var decLetter = S.decision ? (String(S.decision.plan).match(/^(?:原案|調整|案)([A-Z])/) || [])[1] : null;
@@ -7611,15 +7612,19 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       h += '<div class="tkhint" style="left:' + (X4 - 16) + 'px;top:' + (Y0 + 4) + 'px">案を押して<br>「仮決めにする」と<br>ここへ線が伸びます</div>';
     }
     JUSTADOPT = false;
-    var BX = [12, X1 - 32, X2 - 32, X3 - 32, X4 - 32, X5 - 32, X5 + PLAN_W + 120];
+    var BX = [0, X1 - 32, X2 - 32, X3 - 32, X4 - 32, X5 - 32, X5 + PLAN_W + 140];
     var BN = ['大枠の設定', '分け方', 'クラス分け原案' + (nDraft ? '（' + nDraft + '）' : ''), '案の調整' + (nAdj ? '（' + nAdj + '）' : ''), '仮決定', '本決定'];
-    var bands = BN.map(function (n, k) { return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + (BX[k + 1] - BX[k] - 6) + 'px;height:max(' + (y + 60) + 'px,calc(100% - 8px))"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>'; }).join('');
-    var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 60) + '" aria-hidden="true">' + E2.map(function (e) {
+    var bands = BN.map(function (n, k) {
+      var w = k === BN.length - 1 ? 'max(' + (BX[k + 1] - BX[k]) + 'px,calc(100% - ' + BX[k] + 'px))' : (BX[k + 1] - BX[k] - 6) + 'px';
+      return '<div class="tband b' + k + '" style="left:' + BX[k] + 'px;width:' + w + ';height:max(' + (y + 96) + 'px,100%)"><div class="tbh">' + n + '</div>' + (k === 2 && np > 1 ? '<button class="btn tcmpb" id="tcmp">並べて比べる</button>' : '') + '</div>';
+    }).join('');
+    var svg = '<svg class="tsvg" width="' + (X5 + PLAN_W + 140) + '" height="' + (y + 96) + '" aria-hidden="true">' + E2.map(function (e) {
       var mx = (e[0] + e[2]) / 2; return '<path d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>';
     }).join('') + EP.map(function (e) { var mx = (e[0] + e[2]) / 2; return '<path class="tpe" d="M' + e[0] + ' ' + e[1] + ' C' + mx + ' ' + e[1] + ',' + mx + ' ' + e[3] + ',' + e[2] + ' ' + e[3] + '"/>'; }).join('') + AL + '</svg>';
     var foot = '';
     var op0 = App.$('tpanel'), st0 = op0 && !op0.hidden ? op0.scrollTop : 0, sg0 = App.$('tstage'), sx0 = sg0 ? [sg0.scrollLeft, sg0.scrollTop] : null, same = TSEL && TSEL === PANELSEL, dop0 = !!document.querySelector('.tpanel details.tw2[open]');
-    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + '<div class="tsay">' + say + '</div>' + svg + h + foot + '</div>' +
+    App.$('main').innerHTML = renderTreeBar() + '<div class="tree' + (TSEL ? ' open' : '') + '"><div class="tstage" id="tstage">' + bands + svg + h + foot + '</div>' +
+      (say ? '<div class="tsay" role="status">' + say + '</div>' : '') +
       '<aside class="tpanel' + (TSEL && !same ? ' enter' : '') + '" id="tpanel"' + (TSEL ? '' : ' hidden') + '>' + (TSEL ? panelHtml() : '') + '</aside></div>';
     // 描き直しても、同じノードの窓ならスクロールの位置を保つ（詳細設定のボタンを押すたびに上へ戻らないように）
     if (same && App.$('tpanel')) { if (dop0) keepDetails(); App.$('tpanel').scrollTop = st0; }
