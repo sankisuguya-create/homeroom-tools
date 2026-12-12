@@ -1,4 +1,5 @@
-/* 新しい組の列枠と名簿の縦罫線（既定は全画面を明るい配色1種に統一。body.vivid 時のみ旧・高コントラスト黒枠配色へ切替） */
+/* 新しい組の列枠と名簿の縦罫線。名簿・クラス分けの既定は高コントラスト（body.vivid：黒い外周＋高彩度カード。この2画面だけの特例＝利用者の判断 2026-12）。
+   上部バーの◐で落ち着いた配色（白地）に切り替えられる（端末ごとに記憶） */
 .col{container-type:inline-size;border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-width:0;min-height:0;background:#FFFFFF;box-shadow:0 1px 2px rgba(15,23,42,.04);overflow:hidden}
 /* 新しい組の枠：隣り合う組の境界が自然に分かるよう、無彩色の白とごく淡い灰を交互にする */
 .col.nc1{background:#F4F6F9}
@@ -13,7 +14,8 @@ body.vivid[data-screen="split"] .top,body.vivid[data-screen="roster"] .top{backg
 body.vivid[data-screen="split"] .crumb button,body.vivid[data-screen="roster"] .crumb button{color:#79C0FF}
 body.vivid[data-screen="split"] .crumb button:hover,body.vivid[data-screen="roster"] .crumb button:hover{background:#212830}
 body.vivid[data-screen="split"] .hint:not(.follow){color:#ECECEC}
-body.vivid :is(.btn,.tab,.lv,.frozen,.col,.tw,.dlg,.tip,table.cmp,table.r,.nonebox,.spbox,#printbox,.tree){color:var(--ink);--sub:#1A1A1A}
+/* 黒い外周の中の白い板は黒い字に戻す。:where で詳細度を低く保ち、各部品の字の色（青い「保存する」の白字・違反の赤字など）を上書きしない */
+body.vivid :where(.btn,.tab,.lv,.frozen,.col,.tw,.dlg,.tip,table.cmp,table.r,.nonebox,.spbox,#printbox,.tree){color:var(--ink);--sub:#1A1A1A}
 body.vivid[data-screen] :is(.dlg,.nonebox,.spbox,table.r,.col,.tree) :is(.rbar,.bar,.legend,.top){--sub:#1A1A1A}
 body.vivid[data-screen="split"] .bar .btn:not(.primary):not(.sptog):not(.adoptbtn),body.vivid[data-screen="split"] .bar .tab{background:#F5F7FA;border-color:#9AA5B1;color:#1A1A1A}
 body.vivid[data-screen="split"] .bar .btn:disabled{opacity:.78;background:#2D333B;border-color:#545D66;color:#C9D1D9}

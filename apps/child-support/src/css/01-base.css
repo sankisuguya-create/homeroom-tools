@@ -1,6 +1,6 @@
 /* 土台（色の名前・文字・ボタン）とメニュー */
 /* 配置: メニュー → 名簿（年度・組・範囲の切替＋右に児童の記録）／クラス分け（全員を1画面に並べる盤面）。
-   色分けは投影と色覚検証を白地で行ったため、明るい配色1種に固定する（docs/design.md §5） */
+   色分けは投影と色覚検証を白地で行ったため、ここの色は明るい配色。名簿・クラス分けだけは既定で高コントラスト（06-dark.css。特例）にする（docs/design.md「クラス分けの盤面」） */
 :root{
   color-scheme:light;
   --bg:#EEF1F4; --panel:#FFFFFF; --ink:#1A1A1A; --sub:#545D66; --mute:#616870; --line:#C9D1D9; --soft:#F1F3F5;
@@ -21,7 +21,7 @@ body.fit .top{display:none}
 body.trying{--bg:#F6EFE4;box-shadow:inset 0 4px 0 #B86B11}
 body.vivid.trying[data-screen="split"],body.vivid.trying[data-screen="roster"]{background:#1D160F}
 body.trying .demo{color:#8F4B00;font-weight:700;margin-left:0}
-body.trying>:is(.top,#app){position:relative;z-index:1}
+body.trying>#app{position:relative;z-index:1} /* .top は sticky のまま（透かしより上は z-index:12 で足りる） */
 .twm{position:fixed;inset:-45%;z-index:0;pointer-events:none;user-select:none;display:grid;grid-template-columns:repeat(9,230px);grid-auto-rows:132px;align-content:center;justify-content:center;transform:rotate(-24deg);overflow:hidden}
 .twm[hidden]{display:none}
 .twm span{display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;letter-spacing:.22em;color:rgba(168,88,0,.085);white-space:nowrap}

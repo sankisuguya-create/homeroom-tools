@@ -64,14 +64,14 @@
       { k: 'cap',  label: '人数の上限' },
       { k: 'sex',  label: '男女の差±1' }
     ],
-    // 旧学級の色：c＝左端の帯 t＝帯の文字 l＝カードの地（既定は白地に統一し、広い面の4色塗りを避ける：color-coding 準拠）
+    // 旧学級の色：c＝左端の帯 t＝帯の文字 l＝カードの地。落ち着いた配色（◐で切り替え）では白地に統一し、広い面の4色塗りを避ける
     CLASS_COLORS: [
       { c: '#C84B5A', t: '#FFFFFF', l: '#FFFFFF' },
       { c: '#E5BE3B', t: '#1A1A1A', l: '#FFFFFF' },
       { c: '#1F69B8', t: '#FFFFFF', l: '#FFFFFF' },
       { c: '#5A9432', t: '#FFFFFF', l: '#FFFFFF' }
     ],
-    // 高コントラスト配色（上部バーの色切替アイコンで旧配色に切り替えた時）
+    // 高コントラスト配色：名簿・クラス分けの既定（特例。利用者の判断 2026-12）
     CLASS_COLORS_VIVID: [
       { c: '#D7263D', t: '#FFFFFF', l: '#FCE6E8' },
       { c: '#F2C200', t: '#1A1A1A', l: '#FFF5CC' },
@@ -1195,7 +1195,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_0e978053753c';
+var SERVER_BUILD = 'BUILD_1a35a00a3e13';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2908,9 +2908,15 @@ function defaultSettings_() {
   CONFIG.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
   return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, incKeepYears: CONFIG.INC_KEEP_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
 }
+// 事案の種別：保存した一覧を使う。ただし「いざこざ」を足す前（typesV が 2 より前）に保存した一覧には、いざこざを先頭に足す（一度保存し直した後は、管理者の一覧のまま）
+function typesOf_(s, d) {
+  var t = s.types && s.types.length ? s.types.slice() : d.types;
+  if (s.types && s.types.length && !(+s.typesV >= 2) && t.indexOf('いざこざ') < 0) t.unshift('いざこざ');
+  return t;
+}
 function settings_() {
   var d = defaultSettings_(), s = getSetting_('app', {});
-  return { attrs: Object.assign(d.attrs, s.attrs || {}), types: s.types && s.types.length ? s.types : d.types,
+  return { attrs: Object.assign(d.attrs, s.attrs || {}), types: typesOf_(s, d),
     teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0, incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: s.slots && s.slots.length ? s.slots : d.slots, school: String(s.school || ''), template: String(s.template || ''), appName: String(s.appName && s.appName !== 'SSS' ? s.appName : 'CSS'), formalName: String(s.formalName || '児童理解支援システム'), gaiji: s.gaiji || {} };
 }
@@ -2992,6 +2998,7 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   });
   clean.types = (s.types || []).map(function (t) { return safeText_(t, 20); }).filter(Boolean).slice(0, 20);
   if (!clean.types.length) throw userError_('事案の種別を1つ以上入れてください');
+  clean.typesV = 2; // この版の画面で保存した一覧（いざこざを足すかは管理者が決めた後）
   clean.teachers = (s.teachers || []).filter(function (t) { return t && String(t.email || '').trim(); }).map(function (t) {
     var e = String(t.email).trim().toLowerCase(), at = e.lastIndexOf('@');
     if (at <= 0 || e.slice(at + 1) !== CONFIG.TEACHER_DOMAIN || /^\d{8}$/.test(e.slice(0, at))) throw userError_('教員のメールではありません：' + e.slice(0, 60));

@@ -1715,9 +1715,15 @@ function defaultSettings_() {
   CONFIG.ATTRS.forEach(function (at) { attrs[at.k] = { label: at.label, s: at.s, w: at.w }; });
   return { attrs: attrs, types: CONFIG.INCIDENT_TYPES.slice(), teachers: [], keepYears: CONFIG.KEEP_YEARS_DEFAULT, incKeepYears: CONFIG.INC_KEEP_DEFAULT, slots: CONFIG.TIME_SLOTS.slice(), school: '', template: '' };
 }
+// 事案の種別：保存した一覧を使う。ただし「いざこざ」を足す前（typesV が 2 より前）に保存した一覧には、いざこざを先頭に足す（一度保存し直した後は、管理者の一覧のまま）
+function typesOf_(s, d) {
+  var t = s.types && s.types.length ? s.types.slice() : d.types;
+  if (s.types && s.types.length && !(+s.typesV >= 2) && t.indexOf('いざこざ') < 0) t.unshift('いざこざ');
+  return t;
+}
 function settings_() {
   var d = defaultSettings_(), s = getSetting_('app', {});
-  return { attrs: Object.assign(d.attrs, s.attrs || {}), types: s.types && s.types.length ? s.types : d.types,
+  return { attrs: Object.assign(d.attrs, s.attrs || {}), types: typesOf_(s, d),
     teachers: s.teachers || [], keepYears: s.keepYears == null || s.keepYears === '' ? d.keepYears : +s.keepYears || 0, incKeepYears: CONFIG.incKeep(s.incKeepYears),
     slots: s.slots && s.slots.length ? s.slots : d.slots, school: String(s.school || ''), template: String(s.template || ''), appName: String(s.appName && s.appName !== 'SSS' ? s.appName : 'CSS'), formalName: String(s.formalName || '児童理解支援システム'), gaiji: s.gaiji || {} };
 }
@@ -1799,6 +1805,7 @@ var apiSaveSettings_ = api_('apiSaveSettings', function (s) {
   });
   clean.types = (s.types || []).map(function (t) { return safeText_(t, 20); }).filter(Boolean).slice(0, 20);
   if (!clean.types.length) throw userError_('事案の種別を1つ以上入れてください');
+  clean.typesV = 2; // この版の画面で保存した一覧（いざこざを足すかは管理者が決めた後）
   clean.teachers = (s.teachers || []).filter(function (t) { return t && String(t.email || '').trim(); }).map(function (t) {
     var e = String(t.email).trim().toLowerCase(), at = e.lastIndexOf('@');
     if (at <= 0 || e.slice(at + 1) !== CONFIG.TEACHER_DOMAIN || /^\d{8}$/.test(e.slice(0, at))) throw userError_('教員のメールではありません：' + e.slice(0, 60));

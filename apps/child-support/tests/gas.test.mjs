@@ -309,6 +309,11 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     const xs = call('apiSaveSettings', { attrs: { k1: { label: '学<img src=x onerror=alert(1)>習', s: '援', w: 3 } }, types: ['対人"><b>'] });
     assert.ok(xs.ok, xs.err); assert.ok(!/[<>"]/.test(xs.v.attrs.k1.label + xs.v.types[0]), '設定の文字から HTML の記号を落とす');
     call('apiSaveSettings', { attrs: { k1: { label: '学習の支援', s: '援', w: 3 } }, types: ['対人', 'けが'], teachers: [{ email: 'Tanaka@edu.nishi.or.jp', grade: 4, cls: 2 }], keepYears: 6 });
+    // 事案の種別「いざこざ」：この版で保存した一覧はそのまま。足す前に保存した一覧（typesV なし）には先頭に足す
+    assert.deepEqual(call('apiSettings').v.settings.types, ['対人', 'けが'], '保存し直した一覧には足さない');
+    { const old = ctx.getSetting_('app', {}); delete old.typesV; ctx.setSetting_('app', old);
+      assert.deepEqual(call('apiSettings').v.settings.types, ['いざこざ', '対人', 'けが'], '足す前に保存した一覧には、いざこざを先頭に足す');
+      old.typesV = 2; ctx.setSetting_('app', old); }
     const me = call('apiSettings').v.me;
     // 先生ごとのメニューの表示：既定は空（全部出す）。保存すると次から返る。ほかの先生には効かない
     assert.deepEqual(me.view, {});
