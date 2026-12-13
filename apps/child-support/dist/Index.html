@@ -547,6 +547,7 @@ body[data-screen="roster"] table.r th{font-size:13px;line-height:1.2;vertical-al
 .dg-n{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1.5px solid var(--ink);border-radius:6px;padding:3px 8px;font-weight:700;white-space:nowrap;cursor:grab;font-size:15px;z-index:2}
 .dg-x{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-size:12px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:4}
 .dg-n:hover .dg-x,.dg-n:focus-within .dg-x{display:inline-flex}
+@media (hover:none){.dg-n .dg-x{display:inline-flex}}
 .dg-x:hover{border-color:#B00020;color:#B00020;background:#fff5f5}
 .dg.ro .dg-x,.dg.ro .dg-arwgo{display:none}
 .dg-arwgo{padding:2px 10px;font-size:.85rem;border-color:var(--link);color:var(--link);font-weight:700}
@@ -807,7 +808,7 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 .phbig{max-width:96vw}
 .phbig img{max-width:100%;max-height:78vh;display:block;margin:0 auto}
 /* フォーム末尾の保存バー：長い入力でも迷わず保存できるよう下端に固定 */
-.iform>.row:last-child{position:sticky;bottom:0;z-index:5;background:rgba(255,255,255,.97);border-top:1px solid var(--line);margin:14px -16px -12px;padding:10px 16px}
+.iform>.row:last-child{position:sticky;bottom:0;z-index:5;background:rgba(255,255,255,.97);border-top:1px solid var(--line);margin:14px -8px -8px;padding:10px 8px;border-radius:0 0 6px 6px}
 /* 削除などの破壊的操作：閲覧画面の末尾に離して誤操作を防ぐ */
 .idanger{margin-top:24px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
 .iphotodet{margin:8px 0}
@@ -3548,18 +3549,19 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   function loadCard() { try { return localStorage.getItem('classSplit.dgCard') === '1'; } catch (e) { return false; } }
   function saveCard(v) { try { localStorage.setItem('classSplit.dgCard', v ? '1' : '0'); } catch (e) { /* 覚えられなくても今は効く */ } }
 
-  function nodeHtml(st, n) {
+  function nodeHtml(st, n, ro) {
     var esc = App.esc, s = kidOf(n.id), r = rowOf(n.id), cls = 'dg-n' + (st.from === 'k:' + n.id ? ' from' : '') + (st.pick.indexOf(n.id) >= 0 ? ' pick' : '');
     var style = 'left:' + (n.x / W * 100) + '%;top:' + (n.y / H * 100) + '%';
     if (s.unknown) cls += ' unk';
-    var xbtn = '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
+    var tb = ro ? '' : ' tabindex="0"';
+    var xbtn = ro ? '' : '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
     // カードでない時も、男女の形（女子は左が丸い）と左端の旧学級の色は付ける
-    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
+    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '"' + tb + ' style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
     // アレルギー・身体的配慮は事案に関わりにくいので、この画面では出さない
     var oc = App.classColor(r ? r.cls : -1), marks = r ? g.CONFIG.ATTRS.filter(function (at) { return (r.a[at.k] | 0) && at.k !== 'k5' && at.k !== 'k6'; }).map(function (at) { return App.mark(at, r.a[at.k] | 0, r.a[at.k + '_t']); }).join('') : '';
     // アイコンの無い児童も同じ高さにする：見えないアイコンを1つ置いて段の高さを取る
     if (!marks) marks = '<span class="ph" aria-hidden="true">' + App.mark(g.CONFIG.ATTRS[0], 1) + '</span>';
-    return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
+    return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '"' + tb + ' style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
       '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span>' + xbtn + '</div>';
   }
 
@@ -3567,6 +3569,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var esc = App.esc, d = st.d;
     var roles = E.diagramRoles(d), by = { harm: [], victim: [], mutual: [], related: [] };
     d.nodes.forEach(function (n) { by[roles[n.id]].push(kidOf(n.id).name); });
+    var ro = el.classList.contains('ro');
     el.innerHTML = '<div class="dg-bar"><div class="lvs">' + MODES.map(function (m) {
         return '<button type="button" class="lv" data-dm="' + m[0] + '" aria-pressed="' + (st.mode === m[0]) + '">' + m[1] + '</button>';
       }).join('') + '</div>' +
@@ -3575,7 +3578,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       '<label class="chk"><input type="checkbox" data-dcard="1"' + (st.card ? ' checked' : '') + '>カードで表示</label></div>' +
       '<div class="dg-hint note">' + ({ move: '児童やグループの記号をドラッグして動かします。', arrow: '矢印の元（加害の側）→ 先（被害の側）の順に、児童かグループの記号を押します。', group: '囲む児童を押して選び、「囲む」を押します。', del: '消す児童・グループの記号・矢印を押します。' })[st.mode] + '</div>' +
       '<div class="dg-canvas"><svg class="dg-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"></svg>' +
-      d.nodes.map(function (n) { return nodeHtml(st, n); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
+      d.nodes.map(function (n) { return nodeHtml(st, n, ro); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
       '<div class="dg-sum">' + (d.edges.length ? '' : d.nodes.length >= 2 && st.mode !== 'arrow' ? '<button type="button" class="btn dg-arwgo" data-dmarw="1">→ 矢印（加害→被害）を引く</button>' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
       ['harm', 'victim', 'mutual', 'related'].filter(function (k) { return by[k].length; }).map(function (k) { return '<span><em class="r-' + k + '">' + E.ROLE_NAMES[k] + '</em>' + by[k].map(esc).join('・') + '</span>'; }).join('') + '</div>';
     var cv = el.querySelector('.dg-canvas'), svg = el.querySelector('.dg-svg');
@@ -6221,6 +6224,18 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
   function planTag(p) { return (p.parent ? '調整' : '原案') + p.letter; }
   function planName(p) { return planTag(p) + '（' + (p.name || p.auto) + '）'; }
+  // 案の記号（A〜Z）：一巡しても現存する案や仮決定・本決定の記号と重ならない文字を選ぶ（上限10案なので必ず空きがある）
+  function nextLetter(peek) {
+    var used = {};
+    S.plans.forEach(function (q) { used[q.letter] = true; });
+    if (S.adopt) used[S.adopt] = true;
+    if (S.decision && S.decision.plan) used[S.decision.plan] = true;
+    for (var k = 0; k < 26; k++) {
+      var idx = (S.letIdx + k) % 26, ch = LET[idx];
+      if (!used[ch]) { if (!peek) S.letIdx = idx + 1; return ch; }
+    }
+    var ch0 = LET[S.letIdx % 26]; if (!peek) S.letIdx = (S.letIdx + 1) % 26; return ch0;
+  }
 
   function serialize() {
     return S.plans.map(function (p) {
@@ -6260,7 +6275,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var cur = S.plans[S.active]; if (cur) S.P.kids.forEach(function (s, i) { if (ctx.SP[i]) s.home = cur.asg[i]; }); // 新しい案でも、特別支援学級の児童の交流級は今の案のまま
     locked = new Map(Array.from(locked || []).filter(function (e) { return e[1] < ctx.nc; })); // 組を減らした時、無くなる組への固定は外す
     var asg = E.optimize(ctx, locked, (Date.now() & 0xffff) * 7919 + S.letIdx);
-    var p = { nc: ctx.nc, letter: LET[S.letIdx++ % 26], name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
+    var p = { nc: ctx.nc, letter: nextLetter(), name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
       locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from, make: mk, parent: null };
     S.plans.push(p); S.active = S.plans.length - 1; S.view = 'plan'; S.sel = -1; S.follow = null;
     return { p: p, ms: Math.round(performance.now() - t0) };
@@ -6623,7 +6638,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
               return '<button class="lv" data-gord="' + i + ':' + q.k + '" aria-pressed="' + (O[i] === q.k) + '">' + q.label + '</button>';
             }).join('') + '</div></div>';
           }).join('') + '</div>' +
-          '<div class="notebox">名前：案' + LET[S.letIdx % 26] + '（' + App.esc(E.autoName(gen, keep ? p.locks.size : 0)) + '）' + (keep ? '　今の案で固定した' + p.locks.size + '人はそのままの組に置きます' : '') + '</div>' +
+          '<div class="notebox">名前：案' + nextLetter(true) + '（' + App.esc(E.autoName(gen, keep ? p.locks.size : 0)) + '）' + (keep ? '　今の案で固定した' + p.locks.size + '人はそのままの組に置きます' : '') + '</div>' +
           '<div class="acts"><button class="btn" data-act="reset">既定に戻す</button><span class="sp"></span><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button>' +
           '<button class="btn primary" data-act="ok" id="okbtn">この設定で作る<kbd>Enter</kbd></button></div></div></div>';
       },
@@ -7031,7 +7046,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     if (draftFull()) return;
     // 3層（原案）からの修正は原案を残したまま4層（調整案）を自動生成して反映する
     if (!p.parent) {
-      var q = { nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
+      var q = { nc: p.nc, letter: nextLetter(), name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
       S.plans.push(q); S.active = S.plans.length - 1; branched = p.letter; p = q;
     }
     var prev = changes.map(function (x) { return [x[0], p.asg[x[0]]]; });
@@ -7128,7 +7143,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     if (S.view === 'cmp' || S.decision) return;
     if (S.plans.length >= MAX_PLANS) { App.toast('案は' + MAX_PLANS + 'までです。いらない案を消してから写してください'); return; }
     var p = S.plans[S.active], par = p.parent || p.letter;
-    var q = { make: p.make, nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: planTag(p), parent: par };
+    var q = { make: p.make, nc: p.nc, letter: nextLetter(), name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: planTag(p), parent: par };
     S.plans.push(q); S.active = S.plans.length - 1; if (S.view === 'tree') TSEL = 'p' + q.letter; S.sel = -1; S.follow = null; render(); persist(); flush();
     App.toast(planTag(p) + 'を複製して' + planTag(q) + 'を作りました');
   }

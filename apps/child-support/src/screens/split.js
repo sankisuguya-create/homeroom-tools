@@ -78,6 +78,18 @@
   var KEEP = null; // 読み込み直した後に戻す画面 { view, letter }
   function planTag(p) { return (p.parent ? '調整' : '原案') + p.letter; }
   function planName(p) { return planTag(p) + '（' + (p.name || p.auto) + '）'; }
+  // 案の記号（A〜Z）：一巡しても現存する案や仮決定・本決定の記号と重ならない文字を選ぶ（上限10案なので必ず空きがある）
+  function nextLetter(peek) {
+    var used = {};
+    S.plans.forEach(function (q) { used[q.letter] = true; });
+    if (S.adopt) used[S.adopt] = true;
+    if (S.decision && S.decision.plan) used[S.decision.plan] = true;
+    for (var k = 0; k < 26; k++) {
+      var idx = (S.letIdx + k) % 26, ch = LET[idx];
+      if (!used[ch]) { if (!peek) S.letIdx = idx + 1; return ch; }
+    }
+    var ch0 = LET[S.letIdx % 26]; if (!peek) S.letIdx = (S.letIdx + 1) % 26; return ch0;
+  }
 
   function serialize() {
     return S.plans.map(function (p) {
@@ -117,7 +129,7 @@
     var cur = S.plans[S.active]; if (cur) S.P.kids.forEach(function (s, i) { if (ctx.SP[i]) s.home = cur.asg[i]; }); // 新しい案でも、特別支援学級の児童の交流級は今の案のまま
     locked = new Map(Array.from(locked || []).filter(function (e) { return e[1] < ctx.nc; })); // 組を減らした時、無くなる組への固定は外す
     var asg = E.optimize(ctx, locked, (Date.now() & 0xffff) * 7919 + S.letIdx);
-    var p = { nc: ctx.nc, letter: LET[S.letIdx++ % 26], name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
+    var p = { nc: ctx.nc, letter: nextLetter(), name: '', auto: E.autoName(gen, locked.size), gen: JSON.parse(JSON.stringify(gen)), asg: asg,
       locks: new Set(locked.keys()), hist: [], fut: [], edits: 0, from: from, make: mk, parent: null };
     S.plans.push(p); S.active = S.plans.length - 1; S.view = 'plan'; S.sel = -1; S.follow = null;
     return { p: p, ms: Math.round(performance.now() - t0) };
