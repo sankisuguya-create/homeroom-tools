@@ -13,7 +13,7 @@
     if (draftFull()) return;
     // 3層（原案）からの修正は原案を残したまま4層（調整案）を自動生成して反映する
     if (!p.parent) {
-      var q = { nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
+      var q = { nc: p.nc, letter: nextLetter(), name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: '原案' + p.letter, make: p.make, parent: p.letter };
       S.plans.push(q); S.active = S.plans.length - 1; branched = p.letter; p = q;
     }
     var prev = changes.map(function (x) { return [x[0], p.asg[x[0]]]; });
@@ -110,7 +110,7 @@
     if (S.view === 'cmp' || S.decision) return;
     if (S.plans.length >= MAX_PLANS) { App.toast('案は' + MAX_PLANS + 'までです。いらない案を消してから写してください'); return; }
     var p = S.plans[S.active], par = p.parent || p.letter;
-    var q = { make: p.make, nc: p.nc, letter: LET[S.letIdx++ % 26], name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: planTag(p), parent: par };
+    var q = { make: p.make, nc: p.nc, letter: nextLetter(), name: p.name, auto: p.auto, gen: JSON.parse(JSON.stringify(p.gen)), asg: Int8Array.from(p.asg), locks: new Set(p.locks), hist: [], fut: [], edits: 0, from: planTag(p), parent: par };
     S.plans.push(q); S.active = S.plans.length - 1; if (S.view === 'tree') TSEL = 'p' + q.letter; S.sel = -1; S.follow = null; render(); persist(); flush();
     App.toast(planTag(p) + 'を複製して' + planTag(q) + 'を作りました');
   }

@@ -34,18 +34,19 @@
   function loadCard() { try { return localStorage.getItem('classSplit.dgCard') === '1'; } catch (e) { return false; } }
   function saveCard(v) { try { localStorage.setItem('classSplit.dgCard', v ? '1' : '0'); } catch (e) { /* 覚えられなくても今は効く */ } }
 
-  function nodeHtml(st, n) {
+  function nodeHtml(st, n, ro) {
     var esc = App.esc, s = kidOf(n.id), r = rowOf(n.id), cls = 'dg-n' + (st.from === 'k:' + n.id ? ' from' : '') + (st.pick.indexOf(n.id) >= 0 ? ' pick' : '');
     var style = 'left:' + (n.x / W * 100) + '%;top:' + (n.y / H * 100) + '%';
     if (s.unknown) cls += ' unk';
-    var xbtn = '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
+    var tb = ro ? '' : ' tabindex="0"';
+    var xbtn = ro ? '' : '<button type="button" class="dg-x" data-dx="' + esc(n.id) + '" title="この児童を外す" aria-label="外す">×</button>';
     // カードでない時も、男女の形（女子は左が丸い）と左端の旧学級の色は付ける
-    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
+    if (!st.card) return '<div class="' + cls + ' lite ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '"' + tb + ' style="' + style + ';--oc:' + App.classColor(r ? r.cls : -1).c + '">' + esc(s.name) + xbtn + '</div>';
     // アレルギー・身体的配慮は事案に関わりにくいので、この画面では出さない
     var oc = App.classColor(r ? r.cls : -1), marks = r ? g.CONFIG.ATTRS.filter(function (at) { return (r.a[at.k] | 0) && at.k !== 'k5' && at.k !== 'k6'; }).map(function (at) { return App.mark(at, r.a[at.k] | 0, r.a[at.k + '_t']); }).join('') : '';
     // アイコンの無い児童も同じ高さにする：見えないアイコンを1つ置いて段の高さを取る
     if (!marks) marks = '<span class="ph" aria-hidden="true">' + App.mark(g.CONFIG.ATTRS[0], 1) + '</span>';
-    return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '" style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
+    return '<div class="' + cls + ' card ' + (s.unknown ? 'u' : s.male ? 'm' : 'f') + '" data-dn="' + esc(n.id) + '"' + tb + ' style="' + style + ';--oc:' + oc.c + ';--ol:' + oc.l + '">' +
       '<span class="nb">' + (r ? r.grade + '-' + (r.cls + 1) : '') + '</span><span class="nt">' + esc(s.name) + '</span>' + '<span class="nm2">' + marks + '</span>' + xbtn + '</div>';
   }
 
@@ -53,6 +54,7 @@
     var esc = App.esc, d = st.d;
     var roles = E.diagramRoles(d), by = { harm: [], victim: [], mutual: [], related: [] };
     d.nodes.forEach(function (n) { by[roles[n.id]].push(kidOf(n.id).name); });
+    var ro = el.classList.contains('ro');
     el.innerHTML = '<div class="dg-bar"><div class="lvs">' + MODES.map(function (m) {
         return '<button type="button" class="lv" data-dm="' + m[0] + '" aria-pressed="' + (st.mode === m[0]) + '">' + m[1] + '</button>';
       }).join('') + '</div>' +
@@ -61,7 +63,7 @@
       '<label class="chk"><input type="checkbox" data-dcard="1"' + (st.card ? ' checked' : '') + '>カードで表示</label></div>' +
       '<div class="dg-hint note">' + ({ move: '児童やグループの記号をドラッグして動かします。', arrow: '矢印の元（加害の側）→ 先（被害の側）の順に、児童かグループの記号を押します。', group: '囲む児童を押して選び、「囲む」を押します。', del: '消す児童・グループの記号・矢印を押します。' })[st.mode] + '</div>' +
       '<div class="dg-canvas"><svg class="dg-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"></svg>' +
-      d.nodes.map(function (n) { return nodeHtml(st, n); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
+      d.nodes.map(function (n) { return nodeHtml(st, n, ro); }).join('') + '</div><div class="dg-rs" title="ドラッグで枠の高さを変える" aria-hidden="true"></div>' +
       '<div class="dg-sum">' + (d.edges.length ? '' : d.nodes.length >= 2 && st.mode !== 'arrow' ? '<button type="button" class="btn dg-arwgo" data-dmarw="1">→ 矢印（加害→被害）を引く</button>' : '<span class="note">矢印を引くと、加害・被害が決まります。</span>') +
       ['harm', 'victim', 'mutual', 'related'].filter(function (k) { return by[k].length; }).map(function (k) { return '<span><em class="r-' + k + '">' + E.ROLE_NAMES[k] + '</em>' + by[k].map(esc).join('・') + '</span>'; }).join('') + '</div>';
     var cv = el.querySelector('.dg-canvas'), svg = el.querySelector('.dg-svg');
