@@ -233,7 +233,7 @@ const Final = (function(){
         : (!!IDX_ && last !== IDX_LAST_);
       if(stale){ IDX_ = null; hit = find(subject, studentId, kind, target); }
       if(value === null || value === ""){
-        if(hit){ sh.deleteRow(hit.row); IDX_ = null; }   // 行番号がずれる
+        if(hit){ deleteRowsSafe_(sh, hit.row, 1); IDX_ = null; }   // 行番号がずれる
         return {ok:true, value:null};
       }
       const row = [subject, studentId, kind, target, value, new Date()];
@@ -242,6 +242,7 @@ const Final = (function(){
         hit.value = String(value);                       // 索引も当て直す
       }else{
         const targetRow = sh.getLastRow() + 1;
+        ensureRows_(sh, targetRow);
         sh.getRange(targetRow, 1, 1, 6).setValues([row]);
         IDX_LAST_ = targetRow;
         idx()[k] = {row: IDX_LAST_, value: String(value)};
@@ -294,6 +295,7 @@ const Final = (function(){
 
       if(addRows.length){
         const startRow = sh.getLastRow() + 1;
+        ensureRows_(sh, startRow + addRows.length - 1);
         sh.getRange(startRow, 1, addRows.length, 6).setValues(addRows);
         addKeys.forEach((ak, i) => {
           map[ak.k] = {row: startRow + i, value: ak.value};
@@ -371,11 +373,11 @@ const Meta = (function(){
         }
       }
       if(!val){
-        if(hit) sh.deleteRow(hit);
+        if(hit) deleteRowsSafe_(sh, hit, 1);
       }else{
         const row = [k0, k1, k2, k3, val, new Date()];
         if(hit) sh.getRange(hit, 1, 1, 6).setValues([row]);
-        else    sh.getRange(last + 1, 1, 1, 6).setValues([row]);
+        else { ensureRows_(sh, last + 1); sh.getRange(last + 1, 1, 1, 6).setValues([row]); }
       }
       clearCache();
       return {ok:true, value:val};

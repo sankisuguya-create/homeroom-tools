@@ -1106,9 +1106,18 @@ $("adoptAllUnits").onclick = ()=>{
 $("bulkGo").onclick = ()=>{
   const over = $("bulkOver").checked;
   const no = Number($("bulkNo").value), sym = $("bulkSym").value;
-  if(over && !confirm("No." + no + " の「すでに入っている児童」も「" + (sym || "消去") + "」で上書きします。よろしいですか？")) return;
+  /* 「空欄の人だけ」に「消す」を入れても何も変わらない。黙って0人で返すより、
+     どうすれば消せるかを先に言う（サーバ側も同じ組み合わせは何もしない）。 */
+  if(!sym && !over){
+    showErr("消すときは「入っている人も上書きする」に印を付けてください（全員の No." + no + " が消えます）");
+    return;
+  }
+  if(over && !confirm(sym
+      ? "No." + no + " の「すでに入っている児童」も「" + sym + "」で上書きします。よろしいですか？"
+      : "No." + no + " の全員の記録を消します。元に戻せません。よろしいですか？")) return;
   call("apiBulk", [subject, no, sym, over], r=>{
-    say(r.put + "人に入れた" + (r.over ? "（うち上書き " + r.over + "）" : "")); loadUnit(); });
+    say(sym ? r.put + "人に入れた" + (r.over ? "（うち上書き " + r.over + "）" : "")
+            : "No." + no + " を " + r.put + "人ぶん消した"); loadUnit(); });
 };
 
 /* ---------------- 期末評定（シミュレーション＆ボーダー強調＆縦コピー） ---------------- */

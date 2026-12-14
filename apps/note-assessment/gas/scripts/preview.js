@@ -101,11 +101,16 @@ function fakeSheet(name){
       setValues:function(vals){ for(var i=0;i<vals.length;i++){ while(v.length<=r0+i) v.push([]);
         for(var j=0;j<vals[i].length;j++) v[r0+i][c0+j]=vals[i][j]; } return this; },
       setFontWeight:function(){return this;}, setBackground:function(){return this;},
-      setNumberFormat:function(){return this;}
+      setNumberFormat:function(){return this;},
+      clearContent:function(){ for(var i=0;i<(nRow||1);i++) if(v[r0+i]) v[r0+i]=[];
+        while(v.length>1 && v[v.length-1].length===0) v.pop(); return this; }
     };
   }
+  /* 見るための偽物なので枠は広く取る（枠の厳密な検査は localcheck.js が持つ） */
   return { __name:name, getDataRange:function(){return range();}, getRange:range,
     getLastRow:function(){return v.length;},
+    getMaxRows:function(){return v.length + 1000;}, getMaxColumns:function(){return 26;},
+    getFrozenRows:function(){return 1;}, insertRowsAfter:function(){},
     appendRow:function(r){ v.push(r.slice()); },
     deleteRow:function(n){ v.splice(n-1,1); },
     deleteRows:function(r,n){ v.splice(r-1,n); },

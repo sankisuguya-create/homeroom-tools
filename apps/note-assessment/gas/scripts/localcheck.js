@@ -80,16 +80,32 @@ const alerts = [];
 let sheetReads = 0;            // 記録シートを頭からなめた回数
 let finalReads = 0;            // 確定シートを頭からなめた回数
 
+/* 枠の行数（getMaxRows）。本物のシートは中身とは別に枠を持ち、
+   getRange が枠の外を指すと例外、固定行より下を枠ごと全部消すのも例外。
+   最初から入っているシートは「appendRow で育って枠＝中身」の形にしておく
+   （いちばん厳しい形。年度の途中のシートはこうなっている）。
+   insertSheet で作ったシートは本物と同じ1000行。 */
+const MAXR = {};
+Object.keys(SHEETS).forEach(n => { MAXR[n] = SHEETS[n].length; });
+const maxOf = n => Math.max(MAXR[n] || 0, (SHEETS[n] || []).length);
+const isEmptyRow = r => !r || r.every(x => x === "" || x === null || x === undefined);
+
 /* 書ける偽シート。記録と確定は実際に行が増減するので、そこまで真似る。 */
 function fakeSheet(name){
   const v = SHEETS[name];
   if(!v) return null;
+  const outside = (row, nRow) => {
+    if(row + (nRow || 1) - 1 > maxOf(name))
+      throw new Error("範囲の座標がシートの範囲外です（" + name + " " + row + "〜" +
+                      (row + (nRow || 1) - 1) + "行／枠 " + maxOf(name) + "行）");
+  };
   const chain = {setValues(){ return this; }, setFontWeight(){ return this; },
                  setBackground(){ return this; }, setNumberFormat(){ return this; }};
 
   function range(row, col, nRow, nCol){
     if(row === undefined) return Object.assign({getValues: () => v.map(r => r.slice())}, chain);
     const r0 = row - 1, c0 = col - 1;
+    outside(row, nRow);
     return {
       getValues(){
         if(name === "記録" && row === 2 && nCol === 6) sheetReads++;
@@ -110,10 +126,21 @@ function fakeSheet(name){
         }
         return this;
       },
+      /* 中身だけ消す。末尾の空行は中身の行数（getLastRow）に数えない。 */
+      clearContent(){
+        for(let i = 0; i < (nRow || 1); i++) if(v[r0 + i]) v[r0 + i] = [];
+        while(v.length > 1 && isEmptyRow(v[v.length - 1])) v.pop();
+        return this;
+      },
       setFontWeight(){ return this; }, setBackground(){ return this; },
       setNumberFormat(){ return this; }
     };
   }
+  const del = (r, n) => {
+    if(maxOf(name) - n <= 1) throw new Error("固定されていない行をすべて削除することはできません（" + name + "）");
+    MAXR[name] = maxOf(name) - n;
+    v.splice(r - 1, n);
+  };
 
   return {
     __name: name,
@@ -121,9 +148,14 @@ function fakeSheet(name){
     getRange: range,
     setFrozenColumns(){},
     getLastRow: () => v.length,
-    appendRow: r => { v.push(r.slice()); },
-    deleteRow: n => { v.splice(n - 1, 1); },
-    deleteRows: (r, n) => { v.splice(r - 1, n); },
+    getMaxRows: () => maxOf(name),
+    getMaxColumns: () => 26,
+    getFrozenRows: () => 1,
+    insertRowsAfter: (after, n) => { MAXR[name] = maxOf(name) + n; },
+    /* 枠が尽きていれば枠を1行広げる（本物の appendRow と同じ） */
+    appendRow: r => { v.push(r.slice()); if(v.length > maxOf(name)) MAXR[name] = v.length; },
+    deleteRow: n => del(n, 1),
+    deleteRows: (r, n) => del(r, n),
     setFrozenRows(){}, autoResizeColumns(){}
   };
 }
@@ -139,7 +171,7 @@ const sandbox = {
       getSheetByName: fakeSheet,
       getOwner: () => ({ getEmail: () => "sensei@example.ed.jp" }),
       deleteSheet: sh => { if(sh && sh.__name) delete SHEETS[sh.__name]; },
-      insertSheet: n => { SHEETS[n] = [[]]; return fakeSheet(n) || {
+      insertSheet: n => { SHEETS[n] = [[]]; MAXR[n] = 1000; return fakeSheet(n) || {
         getRange: () => ({setValues(){return this;},setFontWeight(){return this;},
                           setBackground(){return this;},setNumberFormat(){return this;}}),
         getLastRow: () => 1, setFrozenRows(){}, autoResizeColumns(){} }; }
@@ -835,6 +867,41 @@ ev("apiSaveAs('国語','s01',8,'/');");
 ok("/を含む80%ちょうどで個別採用できる", "apiAdopt('国語','境界検査','s01','A').ok===true");
 ok("再び80%に達すると期末へ反映", "apiTermTable('国語',1).rows[0].per[0]==='A'");
 
+console.log("■ 行の枠・一斉の消去・メモ（PR #112 のレビュー指摘）");
+clockAt("2026-06-10T12:00:00+09:00");
+as("sensei@example.ed.jp");
+ok("記録の枠が尽きていても新しい行を書ける（書く前に枠を広げる）",
+   "apiSaveAs('算数','s02',60,'B').ok===true", "apiSaveAs('算数','s02',60,'B')");
+const filled61 = () => ev("Object.values(Store.readAll('算数')).filter(function(m){return m[61];}).length");
+ev("apiBulk('算数',61,'B',false)");
+ok("一斉入力で全員に入る", filled61() === ev("Roster.all().length"), "Roster.all().length");
+ok("「消す」を上書きの印なしで送っても何も消えない",
+   (function(){ const r = ev("apiBulk('算数',61,'',false)"); return r.ok && r.put === 0 && filled61() === ev("Roster.all().length"); })());
+ok("「消す」を上書きの印ありで送ると全員ぶん消える",
+   (function(){ const r = ev("apiBulk('算数',61,'',true)"); return r.ok && r.put > 0 && filled61() === 0; })());
+ok("ロック解除を付けて、外せる",
+   "(function(){var a=apiSetUnlock('student','','s01',true),on=Meta.isStudentUnlocked('s01',new Date())," +
+   "b=apiSetUnlock('student','','s01',false);return a.ok&&on&&b.ok&&!Meta.isStudentUnlocked('s01',new Date());})()");
+ev("apiSetUnlock('student','','s01',true)");
+MAXR["メモ"] = SHEETS["メモ"].length;          /* 枠いっぱいまで育ったメモ */
+ok("枠いっぱいのメモでも最後の1行を消せる",
+   "(function(){var r=apiSetUnlock('student','','s01',false);" +
+   "return r.ok && !Meta.isStudentUnlocked('s01',new Date()) && SpreadsheetApp.getActive().getSheetByName('メモ').getLastRow()===1;})()");
+ok("消したあとの最初の書き込みは2行目に入る",
+   "(function(){var r=apiSetUnlock('student','','s02',true);" +
+   "return r.ok && Meta.isStudentUnlocked('s02',new Date()) && apiSetUnlock('student','','s02',false).ok;})()");
+SHEETS["枠の検査"] = [["見出し"],["a"],["b"]]; MAXR["枠の検査"] = 3;
+ev("deleteRowsSafe_(SpreadsheetApp.getActive().getSheetByName('枠の検査'), 2, 2)");
+ok("固定行より下を枠ごと消すときは1行残して空にする",
+   SHEETS["枠の検査"].length === 1 && MAXR["枠の検査"] === 2);
+delete SHEETS["枠の検査"];
+ok("新しいシート（枠1000行）へ1500行を写せる",
+   "(function(){var sh=SpreadsheetApp.getActive().insertSheet('枠の検査2');var v=[];" +
+   "for(var i=0;i<1500;i++) v.push([i]);ensureRows_(sh,1500);sh.getRange(1,1,1500,1).setValues(v);" +
+   "return sh.getLastRow()===1500;})()");
+delete SHEETS["枠の検査2"];
+clockReal();
+
 console.log("■ シートの用意");
 ev("setupSheets()");
 ok("setupSheets が走る（既にあるので何もしない）", alerts.length >= 1, "alerts.length");
@@ -842,6 +909,9 @@ ok("setupSheets が走る（既にあるので何もしない）", alerts.length
 console.log("■ 年度替わり（archiveYear / erasePersonalInfo）");
 as("sensei@example.ed.jp");
 ev("apiSaveAs('算数','s01',1,'A');");   /* 消える更新者を確かめるため教師の書き込みを入れる */
+ev("apiSaveReflection('算数','九九の表とかけ算','くふうした','s01');");
+ev("apiSaveReflection('算数','わり算','あおいさんに教えてもらった','s02');");
+ev("apiSaveLessonTitle('算数',1,'かけ算のきまり');");
 ok("記録の更新者にメールが入る（消去対象の列）",
    SHEETS["記録"].slice(1).some(r => r[5] === "sensei@example.ed.jp"));
 
@@ -854,6 +924,10 @@ ok("記録_2026 に今年度の記録が写る",
 ok("現行の記録・確定のデータ行は消えている",
    SHEETS["記録"].length === 1 && SHEETS["確定"].length === 1);
 ok("年度が 2027 に進んだ", "Config.year()===2027");
+ok("メモ_2026 にふりかえりが写る",
+   !!SHEETS["メモ_2026"] && SHEETS["メモ_2026"].some(r => r[0] === "ふりかえり" && r[4] === "くふうした"));
+ok("現行のメモは空になる", !!SHEETS["メモ"] && SHEETS["メモ"].length === 1);
+ok("前年のふりかえりは画面に出ない", "Object.keys(Meta.reflectionsFor('算数','s01')).length===0");
 ok("現行の名簿は消えていない", SHEETS["名簿"] && SHEETS["名簿"].length === 5);
 
 /* 名簿を新年度に入れ替えても、前年ぶんは名簿_2026 に残る */
@@ -893,6 +967,11 @@ ok("記録_2026 の更新者も仮名になる",
    SHEETS["記録_2026"].slice(1).every(r => !r[5] || r[5] === "2026-教師001")
    && SHEETS["記録_2026"].slice(1).some(r => r[5] === "2026-教師001"));
 ok("仮名の対応表は終わったら消す", "SH_HAS('消去_対応表')===false");
+ok("メモ_2026 のふりかえりは本文が消える",
+   SHEETS["メモ_2026"].slice(1).filter(r => r[0] === "ふりかえり").length === 2 &&
+   SHEETS["メモ_2026"].slice(1).filter(r => r[0] === "ふりかえり").every(r => r[4] === "（消去）"));
+ok("メモ_2026 の授業見出しは残る",
+   SHEETS["メモ_2026"].some(r => r[0] === "授業見出し" && r[4] === "かけ算のきまり"));
 ok("運用ログに個人情報を残さない",
    SHEETS["運用ログ"] && SHEETS["運用ログ"].flat().join(" ").indexOf("@") < 0);
 ok("現行の名簿（新年度）は消さない",
