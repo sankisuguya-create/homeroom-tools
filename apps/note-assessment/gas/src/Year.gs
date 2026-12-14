@@ -5,8 +5,8 @@
    理念（principles/roster-year-transition.md）に従い、2つの操作は分けてある。
 
    ・年度を保存する archiveYear() — 安全・冪等。
-       名簿・記録・確定を「<名前>_<年度>」に値で写し、「記録」「確定」の
-       データ行を消して「年度」を1つ進める。現行の名簿シートは消さない
+       名簿・記録・確定・メモを「<名前>_<年度>」に値で写し、「記録」「確定」
+       「メモ」のデータ行を消して「年度」を1つ進める。現行の名簿シートは消さない
        （新しい名簿が入るまで児童が未登録になるので。新名簿は教師が
        準備できた時に書き換える）。
 
@@ -16,7 +16,8 @@
        名簿_<年度> の氏名→児童NNN・メール→<年度>-児童NNN、
        記録_<年度> の更新者→対応する仮メール（名簿に無いメールは
        <年度>-教師NNN）に置き換える。今年度は消せない。
-       消えるのは名簿_<年度> と 記録_<年度> だけ。確定シートには
+       メモ_<年度> のふりかえり（児童の自由記述）と調整理由（教師の
+       自由記述）は本文を「（消去）」に置き換える。確定シートには
        氏名・メールの列がない（消すものが無い）。
 ================================================================== */
 
@@ -24,10 +25,16 @@
    列を足したらここと docs を一緒に直す）。
      名簿 / 名簿_<年度>      : 氏名(3列目), メール(4列目)
      記録 / 記録_<年度>      : 更新者(6列目) — 教師の貫通書き込みで入る
+     メモ / メモ_<年度>      : 値(5列目) — 種別が ふりかえり・調整理由 の行は自由記述
      設定                    : 教師メール — 運用中の値。消去の対象外だが個人情報
      消しても残るもの        : スプレッドシートの版履歴、自由記述、設定の名前的情報 */
-const YEAR_TARGETS = ["名簿", "記録", "確定"];
-const ERASE_MAP_SHEET = "消去_対応表";          /* 中断再開のための仮名対応表 */
+const YEAR_TARGETS = ["名簿", "記録", "確定", "メモ"];
+/* メモは初めて使ったときに作られるので、無くて当たり前。無くても警告しない。 */
+const YEAR_OPTIONAL = {"メモ": true};
+/* メモのうち、自由記述（個人を指す語が入りうる）を持つ種別。 */
+const MEMO_FREE_KINDS = {"ふりかえり": true, "調整理由": true};
+const ERASE_MAP_SHEET = "消去_対応表";
+const MEMO_WIPED = "（消去）";          /* 中断再開のための仮名対応表 */
 
 function yearPad_(n){ return String(n).padStart(3, "0"); }
 function anonMail_(y, n){ return y + "-児童" + yearPad_(n); }
@@ -112,7 +119,7 @@ function archiveYear_(){
      空の写しは「作りかけで止まった」と見なして消して作り直す。 */
   YEAR_TARGETS.forEach(name => {
     const src = ss.getSheetByName(name), dn = name + "_" + year;
-    if(!src){ msg.push("△ 「" + name + "」が無い（飛ばす）"); return; }
+    if(!src){ if(!YEAR_OPTIONAL[name]) msg.push("△ 「" + name + "」が無い（飛ばす）"); return; }
     const dup = ss.getSheetByName(dn);
     if(dup){
       if(dup.getLastRow() > 0){ msg.push("○ 「" + dn + "」はもうある（飛ばす）"); return; }
@@ -122,6 +129,7 @@ function archiveYear_(){
     let sh = null;
     try{
       sh = ss.insertSheet(dn);
+      ensureRows_(sh, v.length);                 /* 新しいシートの枠は1000行。記録は年度末に数千行ある */
       sh.getRange(1, 1, v.length, Math.max(1, v[0].length)).setValues(v);
     }catch(e){
       /* 空の写しを残すと、再実行が「もうある」と見なして元を消してしまう */
@@ -131,12 +139,14 @@ function archiveYear_(){
     msg.push("○ 「" + dn + "」に " + (v.length - 1) + "行 写した");
   });
 
-  /* 現行の記録・確定は消す。名簿は消さない（理念§2）。 */
+  /* 現行の記録・確定・メモは消す。名簿は消さない（理念§2）。
+     appendRow で育ったシートは枠＝中身なので、2行目から最後までを消すと
+     「固定されていない行をすべて削除」になって例外になる。deleteRowsSafe_ で消す。 */
   YEAR_TARGETS.slice(1).forEach(name => {
     const sh = ss.getSheetByName(name);
     if(!sh) return;
     const n = sh.getLastRow() - 1;
-    if(n > 0) sh.deleteRows(2, n);
+    if(n > 0) deleteRowsSafe_(sh, 2, n);
     msg.push("○ 「" + name + "」の今年度ぶん " + Math.max(0, n) + "行 を消した（写しに残る）");
   });
 
@@ -144,6 +154,7 @@ function archiveYear_(){
      キャッシュの寿命ぶん残り続ける。全教科ぶん捨てて、次の読み取りに
      作り直させる（名簿は消していないので Roster のキャッシュは残す）。 */
   try{ Master.subjectNames(true).forEach(name => Store.dropCache(name)); }catch(e){}
+  try{ Meta.clearCache(); }catch(e){}            /* 前年度のふりかえり・解除を画面に残さない */
 
   msg.push("○ 年度を " + year + " → " + (year + 1) + " に進めた");
   msg.push("△ 名簿は前年のまま残っている。新しい児童の名簿に書き換えると新年度になる");
@@ -186,6 +197,7 @@ function erasePersonalInfo(year, confirmText){
 
   const shRoster = ss.getSheetByName("名簿_" + year);
   const shRec    = ss.getSheetByName("記録_" + year);
+  const shMemo   = ss.getSheetByName("メモ_" + year);
   if(!shRoster && !shRec){
     return tell_("個人情報の消去",
       ["× " + year + "年度の写し（名簿_" + year + "・記録_" + year + "）が見つかりません"]);
@@ -245,6 +257,19 @@ function erasePersonalInfo(year, confirmText){
     }
     msg.push("○ 記録_" + year + " の更新者を仮名にした");
   }
+  /* メモ_<年度> の自由記述は対応づけて仮名にできない（中に何が書かれているか
+     分からない）ので、本文ごと置き換える。授業見出し・解除は個人を指さないので残す。
+     済んだ行は「（消去）」なので、途中で止まっても再実行で続きから進む。 */
+  if(shMemo){
+    const memoRows = shMemo.getDataRange().getValues();
+    let wiped = 0;
+    for(let i = 1; i < memoRows.length; i++){
+      const kind = String(memoRows[i][0] || ""), val = String(memoRows[i][4] || "");
+      if(!MEMO_FREE_KINDS[kind] || !val || val === MEMO_WIPED) continue;
+      shMemo.getRange(i + 1, 5).setValue(MEMO_WIPED); cells++; wiped++;
+    }
+    msg.push("○ メモ_" + year + " の自由記述を消した（" + wiped + "件）");
+  }
 
   ss.deleteSheet(ss.getSheetByName(ERASE_MAP_SHEET));   /* 全部済んだので対応表は消す */
   yearLog_("個人情報消去", year, "仮名 " + Object.keys(map).length + "件 / 書き換え " + cells + "セル");
@@ -282,8 +307,8 @@ function menuArchiveYear(){
   const r = ui.alert(
     "年度を保存して進める",
     "次をします。\n"
-    + "・「名簿」「記録」「確定」を 「◯_" + year + "」 に写します\n"
-    + "・「記録」「確定」の中身は消します（写しのほうに残ります）\n"
+    + "・「名簿」「記録」「確定」「メモ」を 「◯_" + year + "」 に写します\n"
+    + "・「記録」「確定」「メモ」の中身は消します（写しのほうに残ります）\n"
     + "・「年度」を " + (year + 1) + " に進めます\n"
     + "・「名簿」はそのまま残ります。新年度の名簿に書き換えるのは後でできます\n\n"
     + "進めますか？",
@@ -296,7 +321,8 @@ function menuErasePersonalInfo(){
   const year = Config.year() - 1;
   const r = ui.prompt(
     year + "年度の個人情報の消去",
-    "「名簿_" + year + "」の氏名・メールと「記録_" + year + "」の更新者を仮名に替えます。\n"
+    "「名簿_" + year + "」の氏名・メールと「記録_" + year + "」の更新者を仮名に替え、\n"
+    + "「メモ_" + year + "」のふりかえり・調整理由の本文を消します。\n"
     + "元には戻せません（版の履歴には残ります）。\n\n"
     + "確定するには「" + year + "年度の個人情報を消去」と入力してください。",
     ui.ButtonSet.OK_CANCEL);

@@ -40,6 +40,8 @@ body{margin:0;background:var(--paper);color:var(--ink);
 /* 「のこり」は警告ではないので、警告帯（D・C）の赤を使わない。
    3年生は赤を「怒られている」と読む。数えているのは抜けであって非ではない。 */
 .badge.todo{color:var(--ink-soft)} .badge.todo.clear{color:var(--ink-faint)}
+.badge.todo.clickable{cursor:pointer}
+.badge.todo.clickable:hover{background:var(--rule-soft)}
 .badge.locked{color:var(--lock-ink)}
 
 section{display:flex;flex-direction:column;gap:12px}
@@ -59,28 +61,34 @@ h2 .fold{order:2}
 .cell .no{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--ink-faint);
   display:flex;justify-content:space-between;align-items:center;gap:4px}
 .cell .unit{font-size:9.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44px}
-.cell select{width:100%;appearance:none;font-family:var(--font-mono);
-  font-size:17px;font-weight:600;text-align:center;text-align-last:center;
+.cell .symbtn{width:100%;appearance:none;font-family:var(--font-mono);
+  font-size:17px;font-weight:600;text-align:center;
   padding:4px 2px 5px;border:1px solid var(--rule);
   border-top:3px solid var(--ucol,var(--rule));border-radius:5px;--stripe-layer:none;
   background-color:var(--sheet);background-image:var(--stripe-layer);background-repeat:repeat;
-  color:var(--ink);cursor:pointer}
-.cell select option{color:var(--ink)}
-.cell.open select{--stripe-layer:repeating-linear-gradient(45deg,var(--stripe) 0 5px,transparent 5px 10px)}
-.cell.open.empty select{border-left-style:dashed;border-right-style:dashed;border-bottom-style:dashed}
-.cell.locked select:disabled:not(.is-skip){opacity:1;cursor:default;color:var(--ink-soft);
+  color:var(--ink);cursor:pointer;line-height:1.35;min-height:34px;display:block}
+.cell .symbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cell.open .symbtn{--stripe-layer:repeating-linear-gradient(45deg,var(--stripe) 0 5px,transparent 5px 10px)}
+.cell.open.empty .symbtn{border-left-style:dashed;border-right-style:dashed;border-bottom-style:dashed}
+.cell.next-todo .symbtn{box-shadow:0 0 0 2px var(--accent);border-left-style:solid;border-right-style:solid;border-bottom-style:solid}
+.cell.picking .symbtn{box-shadow:0 0 0 2.5px var(--open)}
+.cell.locked .symbtn:disabled:not(.is-skip){opacity:1;cursor:default;color:var(--ink-soft);
   border-left-color:var(--rule-soft);border-right-color:var(--rule-soft);border-bottom-color:var(--rule-soft)}
-.cell.locked select:disabled.is-skip{opacity:1;cursor:default;
+.cell.locked .symbtn:disabled.is-skip{opacity:1;cursor:default;
   border-left-color:var(--rule-soft);border-right-color:var(--rule-soft);border-bottom-color:var(--rule-soft)}
-.cell.future select:not(.is-skip){background-color:var(--rule-soft);color:var(--ink-faint);
+.cell.future .symbtn:not(.is-skip){background-color:var(--rule-soft);color:var(--ink-faint);
   border-left-style:dotted;border-right-style:dotted;border-bottom-style:dotted;cursor:not-allowed}
-.cell.future select.is-skip{border-left-style:dotted;border-right-style:dotted;border-bottom-style:dotted}
+.cell.future .symbtn.is-skip{border-left-style:dotted;border-right-style:dotted;border-bottom-style:dotted}
+.cell .ltitle{font-size:9.5px;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;line-height:1.2;margin-top:-1px}
 .cell .avg{font-family:var(--font-mono);font-size:10px;color:var(--ink-faint);
   display:flex;justify-content:space-between;gap:4px;line-height:1.3}
 .cell .avg b{font-weight:600;color:var(--ink-soft)}
 .cell.edited{box-shadow:inset 3px 0 0 var(--open)}
 .cell.skipcell{box-shadow:none}
-.cell.saving select{opacity:.55}
+.cell.saving .symbtn{opacity:.55}
+.cell.flash{animation:cellflash .9s ease}
+@keyframes cellflash{0%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
 .cell[data-u="0"]{--ucol:var(--u0)}   .cell[data-u="1"]{--ucol:var(--u1)}
 .cell[data-u="2"]{--ucol:var(--u2)}   .cell[data-u="3"]{--ucol:var(--u3)}
 .cell[data-u="4"]{--ucol:var(--u4)}   .cell[data-u="5"]{--ucol:var(--u5)}
@@ -110,7 +118,8 @@ h2 .fold{order:2}
   gap:14px;justify-content:start}
 .unit-card{background:var(--sheet);border:1px solid var(--rule);
   border-top:3px solid var(--ucol,var(--rule));border-radius:10px;padding:13px 15px 14px;
-  display:flex;flex-direction:column;gap:8px}
+  display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:border-color .15s}
+.unit-card:hover{border-color:var(--ink-soft)}
 .unit-card[data-u="0"]{--ucol:var(--u0)}   .unit-card[data-u="1"]{--ucol:var(--u1)}
 .unit-card[data-u="2"]{--ucol:var(--u2)}   .unit-card[data-u="3"]{--ucol:var(--u3)}
 .unit-card[data-u="4"]{--ucol:var(--u4)}   .unit-card[data-u="5"]{--ucol:var(--u5)}
@@ -135,6 +144,18 @@ h2 .fold{order:2}
 .tag.rated{color:var(--ink);border-color:var(--ink-soft);font-weight:700}
 .unit-card .meta{font-size:11.5px;color:var(--ink-faint);
   font-family:var(--font-mono);display:flex;gap:11px;flex-wrap:wrap}
+.unit-card .growth{display:flex;gap:6px;flex-wrap:wrap}
+.gbadge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;
+  background:var(--a-bg);color:var(--a-ink);border:1px solid rgba(0,0,0,.06)}
+.gbadge.best{background:var(--z-bg);color:var(--z-ink)}
+.gbadge.done{background:var(--rule-soft);color:var(--ink-soft)}
+.refl-wrap{display:flex;gap:6px;align-items:center;padding-top:6px;border-top:1px dashed var(--rule-soft)}
+.refl-inp{flex:1;min-width:0;font-family:inherit;font-size:12px;padding:4px 8px;
+  border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:var(--ink)}
+.refl-inp:focus{outline:none;border-color:var(--accent);background:var(--sheet)}
+.refl-st{font-size:10.5px;color:var(--ink-faint);white-space:nowrap}
+.unlockbar{border:1px solid var(--accent);background:var(--a-bg);color:var(--a-ink);
+  border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600}
 
 /* ---- 記号の推移（折れ線） ---- */
 .chartcard{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:16px 18px 12px;overflow-x:auto}
@@ -184,9 +205,41 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
   border-radius:8px;padding:9px 14px;font-size:13.5px;font-weight:600}
 /* 版ずれは児童が直せないので、静かな小さい表示にとどめる。 */
 .buildwarn{font-size:11px;color:var(--ink-soft);text-align:center}
-/* 教師の「見る児童」セレクト。児童には出さない（段階的開示）。 */
-.viewsel{font-size:12px;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;
+/* 教師の「見る児童」セレクト＋前後送り。児童には出さない（段階的開示）。 */
+.viewnav{display:inline-flex;align-items:center;gap:4px}
+.viewsel{font-size:12px;padding:3px 6px;border:1px solid var(--rule);border-radius:6px;
   background:var(--sheet);color:var(--ink)}
+.navbtn{appearance:none;border:1px solid var(--rule);border-radius:6px;background:var(--sheet);
+  color:var(--ink-soft);font-size:12px;font-weight:700;padding:3px 8px;cursor:pointer}
+.navbtn:hover:not(:disabled){background:var(--rule-soft);color:var(--ink)}
+.navbtn:disabled{opacity:.35;cursor:default}
+
+/* 帯別記号ピッカー（1タップ入力＆連続入力対応） */
+.picker-bg{position:fixed;inset:0;z-index:70;background:transparent}
+.picker{position:fixed;z-index:71;width:min(340px,calc(100vw - 16px));
+  background:var(--sheet);border:1.5px solid var(--ink-soft);border-radius:12px;
+  box-shadow:0 12px 32px rgba(0,0,0,.18);padding:10px 12px 12px;
+  display:flex;flex-direction:column;gap:8px}
+@media (max-width:640px){
+  .picker{left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;
+    width:auto;border-radius:14px;padding:12px 14px 16px}
+}
+.picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12.5px;font-weight:700;color:var(--ink-soft);border-bottom:1px solid var(--rule-soft);padding-bottom:6px}
+.picker-head .close{appearance:none;border:none;background:transparent;color:var(--ink-faint);
+  font-size:18px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:5px}
+.picker-head .close:hover{background:var(--rule-soft);color:var(--ink)}
+.picker-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.picker-row.cols-3{grid-template-columns:repeat(3,1fr)}
+.picker-btn{appearance:none;font-family:var(--font-mono);font-size:15px;font-weight:700;
+  border:1px solid var(--rule);border-radius:7px;padding:7px 4px;min-height:38px;
+  background:var(--sheet);color:var(--ink);cursor:pointer;text-align:center}
+.picker-btn:hover{filter:brightness(.96);border-color:var(--ink-soft)}
+.picker-btn.cur{outline:2.5px solid var(--accent);outline-offset:1px}
+.picker-btn.clear-btn{font-family:var(--font-ja);font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+.picker-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding-top:4px;border-top:1px solid var(--rule-soft);font-size:12px;color:var(--ink-soft)}
+.picker-foot label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -195,8 +248,9 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
   <div class="controls">
     <span class="seg-label">教科</span>
     <div class="seg" id="subjSeg"></div>
+    <button class="mini" id="refreshBtn" type="button" title="最新の記録を読み直す" style="margin-left:auto">↻ 更新</button>
     <a class="mini hidden" id="teacherLink" target="_top"
-       style="margin-left:auto;text-decoration:none">集計と設定 →</a>
+       style="text-decoration:none">集計と設定 →</a>
   </div>
 
   <div class="busy hidden" id="busy">
@@ -213,6 +267,7 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
     <span>よみこんで います<span class="ldots" aria-hidden="true"></span></span>
   </div>
   <div class="soonbar hidden" id="soonbar"></div>
+  <div class="unlockbar hidden" id="unlockbar"></div>
 
   <div class="closed hidden" id="closedPanel">
     <div class="mark" aria-hidden="true"></div>
@@ -230,7 +285,11 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
     <div class="badges">
       <span class="badge todo" id="todoBadge"></span>
       <span class="badge locked" id="lockBadge"></span>
-      <select class="viewsel hidden" id="viewSel" aria-label="見る児童"></select>
+      <span class="viewnav hidden" id="viewNav">
+        <button class="navbtn" id="prevView" type="button" title="前の児童">◀</button>
+        <select class="viewsel" id="viewSel" aria-label="見る児童"></select>
+        <button class="navbtn" id="nextView" type="button" title="次の児童">▶</button>
+      </span>
     </div>
   </div>
 
@@ -252,6 +311,10 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
   </section>
 </div>
 
+<div class="picker-bg hidden" id="pickerBg"></div>
+<div class="picker hidden" id="picker" role="dialog" aria-label="評価をえらぶ"></div>
+
+<script id="initData" type="application/json"><?!= initData ?></script>
 <?!= include('scale') ?>
 <script>
 const $ = id => document.getElementById(id);
@@ -261,70 +324,67 @@ const PAGE_BUILD = "@@BUILD@@";
 let S = null;                      // サーバから来たもの
 let subject = null;
 let viewId = null;                 // 教師が見ている児童（児童本人のときは null）
+const SUBJ_CACHE = {};             // 教科・児童ごとのクライアント側キャッシュ
+let savingCount = 0;               // 保存中リクエスト数（離脱警告用）
+let pickerState = null;            // {cell, row} 現在開いているピッカー対象
+let autoAdvance = null;            // 連続入力モード（教師表示は既定 ON、児童は既定 OFF）
+
+window.addEventListener("beforeunload", function(e){
+  if(savingCount > 0){ e.preventDefault(); e.returnValue = ""; }
+});
 
 /* ---- 記号の材質。scale.js の BASE_LOOK を使う ---- */
-function paint(sel, sym){
-  sel.classList.remove("is-a","is-warn","is-off","is-skip","foil-gold","foil-cosmic");
+function paint(el, sym){
+  el.classList.remove("is-a","is-warn","is-off","is-skip","foil-gold","foil-cosmic");
   if(!sym) return;
-  if(sym === OFF) { sel.classList.add("is-off");  return; }
-  if(sym === SKIP){ sel.classList.add("is-skip"); return; }
-  if(isTopSym(sym))       sel.classList.add(lookOf(sym));
-  else if(isWarnSym(sym)) sel.classList.add("is-warn");
-  else if(sym[0] === "A") sel.classList.add("is-a");
+  if(sym === OFF) { el.classList.add("is-off");  return; }
+  if(sym === SKIP){ el.classList.add("is-skip"); return; }
+  if(isTopSym(sym))       el.classList.add(lookOf(sym));
+  else if(isWarnSym(sym)) el.classList.add("is-warn");
+  else if(sym[0] === "A") el.classList.add("is-a");
 }
 
-/* 選択肢は**開くまで作らない**。
-   70個の select に15段ぶんを最初から入れると option が1000個を超え、
-   端末では表の組み立てだけで 186ms かかる（実測）。
-   閉じている select は選んでいる1つしか見せないので、最初はそれだけ置き、
-   初めて触ったときに残りを足す。 */
-function fillOptions(sel, cur){
-  if(sel.dataset.full) return;
-  sel.dataset.full = "1";
-  const keep = sel.value;
-  sel.innerHTML = optionsHTML(cur === undefined ? keep : cur);
-  sel.value = keep;
-}
-
-/* 選択肢は**選べるものだけ**にする。optgroup の見出しを付けない。
-   見出しの文字（A）が選択肢の文字（A）とそのまま同じなので、
-   どう飾っても「押せる A」と「押せない A」が並ぶ画面になる。
-   曖昧さの元は見た目ではなく**同じ文字が2回出ること**なので、見出しを消す。
-   段は D から上へ並んでいて、児童はノートの記号を1つ探すだけなので、
-   13〜15行の一本の並びで足りる。教師画面も同じく一本の並びにしてある。 */
-/* / は授業側の都合なので教師だけが置く。すでに入っているセルでは残す。 */
-function optionsHTML(cur){
-  const teacher  = S.who.role === "teacher";
-  const withSkip = teacher || cur === SKIP;
-  /* Y 以上は、教師が解放するまで児童に出さない。
-     すでに入っている記号は、値が消えないよう残す。 */
-  const allowed = symsFor({released: teacher || !!S.released, keep: cur});
-  return ['<option value="">‥</option>',
-          '<option value="' + OFF + '">' + OFF + '</option>',
-          withSkip ? '<option value="' + SKIP + '">' + SKIP + '</option>' : ""]
-         .concat(allowed.map(x => '<option value="' + x + '">' + x + '</option>'))
-         .join("");
+function canEditRow(l){
+  return l.state !== "future" && (!l.locked || (S.who && S.who.role === "teacher"));
 }
 
 const unitOf = no => (S.units || []).filter(u => no >= u.from && no <= u.to)[0] || null;
 
-/* セル1つ分を、作り直さずに当て直す。
-   1タップごとに表を作り直すと Chromebook で 148ms かかる（実測）。 */
+/* 次に埋めるべき未入力セルの番号。授業済みのうち最初の空欄。 */
+function nextTodoNo(){
+  const taught = S && S.taught || 0;
+  if(!taught || !S || !S.rows) return null;
+  for(let i = 0; i < S.rows.length; i++){
+    const l = S.rows[i];
+    if(!l.sym && l.no <= taught && canEditRow(l)) return l.no;
+  }
+  return null;
+}
+
+function updateNextTodoHighlight(){
+  const target = nextTodoNo();
+  $("lessons").querySelectorAll(".cell.next-todo").forEach(el => el.classList.remove("next-todo"));
+  if(target != null){
+    const c = $("lessons").querySelector('.cell[data-i="' + target + '"]');
+    if(c) c.classList.add("next-todo");
+  }
+}
+
+/* セル1つ分を、作り直さずに当て直す。 */
 function applyCellState(c, l){
   const u = unitOf(l.no);
-  /* 確定済みのセルも教師は直せる（apiSaveAs がロックを貫通するので、
-     選択欄だけを塞ぐと児童画面の閲覧から直せない）。 */
-  const open = l.state !== "future"
-    && (!l.locked || (S.who && S.who.role === "teacher"));
+  const open = canEditRow(l);
+  const isPicking = !!(pickerState && pickerState.row === l);
   c.className = "cell " + l.state
     + (open ? " open" : "") + (open && !l.sym ? " empty" : "")
     + (l.locked ? " locked" : "") + (l.edited ? " edited" : "")
-    + (l.sym === SKIP ? " skipcell" : "");
+    + (l.sym === SKIP ? " skipcell" : "")
+    + (isPicking ? " picking" : "");
   c.dataset.u = u ? u.c : 0;
-  const sel = c.querySelector("select");
-  sel.disabled = !open;
-  sel.value = l.sym || "";
-  paint(sel, l.sym);
+  const btn = c.querySelector(".symbtn");
+  btn.disabled = !open;
+  btn.textContent = l.sym || "‥";
+  paint(btn, l.sym);
 }
 
 /* ---- 学期のまとめかた。授業の表と単元カードで同じものを使う ----
@@ -406,14 +466,17 @@ function avgHTML(no){
 
 function cellHTML(l){
   const u = unitOf(l.no);
-  /* 最初は選んでいる1つだけ。残りは触ったときに足す（fillOptions）。 */
   const cur = l.sym || "";
-  return '<div class="cell" data-i="' + l.no + '">' +
+  const showLT = !!(S.features && S.features.lessonTitle);
+  const lt = showLT ? ((S.lessonTitles && S.lessonTitles[String(l.no)]) || "") : "";
+  const escT = lt.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  return '<div class="cell" data-i="' + l.no + '"' + (escT ? ' title="No.' + l.no + ' ' + escT + '"' : '') + '>' +
     '<div class="no"><span>' + String(l.no).padStart(2,"0") + '</span>' +
     '<span class="unit">' + (u ? u.name : "") + '</span></div>' +
-    '<select class="mat" aria-label="No.' + l.no + ' の評価">' +
-      '<option value="' + cur + '">' + (cur || "‥") + '</option>' +
-    '</select>' + avgHTML(l.no) + '</div>';
+    (escT ? '<div class="ltitle">' + escT + '</div>' : '') +
+    '<button type="button" class="mat symbtn" aria-label="No.' + l.no + ' の評価">' +
+      (cur || "‥") +
+    '</button>' + avgHTML(l.no) + '</div>';
 }
 
 /* 表は**1回で組み立てる**。学期ぶんを1つの文字列にしてから流し込む。
@@ -421,6 +484,7 @@ function cellHTML(l){
    **畳んでいる学期のセルは作らない。** 出さないものを作ると、
    畳んだのに軽くならない。 */
 function renderGrid(){
+  closePicker();
   const box = $("lessons");
   box.innerHTML = "";
   ROW_BY_NO = {};
@@ -447,74 +511,193 @@ function renderGrid(){
     const cells = g.children;
     for(let i = 0; i < cells.length; i++) applyCellState(cells[i], rows[i]);
   });
+  updateNextTodoHighlight();
 }
 
-/* 聞き役は表ぜんぶに1つだけ置く。セルごとに付けると、その分だけ組み立てが遅くなる。
-   学期ごとに表が分かれても、聞き役は増やさない。 */
+/* ---- 帯別カスタム記号ピッカー ---- */
+function closePicker(){
+  if(pickerState && pickerState.cell) pickerState.cell.classList.remove("picking");
+  pickerState = null;
+  $("picker").classList.add("hidden");
+  $("pickerBg").classList.add("hidden");
+}
+
+function pickerBtnHTML(sym, cur, label, extraCls){
+  const isCur = (cur || "") === sym;
+  const cls = ["picker-btn", "mat", extraCls || "", isCur ? "cur" : ""];
+  if(sym === OFF) cls.push("is-off");
+  else if(sym === SKIP) cls.push("is-skip");
+  else if(sym){
+    if(isTopSym(sym)) cls.push(lookOf(sym));
+    else if(isWarnSym(sym)) cls.push("is-warn");
+    else if(sym[0] === "A") cls.push("is-a");
+  }
+  return '<button type="button" class="' + cls.filter(Boolean).join(" ") +
+         '" data-sym="' + sym + '">' + (label || sym) + '</button>';
+}
+
+function openPicker(c, l){
+  if(!canEditRow(l) || c.classList.contains("saving")) return;
+  if(pickerState && pickerState.cell) pickerState.cell.classList.remove("picking");
+  pickerState = {cell: c, row: l};
+  c.classList.add("picking");
+
+  const teacher = S.who && S.who.role === "teacher";
+  if(autoAdvance === null) autoAdvance = !!teacher;
+  const allowed = symsFor({released: teacher || !!S.released, keep: l.sym});
+  const byBand = b => allowed.filter(x => x[0] === b);
+  const topSyms = byBand("Z").concat(byBand("Y"));
+  const aSyms   = byBand("A");
+  const bSyms   = byBand("B");
+  const cdSyms  = byBand("D").concat(byBand("C"));
+  const u = unitOf(l.no);
+  const showLT = !!(S.features && S.features.lessonTitle);
+  const lt = showLT ? ((S.lessonTitles && S.lessonTitles[String(l.no)]) || "") : "";
+  const escT = lt.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+
+  let html = '<div class="picker-head">' +
+    '<span>No.' + String(l.no).padStart(2,"0") + (u ? '　' + u.name : '') + (escT ? '（' + escT + '）' : '') + '</span>' +
+    '<button type="button" class="close" data-close="1" aria-label="とじる">×</button></div>';
+  if(topSyms.length){
+    html += '<div class="picker-row' + (topSyms.length <= 3 ? ' cols-3' : '') + '">' +
+            topSyms.map(x => pickerBtnHTML(x, l.sym)).join("") + '</div>';
+  }
+  if(aSyms.length)  html += '<div class="picker-row">' + aSyms.map(x => pickerBtnHTML(x, l.sym)).join("") + '</div>';
+  if(bSyms.length)  html += '<div class="picker-row">' + bSyms.map(x => pickerBtnHTML(x, l.sym)).join("") + '</div>';
+  if(cdSyms.length) html += '<div class="picker-row cols-3">' + cdSyms.map(x => pickerBtnHTML(x, l.sym)).join("") + '</div>';
+
+  const marks = [pickerBtnHTML(OFF, l.sym)];
+  if(teacher || l.sym === SKIP) marks.push(pickerBtnHTML(SKIP, l.sym));
+  marks.push(pickerBtnHTML("", l.sym, "けす", "clear-btn"));
+  html += '<div class="picker-row cols-3">' + marks.join("") + '</div>';
+
+  html += '<div class="picker-foot">' +
+    '<label><input type="checkbox" id="autoAdvChk"' + (autoAdvance ? ' checked' : '') + '> つぎのマスへ連続入力</label>' +
+    '<span>Esc でとじる</span></div>';
+
+  const p = $("picker");
+  p.innerHTML = html;
+  p.classList.remove("hidden");
+  $("pickerBg").classList.remove("hidden");
+
+  /* セルの近くへ配置（画面端からはみ出さないよう調整） */
+  const rect = c.getBoundingClientRect();
+  const pw = p.offsetWidth || 340, ph = p.offsetHeight || 280;
+  let left = Math.max(8, Math.min(window.innerWidth - pw - 8, rect.left + rect.width / 2 - pw / 2));
+  let top  = rect.bottom + 6;
+  if(top + ph > window.innerHeight - 8) top = Math.max(8, rect.top - ph - 6);
+  p.style.left = left + "px";
+  p.style.top  = top + "px";
+}
+
+function advanceAfterPick(curNo){
+  if(!autoAdvance || !S || !S.rows) return;
+  const idx = S.rows.findIndex(r => r.no === curNo);
+  if(idx < 0) return;
+  for(let i = idx + 1; i < S.rows.length; i++){
+    const nxt = S.rows[i];
+    if(!canEditRow(nxt)) continue;
+    const nxtCell = $("lessons").querySelector('.cell[data-i="' + nxt.no + '"]');
+    if(nxtCell){
+      nxtCell.scrollIntoView({block:"nearest", behavior:"smooth"});
+      openPicker(nxtCell, nxt);
+      return;
+    }
+  }
+}
+
+$("pickerBg").addEventListener("click", closePicker);
+$("picker").addEventListener("click", e=>{
+  if(e.target.closest("[data-close]")){ closePicker(); return; }
+  const btn = e.target.closest("button[data-sym]");
+  if(!btn || !pickerState) return;
+  const targetCell = pickerState.cell;
+  const targetRow  = pickerState.row;
+  const nextVal    = btn.dataset.sym || null;
+  const curNo      = targetRow.no;
+  closePicker();
+  onPick(targetCell, targetRow, nextVal);
+  if(autoAdvance) setTimeout(()=> advanceAfterPick(curNo), 40);
+});
+$("picker").addEventListener("change", e=>{
+  if(e.target && e.target.id === "autoAdvChk") autoAdvance = !!e.target.checked;
+});
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape" && pickerState) closePicker();
+});
+
+/* 聞き役は表ぜんぶに1つだけ置く。 */
 (function(){
   const box = $("lessons");
   const rowOfCell = c => ROW_BY_NO[c.dataset.i];
-
-  /* 触った瞬間に残りの選択肢を足す。開く前に間に合う。 */
-  ["pointerdown","focusin","keydown"].forEach(ev=>{
-    box.addEventListener(ev, e=>{
-      const sel = e.target.closest ? e.target.closest("select") : null;
-      if(sel && !sel.disabled) fillOptions(sel, rowOfCell(sel.closest(".cell")).sym);
-    }, true);
-  });
-  box.addEventListener("change", e=>{
-    const sel = e.target.closest ? e.target.closest("select") : null;
-    if(!sel) return;
-    const c = sel.closest(".cell");
-    onPick(c, rowOfCell(c), sel);
+  box.addEventListener("click", e=>{
+    const btn = e.target.closest ? e.target.closest(".symbtn") : null;
+    if(!btn || btn.disabled) return;
+    const c = btn.closest(".cell");
+    openPicker(c, rowOfCell(c));
   });
 })();
 
-/* 押した瞬間に反映して、断られたら戻す。
-   Chromebook から往復1〜2秒かかるので、待たせると連打される。 */
-function onPick(c, l, sel){
-  const before = l.sym;
-  const next   = sel.value || null;
-  l.sym    = next;
-  l.state  = (l.state === "future") ? "future" : (next ? "done" : "todo");
-  if(S.who.role !== "teacher" && next !== SKIP){
-    const o = sel.querySelector('option[value="' + SKIP + '"]');
-    if(o) o.remove();
-  }
-  applyCellState(c, l);
-  renderHead(); renderTermCounts(); drawTrend();
-  c.classList.add("saving");
-  sel.disabled = true;          // 往復のあいだ、そのセルだけ受け付けない
-  hideErr();
+/* グラフ再描画のデバウンス（連続入力時の SVG 全再生成を間引く） */
+let trendTimer = null;
+function scheduleDrawTrend(){
+  if(trendTimer) clearTimeout(trendTimer);
+  trendTimer = setTimeout(()=>{ trendTimer = null; drawTrend(); }, 220);
+}
 
-  /* 教師は「見ている児童」のぶんを書く（apiSaveAs。更新者に教師の
-     メールが残る）。apiSave は児童本人専用なので教師からは断られる。 */
+/* 押した瞬間に反映して、断られたら戻す。
+   混雑エラーや一時的通信失敗は 1.5 秒後に 1 回だけ自動リトライして救済する。 */
+function onPick(c, l, next, attempt, origBefore){
+  const tries  = attempt || 0;
+  const before = (tries === 0) ? l.sym : origBefore;
+  if(tries === 0){
+    if(before === next) return;
+    l.sym   = next;
+    l.state = (l.state === "future") ? "future" : (next ? "done" : "todo");
+    applyCellState(c, l);
+    renderHead(); renderTermCounts(); updateNextTodoHighlight(); scheduleDrawTrend();
+    c.classList.add("saving");
+    c.querySelector(".symbtn").disabled = true;
+    savingCount++;
+    hideErr();
+  }
+
   const vid = viewId || (S.viewing && S.viewing.id);
   const api = (S.who && S.who.role === "teacher" && vid)
     ? ["apiSaveAs", subject, vid, l.no, next]
     : ["apiSave", subject, l.no, next];
 
+  const finishFail = msg => {
+    savingCount = Math.max(0, savingCount - 1);
+    c.classList.remove("saving");
+    l.sym = before;
+    l.state = before ? "done" : "todo";
+    applyCellState(c, l); renderHead(); renderTermCounts(); updateNextTodoHighlight(); scheduleDrawTrend();
+    showErr(msg);
+  };
+
   google.script.run
     .withSuccessHandler(function(r){
-      c.classList.remove("saving");
       if(r && r.ok){
-        /* サーバが保存時刻をいまにしたのでロックは外れている。
-           教師の貫通保存は「先生が直した」印（edited）を立てる。 */
+        savingCount = Math.max(0, savingCount - 1);
+        c.classList.remove("saving");
         l.locked = false;
         l.edited = api[0] === "apiSaveAs" && next !== null;
-        applyCellState(c, l); return;
+        applyCellState(c, l);
+        return;
       }
-      l.sym = before;                       // 断られたので戻す
-      l.state = before ? "done" : "todo";
-      applyCellState(c, l); renderHead(); renderTermCounts(); drawTrend();
-      showErr((r && r.why) || "ほぞん できませんでした");
+      if(tries < 1 && r && r.why && r.why.indexOf("こんでいます") >= 0){
+        setTimeout(()=> onPick(c, l, next, tries + 1, before), 1500);
+        return;
+      }
+      finishFail((r && r.why) || "ほぞん できませんでした");
     })
     .withFailureHandler(function(e){
-      c.classList.remove("saving");
-      l.sym = before;
-      l.state = before ? "done" : "todo";
-      applyCellState(c, l); renderHead(); renderTermCounts(); drawTrend();
-      showErr("つうしんが できませんでした。もう一度 えらんでください");
+      if(tries < 1){
+        setTimeout(()=> onPick(c, l, next, tries + 1, before), 1500);
+        return;
+      }
+      finishFail("つうしんが できませんでした。もう一度 えらんでください");
     })
     [api[0]].apply(null, api.slice(1));
 }
@@ -604,6 +787,8 @@ function renderHead(){
   tb.classList.toggle("hidden", !known);
   tb.textContent = todo ? "のこり " + todo : "ぜんぶ おわり";
   tb.classList.toggle("clear", todo === 0);
+  tb.classList.toggle("clickable", todo > 0);
+  tb.title = todo > 0 ? "おすと つぎの 空欄へ うつります" : "";
   $("lockBadge").textContent = "確定 " + locked;
   /* 教師が見ているときは「だれの画面か」を名で出す
      （旧プロトタイプにあった「教師表示」の印。消えていた回帰）。 */
@@ -616,21 +801,51 @@ function renderHead(){
   }
 }
 
-/* 教師だけに出す「見る児童」セレクト。選んだ児童へ apiReadAs で切り替える。
-   教科を切り替えても、見ている児童はそのままにする（確認したいのは1人分）。 */
+/* 指定番号のセルへジャンプ（畳まれた学期なら開いてスクロール＋一瞬ハイライト） */
+function jumpToNo(no){
+  if(no == null) return;
+  const t = termOfNo(no);
+  if(!openTerms[t]){
+    openTerms[t] = true;
+    renderGrid(); renderUnits();
+  }
+  const c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
+  if(!c) return;
+  c.scrollIntoView({block:"center", behavior:"smooth"});
+  c.classList.remove("flash");
+  void c.offsetWidth;
+  c.classList.add("flash");
+}
+
+$("todoBadge").addEventListener("click", function(){
+  const no = nextTodoNo();
+  if(no != null) jumpToNo(no);
+});
+
+/* 教師だけに出す「見る児童」セレクト＋前後送りボタン。 */
 function renderViewSel(){
-  const sel = $("viewSel");
+  const nav = $("viewNav"), sel = $("viewSel");
   const show = !!(S.who && S.who.role === "teacher" && S.roster && S.roster.length);
-  sel.classList.toggle("hidden", !show);
+  nav.classList.toggle("hidden", !show);
   if(!show) return;
   sel.innerHTML = S.roster.map(s =>
     '<option value="' + s.id + '"' +
     (S.viewing && s.id === S.viewing.id ? ' selected' : '') + '>' +
     s.no + '番 ' + s.name + '</option>').join("");
+  const idx = S.roster.findIndex(s => S.viewing && s.id === S.viewing.id);
+  $("prevView").disabled = idx <= 0;
+  $("nextView").disabled = idx < 0 || idx >= S.roster.length - 1;
 }
-$("viewSel").addEventListener("change", function(){
-  load({view: $("viewSel").value});
-});
+function stepView(delta){
+  if(!S || !S.roster || !S.roster.length) return;
+  const idx = S.roster.findIndex(s => S.viewing && s.id === S.viewing.id);
+  const next = S.roster[idx + delta];
+  if(next) load({view: next.id});
+}
+$("viewSel").addEventListener("change", function(){ load({view: $("viewSel").value}); });
+$("prevView").addEventListener("click", ()=> stepView(-1));
+$("nextView").addEventListener("click", ()=> stepView(1));
+$("refreshBtn").addEventListener("click", ()=> load(subject, true));
 
 /* 単元カードも、授業の表と同じ学期の開閉に従う。 */
 function renderUnits(){
@@ -671,20 +886,71 @@ function renderUnits(){
               : u.n === 0 ? "まだ ありません"
               : filled   ? "せんせいが かくにんちゅう"
               :            "とちゅう";
+    const feat = S.features || {};
+    const badges = [];
+    if(feat.growth){
+      if(u.isBest) badges.push('<span class="gbadge best">じこベスト！</span>');
+      if(u.upSteps > 0) badges.push('<span class="gbadge">まえより +' + u.upSteps + 'だん↑</span>');
+      if(u.allDone) badges.push('<span class="gbadge done">ぜんぶにゅうりょく！</span>');
+    }
+    const escR = (u.reflection || "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+
     const card = document.createElement("div");
     card.className = "unit-card";
     card.dataset.u = u.c;
+    card.title = "おすと この単元の最初の授業へ うつります";
+    card.addEventListener("click", ()=> jumpToNo(u.from));
     card.innerHTML =
       '<div class="name">' + u.name + '</div>' +
       '<div class="row"><span class="valbox mat ' + cls + '"' + (p ? '' : ' title="未評価"') + '>' + (p || "-") + '</span>' +
         '<span class="tag' + (p ? ' rated' : '') + '">' + tag + '</span></div>' +
+      (badges.length ? '<div class="growth">' + badges.join("") + '</div>' : '') +
       '<div class="meta">' +
         '<span>入力 ' + u.n + '/' + u.total + '</span>' +
         (u.high ? '<span>いちばん ' + symbolOf(u.high) + '</span>' : '') +
         (u.top  ? '<span>' + TOP_FROM + 'いじょう ' + u.top + '回</span>' : '') +
         (u.off  ? '<span>休 ' + u.off + '回</span>' : '') +
         (u.skip ? '<span>/ ' + u.skip + '回</span>' : '') +
-      '</div>';
+      '</div>' +
+      (feat.reflection
+        ? '<div class="refl-wrap">' +
+            '<input type="text" class="refl-inp" maxlength="200" value="' + escR + '"' +
+            ' placeholder="ふりかえり（くふうしたこと・つぎにがんばること）">' +
+            '<span class="refl-st"></span>' +
+          '</div>'
+        : '');
+    if(feat.reflection){
+      const rw = card.querySelector(".refl-wrap");
+      const inp = card.querySelector(".refl-inp");
+      const stEl = card.querySelector(".refl-st");
+      rw.addEventListener("click", e => e.stopPropagation());
+      let savedVal = u.reflection || "";
+      const saveRefl = () => {
+        const nextVal = inp.value.trim();
+        if(nextVal === savedVal) return;
+        stEl.textContent = "ほぞん中…";
+        const vid = viewId || (S.viewing && S.viewing.id) || "";
+        google.script.run
+          .withSuccessHandler(function(r){
+            if(r && r.ok){
+              savedVal = r.value || "";
+              u.reflection = savedVal;
+              stEl.textContent = savedVal ? "ほぞん✓" : "";
+              setTimeout(()=>{ if(stEl.textContent === "ほぞん✓") stEl.textContent = ""; }, 2500);
+            }else{
+              stEl.textContent = "×";
+              showErr((r && r.why) || "ふりかえりを ほぞん できませんでした");
+            }
+          })
+          .withFailureHandler(function(){
+            stEl.textContent = "×";
+            showErr("つうしんが できませんでした");
+          })
+          .apiSaveReflection(subject, u.name, nextVal, vid);
+      };
+      inp.addEventListener("blur", saveRefl);
+      inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); inp.blur(); } });
+    }
     rowOf[u.term || 0].appendChild(card);
   });
 }
@@ -752,6 +1018,15 @@ function renderSoon(){
   const show = typeof left === "number" && left <= 10;
   bar.classList.toggle("hidden", !show);
   if(show) bar.innerHTML = "あと <b>" + left + "</b> ふんで、きょうは おしまいです";
+
+  const ub = $("unlockbar");
+  const hasUnl = !!(S.unlocked || (S.unlockedUnits && S.unlockedUnits.length));
+  ub.classList.toggle("hidden", !hasUnl);
+  if(hasUnl){
+    ub.textContent = S.unlocked
+      ? "きょうは きのうまでの ぶんも なおせます（ほしゅうタイム）"
+      : "きょうは「" + S.unlockedUnits.join("・") + "」の きのうまでの ぶんも なおせます";
+  }
 }
 
 /* 出す面を1つだけ選ぶ。中身が無いのに表を出しかけて途中で止まる、を防ぐ。 */
@@ -760,7 +1035,7 @@ function showOnly(which){
   Object.keys(faces).forEach(k => $(faces[k]).classList.toggle("hidden", k !== which));
   const body = (which === "sheet");
   ["head","secLessons","secUnits","secTrend"].forEach(id => $(id).classList.toggle("hidden", !body));
-  if(!body) $("soonbar").classList.add("hidden");
+  if(!body){ $("soonbar").classList.add("hidden"); $("unlockbar").classList.add("hidden"); }
 }
 showOnly("loading");
 
@@ -793,10 +1068,53 @@ function render(){
   renderHead(); renderViewSel(); renderSoon(); renderGrid(); renderUnits(); drawTrend(); scrollToNow();
 }
 
-function load(next){
+function cacheKeyFor(subj, vid){
+  return (vid || "self") + "|" + (subj || "");
+}
+
+function applyLoaded(r, next, viewSwitch){
+  checkBuild(r);
+  if(!r || !r.ok){
+    S = Object.assign(S || {}, r || {});
+    if(r && r.closed) S.closed = true; else { S.subject = null; S.rows = null; }
+    render();
+    if(r && r.why && !r.closed) showErr(r.why);
+    return;
+  }
+  if(next){ S.rows = null; S.units = null; }
+  S = Object.assign(S || {}, r);
+  subject = r.subject || (viewSwitch ? subject : next) || subject;
+  if(S.who && S.who.role === "teacher" && r.viewing) viewId = r.viewing.id;
+  if(subject && Array.isArray(S.rows)){
+    SUBJ_CACHE[cacheKeyFor(subject, viewId)] = {
+      subject: subject, viewing: S.viewing, total: S.total,
+      units: S.units, rows: S.rows, taught: S.taught, avg: S.avg,
+      features: S.features,
+      lessonTitles: S.lessonTitles, unlocked: S.unlocked, unlockedUnits: S.unlockedUnits
+    };
+  }
+  scrolled = false;
+  hideErr();
+  render();
+}
+
+function load(next, force){
   /* next は3通り: 未指定（最初の1回）・教科名（教科切替）・{view: 児童ID}（教師の見る児童切替）。 */
   const viewSwitch = next && typeof next === "object";
+  const targetSubj = viewSwitch ? subject : (next || subject);
+  const targetVid  = viewSwitch ? next.view : viewId;
+
+  /* 2回目以降の教科・児童切替はクライアントキャッシュから即描画（force=true で最新取得） */
+  if(!force && next && S && targetSubj){
+    const hit = SUBJ_CACHE[cacheKeyFor(targetSubj, targetVid)];
+    if(hit){
+      applyLoaded(Object.assign({ok:true}, hit), next, viewSwitch);
+      return;
+    }
+  }
+
   busy(true, viewSwitch ? "児童を かえています"
+           : force    ? "さいしんの データを よみこみ中"
            : next     ? "きょうかを かえています" : "よみこみ中");
   const api = viewSwitch ? ["apiReadAs", subject, next.view]
              : viewId    ? ["apiReadAs", next || subject, viewId]
@@ -806,24 +1124,7 @@ function load(next){
     .withSuccessHandler(function(r){
       busy(false);
       try{
-        checkBuild(r);
-        if(!r || !r.ok){
-          /* 断られたときも面を1つ選ぶ。半端な画面を残さない。 */
-          S = Object.assign(S || {}, r || {});
-          if(r && r.closed) S.closed = true; else { S.subject = null; S.rows = null; }
-          render();
-          if(r && r.why && !r.closed) showErr(r.why);
-          return;
-        }
-        /* 教科・児童を切り替えたときは、前の行が残らないように入れ替える。 */
-        if(next){ S.rows = null; S.units = null; }
-        S = Object.assign(S || {}, r);
-        subject = r.subject || (viewSwitch ? subject : next) || subject;
-        /* 教師が見ている児童を追跡する（apiBoot/apiRead でも名簿先頭が返る）。 */
-        if(S.who && S.who.role === "teacher" && r.viewing) viewId = r.viewing.id;
-        scrolled = false;
-        hideErr();
-        render();
+        applyLoaded(r, next, viewSwitch);
       }catch(e){
         showErr("画面を つくれませんでした（" + e.message + "）");
       }
@@ -835,22 +1136,41 @@ function load(next){
     [api[0]].apply(null, api.slice(1));
 }
 
-/* 時計が16:00をまたいだら閉室へ切り替える。判定はサーバに任せる。
-   **確認は軽い入口（apiTick）で行い、記録は読み直さない。**
-   毎分ぜんぶ読み直すと、29台ぶんの空読みが毎分走る。
-   閉室の状態が変わったときだけ読み直す。 */
-setInterval(function(){
+/* 時計が16:00をまたいだら閉室へ切り替える。
+   タブが非表示のあいだは送らず、復帰した瞬間に1回だけ確認して無駄な通信を抑える。 */
+function runTick(){
+  if(!S) return;
   google.script.run
     .withSuccessHandler(function(r){
       if(!r || !r.ok) return;
-      if(!!r.closed !== !!S.closed){ load(); return; }   // またいだときだけ読み直す
+      if(!!r.closed !== !!S.closed){ load(null, true); return; }
       S.toClose = r.toClose;
       if(!S.closed) renderSoon();
     })
     .withFailureHandler(function(){ /* 一時的な失敗は黙って見送る */ })
     .apiTick();
+}
+setInterval(function(){
+  if(document.visibilityState === "visible") runTick();
 }, 60000);
-load();
+document.addEventListener("visibilitychange", function(){
+  if(document.visibilityState === "visible") runTick();
+});
+
+/* 初回は doGet が埋め込んだ initData があれば即描画（2往復→1往復）。 */
+(function boot(){
+  let init = null;
+  try{
+    const el = $("initData");
+    if(el && el.textContent && el.textContent.indexOf("<?") < 0){
+      init = JSON.parse(el.textContent);
+    }
+  }catch(e){ init = null; }
+  if(init && typeof init === "object"){
+    try{ applyLoaded(init, null, false); return; }catch(e){}
+  }
+  load();
+})();
 </script>
 </body>
 </html>

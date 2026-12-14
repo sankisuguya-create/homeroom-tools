@@ -101,13 +101,19 @@ function fakeSheet(name){
       setValues:function(vals){ for(var i=0;i<vals.length;i++){ while(v.length<=r0+i) v.push([]);
         for(var j=0;j<vals[i].length;j++) v[r0+i][c0+j]=vals[i][j]; } return this; },
       setFontWeight:function(){return this;}, setBackground:function(){return this;},
-      setNumberFormat:function(){return this;}
+      setNumberFormat:function(){return this;},
+      clearContent:function(){ for(var i=0;i<(nRow||1);i++) if(v[r0+i]) v[r0+i]=[];
+        while(v.length>1 && v[v.length-1].length===0) v.pop(); return this; }
     };
   }
+  /* 見るための偽物なので枠は広く取る（枠の厳密な検査は localcheck.js が持つ） */
   return { __name:name, getDataRange:function(){return range();}, getRange:range,
     getLastRow:function(){return v.length;},
+    getMaxRows:function(){return v.length + 1000;}, getMaxColumns:function(){return 26;},
+    getFrozenRows:function(){return 1;}, insertRowsAfter:function(){},
     appendRow:function(r){ v.push(r.slice()); },
     deleteRow:function(n){ v.splice(n-1,1); },
+    deleteRows:function(r,n){ v.splice(r-1,n); },
     setFrozenRows:function(){}, setFrozenColumns:function(){}, autoResizeColumns:function(){} };
 }
 
@@ -126,9 +132,11 @@ var SpreadsheetApp = {
 var _cache = {};
 var CacheService = { getScriptCache:function(){ return {
   get:function(k){ return _cache[k] || null; },
+  getAll:function(ks){ var o={}; ks.forEach(function(k){ if(k in _cache) o[k]=_cache[k]; }); return o; },
   put:function(k,v){ _cache[k]=v; },
   putAll:function(o){ Object.keys(o).forEach(function(k){ _cache[k]=o[k]; }); },
-  remove:function(k){ delete _cache[k]; } }; } };
+  remove:function(k){ delete _cache[k]; },
+  removeAll:function(ks){ ks.forEach(function(k){ delete _cache[k]; }); } }; } };
 var Session = {
   getActiveUser:function(){ return {getEmail:function(){ return CURRENT_EMAIL; }}; },
   getScriptTimeZone:function(){ return "Asia/Tokyo"; }
@@ -138,7 +146,7 @@ var Utilities = { formatDate:function(d, tz, f){
   var p = function(n){ return String(n).padStart(2,"0"); };
   return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.toISOString(); } };
 var Logger = { log:function(){} };
-var LockService = { getScriptLock:function(){ return {tryLock:function(){return true;}, releaseLock:function(){}}; } };
+var LockService = { getScriptLock:function(){ var h=false; return {tryLock:function(){h=true;return true;}, hasLock:function(){return h;}, releaseLock:function(){h=false;}}; } };
 var HtmlService = { createHtmlOutputFromFile:function(){ return {getContent:function(){return "";}}; } };
 
 /* 時計を止める。開いている時間の12:00。 */

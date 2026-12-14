@@ -19,6 +19,13 @@ function doGet(e){
 
   const t = HtmlService.createTemplateFromFile(file);
   t.boot = JSON.stringify(bootData(who));
+  /* 初回表示データを HTML に埋め込み、起動時の 2 往復を 1 往復に短縮する。 */
+  let initPayload = null;
+  try{
+    if(file === "student") initPayload = apiBoot();
+    else if(file === "teacher") initPayload = apiTeacherBoot();
+  }catch(err){ initPayload = null; }
+  t.initData = initPayload ? JSON.stringify(initPayload).replace(/</g, "\\u003c") : "null";
   return t.evaluate()
     .setTitle("ノート評価")
     .addMetaTag("viewport", "width=device-width, initial-scale=1")
@@ -79,7 +86,7 @@ function bootData(who){
 
 /* 設定やマスタを直したあとに1回呼ぶ。5分待たずに反映される。 */
 function clearAllCache(){
-  Config.clearCache(); Roster.clearCache(); Master.clearCache();
+  Config.clearCache(); Roster.clearCache(); Master.clearCache(); Meta.clearCache();
   /* 記録は教科ごとに置いてあるので、全教科ぶん捨てる。
      教師がシートを手で直したときは、これを実行する。 */
   Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
