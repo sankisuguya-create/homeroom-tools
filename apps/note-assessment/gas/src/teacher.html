@@ -317,11 +317,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
         <span class="note">A下限</span><select class="plain" id="simA"></select>
         <span class="note">C上限</span><select class="plain" id="simC"></select>
         <span class="note">代表値</span>
-        <select class="plain" id="simStat">
-          <option>後半の中央値</option><option>全体の中央値</option>
-          <option>平均値</option><option>内側の平均値</option>
-          <option>最頻値</option><option>最後の単元</option>
-        </select>
+        <select class="plain" id="simStat"></select>
         <label class="note"><input type="checkbox" id="borderOnly"> ボーダー層のみ表示</label>
         <button class="btn ghost" id="simReset">元の設定に戻す</button>
         <span class="note" id="simStatus"></span>
@@ -366,12 +362,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
         <span class="note">A の下限</span><select class="plain" id="aFrom"></select>
         <span class="note">C の上限</span><select class="plain" id="cTo"></select>
         <span class="note">代表値</span>
-        <select class="plain" id="stat">
-          <option>後半の中央値</option><option>全体の中央値</option>
-          <option>後半の平均値</option><option>平均値</option>
-          <option>内側の平均値</option>
-          <option>最頻値</option><option>最高</option>
-        </select>
+        <select class="plain" id="stat"></select>
         <span class="note">開室</span><input class="txt num" id="openT" placeholder="8:00">
         <span class="note">ロック</span><input class="txt num" id="lockT" placeholder="16:00">
         <button class="btn" id="saveRule">保存</button>
@@ -446,6 +437,11 @@ let simRule = null;                          // しきい値シミュレーシ�
 let tPicker = null;                          // {id, no, cur, name} 教師用ピッカー状態
 let tAdvMode = "row";                        // row(横送り) | col(縦送り) | off(1マス)
 let tSavingCount = 0;
+/* 代理入力の保存中のマス。"教科|児童ID|No" → {val, prev, prevEdited, seq}。
+   応答が届く順は決まっていないので、画面はこのマスだけ押した値を正とする。 */
+const tPending = {};
+const pendKey = (subj, id, no) => subj + "|" + id + "|" + no;
+let tSaveSeq = 0, tUnitInflight = 0, tSyncTimer = null, tSyncSeq = 0;
 
 window.addEventListener("beforeunload", function(e){
   if(tSavingCount > 0){ e.preventDefault(); e.returnValue = ""; }
@@ -785,9 +781,75 @@ function updateUnitUnlockBtn(t){
   };
 }
 
+/* 単元表の1行。drawUnitTable（表全体）と replaceUnitRow（1行だけ）が同じものを使う。
+   保存中のマス（tPending）は、サーバの値ではなく押した値で出す。どの応答で
+   描き直しても、入れたばかりのマスが前の値に戻って見えない。 */
+function unitRowHTML(r, t){
+  const unitFrom = t.unit.from;         // chip の位置 → No への変換に要る
+  const reasons = t.reasons || {};
+  const refls   = t.reflections || {};
+  const unlStus = t.unlockedStudents || {};
+  const titles  = t.lessonTitles || {};
+  const showRefl = !!(B && B.features && B.features.reflection);
+  const pend = i => tPending[pendKey(subject, r.id, unitFrom + i)];
+  const seqShown    = r.seq.map((s, i) => pend(i) ? pend(i).val : s);
+  const editedShown = r.edited.map((e, i) => pend(i) ? !!pend(i).val : e);
+  const chosen = r.final || "";
+  const belowRate = r.total <= 0 || r.n / r.total < t.rateMin;
+  const reason = reasons[r.id] || "";
+  const refl   = refls[r.id] || "";
+  const stuUnl = !!unlStus[r.id];
+  return '<tr data-row-id="' + r.id + '">' +
+    '<td class="name">' +
+      '<span class="who-link" data-cid="' + r.id + '" style="cursor:pointer" title="個人カルテを開く">' + esc(r.name) + '</span> ' +
+      '<button type="button" class="iconbtn' + (stuUnl ? ' unlocked' : '') + '" data-stunlock="' + r.id + '"' +
+      ' title="' + (stuUnl ? '今日いっぱいロック解除中（押して解除終了）' : 'この児童だけ今日いっぱいロック解除（補完タイム）') + '">' +
+      (stuUnl ? '🔓' : '🔒') + '</button></td>' +
+    '<td><div class="chips">' + seqShown.map((s,i) => {
+        const no = unitFrom + i;
+        const lt = titles[String(no)] ? ('　' + titles[String(no)]) : '';
+        const picking = !!(tPicker && tPicker.id === r.id && tPicker.no === no);
+        return '<span class="chip ' + (s ? clsOf(s) : "none") + (editedShown[i] ? " edited" : "") +
+          (picking ? " picking" : "") + (pend(i) ? " saving" : "") +
+          '" data-id="' + r.id + '" data-no="' + no + '" data-cur="' + (s || "") + '" data-name="' + esc(r.name) + '"' +
+          ' title="No.' + no + esc(lt) + '　' + esc(r.name) + (editedShown[i] ? "　貫通ずみ" : "") + '">' +
+          (s || "·") + '</span>';
+      }).join("") + '</div></td>' +
+    '<td class="num' + (r.ready ? "" : " not-ready") + '"' +
+      (r.ready ? "" : ' title="' +
+        (r.nosym ? "値のもとになる記号が無い（入力は 休・/ のみか、まだ無い）。採用される値がない"
+                 : "記入率が" + Math.round((t.rateMin || 0) * 100) + "%未満。「単元の評価をする」を押しても、この児童はまだ採用されない") +
+        '"') +
+      '>' + r.n + '/' + r.total + '</td>' +
+    '<td class="num">' + (r.off || "·") + '</td>' +
+    '<td class="num">' + (r.skip || "·") + '</td>' +
+    '<td><span class="prov ' + (r.prov ? clsOf(r.prov) : "none") + '">' + (r.prov || "—") + '</span></td>' +
+    '<td class="num diff' + (Math.abs(r.diff || 0) >= 2 ? " far" : "") + '">' + diffText(r.diff) + '</td>' +
+    '<td class="num">' + (r.all || "—") + '</td>' +
+    '<td class="num">' + (r.high || "—") + '</td>' +
+    '<td class="warncell' + (r.top ? "" : " zero") + '">' + r.top + '</td>' +
+    '<td class="warncell' + (r.c ? "" : " zero") + '">' + r.c + '</td>' +
+    '<td class="warncell' + (r.d ? "" : " zero") + '">' + r.d + '</td>' +
+    '<td><select class="final' + (chosen && r.prov && chosen !== r.prov ? " changed" : "") + '" data-id="' + r.id + '"' +
+      (belowRate ? ' disabled title="記入率が80%未満のため未評価です"' : '') + '>' +
+      '<option value="">-（未評価）</option>' +
+      B.syms.map(s => '<option value="' + s + '"' + (s === chosen ? " selected" : "") + '>' + s + '</option>').join("") +
+      '</select> ' +
+      '<button type="button" class="iconbtn' + (reason ? ' has' : '') + '" data-reason="' + r.id + '" data-rname="' + esc(r.name) + '"' +
+      ' title="' + (reason ? '調整理由：' + esc(reason) : '調整理由メモを追加') + '">📝</button></td>' +
+    (showRefl ? '<td class="refl-cell" data-showrefl="' + esc(refl) + '" title="' + esc(refl) + '">' + (refl ? esc(refl) : '—') + '</td>' : '') + '</tr>';
+}
+
+/* 1人ぶんの行だけを描き直す（並べ替え・絞り込みは次の表全体の描き直しで揃う）。 */
+function replaceUnitRow(id){
+  if(!unitData) return;
+  const r  = unitData.rows.find(x => x.id === id);
+  const tr = $("unitTbl").querySelector('tr[data-row-id="' + id + '"]');
+  if(r && tr) tr.outerHTML = unitRowHTML(r, unitData);
+}
+
 function drawUnitTable(t){
   unitData = t;
-  const unitFrom = t.unit.from;         // chip の位置 → No への変換に要る
   $("ruleText").textContent = t.ruleText
     + (t.mid ? "　／　学級の真ん中 " + t.mid + "（" + t.midN + "人）" : "");
 
@@ -806,11 +868,6 @@ function drawUnitTable(t){
 
   renderUnitFilters(t);
   const rows = filteredSortedRows(t);
-  const reasons = t.reasons || {};
-  const refls   = t.reflections || {};
-  const unlStus = t.unlockedStudents || {};
-  const titles  = t.lessonTitles || {};
-
   const showRefl = !!(B && B.features && B.features.reflection);
   const thSort = (key, label) =>
     '<th class="sortable' + (unitSort.key === key ? ' sorted' : '') + '" data-sort="' + key + '">' +
@@ -827,52 +884,7 @@ function drawUnitTable(t){
   if(!rows.length){
     h += '<tr><td colspan="' + (showRefl ? 14 : 13) + '" class="note" style="padding:18px;text-align:center">条件にあてはまる児童はいません</td></tr>';
   }
-  rows.forEach(r=>{
-    const chosen = r.final || "";
-    const belowRate = r.total <= 0 || r.n / r.total < t.rateMin;
-    const reason = reasons[r.id] || "";
-    const refl   = refls[r.id] || "";
-    const stuUnl = !!unlStus[r.id];
-    h += '<tr data-row-id="' + r.id + '">' +
-      '<td class="name">' +
-        '<span class="who-link" data-cid="' + r.id + '" style="cursor:pointer" title="個人カルテを開く">' + esc(r.name) + '</span> ' +
-        '<button type="button" class="iconbtn' + (stuUnl ? ' unlocked' : '') + '" data-stunlock="' + r.id + '"' +
-        ' title="' + (stuUnl ? '今日いっぱいロック解除中（押して解除終了）' : 'この児童だけ今日いっぱいロック解除（補完タイム）') + '">' +
-        (stuUnl ? '🔓' : '🔒') + '</button></td>' +
-      '<td><div class="chips">' + r.seq.map((s,i) => {
-          const no = unitFrom + i;
-          const lt = titles[String(no)] ? ('　' + titles[String(no)]) : '';
-          const picking = !!(tPicker && tPicker.id === r.id && tPicker.no === no);
-          return '<span class="chip ' + (s ? clsOf(s) : "none") + (r.edited[i] ? " edited" : "") +
-            (picking ? " picking" : "") +
-            '" data-id="' + r.id + '" data-no="' + no + '" data-cur="' + (s || "") + '" data-name="' + esc(r.name) + '"' +
-            ' title="No.' + no + esc(lt) + '　' + esc(r.name) + (r.edited[i] ? "　貫通ずみ" : "") + '">' +
-            (s || "·") + '</span>';
-        }).join("") + '</div></td>' +
-      '<td class="num' + (r.ready ? "" : " not-ready") + '"' +
-        (r.ready ? "" : ' title="' +
-          (r.nosym ? "値のもとになる記号が無い（入力は 休・/ のみか、まだ無い）。採用される値がない"
-                   : "記入率が" + Math.round((t.rateMin || 0) * 100) + "%未満。「単元の評価をする」を押しても、この児童はまだ採用されない") +
-          '"') +
-        '>' + r.n + '/' + r.total + '</td>' +
-      '<td class="num">' + (r.off || "·") + '</td>' +
-      '<td class="num">' + (r.skip || "·") + '</td>' +
-      '<td><span class="prov ' + (r.prov ? clsOf(r.prov) : "none") + '">' + (r.prov || "—") + '</span></td>' +
-      '<td class="num diff' + (Math.abs(r.diff || 0) >= 2 ? " far" : "") + '">' + diffText(r.diff) + '</td>' +
-      '<td class="num">' + (r.all || "—") + '</td>' +
-      '<td class="num">' + (r.high || "—") + '</td>' +
-      '<td class="warncell' + (r.top ? "" : " zero") + '">' + r.top + '</td>' +
-      '<td class="warncell' + (r.c ? "" : " zero") + '">' + r.c + '</td>' +
-      '<td class="warncell' + (r.d ? "" : " zero") + '">' + r.d + '</td>' +
-      '<td><select class="final' + (chosen && r.prov && chosen !== r.prov ? " changed" : "") + '" data-id="' + r.id + '"' +
-        (belowRate ? ' disabled title="記入率が80%未満のため未評価です"' : '') + '>' +
-        '<option value="">-（未評価）</option>' +
-        B.syms.map(s => '<option value="' + s + '"' + (s === chosen ? " selected" : "") + '>' + s + '</option>').join("") +
-        '</select> ' +
-        '<button type="button" class="iconbtn' + (reason ? ' has' : '') + '" data-reason="' + r.id + '" data-rname="' + esc(r.name) + '"' +
-        ' title="' + (reason ? '調整理由：' + esc(reason) : '調整理由メモを追加') + '">📝</button></td>' +
-      (showRefl ? '<td class="refl-cell" data-showrefl="' + esc(refl) + '" title="' + esc(refl) + '">' + (refl ? esc(refl) : '—') + '</td>' : '') + '</tr>';
-  });
+  rows.forEach(r=>{ h += unitRowHTML(r, t); });
   $("unitTbl").innerHTML = h + "</tbody>";
 }
 
@@ -927,6 +939,9 @@ $("unitTbl").addEventListener("click", e=>{
 
   const chip = e.target.closest ? e.target.closest(".chip") : null;
   if(!chip) return;
+  /* 保存中のマスは開かない。同じマスの保存が2本同時に走ると、サーバで
+     後から押した値が先に書かれて、前の値で上書きされることがある。 */
+  if(chip.classList.contains("saving")){ say("No." + chip.dataset.no + " は保存中です"); return; }
   openTeacherPicker(chip);
 });
 
@@ -1046,48 +1061,98 @@ $("picker").addEventListener("click", e=>{
 
   const {id, no, cur} = tPicker;
   const val = btn.dataset.sym || "";
-  const nextChip = nextChipTarget(id, no);
 
   if(val === cur){
-    if(nextChip){ nextChip.scrollIntoView({block:"nearest", inline:"nearest"}); openTeacherPicker(nextChip); }
+    const nx = nextChipTarget(id, no);
+    if(nx){ nx.scrollIntoView({block:"nearest", inline:"nearest"}); openTeacherPicker(nx); }
     else closeTeacherPicker();
     return;
   }
 
-  /* 楽観的UI更新：チップを即座に書き換えて次のマスへ移る */
-  const chip = $("unitTbl").querySelector('.chip[data-id="' + id + '"][data-no="' + no + '"]');
+  /* 押した値をすぐ出す。前の値は、保存に失敗したときに戻すために覚えておく
+     （同じマスの保存がまだ途中なら、その前の値を引き継ぐ）。 */
+  const reqSubj = subject, reqUnit = unitName;
+  const key = pendKey(reqSubj, id, no);
   const row = unitData.rows.find(r => r.id === id);
   const idx = no - unitData.unit.from;
-  if(row && idx >= 0 && idx < row.seq.length){
-    row.seq[idx] = val || null;
-    row.edited[idx] = !!val;
-  }
-  if(chip){
-    chip.className = "chip " + (val ? clsOf(val) : "none") + (val ? " edited" : "") + " saving";
-    chip.dataset.cur = val;
-    chip.textContent = val || "·";
-  }
+  const inRow = !!row && idx >= 0 && idx < row.seq.length;
+  const was = tPending[key];
+  const seq = ++tSaveSeq;
+  tPending[key] = {
+    val: val || null, seq: seq,
+    prev:       was ? was.prev       : (inRow ? row.seq[idx]    : null),
+    prevEdited: was ? was.prevEdited : (inRow ? row.edited[idx] : false)
+  };
+  replaceUnitRow(id);
 
-  if(nextChip){
+  /* 行を描き直してから次のマスを探す（描き直す前の要素は画面から外れている）。 */
+  const nextChip = nextChipTarget(id, no);
+  if(nextChip && !nextChip.classList.contains("saving")){
     nextChip.scrollIntoView({block:"nearest", inline:"nearest"});
     openTeacherPicker(nextChip);
   }else{
     closeTeacherPicker();
   }
 
-  /* 裏で保存＋最新表を1往復で受け取り、静かに集計値を同期する */
-  const reqSubj = subject, reqUnit = unitName;
+  const sameView = () => subject === reqSubj && unitName === reqUnit && tab === "unit" &&
+                         unitData && unitData.unit && unitData.unit.name === reqUnit;
+  tUnitInflight++;
+  tSyncSeq++;                               // 走っている読み直しは古くなるので捨てる
+  if(tSyncTimer){ clearTimeout(tSyncTimer); tSyncTimer = null; }
+
   callSilent("apiSaveAsUnit", [reqSubj, reqUnit, id, no, val || null],
     r => {
-      say("No." + no + " を " + (val || "空") + " に直した（貫通）");
-      if(subject === reqSubj && unitName === reqUnit && tab === "unit"){
-        drawUnitTable(r);
+      tUnitInflight = Math.max(0, tUnitInflight - 1);
+      if(tPending[key] && tPending[key].seq === seq) delete tPending[key];
+      if(sameView() && r.row){
+        /* 集計の欄（入力の数・仮値・学級差など）だけをこの1人ぶん直す。
+           マスは、まだ保存中のものがあれば unitRowHTML が押した値で出す。 */
+        const cur = unitData.rows.find(x => x.id === id);
+        if(cur) Object.assign(cur, r.row);
+        replaceUnitRow(id);
       }
+      say("No." + no + " を " + (val || "空") + " に直した（貫通）");
+      scheduleUnitSync();
     },
     () => {
-      if(subject === reqSubj && unitName === reqUnit && tab === "unit") loadUnit();
+      tUnitInflight = Math.max(0, tUnitInflight - 1);
+      /* 失敗したマスだけ前の値に戻す。ほかの保存中のマスはそのまま。 */
+      const p = tPending[key];
+      if(p && p.seq === seq){
+        delete tPending[key];
+        if(sameView()){
+          const cur = unitData.rows.find(x => x.id === id);
+          if(cur && idx >= 0 && idx < cur.seq.length){ cur.seq[idx] = p.prev; cur.edited[idx] = p.prevEdited; }
+          replaceUnitRow(id);
+        }
+      }
+      scheduleUnitSync();
     });
 });
+
+/* 保存が全部済んで0.5秒たったら、表を1回だけ読み直して揃える。
+   学級の真ん中・学級差・記入率・絞り込みの件数は全員の値で決まるので、
+   1人ぶんの応答では揃わない。読み直しの最中に次の保存が始まったら、
+   その読み直しは古いので捨てる（次の保存のあとにもう一度読む）。
+   エラーの表示を消さないよう callSilent は使わない。 */
+function scheduleUnitSync(){
+  if(tSyncTimer){ clearTimeout(tSyncTimer); tSyncTimer = null; }
+  if(tUnitInflight > 0) return;
+  tSyncTimer = setTimeout(()=>{
+    tSyncTimer = null;
+    if(tUnitInflight > 0 || tab !== "unit" || !unitData) return;
+    const s0 = subject, u0 = unitName, q = ++tSyncSeq;
+    google.script.run
+      .withSuccessHandler(function(t){
+        if(!t || !t.ok) return;
+        if(q !== tSyncSeq || tUnitInflight > 0) return;
+        if(subject !== s0 || unitName !== u0 || tab !== "unit") return;
+        drawUnitTable(t);
+      })
+      .withFailureHandler(function(){ /* 揃わなくても保存は済んでいる。次の操作で揃う */ })
+      .apiUnitTable(s0, u0, false);
+  }, 500);
+}
 
 $("unitRefresh").onclick = ()=> loadUnit(true);
 $("adoptAll").onclick = ()=> call("apiAdoptAll", [subject, unitName, false], r=>{
@@ -1106,73 +1171,82 @@ $("adoptAllUnits").onclick = ()=>{
 $("bulkGo").onclick = ()=>{
   const over = $("bulkOver").checked;
   const no = Number($("bulkNo").value), sym = $("bulkSym").value;
-  if(over && !confirm("No." + no + " の「すでに入っている児童」も「" + (sym || "消去") + "」で上書きします。よろしいですか？")) return;
+  /* 「空欄の人だけ」に「消す」を入れても何も変わらない。黙って0人で返すより、
+     どうすれば消せるかを先に言う（サーバ側も同じ組み合わせは何もしない）。 */
+  if(!sym && !over){
+    showErr("消すときは「入っている人も上書きする」に印を付けてください（全員の No." + no + " が消えます）");
+    return;
+  }
+  if(over && !confirm(sym
+      ? "No." + no + " の「すでに入っている児童」も「" + sym + "」で上書きします。よろしいですか？"
+      : "No." + no + " の全員の記録を消します。元に戻せません。よろしいですか？")) return;
   call("apiBulk", [subject, no, sym, over], r=>{
-    say(r.put + "人に入れた" + (r.over ? "（うち上書き " + r.over + "）" : "")); loadUnit(); });
+    say(sym ? r.put + "人に入れた" + (r.over ? "（うち上書き " + r.over + "）" : "")
+            : "No." + no + " を " + r.put + "人ぶん消した"); loadUnit(); });
 };
 
 /* ---------------- 期末評定（シミュレーション＆ボーダー強調＆縦コピー） ---------------- */
-function simMedian(a){
-  const s = a.slice().sort((x,y)=>x-y), m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+/* ボーダー層：A/B の境目（A下限とその1つ下）か、B/C の境目（C上限とその1つ上）。
+   値そのものはサーバが出す（試算もサーバの summarize・termValue で計算する）。
+   画面に集計の式を持たないのは、式が2か所にあると片方だけ直って食い違うため。 */
+function borderOf(v, rule){
+  if(v == null || !rule) return false;
+  return (rule.aFrom != null && (v === rule.aFrom || v === rule.aFrom - 1))
+      || (rule.cTo   != null && (v === rule.cTo   || v === rule.cTo + 1));
 }
-function simMode(a){
-  const c = {}; a.forEach(v => c[v] = (c[v] || 0) + 1);
-  let best = 0; Object.keys(c).forEach(k => { if(c[k] > best) best = c[k]; });
-  const tied = Object.keys(c).filter(k => c[k] === best).map(Number);
-  return tied[tied.length - 1];
-}
-function simMean(a){ let t = 0; a.forEach(v => t += v); return t / a.length; }
-function simTrimMean(a){
-  if(a.length < 3) return simMean(a);
-  const s = a.slice().sort((x,y)=>x-y);
-  return simMean(s.slice(1, s.length - 1));
-}
-function evalRowWithRule(r, rule){
-  const vals = (r.perVals || []).filter(v => v != null);
-  if(!vals.length) return {v: null, sym: null, rank: null, border: false};
-  let v;
-  if(rule.stat === "最頻値") v = simMode(vals);
-  else if(rule.stat === "最後の単元") v = vals[vals.length - 1];
-  else if(rule.stat === "平均値") v = Math.floor(simMean(vals));
-  else if(rule.stat === "内側の平均値") v = Math.floor(simTrimMean(vals));
-  else v = Math.floor(simMedian(vals));
-  const rank = (rule.aFrom == null || rule.cTo == null) ? null
-             : (v >= rule.aFrom ? "A" : v <= rule.cTo ? "C" : "B");
-  /* A/B 境界（aFrom または aFrom-1）あるいは B/C 境界（cTo または cTo+1）をボーダー層とみなす */
-  const border = (rule.aFrom != null && (v === rule.aFrom || v === rule.aFrom - 1))
-              || (rule.cTo   != null && (v === rule.cTo   || v === rule.cTo + 1));
-  return {v: v, sym: symbolOf(v), rank: rank, border: border};
+function rowEval(r, rule){
+  return {v: r.val, sym: r.sym, rank: r.rank, border: borderOf(r.val, rule)};
 }
 
-function initSimControls(rule){
+/* 代表値の選択肢はサーバの一覧（STAT_NAMES）から作る。設定画面と試算で同じもの。 */
+function fillStatSelect(sel){
+  if(sel.dataset.filled) return;
+  sel.dataset.filled = "1";
+  sel.innerHTML = (B.statNames || []).map(n => '<option>' + esc(n) + '</option>').join("");
+}
+
+/* 試算の欄を、いま表に出ている式（t.rule）に合わせる。
+   本番の設定（t.baseRule）と違えば「試算中」を出す。 */
+function initSimControls(t){
   if(!$("simA").options.length){
     const opts = B.syms.map(s => '<option value="' + s + '">' + s + '</option>').join("");
     $("simA").innerHTML = opts; $("simC").innerHTML = opts;
   }
-  if(!simRule){
-    simRule = {aFrom: rule.aFrom, cTo: rule.cTo, stat: rule.stat};
+  fillStatSelect($("simStat"));
+  const r = t.rule;
+  $("simA").value = symbolOf(r.aFrom) || "A+";
+  $("simC").value = symbolOf(r.cTo) || "C+";
+  $("simStat").value = r.stat;
+  $("simBar").classList.toggle("active", !!t.simulated);
+  $("simStatus").textContent = t.simulated ? "※ 試算中（本番の設定は変わっていません）" : "";
+}
+
+/* 試算はサーバで計算する（単元の仮値から計算し直すため）。
+   続けて選び直したとき、古い応答で上書きしないよう番号で見分ける。 */
+let termSeq = 0;
+function requestTerm(sim, force){
+  const seq = ++termSeq;
+  const args = [subject, term, !!force, sim || null];
+  const done = t => { if(seq === termSeq) drawTerm(t); };
+  if(sim){
+    $("simStatus").textContent = "試算しています…";
+    callSilent("apiTermTable", args, done, ()=>{ if(seq === termSeq) initSimControls(termData); });
+  }else{
+    call("apiTermTable", args, done);
   }
-  $("simA").value = symbolOf(simRule.aFrom) || "A+";
-  $("simC").value = symbolOf(simRule.cTo) || "C+";
-  $("simStat").value = simRule.stat || "後半の中央値";
-  const isDiff = simRule.aFrom !== rule.aFrom || simRule.cTo !== rule.cTo || simRule.stat !== rule.stat;
-  $("simBar").classList.toggle("active", isDiff);
-  $("simStatus").textContent = isDiff ? "※ 試算中（本番の設定は変わっていません）" : "";
 }
 
 function loadTerm(forceRefresh){
   $("termSel").value = String(term);
   $("termSel").onchange = ()=>{ term = Number($("termSel").value); loadTerm(); };
   simRule = null;
-  call("apiTermTable", [subject, term, !!forceRefresh], drawTerm);
+  requestTerm(null, forceRefresh);
 }
 
 function renderTermView(){
   const t = termData;
   if(!t) return;
-  const activeRule = simRule || t.rule;
-  const evals = t.rows.map(r => evalRowWithRule(r, activeRule));
+  const evals = t.rows.map(r => rowEval(r, t.rule));
 
   const dist = {A:0, B:0, C:0};
   let borderCnt = 0;
@@ -1227,28 +1301,22 @@ function renderTermView(){
 function drawTerm(t){
   termData = t;
   $("termRule").textContent = t.ruleText;
-  initSimControls(t.rule);
+  initSimControls(t);
   renderTermView();
 }
 
 ["simA","simC","simStat"].forEach(id => {
   $(id).addEventListener("change", ()=>{
     if(!termData) return;
-    simRule = {
-      aFrom: valueOfSym($("simA").value),
-      cTo: valueOfSym($("simC").value),
-      stat: $("simStat").value
-    };
-    initSimControls(termData.rule);
-    renderTermView();
+    simRule = {aFrom: $("simA").value, cTo: $("simC").value, stat: $("simStat").value};
+    requestTerm(simRule, false);
   });
 });
 $("borderOnly").addEventListener("change", renderTermView);
 $("simReset").onclick = ()=>{
   if(!termData) return;
   simRule = null;
-  initSimControls(termData.rule);
-  renderTermView();
+  requestTerm(null, false);
 };
 
 $("termTbl").addEventListener("click", e=>{
@@ -1287,8 +1355,12 @@ $("termTbl").addEventListener("change", e=>{
 });
 $("copyRanks").onclick = ()=>{
   if(!termData) return;
-  const activeRule = simRule || termData.rule;
-  const lines = termData.rows.map(r => r.final || evalRowWithRule(r, activeRule).rank || "");
+  /* 試算の評定を校務支援システムへ貼ってしまわないよう、試算中は写さない。 */
+  if(termData.simulated){
+    showErr("試算中は縦コピーできません。「元の設定に戻す」を押してからコピーしてください");
+    return;
+  }
+  const lines = termData.rows.map(r => r.final || r.rank || "");
   const txt = lines.join("\n");
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(txt).then(()=> say(lines.length + "人分の評定を縦コピーした"));
@@ -1297,8 +1369,15 @@ $("copyRanks").onclick = ()=>{
   }
 };
 $("termRefresh").onclick = ()=> loadTerm(true);
-$("adoptRanks").onclick = ()=> call("apiAdoptRanks", [subject, term], r=>{
-  say(r.put + "人ぶん採用した"); loadTerm(); });
+$("adoptRanks").onclick = ()=>{
+  /* 採用は本番の設定で計算した値を入れる。画面が試算の値を見せているあいだに
+     押すと、見えている評定と違うものが入るので止める。 */
+  if(termData && termData.simulated){
+    showErr("試算中は採用できません。「元の設定に戻す」を押すか、設定タブで式を変えてから採用してください");
+    return;
+  }
+  call("apiAdoptRanks", [subject, term], r=>{ say(r.put + "人ぶん採用した"); loadTerm(); });
+};
 $("exportBtn").onclick = ()=> call("apiExportTerm", [subject, term], r=>
   say("シート「" + r.sheet + "」に " + r.rows + "人ぶん書き出した"));
 $("exportAllBtn").onclick = ()=> call("apiExportAllSubjects", [term], r=>
@@ -1411,6 +1490,7 @@ function renderSetup(){
   }
   $("aFrom").value = symbolOf(B.rule.aFrom);
   $("cTo").value   = symbolOf(B.rule.cTo);
+  fillStatSelect($("stat"));
   $("stat").value  = B.rule.stat;
   const p = n => String(n).padStart(2,"0");
   $("openT").value = p(B.open.h) + ":" + p(B.open.m);

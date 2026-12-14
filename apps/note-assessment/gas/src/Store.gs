@@ -6,6 +6,36 @@
 
    列: 教科 / 児童ID / No / 記号 / 保存時刻 / 更新者
 ================================================================== */
+/* ==================================================================
+   行の枠（getMaxRows）を扱う共通の手。全 .gs から使う。
+
+   シートには「中身のある行（getLastRow）」とは別に「枠の行数（getMaxRows）」
+   がある。appendRow は枠が尽きると枠を1行広げるが、getRange で指す書き方は
+   **枠の外を指した時点で例外**になる（範囲の座標がシートの範囲外）。
+   appendRow で育ったシートは枠＝中身の行数なので、次の1行から書けなくなる。
+   まとめ書きの前に必ず ensureRows_ で枠を広げる。
+
+   逆に、固定行より下の行を**枠ごと全部**消すことはできない（例外）。
+   消す範囲が枠の最後まで届くときは、先頭の1行を残して中身だけ消す。
+================================================================== */
+function ensureRows_(sh, lastRowNeeded){
+  const max = sh.getMaxRows();
+  if(lastRowNeeded > max) sh.insertRowsAfter(max, lastRowNeeded - max);
+}
+
+function deleteRowsSafe_(sh, start, n){
+  if(n <= 0) return;
+  const max = sh.getMaxRows();
+  const firstFree = sh.getFrozenRows() + 1;
+  if(start <= firstFree && start + n - 1 >= max){
+    /* 固定行より下が1行も残らなくなる。1行だけ残して空にする。 */
+    if(n > 1) sh.deleteRows(start + 1, n - 1);
+    sh.getRange(start, 1, 1, sh.getMaxColumns()).clearContent();
+  }else{
+    sh.deleteRows(start, n);
+  }
+}
+
 const Store = (function(){
   const SHEET = "記録";
   const COL = {subject:0, id:1, no:2, sym:3, savedAt:4, by:5};
@@ -364,7 +394,7 @@ const Store = (function(){
       }
 
       if(sym === null){
-        if(hit){ sh.deleteRow(hit); idxDrop_(); }   // 行番号がずれるので索引ごと捨てる
+        if(hit){ deleteRowsSafe_(sh, hit, 1); idxDrop_(); }   // 行番号がずれるので索引ごと捨てる
         touchCache_(subject, studentId, no, null, 0, "");
         return {ok:true, sym:null};
       }
@@ -374,6 +404,7 @@ const Store = (function(){
         sh.getRange(hit, 1, 1, WIDTH).setValues([row]);
       }else{
         targetRow = sh.getLastRow() + 1;
+        ensureRows_(sh, targetRow);
         sh.getRange(targetRow, 1, 1, WIDTH).setValues([row]);
       }
       /* 自分が書いた位置を索引にも入れる（追記で行数が伸びたぶんも合わせる）。 */
@@ -397,6 +428,9 @@ const Store = (function(){
     const n = Number(no);
     const subj = Master.subject(subject);
     if(!subj || !n || n < subj.from || n > subj.to) return {ok:false, why:"その授業はありません"};
+    /* 「空欄の人だけ」で消すのは、何もしないのと同じ（空欄を空欄にする）。
+       上書きの印なしで全員ぶんを消すと、確認なしに学級の記録が消える。 */
+    if(s === null && !overwrite) return {ok:true, put:0, over:0};
 
     const lock = LockService.getScriptLock();
     if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
@@ -434,7 +468,7 @@ const Store = (function(){
           const kept = rows.filter((_, i) => !delIdx[i]);
           if(kept.length) sh.getRange(2, 1, kept.length, WIDTH).setValues(kept);
           const newLast = 1 + kept.length;
-          if(last > newLast) sh.deleteRows(newLast + 1, last - newLast);
+          if(last > newLast) deleteRowsSafe_(sh, newLast + 1, last - newLast);
         }
       }else{
         const addRows = [];
@@ -466,6 +500,7 @@ const Store = (function(){
           }
         }
         if(addRows.length){
+          ensureRows_(sh, last + addRows.length);
           sh.getRange(last + 1, 1, addRows.length, WIDTH).setValues(addRows);
         }
       }

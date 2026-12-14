@@ -6,6 +6,11 @@
    休 と / は分母からも外し、理由が違うので別々に数える。
    D は含める（既定）。態度を測っているので「やらなかった」は欠測ではない。
 ================================================================== */
+/* 代表値の名前。設定画面・試算・設定の保存はこの一覧だけを使う。
+   summarize の分岐と1対1（一覧に無い名前は summarize が既定＝後半の中央値で扱う）。 */
+const STAT_NAMES = ["後半の中央値", "全体の中央値", "後半の平均値", "平均値",
+                    "内側の平均値", "最頻値", "最高"];
+
 const Aggregate = (function(){
 
   function medianVal(a){
@@ -233,7 +238,7 @@ const Final = (function(){
         : (!!IDX_ && last !== IDX_LAST_);
       if(stale){ IDX_ = null; hit = find(subject, studentId, kind, target); }
       if(value === null || value === ""){
-        if(hit){ sh.deleteRow(hit.row); IDX_ = null; }   // 行番号がずれる
+        if(hit){ deleteRowsSafe_(sh, hit.row, 1); IDX_ = null; }   // 行番号がずれる
         return {ok:true, value:null};
       }
       const row = [subject, studentId, kind, target, value, new Date()];
@@ -242,6 +247,7 @@ const Final = (function(){
         hit.value = String(value);                       // 索引も当て直す
       }else{
         const targetRow = sh.getLastRow() + 1;
+        ensureRows_(sh, targetRow);
         sh.getRange(targetRow, 1, 1, 6).setValues([row]);
         IDX_LAST_ = targetRow;
         idx()[k] = {row: IDX_LAST_, value: String(value)};
@@ -294,6 +300,7 @@ const Final = (function(){
 
       if(addRows.length){
         const startRow = sh.getLastRow() + 1;
+        ensureRows_(sh, startRow + addRows.length - 1);
         sh.getRange(startRow, 1, addRows.length, 6).setValues(addRows);
         addKeys.forEach((ak, i) => {
           map[ak.k] = {row: startRow + i, value: ak.value};
@@ -371,11 +378,11 @@ const Meta = (function(){
         }
       }
       if(!val){
-        if(hit) sh.deleteRow(hit);
+        if(hit) deleteRowsSafe_(sh, hit, 1);
       }else{
         const row = [k0, k1, k2, k3, val, new Date()];
         if(hit) sh.getRange(hit, 1, 1, 6).setValues([row]);
-        else    sh.getRange(last + 1, 1, 1, 6).setValues([row]);
+        else { ensureRows_(sh, last + 1); sh.getRange(last + 1, 1, 1, 6).setValues([row]); }
       }
       clearCache();
       return {ok:true, value:val};

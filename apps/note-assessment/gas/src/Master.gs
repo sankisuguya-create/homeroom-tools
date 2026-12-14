@@ -97,11 +97,12 @@ function masterSaveUnits(subject, units){
   }
   units.forEach(u => kept.push([subject, u.name, u.from, u.to, u.c, u.term, !!u.rated]));
   if(kept.length){
+    ensureRows_(sh, 1 + kept.length);
     sh.getRange(2, 1, kept.length, 7).setValues(kept);
   }
   const newLast = 1 + kept.length;
   if(last > newLast){
-    sh.deleteRows(newLast + 1, last - newLast);
+    deleteRowsSafe_(sh, newLast + 1, last - newLast);
   }
   Master.clearCache();
 }

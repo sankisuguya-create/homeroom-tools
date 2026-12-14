@@ -273,6 +273,7 @@ function apiTeacherBoot(){
     latestUnits: latestUnits,
     names: Roster.all().map(s => ({id:s.id, no:s.no, name:s.name})),
     rule: Config.rule(),
+    statNames: STAT_NAMES,
     lock: Config.lockTime(), open: Config.openTime(),
     released: Config.released(), releaseFrom: RELEASE_FROM,
     features: Config.features(),
@@ -283,6 +284,47 @@ function apiTeacherBoot(){
     diagnose: diagnoseLines(),
     build: SERVER_BUILD
   };
+}
+
+/* 単元表の1人ぶんの行。apiUnitTable（29人ぶん）と apiSaveAsUnit（1人ぶん）が
+   同じものを使う。rr は {No: [記号, 保存時刻ms, 更新者]}。 */
+function unitRow_(subject, u, st, rr, R){
+  rr = rr || {};
+  const rec = {};
+  Object.keys(rr).forEach(no => { rec[no] = rr[no][0]; });
+  const s   = Aggregate.summarize(rec, u, R);
+  const seq = [], edited = [];
+  for(let no = u.from; no <= u.to; no++){
+    seq.push(rec[no] || null);
+    /* 教師が貫通して書き換えたマスだけ印を付ける。ロックの貫通を
+       見えない書き換えにしないため（児童画面の edited 印と対で持つ）。 */
+    edited.push(!!(rr[no] && rr[no][2]));
+  }
+  return {
+    id: st.id, name: st.name, seq: seq, edited: edited,
+    n: s.n, total: s.total, off: s.off, skip: s.skip,
+    prov: s.provSym, provVal: s.prov, all: symbolOfMedian(s.all),
+    high: s.high ? symbolOf(s.high) : null,
+    top: s.top, c: s.c, d: s.d,
+    /* 「単元の評価をする」「仮値をまとめて採用」が実際に採用する児童か。
+       記入率が足りない児童と、値のもとになる記号が無い児童（休・/ だけ
+       か未入力）は採用されない（apiSetRated / apiAdoptAll と同じ条件）。 */
+    ready: meetsRate_(s) && !!s.provSym,
+    nosym: !s.provSym,
+    final: meetsRate_(s) ? Final.unitValue(subject, st.id, u.name) : null
+  };
+}
+
+/* 学級の真ん中からの差を段数で出す。29人ぶんを1人ずつ見比べなくても、
+   外れているところだけ見に行ける。中央値を使うのは、1人の突出で
+   基準そのものが動かないようにするため。 */
+function midOfRows_(rows){
+  const provs = [];
+  rows.forEach(r => { if(r.provVal != null) provs.push(r.provVal); });
+  return {val: Aggregate.medianVal(provs), provs: provs};
+}
+function diffFromMid_(r, mid){
+  return (mid == null || r.provVal == null) ? null : Math.round(r.provVal - mid);
 }
 
 /* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。
@@ -296,41 +338,10 @@ function apiUnitTable(subject, unitName, forceRefresh){
 
   const raw  = Store.rawAll(subject, !forceRefresh);  // 記号だけでなく更新者まで持つ
   const R    = Config.rule();
-  const provs = [];
-  const rows = Roster.all().map(st => {
-    const rr  = raw[st.id] || {};
-    const rec = {};
-    Object.keys(rr).forEach(no => { rec[no] = rr[no][0]; });
-    const s   = Aggregate.summarize(rec, u, R);
-    const seq = [], edited = [];
-    for(let no = u.from; no <= u.to; no++){
-      seq.push(rec[no] || null);
-      /* 教師が貫通して書き換えたマスだけ印を付ける。ロックの貫通を
-         見えない書き換えにしないため（児童画面の edited 印と対で持つ）。 */
-      edited.push(!!(rr[no] && rr[no][2]));
-    }
-    return {
-      id: st.id, name: st.name, seq: seq, edited: edited,
-      n: s.n, total: s.total, off: s.off, skip: s.skip,
-      prov: s.provSym, provVal: s.prov, all: symbolOfMedian(s.all),
-      high: s.high ? symbolOf(s.high) : null,
-      top: s.top, c: s.c, d: s.d,
-      /* 「単元の評価をする」「仮値をまとめて採用」が実際に採用する児童か。
-         記入率が足りない児童と、値のもとになる記号が無い児童（休・/ だけ
-         か未入力）は採用されない（apiSetRated / apiAdoptAll と同じ条件）。 */
-      ready: meetsRate_(s) && !!s.provSym,
-      nosym: !s.provSym,
-      final: meetsRate_(s) ? Final.unitValue(subject, st.id, unitName) : null
-    };
-  });
-
-  /* 学級の真ん中からの差を段数で出す。29人ぶんを1人ずつ見比べなくても、
-     外れているところだけ見に行ける。中央値を使うのは、1人の突出で
-     基準そのものが動かないようにするため。 */
-  rows.forEach(r => { if(r.provVal != null) provs.push(r.provVal); });
-  const mid = Aggregate.medianVal(provs);
-  rows.forEach(r => { r.diff = (mid == null || r.provVal == null)
-                               ? null : Math.round(r.provVal - mid); });
+  const rows = Roster.all().map(st => unitRow_(subject, u, st, raw[st.id], R));
+  const mid  = midOfRows_(rows);
+  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val); });
+  const provs = mid.provs;
 
   /* rows[].n はこの単元ぶんの記入数なので、和を取れば記入率が出る。
      Store をもう一度読み直す必要はない。 */
@@ -347,7 +358,7 @@ function apiUnitTable(subject, unitName, forceRefresh){
   });
 
   return {ok:true, unit:u, rows:rows, rule:R, ruleText: ruleText_(R),
-          mid: symbolOfMedian(mid), midN: provs.length,
+          mid: symbolOfMedian(mid.val), midN: provs.length,
           fillRate: possible ? entered / possible : 0, rateMin: RATE_MIN,
           reasons: reasons, reflections: refls,
           lessonTitles: Meta.lessonTitles(subject),
@@ -366,14 +377,34 @@ function ruleText_(R){
        + (R.withD ? "" : " ／ D を除く") + (R.withC ? "" : " ／ C を除く");
 }
 
-/* 教師画面の単元表から1マス貫通編集し、最新表を1往復で返す。 */
+/* 教師画面の単元表から1マス貫通編集し、**その児童1人の行だけ**を返す。
+   表全体を返すと、続けて押したときに先に届いた応答（後の保存がまだ入って
+   いない）で表を描き直し、入れたばかりのマスが前の値に戻って見える。
+   画面はマスを手元の値のまま持ち、集計の欄だけをこの行で直す。
+   学級の真ん中は全員の値で決まるので、画面は保存が全部済んだあとに
+   表を1回読み直して揃える。ここで返す diff は、この時点の真ん中との差。 */
 function apiSaveAsUnit(subject, unitName, studentId, no, sym){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const subj = Master.subject(subject);
+  const u = subj && subj.units.filter(x => x.name === unitName)[0];
+  if(!u) return {ok:false, why:"その単元はありません"};
+  const st = viewedStudent_(studentId);
+  if(!st) return {ok:false, why:"その児童は名簿にいません"};
+
   const res = Store.saveAs(subject, studentId, no, sym);
   if(!res.ok) return res;
-  const tbl = apiUnitTable(subject, unitName, false);
-  if(!tbl.ok) return tbl;
-  tbl.savedSym = res.sym;
-  return tbl;
+
+  const raw = Store.rawAll(subject, true);
+  const R   = Config.rule();
+  /* 真ん中は仮値だけで決まるので、確定シートを引かずに全員ぶん数える。 */
+  const provs = Roster.all().map(x => {
+    const rr = raw[x.id] || {}, rec = {};
+    Object.keys(rr).forEach(k => { rec[k] = rr[k][0]; });
+    return {provVal: Aggregate.summarize(rec, u, R).prov};
+  });
+  const row = unitRow_(subject, u, st, raw[st.id], R);
+  row.diff = diffFromMid_(row, midOfRows_(provs).val);
+  return {ok:true, row:row, savedSym:res.sym, no:Number(no)};
 }
 
 /* 採用。値を空にすると採用を取り消す（仮値に戻る）。 */
@@ -450,14 +481,43 @@ function apiBulk(subject, no, sym, overwrite){
   return Store.bulk(subject, no, sym, overwrite);
 }
 
-/* 期末評定。選んだ学期の単元だけで出す。0 は学年末（全学期）。 */
-function apiTermTable(subject, term, forceRefresh){
+/* 試算の式。今の設定に、試算で選んだ A下限・C上限・代表値だけを重ねる。
+   試算もこの式で summarize・termValue を回すので、単元の仮値から計算し直され、
+   「本当に設定を変えたとき」と同じ結果になる（画面側に式を持たない）。
+   採用済みの単元の値は、本番と同じく試算でも動かない。 */
+function simRule_(base, sim){
+  if(!sim) return {ok:true, R:base, simulated:false};
+  const R = Object.assign({}, base);
+  if(sim.aFrom != null && sim.aFrom !== ""){
+    const v = valueOfSym(String(sim.aFrom));
+    if(v === null) return {ok:false, why:"A下限の記号が不正です"};
+    R.aFrom = v;
+  }
+  if(sim.cTo != null && sim.cTo !== ""){
+    const v = valueOfSym(String(sim.cTo));
+    if(v === null) return {ok:false, why:"C上限の記号が不正です"};
+    R.cTo = v;
+  }
+  if(sim.stat != null && sim.stat !== ""){
+    if(STAT_NAMES.indexOf(String(sim.stat)) < 0) return {ok:false, why:"代表値の名前が不正です"};
+    R.stat = String(sim.stat);
+  }
+  const simulated = R.aFrom !== base.aFrom || R.cTo !== base.cTo || R.stat !== base.stat;
+  return {ok:true, R: simulated ? R : base, simulated: simulated};
+}
+
+/* 期末評定。選んだ学期の単元だけで出す。0 は学年末（全学期）。
+   sim を渡すと試算（設定は変えない）。採用（apiAdoptRanks）は sim を渡さない。 */
+function apiTermTable(subject, term, forceRefresh, sim){
   const bad = teacherOnly_(); if(bad) return bad;
   const subj = Master.subject(subject);
   if(!subj) return {ok:false, why:"その教科はありません"};
   const units = term ? subj.units.filter(u => u.term === term) : subj.units;
   const all   = Store.readAll(subject, !forceRefresh);
-  const R     = Config.rule();
+  const base  = Config.rule();
+  const sr    = simRule_(base, sim);
+  if(!sr.ok) return sr;
+  const R     = sr.R;
 
   const allReasons = Meta.reasonsFor(subject, "学期:");
   const reasons = {};
@@ -482,7 +542,8 @@ function apiTermTable(subject, term, forceRefresh){
   const dist = {A:0, B:0, C:0};
   rows.forEach(r => { const k = r.final || r.rank; if(k) dist[k]++; });
   return {ok:true, units:units.map(u => u.name), rows:rows,
-          dist:dist, rule:R, ruleText: ruleText_(R), reasons:reasons};
+          dist:dist, rule:R, baseRule:base, simulated:sr.simulated,
+          ruleText: ruleText_(base), reasons:reasons};
 }
 
 function apiSetRank(subject, term, studentId, rank){
@@ -515,7 +576,10 @@ function apiSaveRule(r){
   if(r.showLessonTitle !== undefined) p["授業見出し"] = !!r.showLessonTitle;
   if(r.aFrom) p["A下限"]   = r.aFrom;
   if(r.cTo)   p["C上限"]   = r.cTo;
-  if(r.stat)  p["代表値"]   = r.stat;
+  if(r.stat){
+    if(STAT_NAMES.indexOf(String(r.stat)) < 0) return {ok:false, why:"代表値の名前が不正です"};
+    p["代表値"] = String(r.stat);
+  }
   if(r.late)  p["後半の範囲"] = r.late;
   if(r.lock)  p["ロック時刻"] = r.lock;
   if(r.open)  p["開室時刻"]  = r.open;
