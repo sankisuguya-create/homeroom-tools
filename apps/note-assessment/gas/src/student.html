@@ -1584,7 +1584,7 @@ document.addEventListener("visibilitychange", function(){
   let init = null;
   try{
     const el = $("initData");
-    if(el && el.textContent && el.textContent.indexOf("<?") < 0){
+    if(el && el.textContent && el.textContent.indexOf("<" + "?") < 0  /* 2文字を続けて書くと GAS がテンプレートの始まりと読み、画面が開かない */){
       init = JSON.parse(el.textContent);
     }
   }catch(e){ init = null; }

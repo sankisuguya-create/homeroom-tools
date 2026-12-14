@@ -1073,5 +1073,35 @@ ev("archiveYear();");
 ok("日が経てば今年度を普通に保存できる",
    SHEETS["名簿_2031"] && ev("Config.year()") === 2032);
 
+/* ---- テンプレートとして開けるか ----
+   doGet は dist の html を createTemplateFromFile で読む。GAS は文字列の中でも
+   「<?」をテンプレートの始まりとみなすので、JS に "<?" と書くと、そこから先が
+   サーバのコードとして読まれ、SyntaxError（行は Code の t.evaluate()）で画面が開かない。
+   GAS と同じ規則で JS に組み立てて、文法として通るかを確かめる。 */
+console.log("\n[テンプレート]");
+function compileTemplate_(html){
+  const out = ["var output=[];"];
+  let i = 0;
+  while(i < html.length){
+    const a = html.indexOf("<?", i);
+    if(a < 0){ out.push("output.push(" + JSON.stringify(html.slice(i)) + ");"); break; }
+    out.push("output.push(" + JSON.stringify(html.slice(i, a)) + ");");
+    const b = html.indexOf("?>", a + 2);
+    if(b < 0) throw new SyntaxError("「<?」が閉じていない（" + html.slice(a, a + 40).replace(/\n/g, "⏎") + "）");
+    let code = html.slice(a + 2, b);
+    if(code.startsWith("!=")) out.push("output.push(" + code.slice(2) + ");");
+    else if(code.startsWith("=")) out.push("output.push(String(" + code.slice(1) + "));");
+    else out.push(code);
+    i = b + 2;
+  }
+  return out.join("\n");
+}
+["student.html", "teacher.html", "hello.html"].forEach(function(f){
+  const html = fs.readFileSync(path.join(GAS_ROOT, "dist", f), "utf8");
+  let err = null;
+  try{ new Function(compileTemplate_(html)); }catch(e){ err = e.message; }
+  ok("dist/" + f + " をテンプレートとして組み立てられる" + (err ? "（" + err + "）" : ""), !err);
+});
+
 console.log(ng ? "\n× " + ng + " 件だめだった" : "\n○ ぜんぶ通った");
 process.exit(ng ? 1 : 0);
