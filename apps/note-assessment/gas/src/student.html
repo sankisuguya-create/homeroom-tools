@@ -27,6 +27,8 @@ body{margin:0;background:var(--paper);color:var(--ink);
   border-right:1px solid var(--rule)}
 .seg button:last-child{border-right:none}
 .seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+/* 「表」は1文字なので、そのままだと押せる幅が「単元ごと」より細くなる。2つを同じ幅にそろえる。 */
+#layoutSeg{display:inline-grid;grid-template-columns:1fr 1fr}
 .seg-label{font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--ink-faint)}
 
 .head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;
@@ -321,8 +323,8 @@ body.layout-unit .wrap{padding-top:12px;gap:16px}
       <span class="seg-label">教科</span>
       <div class="seg" id="subjSeg"></div>
       <div class="seg" id="layoutSeg" style="margin-left:auto" title="画面のみかたを きりかえます">
+        <button type="button" data-layout="classic">表</button>
         <button type="button" data-layout="unit">単元ごと</button>
-        <button type="button" data-layout="classic">ひょう（現行）</button>
       </div>
       <button class="mini" id="refreshBtn" type="button" title="最新の記録を読み直す">↻ 更新</button>
       <a class="mini hidden" id="teacherLink" target="_top"
@@ -430,7 +432,7 @@ const SUBJ_CACHE = {};             // 教科・児童ごとのクライアント
 let savingCount = 0;               // 保存中リクエスト数（離脱警告用）
 let pickerState = null;            // {cell, row} 現在開いているピッカー対象
 let autoAdvance = null;            // 連続入力モード（教師表示は既定 ON、児童は既定 OFF）
-let layoutMode = "unit";           // "unit"（新・単元ごと） | "classic"（現行・ひょう）
+let layoutMode = "unit";           // "unit"（単元ごと） | "classic"（表）
 try{
   const savedLayout = localStorage.getItem("note_assessment_layout");
   if(savedLayout === "classic" || savedLayout === "unit") layoutMode = savedLayout;
@@ -961,7 +963,16 @@ function scheduleDrawTrend(){
   trendTimer = setTimeout(()=>{ trendTimer = null; drawTrend(); }, 220);
 }
 
-/* Undo トースト表示 */
+/* Undo トースト。保存が通ってから出す。
+   押した瞬間に出すと、保存が返る前に「もどす」を押せてしまい、同じマスへの
+   保存が2本同時に走る。届く順番は保証されないので、画面は「もどした」のに
+   記録は元のまま、が起きる（混雑で断られた保存の自動再送が後から届く場合は
+   必ずこうなる）。断られた時に「にしました」が残ることもなくなる。 */
+function hideUndoToast(){
+  $("toast").classList.add("hidden");
+  lastUndo = null;
+  if(toastTimer){ clearTimeout(toastTimer); toastTimer = null; }
+}
 function showUndoToast(no, next, before){
   lastUndo = {no: no, before: before};
   $("toastMsg").textContent = "No." + no + " を " + (next || "空") + " にしました";
@@ -972,11 +983,17 @@ function showUndoToast(no, next, before){
 $("undoBtn").addEventListener("click", function(){
   if(!lastUndo) return;
   const {no, before} = lastUndo;
-  $("toast").classList.add("hidden");
-  lastUndo = null;
+  hideUndoToast();
   const l = ROW_BY_NO[no];
-  const c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
-  if(l && c) onPick(c, l, before, 0, undefined, true);
+  if(!l) return;
+  /* 単元や学期を畳んだ後だとマスが画面に無い。開いて、そのマスへ連れて行く。 */
+  let c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
+  if(!c){
+    jumpToNo(no);
+    c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
+  }
+  if(!c || c.classList.contains("saving")) return;
+  onPick(c, l, before, 0, undefined, true);
 });
 
 /* 押した瞬間に反映して、断られたら戻す。
@@ -990,7 +1007,7 @@ function onPick(c, l, next, attempt, origBefore, isUndo){
     l.state = (l.state === "future") ? "future" : (next ? "done" : "todo");
     applyCellState(c, l);
     renderHead(); renderTermCounts(); renderQuickBar(); updateNextTodoHighlight(); scheduleDrawTrend();
-    if(!isUndo) showUndoToast(l.no, next, before);
+    hideUndoToast();                   // 前の入力の「もどす」は、新しい入力で無効にする
     c.classList.add("saving");
     c.querySelector(".symbtn").disabled = true;
     savingCount++;
@@ -1019,6 +1036,7 @@ function onPick(c, l, next, attempt, origBefore, isUndo){
         l.locked = false;
         l.edited = api[0] === "apiSaveAs" && next !== null;
         applyCellState(c, l);
+        if(!isUndo && l.sym === next) showUndoToast(l.no, next, before);
         return;
       }
       if(tries < 1 && r && r.why && r.why.indexOf("こんでいます") >= 0){
@@ -1566,7 +1584,7 @@ document.addEventListener("visibilitychange", function(){
   let init = null;
   try{
     const el = $("initData");
-    if(el && el.textContent && el.textContent.indexOf("<?") < 0){
+    if(el && el.textContent && el.textContent.indexOf("<" + "?") < 0  /* 2文字を続けて書くと GAS がテンプレートの始まりと読み、画面が開かない */){
       init = JSON.parse(el.textContent);
     }
   }catch(e){ init = null; }
