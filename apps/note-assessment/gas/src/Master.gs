@@ -87,9 +87,22 @@ const Master = (function(){
 ================================================================== */
 function masterSaveUnits(subject, units){
   const sh = SpreadsheetApp.getActive().getSheetByName("単元マスタ");
-  const v  = sh.getDataRange().getValues();
-  for(let i = v.length - 1; i >= 1; i--) if(String(v[i][0]) === subject) sh.deleteRow(i + 1);
-  units.forEach(u => sh.appendRow([subject, u.name, u.from, u.to, u.c, u.term, !!u.rated]));
+  const last = sh.getLastRow();
+  const kept = [];
+  if(last >= 2){
+    const v = sh.getRange(2, 1, last - 1, 7).getValues();
+    for(let i = 0; i < v.length; i++){
+      if(String(v[i][0]) !== subject) kept.push(v[i]);
+    }
+  }
+  units.forEach(u => kept.push([subject, u.name, u.from, u.to, u.c, u.term, !!u.rated]));
+  if(kept.length){
+    sh.getRange(2, 1, kept.length, 7).setValues(kept);
+  }
+  const newLast = 1 + kept.length;
+  if(last > newLast){
+    sh.deleteRows(newLast + 1, last - newLast);
+  }
   Master.clearCache();
 }
 

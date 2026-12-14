@@ -108,6 +108,7 @@ function fakeSheet(name){
     getLastRow:function(){return v.length;},
     appendRow:function(r){ v.push(r.slice()); },
     deleteRow:function(n){ v.splice(n-1,1); },
+    deleteRows:function(r,n){ v.splice(r-1,n); },
     setFrozenRows:function(){}, setFrozenColumns:function(){}, autoResizeColumns:function(){} };
 }
 
@@ -126,9 +127,11 @@ var SpreadsheetApp = {
 var _cache = {};
 var CacheService = { getScriptCache:function(){ return {
   get:function(k){ return _cache[k] || null; },
+  getAll:function(ks){ var o={}; ks.forEach(function(k){ if(k in _cache) o[k]=_cache[k]; }); return o; },
   put:function(k,v){ _cache[k]=v; },
   putAll:function(o){ Object.keys(o).forEach(function(k){ _cache[k]=o[k]; }); },
-  remove:function(k){ delete _cache[k]; } }; } };
+  remove:function(k){ delete _cache[k]; },
+  removeAll:function(ks){ ks.forEach(function(k){ delete _cache[k]; }); } }; } };
 var Session = {
   getActiveUser:function(){ return {getEmail:function(){ return CURRENT_EMAIL; }}; },
   getScriptTimeZone:function(){ return "Asia/Tokyo"; }
@@ -138,7 +141,7 @@ var Utilities = { formatDate:function(d, tz, f){
   var p = function(n){ return String(n).padStart(2,"0"); };
   return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.toISOString(); } };
 var Logger = { log:function(){} };
-var LockService = { getScriptLock:function(){ return {tryLock:function(){return true;}, releaseLock:function(){}}; } };
+var LockService = { getScriptLock:function(){ var h=false; return {tryLock:function(){h=true;return true;}, hasLock:function(){return h;}, releaseLock:function(){h=false;}}; } };
 var HtmlService = { createHtmlOutputFromFile:function(){ return {getContent:function(){return "";}}; } };
 
 /* 時計を止める。開いている時間の12:00。 */

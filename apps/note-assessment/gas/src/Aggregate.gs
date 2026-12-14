@@ -117,17 +117,37 @@ const Aggregate = (function(){
     const subj = Master.subject(subject);
     if(!subj) return [];
     const rec = foldRows(rows);
+    const useGrowth = Config.showGrowth();
+    const useRefl   = Config.showReflection();
+    const refl = useRefl ? Meta.reflectionsFor(subject, studentId) : {};
+    let prevVal = null;
+    let bestVal = null;
+    let ratedCount = 0;
     return subj.units.map(u => {
       const s = summarize(rec, u);
       const shown = u.rated && meetsRate_(s);
+      const sym = shown ? Final.unitValue(subject, studentId, u.name) : null;
+      const val = sym ? valueOfSym(sym) : null;
+      let upSteps = 0, isBest = false;
+      if(useGrowth && val != null){
+        if(prevVal != null && val > prevVal) upSteps = val - prevVal;
+        if(ratedCount >= 1 && (bestVal == null || val > bestVal)) isBest = true;
+        if(bestVal == null || val > bestVal) bestVal = val;
+        prevVal = val;
+        ratedCount++;
+      }
       return {
         name: u.name, from: u.from, to: u.to, c: u.c, term: u.term, rated: u.rated,
         n: s.n, total: s.total, off: s.off, skip: s.skip,
         /* 押すまでは値も「いちばん」も「突破の回数」も返さない。
            クライアントで隠すのではなく、そもそも渡さない。 */
-        sym:  shown ? Final.unitValue(subject, studentId, u.name) : null,
+        sym:  sym,
         high: shown ? s.high : null,
-        top:  shown ? s.top  : null
+        top:  shown ? s.top  : null,
+        upSteps: useGrowth ? upSteps : 0,
+        isBest:  useGrowth ? isBest  : false,
+        allDone: useGrowth ? (s.total > 0 && s.n >= s.total) : false,
+        reflection: useRefl ? (refl[u.name] || "") : ""
       };
     });
   }
@@ -221,13 +241,217 @@ const Final = (function(){
         sh.getRange(hit.row, 1, 1, 6).setValues([row]);
         hit.value = String(value);                       // 索引も当て直す
       }else{
-        sh.appendRow(row);
-        IDX_LAST_ = sh.getLastRow();
+        const targetRow = sh.getLastRow() + 1;
+        sh.getRange(targetRow, 1, 1, 6).setValues([row]);
+        IDX_LAST_ = targetRow;
         idx()[k] = {row: IDX_LAST_, value: String(value)};
       }
       return {ok:true, value:value};
     } finally { lock.releaseLock(); }
   }
 
-  return {unitValue, termRank, set, find};
+  /* 複数件を1回のロック＋一括追記で保存する。
+     29人分の「仮値をまとめて採用」や全単元一括採用を1〜2秒で終わらせる。 */
+  function setMany(items){
+    const who = whoAmI();
+    if(who.role !== "teacher") return {ok:false, why:"先生だけです"};
+    if(!items || !items.length) return {ok:true, put:0};
+
+    for(let i = 0; i < items.length; i++){
+      const it = items[i];
+      if(it.value !== null && it.value !== ""){
+        const bad = (it.kind === "学期") ? ["A","B","C"].indexOf(it.value) < 0
+                  : (it.kind === "単元") ? valueOfSym(it.value) === null : false;
+        if(bad) return {ok:false, why:"その値は置けません"};
+      }
+    }
+
+    const lock = LockService.getScriptLock();
+    if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます"};
+    try{
+      const sh   = sheet();
+      IDX_ = null;                                      // ロック内で最新の索引を組み直す
+      const map  = idx();
+      const now  = new Date();
+      const addRows = [];
+      const addKeys = [];
+      let put = 0;
+
+      items.forEach(it => {
+        const k = keyOf_(it.subject, it.studentId, it.kind, it.target);
+        const hit = map[k];
+        if(it.value === null || it.value === "") return; // setMany は採用専用（空は触らない）
+        const row = [it.subject, it.studentId, it.kind, it.target, it.value, now];
+        if(hit){
+          sh.getRange(hit.row, 1, 1, 6).setValues([row]);
+          hit.value = String(it.value);
+        }else{
+          addRows.push(row);
+          addKeys.push({k: k, value: String(it.value)});
+        }
+        put++;
+      });
+
+      if(addRows.length){
+        const startRow = sh.getLastRow() + 1;
+        sh.getRange(startRow, 1, addRows.length, 6).setValues(addRows);
+        addKeys.forEach((ak, i) => {
+          map[ak.k] = {row: startRow + i, value: ak.value};
+        });
+        IDX_LAST_ = startRow + addRows.length - 1;
+      }
+      return {ok:true, put:put};
+    } finally { lock.releaseLock(); }
+  }
+
+  return {unitValue, termRank, set, setMany, find};
+})();
+
+/* ==================================================================
+   Meta — ふりかえり・調整理由メモ・授業見出し・一時ロック解除。
+   「メモ」シートに縦持ちで保管する。シートが無ければ読み取りは空、
+   初回書き込み時に自動作成するため、既存スプレッドシートのまま動く。
+   列: 種別 / 教科 / 対象 / キー / 値 / 更新時刻
+================================================================== */
+const Meta = (function(){
+  const SHEET = "メモ";
+  const KEY   = "meta_all";
+  const TTL   = 300;
+  const HEAD  = ["種別", "教科", "対象", "キー", "値", "更新時刻"];
+
+  function ensureSheet_(){
+    const ss = SpreadsheetApp.getActive();
+    let sh = ss.getSheetByName(SHEET);
+    if(!sh){
+      sh = ss.insertSheet(SHEET);
+      sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD])
+        .setFontWeight("bold").setBackground("#EFEDE8");
+      sh.setFrozenRows(1);
+    }
+    return sh;
+  }
+
+  function all(){
+    const cs = CacheService.getScriptCache();
+    const c  = cs.get(KEY);
+    if(c) return JSON.parse(c);
+    const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+    let rows = [];
+    if(sh && sh.getLastRow() >= 2){
+      rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().map(r => [
+        String(r[0] || ""), String(r[1] || ""), String(r[2] || ""),
+        String(r[3] || ""), String(r[4] || ""), r[5] ? String(r[5]) : ""
+      ]);
+    }
+    try { cs.put(KEY, JSON.stringify(rows), TTL); } catch(e) {}
+    return rows;
+  }
+
+  function clearCache(){
+    CacheService.getScriptCache().remove(KEY);
+  }
+
+  function set(kind, subject, target, key, value){
+    const lock = LockService.getScriptLock();
+    if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます"};
+    try{
+      const sh   = ensureSheet_();
+      const last = sh.getLastRow();
+      const k0 = String(kind || ""), k1 = String(subject || ""),
+            k2 = String(target || ""), k3 = String(key || "");
+      const val = (value === null || value === undefined) ? "" : String(value).trim();
+      let hit = 0;
+      if(last >= 2){
+        const v = sh.getRange(2, 1, last - 1, 4).getValues();
+        for(let i = 0; i < v.length; i++){
+          if(String(v[i][0]) === k0 && String(v[i][1]) === k1 &&
+             String(v[i][2]) === k2 && String(v[i][3]) === k3){
+            hit = i + 2; break;
+          }
+        }
+      }
+      if(!val){
+        if(hit) sh.deleteRow(hit);
+      }else{
+        const row = [k0, k1, k2, k3, val, new Date()];
+        if(hit) sh.getRange(hit, 1, 1, 6).setValues([row]);
+        else    sh.getRange(last + 1, 1, 1, 6).setValues([row]);
+      }
+      clearCache();
+      return {ok:true, value:val};
+    } finally { lock.releaseLock(); }
+  }
+
+  function reflectionsFor(subject, studentId){
+    const out = {};
+    const sid = String(studentId || "");
+    all().forEach(r => {
+      if(r[0] === "ふりかえり" && r[1] === subject && r[2] === sid && r[4]) out[r[3]] = r[4];
+    });
+    return out;
+  }
+
+  function reflectionsOfUnit(subject, unitName){
+    const out = {};
+    all().forEach(r => {
+      if(r[0] === "ふりかえり" && r[1] === subject && r[3] === unitName && r[4]) out[r[2]] = r[4];
+    });
+    return out;
+  }
+
+  function reasonsFor(subject, kindPrefix){
+    const out = {};
+    all().forEach(r => {
+      if(r[0] === "調整理由" && r[1] === subject && r[4]){
+        if(!kindPrefix || r[3].indexOf(kindPrefix) === 0){
+          out[r[2] + "|" + r[3]] = r[4];
+        }
+      }
+    });
+    return out;
+  }
+
+  function lessonTitles(subject){
+    const out = {};
+    all().forEach(r => {
+      if(r[0] === "授業見出し" && r[1] === subject && r[4]) out[r[3]] = r[4];
+    });
+    return out;
+  }
+
+  /* 一時ロック解除（補完タイム）。値は有効期限の ISO 文字列。 */
+  function activeUnlocks(now){
+    const atMs = (now || new Date()).getTime();
+    const students = {}, units = {};
+    all().forEach(r => {
+      if(r[0] !== "解除" || !r[4]) return;
+      const until = Date.parse(r[4]);
+      if(isNaN(until) || until <= atMs) return;
+      if(r[3] === "児童" && r[2]) students[r[2]] = r[4];
+      else if(r[3].indexOf("単元:") === 0 && r[1]) units[r[1] + "|" + r[3].slice(3)] = r[4];
+    });
+    return {students: students, units: units};
+  }
+
+  function isUnlocked(subject, studentId, no, now){
+    const u = activeUnlocks(now);
+    if(studentId && u.students[String(studentId)]) return true;
+    const unit = Master.unitOf(subject, no);
+    if(unit && u.units[subject + "|" + unit.name]) return true;
+    return false;
+  }
+
+  function isStudentUnlocked(studentId, now){
+    return !!activeUnlocks(now).students[String(studentId || "")];
+  }
+
+  function isUnitUnlocked(subject, unitName, now){
+    return !!activeUnlocks(now).units[subject + "|" + unitName];
+  }
+
+  return {
+    all, set, clearCache,
+    reflectionsFor, reflectionsOfUnit, reasonsFor, lessonTitles,
+    activeUnlocks, isUnlocked, isStudentUnlocked, isUnitUnlocked
+  };
 })();

@@ -55,26 +55,68 @@ table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid var(--rule-soft);padding:5px 8px;text-align:left;white-space:nowrap}
 thead th{position:sticky;top:0;background:var(--sheet);z-index:2;font-size:11.5px;
   letter-spacing:.05em;color:var(--ink-faint);font-weight:700}
-td.name{font-weight:600}
+thead th.sortable{cursor:pointer;user-select:none}
+thead th.sortable:hover{color:var(--ink)}
+thead th.sorted{color:var(--open)}
+thead th:first-child{position:sticky;left:0;z-index:4;background:var(--sheet);
+  box-shadow:1px 0 0 var(--rule-soft)}
+td.name{font-weight:600;position:sticky;left:0;z-index:1;background:var(--sheet);
+  box-shadow:1px 0 0 var(--rule-soft)}
 td.num{font-family:var(--font-mono);text-align:center;color:var(--ink-soft)}
+.filterbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fbtn{appearance:none;font-family:inherit;font-size:12px;font-weight:600;
+  border:1px solid var(--rule);border-radius:999px;padding:3px 11px;
+  background:var(--sheet);color:var(--ink-soft);cursor:pointer}
+.fbtn[aria-pressed="true"]{background:var(--open);color:#fff;border-color:var(--open)}
 .chips{display:flex;gap:2px;flex-wrap:wrap}
-/* 押すと1マスだけロックを貫通して直せる（apiSaveAs）。
-   採用値の select と違い、ここは「済んだ授業の記録そのもの」を直す入口。 */
-.chip{font-family:var(--font-mono);font-size:10.5px;font-weight:600;
-  min-width:26px;text-align:center;border-radius:3px;padding:1px 3px;
-  background:var(--rule-soft);color:var(--ink-soft);cursor:pointer;border:1px solid transparent}
+/* 押すと1マスだけロックを貫通して直せる（帯別ピッカーで連続入力にも対応）。 */
+.chip{font-family:var(--font-mono);font-size:11px;font-weight:600;
+  min-width:28px;text-align:center;border-radius:4px;padding:2px 4px;
+  background:var(--rule-soft);color:var(--ink-soft);cursor:pointer;border:1px solid transparent;
+  transition:border-color .1s}
 .chip:hover{border-color:var(--ink-soft)}
+.chip.picking{outline:2px solid var(--open);outline-offset:1px}
+.chip.saving{opacity:.5}
 .chip.a{background:var(--a-bg);color:var(--a-ink)}
 .chip.z{background:var(--z-bg);color:var(--z-ink)}
 .chip.w{background:var(--warn-bg);color:var(--warn)}
 .chip.off{background:var(--off-bg);color:var(--off-ink)}
-.chip.none{background:transparent;color:var(--ink-faint)}
+.chip.none{background:transparent;color:var(--ink-faint);border-color:var(--rule-soft)}
 /* 貫通して直した印。児童画面の .cell.edited と対にしてある。
    見えない書き換えにしないため、教師の目にも残す。 */
 .chip.edited{box-shadow:inset 0 -2px 0 var(--open)}
-.chipsel{font-family:var(--font-mono);font-size:10.5px;font-weight:600;
-  min-width:44px;border-radius:3px;padding:0 2px;border:1px solid var(--open);
-  background:var(--sheet);color:var(--ink)}
+
+/* 教師用 帯別記号ピッカー（代理入力・連続入力用） */
+.picker-bg{position:fixed;inset:0;z-index:70;background:transparent}
+.picker{position:fixed;z-index:71;width:min(340px,calc(100vw - 16px));
+  background:var(--sheet);border:1.5px solid var(--open);border-radius:11px;
+  box-shadow:0 12px 30px rgba(0,0,0,.18);padding:9px 11px 11px;
+  display:flex;flex-direction:column;gap:7px}
+.picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12.5px;font-weight:700;color:var(--ink);border-bottom:1px solid var(--rule-soft);padding-bottom:5px}
+.picker-head .close{appearance:none;border:none;background:transparent;color:var(--ink-faint);
+  font-size:17px;line-height:1;cursor:pointer;padding:1px 6px;border-radius:5px}
+.picker-head .close:hover{background:var(--rule-soft);color:var(--ink)}
+.picker-row{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.picker-row.cols-3{grid-template-columns:repeat(3,1fr)}
+.pbtn{appearance:none;font-family:var(--font-mono);font-size:14px;font-weight:700;
+  border:1px solid var(--rule);border-radius:6px;padding:6px 4px;min-height:34px;
+  background:var(--sheet);color:var(--ink);cursor:pointer;text-align:center}
+.pbtn:hover{border-color:var(--ink-soft);filter:brightness(.96)}
+.pbtn.cur{outline:2px solid var(--open);outline-offset:1px}
+.pbtn.a{background:var(--a-bg);color:var(--a-ink)}
+.pbtn.z{background:var(--z-bg);color:var(--z-ink)}
+.pbtn.w{background:var(--warn-bg);color:var(--warn)}
+.pbtn.off{background:var(--off-bg);color:var(--off-ink)}
+.pbtn.clr{font-family:var(--font-ja);font-size:12px;font-weight:600;color:var(--ink-soft)}
+.picker-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+  padding-top:5px;border-top:1px solid var(--rule-soft);font-size:11.5px;color:var(--ink-soft)}
+.picker-mode{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.picker-mode button{appearance:none;border:none;border-right:1px solid var(--rule);
+  background:var(--sheet);color:var(--ink-soft);font-family:inherit;font-size:11px;font-weight:600;
+  padding:3px 7px;cursor:pointer}
+.picker-mode button:last-child{border-right:none}
+.picker-mode button[aria-pressed="true"]{background:var(--open);color:#fff}
 .prov{font-family:var(--font-mono);font-size:14px;font-weight:700;
   border-radius:5px;padding:2px 9px;display:inline-block;min-width:44px;text-align:center}
 .prov.a{background:var(--a-bg);color:var(--a-ink)} .prov.z{background:var(--z-bg);color:var(--z-ink)}
@@ -120,6 +162,58 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
 .busy .msg{font-size:22px;font-weight:700;color:var(--ink)}
 .errbar{border:1px solid var(--warn);background:var(--warn-bg);color:var(--warn);
   border-radius:8px;padding:9px 14px;font-size:13px;font-weight:600}
+
+/* 拡張UI：見取りダッシュボード・個人カルテ・シミュレーション・メモ・ロック解除 */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.dash-card{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;
+  display:flex;flex-direction:column;gap:8px}
+.dash-card h3{margin:0;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.dash-card.warn h3{color:var(--warn)}
+.dash-card.good h3{color:var(--a-ink)}
+.dash-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:240px;overflow:auto}
+.dash-list li{font-size:12.5px;display:flex;align-items:baseline;gap:6px;padding:3px 6px;border-radius:5px;
+  background:var(--paper)}
+.dash-list .who{font-weight:700;color:var(--open);cursor:pointer;text-decoration:underline;white-space:nowrap}
+.dash-list .sbj{font-size:11px;font-weight:700;color:var(--ink-soft);background:var(--rule-soft);
+  padding:0 5px;border-radius:4px;white-space:nowrap}
+.dash-list .det{color:var(--ink-soft);font-size:12px}
+.mcell{text-align:center;font-family:var(--font-mono);font-size:11.5px;min-width:34px}
+.mcell.miss{background:var(--warn-bg);color:var(--warn);font-weight:700}
+.iconbtn{appearance:none;border:1px solid var(--rule);border-radius:5px;background:var(--sheet);
+  color:var(--ink-soft);font-size:11.5px;padding:2px 6px;cursor:pointer;line-height:1.3}
+.iconbtn:hover{border-color:var(--ink-soft);color:var(--ink)}
+.iconbtn.has{background:var(--open-cell);border-color:var(--open);color:var(--open);font-weight:700}
+.iconbtn.unlocked{background:var(--a-bg);border-color:var(--accent);color:var(--a-ink);font-weight:700}
+.simbar{background:var(--open-cell);border:1px solid var(--open-line);border-radius:10px;
+  padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.simbar.active{border-color:var(--open);box-shadow:0 0 0 1px var(--open)}
+tr.border-row td{background:rgba(217,119,6,.07)}
+.btag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;
+  background:var(--warn-bg);color:var(--warn);margin-left:4px;vertical-align:middle}
+.refl-cell{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:11.5px;color:var(--ink-soft);cursor:pointer}
+.refl-cell:hover{color:var(--ink);text-decoration:underline}
+details.ltbox{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:8px 12px}
+details.ltbox summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--ink-soft)}
+.ltgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:8px}
+.ltitem{display:flex;align-items:center;gap:6px;font-size:12px}
+.ltitem span{font-family:var(--font-mono);color:var(--ink-faint);min-width:34px}
+.ltitem input{flex:1;min-width:0;font-size:12px;padding:3px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink)}
+.carte-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.carte-subj{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;
+  display:flex;flex-direction:column;gap:8px;page-break-inside:avoid}
+.carte-subj-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  border-bottom:1px solid var(--rule-soft);padding-bottom:6px}
+.carte-subj-top h3{margin:0;font-size:15px}
+.carte-ranks{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;align-items:center}
+svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
+@media print{
+  body{background:#fff;font-size:12px}
+  .top,.noprint,.busy,.errbar,.picker,.picker-bg{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .tablecard{max-height:none;overflow:visible;border:none}
+  .carte-subj{border:1px solid #ccc;box-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -141,6 +235,30 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
 
   <div class="errbar hidden" id="errbar"></div>
 
+  <!-- 見取り（ダッシュボード＆未転写マトリクス） -->
+  <div id="pane-dash" class="hidden">
+    <section>
+      <h2>今週の気づき（全教科横断）</h2>
+      <div class="actions">
+        <button class="btn ghost" id="dashRefresh">↻ 再読込</button>
+        <span class="note">児童名を押すと「個人カルテ」へ移ります。</span>
+      </div>
+      <div class="dash-grid">
+        <div class="dash-card warn"><h3>抜けが続いている子 <span id="cntMiss">0</span></h3><ul class="dash-list" id="listMiss"></ul></div>
+        <div class="dash-card warn"><h3>急落・C/D 連続 <span id="cntDrop">0</span></h3><ul class="dash-list" id="listDrop"></ul></div>
+        <div class="dash-card good"><h3>伸びた子・褒めポイント <span id="cntRise">0</span></h3><ul class="dash-list" id="listRise"></ul></div>
+      </div>
+    </section>
+    <section style="margin-top:14px">
+      <h2>直近10時間の未転写マトリクス（選択中の教科）</h2>
+      <div class="actions">
+        <label class="note"><input type="checkbox" id="matrixMissOnly"> 未入力がある児童だけ表示</label>
+        <span class="note" id="matrixNote"></span>
+      </div>
+      <div class="tablecard"><table id="matrixTbl"></table></div>
+    </section>
+  </div>
+
   <!-- 単元ごと -->
   <div id="pane-unit">
     <section>
@@ -148,10 +266,17 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
       <div class="actions">
         <select class="plain" id="unitSel"></select>
         <button class="btn ghost" id="ratedBtn"></button>
+        <button class="btn ghost" id="unitUnlockBtn" title="この単元だけ今日いっぱい児童が昨日までの分も直せるようにする"></button>
+        <button class="btn ghost" id="adoptAll">この単元の仮値を採用</button>
+        <button class="btn ghost" id="adoptAllUnits" title="この教科の全単元について、未採用かつ記入率80%以上の仮値をまとめて採用">全単元の仮値をまとめて採用</button>
+        <button class="btn ghost" id="unitRefresh" title="スプレッドシートから最新を読み直す">↻ 再読込</button>
         <span class="note" id="fillNote"></span>
-        <button class="btn ghost" id="adoptAll">仮値をまとめて採用</button>
         <span class="note" id="ruleText"></span>
       </div>
+      <details class="ltbox" id="ltBox">
+        <summary>授業No.の見出し・ページメモを編集（児童のセルとピッカーに表示）</summary>
+        <div class="ltgrid" id="ltGrid"></div>
+      </details>
     </section>
     <section style="margin-top:14px">
       <h2>一斉入力</h2>
@@ -166,6 +291,7 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
     </section>
     <section style="margin-top:14px">
       <h2>児童ごと</h2>
+      <div class="filterbar" id="unitFilters"></div>
       <div class="tablecard"><table id="unitTbl"></table></div>
     </section>
   </div>
@@ -180,8 +306,25 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
           <option value="1">1学期</option><option value="2">2学期</option><option value="3">3学期</option>
         </select>
         <button class="btn ghost" id="adoptRanks">仮評定をまとめて採用</button>
+        <button class="btn ghost" id="copyRanks" title="出席番号順にA/B/Cを改行区切りでコピー（校務支援システムへの貼り付け用）">評定を縦コピー</button>
         <button class="btn ghost" id="exportBtn">通知表用の表を書き出す</button>
+        <button class="btn ghost" id="exportAllBtn">全教科一覧を書き出す</button>
+        <button class="btn ghost" id="termRefresh" title="スプレッドシートから最新を読み直す">↻ 再読込</button>
         <span class="note" id="termRule"></span>
+      </div>
+      <div class="simbar" id="simBar">
+        <strong style="font-size:12.5px">しきい値シミュレーション（試算・設定は変わりません）</strong>
+        <span class="note">A下限</span><select class="plain" id="simA"></select>
+        <span class="note">C上限</span><select class="plain" id="simC"></select>
+        <span class="note">代表値</span>
+        <select class="plain" id="simStat">
+          <option>後半の中央値</option><option>全体の中央値</option>
+          <option>平均値</option><option>内側の平均値</option>
+          <option>最頻値</option><option>最後の単元</option>
+        </select>
+        <label class="note"><input type="checkbox" id="borderOnly"> ボーダー層のみ表示</label>
+        <button class="btn ghost" id="simReset">元の設定に戻す</button>
+        <span class="note" id="simStatus"></span>
       </div>
     </section>
     <section style="margin-top:14px">
@@ -194,6 +337,20 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
     <section style="margin-top:14px">
       <h2>児童ごと</h2>
       <div class="tablecard"><table id="termTbl"></table></div>
+    </section>
+  </div>
+
+  <!-- 個人カルテ（全教科まとめ・面談／所見用） -->
+  <div id="pane-carte" class="hidden">
+    <section>
+      <div class="carte-head noprint">
+        <button class="btn ghost" id="cartePrev">◀ 前の児童</button>
+        <select class="plain" id="carteSel"></select>
+        <button class="btn ghost" id="carteNext">次の児童 ▶</button>
+        <button class="btn ghost" id="carteUnlockBtn"></button>
+        <button class="btn" id="cartePrint" style="margin-left:auto">印刷 / PDF保存</button>
+      </div>
+      <div id="carteBody" style="display:flex;flex-direction:column;gap:14px"></div>
     </section>
   </div>
 
@@ -222,6 +379,21 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
       <div class="card actions" style="margin-top:8px">
         <span class="note" id="relNote"></span>
         <button class="btn ghost" id="relBtn"></button>
+      </div>
+      <div class="card" style="margin-top:8px;display:flex;flex-direction:column;gap:8px">
+        <strong style="font-size:13px">児童画面のオプション機能（既定はすべてオフ）</strong>
+        <div class="actions">
+          <button class="btn ghost" id="togGrowth"></button>
+          <span class="note">単元カードに「じこベスト！」「まえより +○だん↑」「ぜんぶにゅうりょく！」を表示</span>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="togRefl"></button>
+          <span class="note">単元カードに「ひとことふりかえり」入力欄を表示（単元表にも列を追加）</span>
+        </div>
+        <div class="actions">
+          <button class="btn ghost" id="togTitle"></button>
+          <span class="note">授業No.の短い見出し（めあて・ページ等）を登録し、児童のセルとピッカーに表示</span>
+        </div>
       </div>
       <p class="note">記号は児童のやる気のために実態より上へ振ってあるので、記号と評定は一致しない。
         実際に A 評定になるのは <b>A+ 以上</b>。記号の A や A− は評定では B に落ちる。
@@ -252,6 +424,10 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
   </div>
 </div>
 
+<div class="picker-bg hidden" id="pickerBg"></div>
+<div class="picker hidden" id="picker" role="dialog" aria-label="評価をえらぶ"></div>
+
+<script id="initData" type="application/json"><?!= initData ?></script>
 <?!= include('scale') ?>
 <script>
 const $ = id => document.getElementById(id);
@@ -260,6 +436,20 @@ const $ = id => document.getElementById(id);
 const PAGE_BUILD = "@@BUILD@@";
 let B = null, subject = null, tab = "unit", unitName = null, term = 0;
 let editUnits = [];
+let unitData = null;                         // 直近の apiUnitTable 応答
+let unitFilter = "all";                      // all | low | far | warn | unadopted
+let unitSort = {key: "roster", dir: 1};      // roster | rate | prov | diff | c | d
+let termData = null;                         // 直近の apiTermTable 応答
+let dashData = null;                         // 直近の apiDashboard 応答
+let carteId = null;                          // 個人カルテで選択中の児童ID
+let simRule = null;                          // しきい値シミュレーション用 {aFrom, cTo, stat}
+let tPicker = null;                          // {id, no, cur, name} 教師用ピッカー状態
+let tAdvMode = "row";                        // row(横送り) | col(縦送り) | off(1マス)
+let tSavingCount = 0;
+
+window.addEventListener("beforeunload", function(e){
+  if(tSavingCount > 0){ e.preventDefault(); e.returnValue = ""; }
+});
 
 const clsOf = sym => !sym ? "none" : isMark(sym) ? "off"
   : isTopSym(sym) ? "z" : isWarnSym(sym) ? "w" : sym[0] === "A" ? "a" : "";
@@ -285,10 +475,13 @@ function busy(on, msg){
 }
 const BUSY_MSG = {
   apiTeacherBoot:"よみこみ中", apiUnitTable:"よみこみ中", apiTermTable:"よみこみ中",
-  apiAdoptAll:"採用しています", apiAdoptRanks:"採用しています",
+  apiDashboard:"見取りを集計しています", apiStudentCarte:"カルテを読み込んでいます",
+  apiAdoptAll:"採用しています", apiAdoptAllUnits:"全単元の仮値を採用しています",
+  apiAdoptRanks:"採用しています",
   apiBulk:"全員に入れています", apiSaveUnits:"単元を保存しています",
   apiSaveRule:"設定を保存しています", apiSaveSubject:"教科を保存しています",
-  apiSetRated:"単元の評価をしています", apiExportTerm:"書き出しています"
+  apiSetRated:"単元の評価をしています", apiExportTerm:"書き出しています",
+  apiExportAllSubjects:"全教科一覧を書き出しています"
 };
 function call(fn, args, done){
   hideErr();
@@ -300,6 +493,26 @@ function call(fn, args, done){
       try{ done(r); }catch(e){ showErr("画面を つくれませんでした（" + e.message + "）"); }
     })
     .withFailureHandler(function(e){ busy(false); showErr("つうしんが できませんでした"); })
+    [fn].apply(null, args || []);
+}
+/* 1マス修正・1人分の採用など軽量操作は全画面オーバーレイを出さずに裏で保存する。 */
+function callSilent(fn, args, done, fail){
+  hideErr();
+  tSavingCount++;
+  google.script.run
+    .withSuccessHandler(function(r){
+      tSavingCount = Math.max(0, tSavingCount - 1);
+      if(!r || !r.ok){
+        const msg = (r && r.why) || "できませんでした";
+        showErr(msg); if(fail) fail(msg); return;
+      }
+      try{ if(done) done(r); }catch(e){ showErr("画面を つくれませんでした（" + e.message + "）"); }
+    })
+    .withFailureHandler(function(e){
+      tSavingCount = Math.max(0, tSavingCount - 1);
+      showErr("つうしんが できませんでした");
+      if(fail) fail();
+    })
     [fn].apply(null, args || []);
 }
 
@@ -315,7 +528,7 @@ function renderTop(){
   $("cls").textContent = B.className;
   $("meta").textContent = B.year + "年度　" + B.names.length + "名　粘り強さ・自己調整のノート評価";
 
-  const tabs = [["unit","単元ごと"],["term","期末評定"],["setup","設定"]];
+  const tabs = [["dash","見取り"],["unit","単元ごと"],["term","期末評定"],["carte","個人カルテ"],["setup","設定"]];
   $("tabs").innerHTML = "";
   tabs.forEach(([k, label])=>{
     const b = document.createElement("button");
@@ -336,18 +549,91 @@ function renderTop(){
   });
 }
 function showTab(){
-  ["unit","term","setup"].forEach(k => $("pane-" + k).classList.toggle("hidden", k !== tab));
+  ["dash","unit","term","carte","setup"].forEach(k => $("pane-" + k).classList.toggle("hidden", k !== tab));
   renderTop();
+  if(tab === "dash")  loadDash();
   if(tab === "unit")  loadUnit();
   if(tab === "term")  loadTerm();
+  if(tab === "carte") loadCarte();
   if(tab === "setup") renderSetup();
 }
 
+function jumpToCarte(studentId){
+  carteId = studentId;
+  tab = "carte";
+  showTab();
+}
+
+/* ---------------- 見取り（ダッシュボード＆未転写マトリクス） ---------------- */
+function loadDash(){
+  call("apiDashboard", [subject], drawDash);
+}
+function drawDash(d){
+  dashData = d;
+  const renderList = (ulId, cntId, items, emptyMsg) => {
+    $(cntId).textContent = items.length;
+    if(!items.length){
+      $(ulId).innerHTML = '<li class="det">' + emptyMsg + '</li>';
+      return;
+    }
+    $(ulId).innerHTML = items.map(it =>
+      '<li><span class="who" data-cid="' + esc(it.id) + '">' + esc(it.name) + '</span>' +
+      '<span class="sbj">' + esc(it.subject) + '</span>' +
+      '<span class="det">' + esc(it.detail) + '</span></li>'
+    ).join("");
+  };
+  renderList("listMiss", "cntMiss", d.missing || [], "連続未入力の児童はいません");
+  renderList("listDrop", "cntDrop", d.drops || [], "急落・C/D連続の児童はいません");
+  renderList("listRise", "cntRise", d.rises || [], "直近のハイライトはまだありません");
+  drawMatrix();
+}
+function drawMatrix(){
+  const m = dashData && dashData.matrix;
+  if(!m || !m.nos.length){
+    $("matrixNote").textContent = "まだ授業の入力がありません";
+    $("matrixTbl").innerHTML = "";
+    return;
+  }
+  const missOnly = $("matrixMissOnly").checked;
+  const rows = missOnly ? m.rows.filter(r => r.empty > 0) : m.rows;
+  const totalMiss = m.rows.reduce((a, r) => a + r.empty, 0);
+  $("matrixNote").textContent = m.subject + " No." + m.nos[0] + "〜" + m.nos[m.nos.length - 1] +
+    "（空欄合計 " + totalMiss + "マス）";
+  let h = '<thead><tr><th>児童</th>' +
+    m.nos.map(no => '<th class="mcell" title="' + esc((m.titles && m.titles[String(no)]) || '') + '">No.' + no + '</th>').join("") +
+    '<th class="mcell">空欄</th></tr></thead><tbody>';
+  if(!rows.length){
+    h += '<tr><td colspan="' + (m.nos.length + 2) + '" class="note" style="text-align:center;padding:16px">未入力の児童はいません</td></tr>';
+  }
+  rows.forEach(r => {
+    h += '<tr><td class="name"><span class="who" style="cursor:pointer;text-decoration:underline;color:var(--open)" data-cid="' + esc(r.id) + '">' +
+      r.no + ' ' + esc(r.name) + '</span></td>' +
+      r.vals.map(v => '<td class="mcell' + (v ? '' : ' miss') + '">' + (v ? esc(v) : '未') + '</td>').join("") +
+      '<td class="num' + (r.empty ? ' not-ready' : '') + '">' + (r.empty || '—') + '</td></tr>';
+  });
+  $("matrixTbl").innerHTML = h + "</tbody>";
+}
+$("dashRefresh").onclick = ()=> loadDash();
+$("matrixMissOnly").onchange = ()=> drawMatrix();
+$("pane-dash").addEventListener("click", e=>{
+  const w = e.target.closest && e.target.closest("[data-cid]");
+  if(w) jumpToCarte(w.dataset.cid);
+});
+
 /* ---------------- 単元ごと ---------------- */
-function loadUnit(){
+function defaultUnitFor(subjName, units){
+  const latest = B && B.latestUnits && B.latestUnits[subjName];
+  if(latest && units.some(u => u.name === latest)) return latest;
+  return units[0] ? units[0].name : null;
+}
+
+function loadUnit(forceRefresh){
+  closeTeacherPicker();
   const units = (B.subjects[subject] || {}).units || [];
   if(!units.length){ $("unitTbl").innerHTML = "<tbody><tr><td>単元がありません。設定タブで入れてください。</td></tr></tbody>"; return; }
-  if(!unitName || !units.filter(u => u.name === unitName).length) unitName = units[0].name;
+  if(!unitName || !units.filter(u => u.name === unitName).length){
+    unitName = defaultUnitFor(subject, units);
+  }
 
   const sel = $("unitSel"); sel.innerHTML = "";
   units.forEach(u=>{
@@ -385,7 +671,7 @@ function loadUnit(){
     $("bulkSym").value = B.off;
   }
 
-  call("apiUnitTable", [subject, unitName], drawUnitTable);
+  call("apiUnitTable", [subject, unitName, !!forceRefresh], drawUnitTable);
 }
 
 /* 学級の真ん中から何段ずれているか。29人を1人ずつ見比べなくても、
@@ -396,16 +682,120 @@ function diffText(d){
   return (d > 0 ? "+" : "−") + Math.abs(d);
 }
 
+function filteredSortedRows(t){
+  let list = t.rows.map((r, idx) => Object.assign({__idx: idx}, r));
+  if(unitFilter === "low")       list = list.filter(r => !r.ready);
+  else if(unitFilter === "far")  list = list.filter(r => Math.abs(r.diff || 0) >= 2);
+  else if(unitFilter === "warn") list = list.filter(r => (r.c || 0) + (r.d || 0) > 0);
+  else if(unitFilter === "unadopted") list = list.filter(r => r.ready && !r.final);
+
+  const k = unitSort.key, d = unitSort.dir;
+  const num = v => (v == null ? -9999 : v);
+  list.sort((a, b) => {
+    if(k === "rate"){
+      const ra = a.total ? a.n / a.total : 0, rb = b.total ? b.n / b.total : 0;
+      if(ra !== rb) return (ra - rb) * d;
+    }else if(k === "prov"){
+      if(num(a.provVal) !== num(b.provVal)) return (num(a.provVal) - num(b.provVal)) * d;
+    }else if(k === "diff"){
+      const da = a.diff == null ? -9999 : Math.abs(a.diff);
+      const db = b.diff == null ? -9999 : Math.abs(b.diff);
+      if(da !== db) return (da - db) * d;
+    }else if(k === "c"){
+      if((a.c || 0) !== (b.c || 0)) return ((a.c || 0) - (b.c || 0)) * d;
+    }else if(k === "d"){
+      if((a.d || 0) !== (b.d || 0)) return ((a.d || 0) - (b.d || 0)) * d;
+    }
+    return (a.__idx - b.__idx) * (k === "roster" ? d : 1);
+  });
+  return list;
+}
+
+function renderUnitFilters(t){
+  const counts = {
+    all: t.rows.length,
+    low: t.rows.filter(r => !r.ready).length,
+    far: t.rows.filter(r => Math.abs(r.diff || 0) >= 2).length,
+    warn: t.rows.filter(r => (r.c || 0) + (r.d || 0) > 0).length,
+    unadopted: t.rows.filter(r => r.ready && !r.final).length
+  };
+  const defs = [
+    ["all", "全員 (" + counts.all + ")"],
+    ["low", "80%未満 (" + counts.low + ")"],
+    ["far", "学級差 ±2以上 (" + counts.far + ")"],
+    ["warn", "C・D あり (" + counts.warn + ")"],
+    ["unadopted", "未採用 (" + counts.unadopted + ")"]
+  ];
+  const bar = $("unitFilters");
+  bar.innerHTML = defs.map(([k, label]) =>
+    '<button type="button" class="fbtn" data-f="' + k + '" aria-pressed="' + (unitFilter === k) + '">' +
+    label + '</button>').join("") +
+    '<span class="note" style="margin-left:auto">マスを押すと代理入力できます（横送り／縦送りで連続入力可）</span>';
+}
+$("unitFilters").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-f]");
+  if(!b || !unitData) return;
+  unitFilter = b.dataset.f;
+  drawUnitTable(unitData);
+});
+
+function sortMark(key){
+  if(unitSort.key !== key) return "";
+  return unitSort.dir > 0 ? " ▲" : " ▼";
+}
+
+function drawLessonTitlesEditor(t){
+  const box = $("ltBox");
+  const showLT = !!(B && B.features && B.features.lessonTitle);
+  box.classList.toggle("hidden", !showLT);
+  if(!showLT) return;
+  const g = $("ltGrid");
+  const titles = t.lessonTitles || {};
+  let h = "";
+  for(let no = t.unit.from; no <= t.unit.to; no++){
+    const v = titles[String(no)] || "";
+    h += '<div class="ltitem"><span>No.' + no + '</span>' +
+      '<input type="text" maxlength="60" data-ltno="' + no + '" value="' + esc(v) + '" placeholder="めあて・ページ等"></div>';
+  }
+  g.innerHTML = h;
+}
+$("ltGrid").addEventListener("change", e=>{
+  const inp = e.target.closest && e.target.closest("input[data-ltno]");
+  if(!inp || !unitData) return;
+  const no = Number(inp.dataset.ltno), val = inp.value.trim();
+  callSilent("apiSaveLessonTitle", [subject, no, val], r=>{
+    unitData.lessonTitles = unitData.lessonTitles || {};
+    if(r.value) unitData.lessonTitles[String(no)] = r.value;
+    else delete unitData.lessonTitles[String(no)];
+    say("No." + no + " の見出しを保存した");
+  });
+});
+
+function updateUnitUnlockBtn(t){
+  const ub = $("unitUnlockBtn");
+  const on = !!(t && t.unitUnlocked);
+  ub.textContent = on ? "🔓 補完タイム中（もどす）" : "🔒 今日ロック解除";
+  ub.className = "btn " + (on ? "" : "ghost");
+  ub.onclick = ()=>{
+    callSilent("apiSetUnlock", ["unit", subject, unitName, !on], ()=>{
+      t.unitUnlocked = !on;
+      updateUnitUnlockBtn(t);
+      say(!on ? "この単元を今日いっぱいロック解除した" : "この単元のロック解除を止めた");
+    });
+  };
+}
+
 function drawUnitTable(t){
+  unitData = t;
   const unitFrom = t.unit.from;         // chip の位置 → No への変換に要る
   $("ruleText").textContent = t.ruleText
     + (t.mid ? "　／　学級の真ん中 " + t.mid + "（" + t.midN + "人）" : "");
 
-  /* 押すこと自体はいつでもできる。採用されるかどうかは1人ずつの記入率で
-     決まる（apiSetRated がサーバ側で見る）。学級全体で止めると、足の速い
-     児童の評価まで足の遅い児童に合わせて止まってしまうため。 */
   $("ratedBtn").disabled = false;
   $("ratedBtn").title = "";
+  updateUnitUnlockBtn(t);
+  drawLessonTitlesEditor(t);
+
   const pct    = Math.round((t.fillRate || 0) * 100);
   const minPct = Math.round((t.rateMin  || 0) * 100);
   const readyN = t.rows.filter(r => r.ready).length;
@@ -413,19 +803,52 @@ function drawUnitTable(t){
   fn.textContent = "記入率 " + pct + "%（学級全体）　／　"
     + minPct + "%以上 " + readyN + "/" + t.rows.length + "人（採用の対象）";
   fn.classList.toggle("warn", readyN < t.rows.length);
-  let h = '<thead><tr><th>児童</th><th>入力のならび（押すと1マス直せる）</th><th>入力</th><th>休</th><th>/</th>' +
-          '<th>仮値</th><th>学級差</th><th>全体</th><th>最高</th><th>' + TOP_FROM + '↑</th>' +
-          '<th>C</th><th>D</th><th>採用値</th></tr></thead><tbody>';
-  t.rows.forEach(r=>{
+
+  renderUnitFilters(t);
+  const rows = filteredSortedRows(t);
+  const reasons = t.reasons || {};
+  const refls   = t.reflections || {};
+  const unlStus = t.unlockedStudents || {};
+  const titles  = t.lessonTitles || {};
+
+  const showRefl = !!(B && B.features && B.features.reflection);
+  const thSort = (key, label) =>
+    '<th class="sortable' + (unitSort.key === key ? ' sorted' : '') + '" data-sort="' + key + '">' +
+    label + sortMark(key) + '</th>';
+
+  let h = '<thead><tr>' + thSort("roster", "児童") +
+          '<th>入力のならび（押すと1マス直せる）</th>' +
+          thSort("rate", "入力") + '<th>休</th><th>/</th>' +
+          thSort("prov", "仮値") + thSort("diff", "学級差") +
+          '<th>全体</th><th>最高</th><th>' + TOP_FROM + '↑</th>' +
+          thSort("c", "C") + thSort("d", "D") + '<th>採用値・メモ</th>' +
+          (showRefl ? '<th>ふりかえり</th>' : '') + '</tr></thead><tbody>';
+
+  if(!rows.length){
+    h += '<tr><td colspan="' + (showRefl ? 14 : 13) + '" class="note" style="padding:18px;text-align:center">条件にあてはまる児童はいません</td></tr>';
+  }
+  rows.forEach(r=>{
     const chosen = r.final || "";
     const belowRate = r.total <= 0 || r.n / r.total < t.rateMin;
-    h += '<tr>' +
-      '<td class="name">' + esc(r.name) + '</td>' +
-      '<td><div class="chips">' + r.seq.map((s,i) =>
-          '<span class="chip ' + (s ? clsOf(s) : "none") + (r.edited[i] ? " edited" : "") +
-          '" data-id="' + r.id + '" data-no="' + (unitFrom + i) + '" data-cur="' + (s || "") + '"' +
-          ' title="No.' + (unitFrom + i) + '　' + esc(r.name) + (r.edited[i] ? "　貫通ずみ" : "") + '">' +
-          (s || "·") + '</span>').join("") + '</div></td>' +
+    const reason = reasons[r.id] || "";
+    const refl   = refls[r.id] || "";
+    const stuUnl = !!unlStus[r.id];
+    h += '<tr data-row-id="' + r.id + '">' +
+      '<td class="name">' +
+        '<span class="who-link" data-cid="' + r.id + '" style="cursor:pointer" title="個人カルテを開く">' + esc(r.name) + '</span> ' +
+        '<button type="button" class="iconbtn' + (stuUnl ? ' unlocked' : '') + '" data-stunlock="' + r.id + '"' +
+        ' title="' + (stuUnl ? '今日いっぱいロック解除中（押して解除終了）' : 'この児童だけ今日いっぱいロック解除（補完タイム）') + '">' +
+        (stuUnl ? '🔓' : '🔒') + '</button></td>' +
+      '<td><div class="chips">' + r.seq.map((s,i) => {
+          const no = unitFrom + i;
+          const lt = titles[String(no)] ? ('　' + titles[String(no)]) : '';
+          const picking = !!(tPicker && tPicker.id === r.id && tPicker.no === no);
+          return '<span class="chip ' + (s ? clsOf(s) : "none") + (r.edited[i] ? " edited" : "") +
+            (picking ? " picking" : "") +
+            '" data-id="' + r.id + '" data-no="' + no + '" data-cur="' + (s || "") + '" data-name="' + esc(r.name) + '"' +
+            ' title="No.' + no + esc(lt) + '　' + esc(r.name) + (r.edited[i] ? "　貫通ずみ" : "") + '">' +
+            (s || "·") + '</span>';
+        }).join("") + '</div></td>' +
       '<td class="num' + (r.ready ? "" : " not-ready") + '"' +
         (r.ready ? "" : ' title="' +
           (r.nosym ? "値のもとになる記号が無い（入力は 休・/ のみか、まだ無い）。採用される値がない"
@@ -445,98 +868,532 @@ function drawUnitTable(t){
         (belowRate ? ' disabled title="記入率が80%未満のため未評価です"' : '') + '>' +
         '<option value="">-（未評価）</option>' +
         B.syms.map(s => '<option value="' + s + '"' + (s === chosen ? " selected" : "") + '>' + s + '</option>').join("") +
-        '</select></td></tr>';
+        '</select> ' +
+        '<button type="button" class="iconbtn' + (reason ? ' has' : '') + '" data-reason="' + r.id + '" data-rname="' + esc(r.name) + '"' +
+        ' title="' + (reason ? '調整理由：' + esc(reason) : '調整理由メモを追加') + '">📝</button></td>' +
+      (showRefl ? '<td class="refl-cell" data-showrefl="' + esc(refl) + '" title="' + esc(refl) + '">' + (refl ? esc(refl) : '—') + '</td>' : '') + '</tr>';
   });
   $("unitTbl").innerHTML = h + "</tbody>";
-  $("unitTbl").querySelectorAll("select.final").forEach(sel=>{
-    sel.addEventListener("change", ()=>
-      call("apiAdopt", [subject, unitName, sel.dataset.id, sel.value], ()=> say("採用値を変えた")));
-  });
 }
 
-/* ---------------- 1マスを貫通して直す ----------------
-   誤って入れた記号がロック後に直せなくなったときの入口。
-   ロック・時間を貫通する（apiSaveAs）。押した瞬間に児童の画面へ響くので、
-   確認は挟まず、その場で結果を報告する（間違えたらもう一度押せばよい）。 */
+/* 列ヘッダーのソート・児童ロック解除・理由メモ・カルテ移動・チップ編集 */
 $("unitTbl").addEventListener("click", e=>{
+  const th = e.target.closest && e.target.closest("th[data-sort]");
+  if(th && unitData){
+    const key = th.dataset.sort;
+    if(unitSort.key === key) unitSort.dir *= -1;
+    else { unitSort.key = key; unitSort.dir = (key === "roster" || key === "rate") ? 1 : -1; }
+    drawUnitTable(unitData);
+    return;
+  }
+  const cid = e.target.closest && e.target.closest("[data-cid]");
+  if(cid){ jumpToCarte(cid.dataset.cid); return; }
+
+  const unl = e.target.closest && e.target.closest("button[data-stunlock]");
+  if(unl && unitData){
+    const sid = unl.dataset.stunlock;
+    const cur = !!(unitData.unlockedStudents && unitData.unlockedStudents[sid]);
+    callSilent("apiSetUnlock", ["student", "", sid, !cur], ()=>{
+      unitData.unlockedStudents = unitData.unlockedStudents || {};
+      if(!cur) unitData.unlockedStudents[sid] = "1";
+      else delete unitData.unlockedStudents[sid];
+      drawUnitTable(unitData);
+      say(!cur ? "今日いっぱいロック解除した" : "ロック解除を止めた");
+    });
+    return;
+  }
+
+  const rbtn = e.target.closest && e.target.closest("button[data-reason]");
+  if(rbtn && unitData){
+    const sid = rbtn.dataset.reason, nm = rbtn.dataset.rname;
+    const cur = (unitData.reasons && unitData.reasons[sid]) || "";
+    const next = prompt(nm + "（" + unitName + "）の調整理由メモ（空で削除）:", cur);
+    if(next === null || next.trim() === cur) return;
+    callSilent("apiSaveReason", [subject, sid, "単元", unitName, next], r=>{
+      unitData.reasons = unitData.reasons || {};
+      if(r.value) unitData.reasons[sid] = r.value;
+      else delete unitData.reasons[sid];
+      drawUnitTable(unitData);
+      say("調整理由メモを保存した");
+    });
+    return;
+  }
+
+  const reflTd = e.target.closest && e.target.closest("td[data-showrefl]");
+  if(reflTd && reflTd.dataset.showrefl){
+    alert("児童のふりかえり：\n\n" + reflTd.dataset.showrefl);
+    return;
+  }
+
   const chip = e.target.closest ? e.target.closest(".chip") : null;
   if(!chip) return;
-
-  const id = chip.dataset.id, no = Number(chip.dataset.no), cur = chip.dataset.cur;
-  const sel = document.createElement("select");
-  sel.className = "chipsel";
-  sel.innerHTML = '<option value="">（消す）</option>' +
-    '<option value="' + B.off + '"' + (cur === B.off ? " selected" : "") + '>' + B.off + '</option>' +
-    '<option value="' + B.skip + '"' + (cur === B.skip ? " selected" : "") + '>' + B.skip + '</option>' +
-    B.syms.map(s => '<option value="' + s + '"' + (s === cur ? " selected" : "") +
-                     '>' + s + '</option>').join("");
-  chip.replaceWith(sel);
-  sel.focus();
-
-  let done = false;
-  const apply = val => {
-    if(done) return; done = true;
-    if(val === cur){ loadUnit(); return; }        // 変えなかった。作り直すだけ
-    call("apiSaveAs", [subject, id, no, val || null], ()=>{
-      say("No." + no + " を " + (val || "空") + " に直した（貫通）"); loadUnit();
-    });
-  };
-  sel.addEventListener("change", ()=> apply(sel.value));
-  sel.addEventListener("blur",  ()=> apply(cur));   // 選ばずに離れたら、そのまま戻す
+  openTeacherPicker(chip);
 });
 
+$("unitTbl").addEventListener("change", e=>{
+  const sel = e.target.closest && e.target.closest("select.final");
+  if(!sel || !unitData) return;
+  const id = sel.dataset.id, val = sel.value;
+  const row = unitData.rows.find(r => r.id === id);
+  const prev = row ? (row.final || "") : "";
+  if(row) row.final = val || null;
+  sel.classList.toggle("changed", !!(val && row && row.prov && val !== row.prov));
+  renderUnitFilters(unitData);
+  callSilent("apiAdopt", [subject, unitName, id, val],
+    ()=> say("採用値を変えた"),
+    ()=>{
+      if(row) row.final = prev || null;
+      sel.value = prev;
+      sel.classList.toggle("changed", !!(prev && row && row.prov && prev !== row.prov));
+      renderUnitFilters(unitData);
+    });
+});
+
+/* ---------------- 代理入力ピッカー（横送り／縦送り連続入力対応） ---------------- */
+function closeTeacherPicker(){
+  tPicker = null;
+  $("unitTbl").querySelectorAll(".chip.picking").forEach(el => el.classList.remove("picking"));
+  $("picker").classList.add("hidden");
+  $("pickerBg").classList.add("hidden");
+}
+
+function tPickerBtn(sym, cur, label, extra){
+  const cls = ["pbtn", sym ? clsOf(sym) : "", extra || "", (cur || "") === sym ? "cur" : ""];
+  return '<button type="button" class="' + cls.filter(Boolean).join(" ") +
+         '" data-sym="' + sym + '">' + (label || sym) + '</button>';
+}
+
+function openTeacherPicker(chip){
+  $("unitTbl").querySelectorAll(".chip.picking").forEach(el => el.classList.remove("picking"));
+  chip.classList.add("picking");
+  tPicker = {
+    id: chip.dataset.id,
+    no: Number(chip.dataset.no),
+    cur: chip.dataset.cur || "",
+    name: chip.dataset.name || ""
+  };
+
+  const syms = B.syms || [];
+  const byB = b => syms.filter(x => x[0] === b);
+  const topSyms = byB("Z").concat(byB("Y"));
+  const aSyms   = byB("A");
+  const bSyms   = byB("B");
+  const cdSyms  = byB("D").concat(byB("C"));
+
+  let html = '<div class="picker-head">' +
+    '<span>' + esc(tPicker.name) + '　No.' + tPicker.no + '</span>' +
+    '<button type="button" class="close" data-close="1" aria-label="閉じる">×</button></div>';
+  if(topSyms.length) html += '<div class="picker-row">' + topSyms.map(s => tPickerBtn(s, tPicker.cur)).join("") + '</div>';
+  if(aSyms.length)   html += '<div class="picker-row">' + aSyms.map(s => tPickerBtn(s, tPicker.cur)).join("") + '</div>';
+  if(bSyms.length)   html += '<div class="picker-row">' + bSyms.map(s => tPickerBtn(s, tPicker.cur)).join("") + '</div>';
+  if(cdSyms.length)  html += '<div class="picker-row cols-3">' + cdSyms.map(s => tPickerBtn(s, tPicker.cur)).join("") + '</div>';
+  html += '<div class="picker-row cols-3">' +
+    tPickerBtn(B.off, tPicker.cur) +
+    tPickerBtn(B.skip, tPicker.cur) +
+    tPickerBtn("", tPicker.cur, "消す", "clr") + '</div>';
+
+  html += '<div class="picker-foot"><span>連続入力:</span>' +
+    '<div class="picker-mode">' +
+      '<button type="button" data-adv="row" aria-pressed="' + (tAdvMode === "row") + '">横（次のNo）</button>' +
+      '<button type="button" data-adv="col" aria-pressed="' + (tAdvMode === "col") + '">縦（次の児童）</button>' +
+      '<button type="button" data-adv="off" aria-pressed="' + (tAdvMode === "off") + '">1マス</button>' +
+    '</div></div>';
+
+  const p = $("picker");
+  p.innerHTML = html;
+  p.classList.remove("hidden");
+  $("pickerBg").classList.remove("hidden");
+
+  const rect = chip.getBoundingClientRect();
+  const pw = p.offsetWidth || 340, ph = p.offsetHeight || 280;
+  let left = Math.max(8, Math.min(window.innerWidth - pw - 8, rect.left + rect.width / 2 - pw / 2));
+  let top  = rect.bottom + 6;
+  if(top + ph > window.innerHeight - 8) top = Math.max(8, rect.top - ph - 6);
+  p.style.left = left + "px";
+  p.style.top  = top + "px";
+}
+
+function nextChipTarget(id, no){
+  if(tAdvMode === "off") return null;
+  if(tAdvMode === "row"){
+    return $("unitTbl").querySelector('.chip[data-id="' + id + '"][data-no="' + (no + 1) + '"]');
+  }
+  if(tAdvMode === "col"){
+    const tr = $("unitTbl").querySelector('tr[data-row-id="' + id + '"]');
+    const nextTr = tr && tr.nextElementSibling;
+    if(!nextTr) return null;
+    const nid = nextTr.dataset.rowId;
+    return nid ? nextTr.querySelector('.chip[data-id="' + nid + '"][data-no="' + no + '"]') : null;
+  }
+  return null;
+}
+
+$("pickerBg").addEventListener("click", closeTeacherPicker);
+document.addEventListener("keydown", e=>{
+  if(e.key === "Escape" && tPicker) closeTeacherPicker();
+});
+$("picker").addEventListener("click", e=>{
+  if(e.target.closest("[data-close]")){ closeTeacherPicker(); return; }
+  const adv = e.target.closest("button[data-adv]");
+  if(adv){
+    tAdvMode = adv.dataset.adv;
+    $("picker").querySelectorAll("button[data-adv]").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.adv === tAdvMode)));
+    return;
+  }
+  const btn = e.target.closest("button[data-sym]");
+  if(!btn || !tPicker || !unitData) return;
+
+  const {id, no, cur} = tPicker;
+  const val = btn.dataset.sym || "";
+  const nextChip = nextChipTarget(id, no);
+
+  if(val === cur){
+    if(nextChip){ nextChip.scrollIntoView({block:"nearest", inline:"nearest"}); openTeacherPicker(nextChip); }
+    else closeTeacherPicker();
+    return;
+  }
+
+  /* 楽観的UI更新：チップを即座に書き換えて次のマスへ移る */
+  const chip = $("unitTbl").querySelector('.chip[data-id="' + id + '"][data-no="' + no + '"]');
+  const row = unitData.rows.find(r => r.id === id);
+  const idx = no - unitData.unit.from;
+  if(row && idx >= 0 && idx < row.seq.length){
+    row.seq[idx] = val || null;
+    row.edited[idx] = !!val;
+  }
+  if(chip){
+    chip.className = "chip " + (val ? clsOf(val) : "none") + (val ? " edited" : "") + " saving";
+    chip.dataset.cur = val;
+    chip.textContent = val || "·";
+  }
+
+  if(nextChip){
+    nextChip.scrollIntoView({block:"nearest", inline:"nearest"});
+    openTeacherPicker(nextChip);
+  }else{
+    closeTeacherPicker();
+  }
+
+  /* 裏で保存＋最新表を1往復で受け取り、静かに集計値を同期する */
+  const reqSubj = subject, reqUnit = unitName;
+  callSilent("apiSaveAsUnit", [reqSubj, reqUnit, id, no, val || null],
+    r => {
+      say("No." + no + " を " + (val || "空") + " に直した（貫通）");
+      if(subject === reqSubj && unitName === reqUnit && tab === "unit"){
+        drawUnitTable(r);
+      }
+    },
+    () => {
+      if(subject === reqSubj && unitName === reqUnit && tab === "unit") loadUnit();
+    });
+});
+
+$("unitRefresh").onclick = ()=> loadUnit(true);
 $("adoptAll").onclick = ()=> call("apiAdoptAll", [subject, unitName, false], r=>{
   say(r.put + "人ぶん採用した（すでに採用ずみの人は そのまま" +
     (r.skipped ? "・記入率8割未満の " + r.skipped + "人は見送った" : "") +
     (r.noSym   ? "・値のもとになる記号が無い " + r.noSym + "人" : "") + "）"); loadUnit(); });
-$("bulkGo").onclick = ()=> call("apiBulk",
-  [subject, Number($("bulkNo").value), $("bulkSym").value, $("bulkOver").checked], r=>{
+$("adoptAllUnits").onclick = ()=>{
+  if(!confirm("「" + subject + "」の全単元について、未採用かつ記入率80%以上の仮値をまとめて採用しますか？\n（すでに採用済みの値は変更しません）")) return;
+  call("apiAdoptAllUnits", [subject, false], r=>{
+    say("全" + r.units + "単元で " + r.put + "件採用した（既採用はそのまま" +
+      (r.skipped ? "・8割未満 " + r.skipped + "件見送り" : "") +
+      (r.noSym   ? "・記号なし " + r.noSym + "件" : "") + "）");
+    loadUnit();
+  });
+};
+$("bulkGo").onclick = ()=>{
+  const over = $("bulkOver").checked;
+  const no = Number($("bulkNo").value), sym = $("bulkSym").value;
+  if(over && !confirm("No." + no + " の「すでに入っている児童」も「" + (sym || "消去") + "」で上書きします。よろしいですか？")) return;
+  call("apiBulk", [subject, no, sym, over], r=>{
     say(r.put + "人に入れた" + (r.over ? "（うち上書き " + r.over + "）" : "")); loadUnit(); });
+};
 
-/* ---------------- 期末評定 ---------------- */
-function loadTerm(){
+/* ---------------- 期末評定（シミュレーション＆ボーダー強調＆縦コピー） ---------------- */
+function simMedian(a){
+  const s = a.slice().sort((x,y)=>x-y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m-1] + s[m]) / 2;
+}
+function simMode(a){
+  const c = {}; a.forEach(v => c[v] = (c[v] || 0) + 1);
+  let best = 0; Object.keys(c).forEach(k => { if(c[k] > best) best = c[k]; });
+  const tied = Object.keys(c).filter(k => c[k] === best).map(Number);
+  return tied[tied.length - 1];
+}
+function simMean(a){ let t = 0; a.forEach(v => t += v); return t / a.length; }
+function simTrimMean(a){
+  if(a.length < 3) return simMean(a);
+  const s = a.slice().sort((x,y)=>x-y);
+  return simMean(s.slice(1, s.length - 1));
+}
+function evalRowWithRule(r, rule){
+  const vals = (r.perVals || []).filter(v => v != null);
+  if(!vals.length) return {v: null, sym: null, rank: null, border: false};
+  let v;
+  if(rule.stat === "最頻値") v = simMode(vals);
+  else if(rule.stat === "最後の単元") v = vals[vals.length - 1];
+  else if(rule.stat === "平均値") v = Math.floor(simMean(vals));
+  else if(rule.stat === "内側の平均値") v = Math.floor(simTrimMean(vals));
+  else v = Math.floor(simMedian(vals));
+  const rank = (rule.aFrom == null || rule.cTo == null) ? null
+             : (v >= rule.aFrom ? "A" : v <= rule.cTo ? "C" : "B");
+  /* A/B 境界（aFrom または aFrom-1）あるいは B/C 境界（cTo または cTo+1）をボーダー層とみなす */
+  const border = (rule.aFrom != null && (v === rule.aFrom || v === rule.aFrom - 1))
+              || (rule.cTo   != null && (v === rule.cTo   || v === rule.cTo + 1));
+  return {v: v, sym: symbolOf(v), rank: rank, border: border};
+}
+
+function initSimControls(rule){
+  if(!$("simA").options.length){
+    const opts = B.syms.map(s => '<option value="' + s + '">' + s + '</option>').join("");
+    $("simA").innerHTML = opts; $("simC").innerHTML = opts;
+  }
+  if(!simRule){
+    simRule = {aFrom: rule.aFrom, cTo: rule.cTo, stat: rule.stat};
+  }
+  $("simA").value = symbolOf(simRule.aFrom) || "A+";
+  $("simC").value = symbolOf(simRule.cTo) || "C+";
+  $("simStat").value = simRule.stat || "後半の中央値";
+  const isDiff = simRule.aFrom !== rule.aFrom || simRule.cTo !== rule.cTo || simRule.stat !== rule.stat;
+  $("simBar").classList.toggle("active", isDiff);
+  $("simStatus").textContent = isDiff ? "※ 試算中（本番の設定は変わっていません）" : "";
+}
+
+function loadTerm(forceRefresh){
   $("termSel").value = String(term);
   $("termSel").onchange = ()=>{ term = Number($("termSel").value); loadTerm(); };
-  call("apiTermTable", [subject, term], drawTerm);
+  simRule = null;
+  call("apiTermTable", [subject, term, !!forceRefresh], drawTerm);
 }
-function drawTerm(t){
-  $("termRule").textContent = t.ruleText;
+
+function renderTermView(){
+  const t = termData;
+  if(!t) return;
+  const activeRule = simRule || t.rule;
+  const evals = t.rows.map(r => evalRowWithRule(r, activeRule));
+
+  const dist = {A:0, B:0, C:0};
+  let borderCnt = 0;
+  t.rows.forEach((r, i) => {
+    const k = r.final || evals[i].rank;
+    if(k && dist[k] !== undefined) dist[k]++;
+    if(evals[i].border) borderCnt++;
+  });
   const n = t.rows.length || 1;
   const want = {A:[Math.round(n*0.25), Math.round(n*0.35)], B:[Math.round(n*0.6), Math.round(n*0.75)], C:[0,1]};
   $("dist").innerHTML = ["A","B","C"].map(k=>{
-    const v = t.dist[k];
+    const v = dist[k];
     return '<div class="s' + k + '" style="flex:' + Math.max(v, 0.15) + '">' + (v ? k + " " + v : "") + '</div>';
   }).join("");
   $("distNote").innerHTML = ["A","B","C"].map(k=>{
-    const v = t.dist[k], w = want[k];
+    const v = dist[k], w = want[k];
     const off = v < w[0] || v > w[1];
     return '<b>' + k + '</b> ' + v + '名 ' + Math.round(v / n * 100) + '%'
          + '<span style="color:' + (off ? "var(--warn)" : "var(--ink-faint)") + '">'
          + '　目安 ' + w[0] + '〜' + w[1] + '名</span>';
-  }).join("　　") + '　　C 評定はよほどのことがない限り出ない。ノート評価で C・D が続き、代表値が C 帯に入った児童だけ。';
+  }).join("　　") + '　　<b>ボーダー層 ' + borderCnt + '名</b>（境界から1段以内の児童）';
 
+  const borderOnly = $("borderOnly").checked;
+  const reasons = t.reasons || {};
   let h = '<thead><tr><th>児童</th>' + t.units.map(u => '<th>' + esc(u) + '</th>').join("") +
-          '<th>まとめ</th><th>仮評定</th><th>採用</th></tr></thead><tbody>';
-  t.rows.forEach(r=>{
-    const chosen = r.final || r.rank || "";
-    h += '<tr><td class="name">' + esc(r.name) + '</td>' +
+          '<th>まとめ</th><th>仮評定</th><th>採用・メモ</th></tr></thead><tbody>';
+  let shown = 0;
+  t.rows.forEach((r, i)=>{
+    const ev = evals[i];
+    if(borderOnly && !ev.border) return;
+    shown++;
+    const chosen = r.final || ev.rank || "";
+    const reason = reasons[r.id] || "";
+    h += '<tr class="' + (ev.border ? 'border-row' : '') + '">' +
+      '<td class="name"><span data-cid="' + r.id + '" style="cursor:pointer" title="個人カルテを開く">' + esc(r.name) + '</span>' +
+        (ev.border ? '<span class="btag">ボーダー</span>' : '') + '</td>' +
       r.per.map(p => '<td><span class="chip ' + (p ? clsOf(p) : "none") + '"' + (p ? '' : ' title="未評価"') + '>' + (p || "-") + '</span></td>').join("") +
-      '<td class="num">' + (r.sym || "—") + '</td>' +
-      '<td>' + (r.rank ? '<span class="rank ' + r.rank + '">' + r.rank + '</span>' : "—") + '</td>' +
-      '<td><select class="final' + (r.rank && chosen !== r.rank ? " changed" : "") + '" data-id="' + r.id + '">' +
+      '<td class="num">' + (ev.sym || "—") + '</td>' +
+      '<td>' + (ev.rank ? '<span class="rank ' + ev.rank + '">' + ev.rank + '</span>' : "—") + '</td>' +
+      '<td><select class="final' + (ev.rank && chosen !== ev.rank ? " changed" : "") + '" data-id="' + r.id + '">' +
         ["", "A", "B", "C"].map(k => '<option value="' + k + '"' + (k === chosen ? " selected" : "") + '>' +
-          (k || "—") + '</option>').join("") + '</select></td></tr>';
+          (k || "—") + '</option>').join("") + '</select> ' +
+        '<button type="button" class="iconbtn' + (reason ? ' has' : '') + '" data-treason="' + r.id + '" data-rname="' + esc(r.name) + '"' +
+        ' title="' + (reason ? '調整理由：' + esc(reason) : '調整理由メモを追加') + '">📝</button></td></tr>';
   });
+  if(!shown){
+    h += '<tr><td colspan="' + (t.units.length + 4) + '" class="note" style="text-align:center;padding:16px">ボーダー層の児童はいません</td></tr>';
+  }
   $("termTbl").innerHTML = h + "</tbody>";
-  $("termTbl").querySelectorAll("select.final").forEach(sel=>{
-    sel.addEventListener("change", ()=>
-      call("apiSetRank", [subject, term, sel.dataset.id, sel.value], ()=>{ say("評定を変えた"); loadTerm(); }));
-  });
 }
+
+function drawTerm(t){
+  termData = t;
+  $("termRule").textContent = t.ruleText;
+  initSimControls(t.rule);
+  renderTermView();
+}
+
+["simA","simC","simStat"].forEach(id => {
+  $(id).addEventListener("change", ()=>{
+    if(!termData) return;
+    simRule = {
+      aFrom: valueOfSym($("simA").value),
+      cTo: valueOfSym($("simC").value),
+      stat: $("simStat").value
+    };
+    initSimControls(termData.rule);
+    renderTermView();
+  });
+});
+$("borderOnly").addEventListener("change", renderTermView);
+$("simReset").onclick = ()=>{
+  if(!termData) return;
+  simRule = null;
+  initSimControls(termData.rule);
+  renderTermView();
+};
+
+$("termTbl").addEventListener("click", e=>{
+  const cid = e.target.closest && e.target.closest("[data-cid]");
+  if(cid){ jumpToCarte(cid.dataset.cid); return; }
+  const rb = e.target.closest && e.target.closest("button[data-treason]");
+  if(rb && termData){
+    const sid = rb.dataset.treason, nm = rb.dataset.rname;
+    const cur = (termData.reasons && termData.reasons[sid]) || "";
+    const next = prompt(nm + "（" + (term ? term + "学期" : "学年末") + "評定）の調整理由メモ（空で削除）:", cur);
+    if(next === null || next.trim() === cur) return;
+    callSilent("apiSaveReason", [subject, sid, "学期", String(term), next], r=>{
+      termData.reasons = termData.reasons || {};
+      if(r.value) termData.reasons[sid] = r.value;
+      else delete termData.reasons[sid];
+      renderTermView();
+      say("調整理由メモを保存した");
+    });
+  }
+});
+
+$("termTbl").addEventListener("change", e=>{
+  const sel = e.target.closest && e.target.closest("select.final");
+  if(!sel || !termData) return;
+  const id = sel.dataset.id, val = sel.value;
+  const row = termData.rows.find(r => r.id === id);
+  const prev = row ? (row.final || "") : "";
+  if(row) row.final = val || null;
+  renderTermView();
+  callSilent("apiSetRank", [subject, term, id, val],
+    ()=> say("評定を変えた"),
+    ()=>{
+      if(row) row.final = prev || null;
+      renderTermView();
+    });
+});
+$("copyRanks").onclick = ()=>{
+  if(!termData) return;
+  const activeRule = simRule || termData.rule;
+  const lines = termData.rows.map(r => r.final || evalRowWithRule(r, activeRule).rank || "");
+  const txt = lines.join("\n");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=> say(lines.length + "人分の評定を縦コピーした"));
+  }else{
+    prompt("以下をコピーしてください（出席番号順）:", txt);
+  }
+};
+$("termRefresh").onclick = ()=> loadTerm(true);
 $("adoptRanks").onclick = ()=> call("apiAdoptRanks", [subject, term], r=>{
   say(r.put + "人ぶん採用した"); loadTerm(); });
 $("exportBtn").onclick = ()=> call("apiExportTerm", [subject, term], r=>
   say("シート「" + r.sheet + "」に " + r.rows + "人ぶん書き出した"));
+$("exportAllBtn").onclick = ()=> call("apiExportAllSubjects", [term], r=>
+  say("全" + r.subjects + "教科をシート「" + r.sheet + "」に書き出した"));
+
+/* ---------------- 個人カルテ（全教科まとめ・面談／所見用） ---------------- */
+function loadCarte(){
+  if(!B || !B.names || !B.names.length){
+    $("carteBody").innerHTML = '<div class="card note">名簿に児童がいません。</div>';
+    return;
+  }
+  if(!carteId || !B.names.some(s => s.id === carteId)) carteId = B.names[0].id;
+  const sel = $("carteSel");
+  sel.innerHTML = B.names.map(s =>
+    '<option value="' + s.id + '"' + (s.id === carteId ? ' selected' : '') + '>' +
+    s.no + '番 ' + esc(s.name) + '</option>').join("");
+  const idx = B.names.findIndex(s => s.id === carteId);
+  $("cartePrev").disabled = idx <= 0;
+  $("carteNext").disabled = idx < 0 || idx >= B.names.length - 1;
+  call("apiStudentCarte", [carteId], drawCarte);
+}
+function miniTrendSVG(pts){
+  if(!pts || !pts.length) return '<span class="note">記録なし</span>';
+  const W = 520, H = 64, P = 8;
+  const iw = W - P * 2, ih = H - P * 2;
+  const x = i => P + (pts.length < 2 ? iw / 2 : iw * i / (pts.length - 1));
+  const y = v => P + ih - ((v - 1) / Math.max(1, NLEVEL - 1)) * ih;
+  const poly = pts.map((p, i) => x(i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" ");
+  const dots = pts.map((p, i) =>
+    '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.v).toFixed(1) + '" r="' + (isTopSym(p.sym) ? 3.5 : 2.2) +
+    '" fill="' + (isTopSym(p.sym) ? 'var(--z-line)' : 'var(--accent)') + '"><title>No.' + p.no + ' ' + p.sym + '</title></circle>'
+  ).join("");
+  return '<svg class="mini-trend" viewBox="0 0 ' + W + ' ' + H + '">' +
+    '<polyline fill="none" stroke="var(--accent)" stroke-width="1.8" points="' + poly + '"/>' +
+    dots + '</svg>';
+}
+function drawCarte(c){
+  const ub = $("carteUnlockBtn");
+  const updateUnl = on => {
+    ub.textContent = on ? "🔓 補完タイム中（今日ロック解除）" : "🔒 今日いっぱいロック解除";
+    ub.className = "btn " + (on ? "" : "ghost");
+    ub.onclick = ()=> callSilent("apiSetUnlock", ["student", "", c.student.id, !on], ()=>{
+      c.unlocked = !on;
+      updateUnl(!on);
+      say(!on ? c.student.name + " を今日いっぱいロック解除した" : "ロック解除を止めた");
+    });
+  };
+  updateUnl(!!c.unlocked);
+
+  let html = '<div class="card"><strong style="font-size:17px">' +
+    c.student.no + '番 ' + esc(c.student.name) + '</strong>' +
+    '<span class="note" style="margin-left:12px">' + esc(c.className) + '　' + c.year + '年度　主体的に学習に取り組む態度 個人カルテ</span></div>';
+
+  c.subjects.forEach(s => {
+    const rankBadges = s.termRanks.map(tr => {
+      const lbl = tr.term ? (tr.term + "学期") : "学年末";
+      return '<span>' + lbl + ': ' + (tr.rank ? '<span class="rank ' + tr.rank + '">' + tr.rank + '</span>' : '—') +
+             (tr.reason ? ' <small class="note">(' + esc(tr.reason) + ')</small>' : '') + '</span>';
+    }).join("");
+    const rate = s.totalTaught ? Math.round(s.enteredTaught / s.totalTaught * 100) + '%（' + s.enteredTaught + '/' + s.totalTaught + '）' : '—';
+
+    let rows = '<thead><tr><th>単元</th><th>学期</th><th>入力</th><th>仮値</th><th>採用</th><th>C/D</th><th>ふりかえり・調整理由</th></tr></thead><tbody>';
+    s.units.forEach(u => {
+      const memo = [];
+      if(u.reflection) memo.push('児童: ' + esc(u.reflection));
+      if(u.reason)     memo.push('教師: ' + esc(u.reason));
+      rows += '<tr><td class="name">' + esc(u.name) + '</td>' +
+        '<td class="num">' + u.term + '学期</td>' +
+        '<td class="num">' + u.n + '/' + u.total + '</td>' +
+        '<td class="num">' + (u.prov || '—') + '</td>' +
+        '<td class="num"><b>' + (u.final || '—') + '</b></td>' +
+        '<td class="num">' + (u.c || 0) + '/' + (u.d || 0) + '</td>' +
+        '<td style="white-space:normal;min-width:200px;font-size:12px;color:var(--ink-soft)">' + (memo.join(' ／ ') || '—') + '</td></tr>';
+    });
+    rows += '</tbody>';
+
+    html += '<div class="carte-subj">' +
+      '<div class="carte-subj-top"><h3>' + esc(s.name) + (s.open ? '' : ' <small class="note">（非公開）</small>') +
+        ' <small class="note">進度入力率 ' + rate + '</small></h3>' +
+        '<div class="carte-ranks">' + rankBadges + '</div></div>' +
+      miniTrendSVG(s.trend) +
+      '<table>' + rows + '</table></div>';
+  });
+  $("carteBody").innerHTML = html;
+}
+$("carteSel").onchange = ()=>{ carteId = $("carteSel").value; loadCarte(); };
+$("cartePrev").onclick = ()=>{
+  const idx = B.names.findIndex(s => s.id === carteId);
+  if(idx > 0){ carteId = B.names[idx - 1].id; loadCarte(); }
+};
+$("carteNext").onclick = ()=>{
+  const idx = B.names.findIndex(s => s.id === carteId);
+  if(idx >= 0 && idx < B.names.length - 1){ carteId = B.names[idx + 1].id; loadCarte(); }
+};
+$("cartePrint").onclick = ()=> window.print();
 
 /* ---------------- 設定 ---------------- */
 function renderSetup(){
@@ -569,6 +1426,24 @@ function renderSetup(){
   rb2.className = "btn" + (B.released ? " ghost" : "");
   rb2.onclick = ()=> call("apiSaveRule", [{released: !B.released}], ()=>{
     say(B.released ? (B.releaseFrom + " をかくした") : (B.releaseFrom + " をひらいた")); reload(); });
+
+  const feat = B.features || {};
+  const wireFeat = (btnId, label, key, cur) => {
+    const b = $(btnId);
+    b.textContent = label + "：" + (cur ? "ON（出している）" : "OFF（出していない）");
+    b.className = "btn " + (cur ? "" : "ghost");
+    b.onclick = ()=>{
+      const payload = {}; payload[key] = !cur;
+      call("apiSaveRule", [payload], r=>{
+        B.features = r.features || B.features;
+        say(label + " を " + (!cur ? "ON" : "OFF") + " にした");
+        renderSetup();
+      });
+    };
+  };
+  wireFeat("togGrowth", "成長バッジ", "showGrowth", !!feat.growth);
+  wireFeat("togRefl",   "ひとことふりかえり", "showReflection", !!feat.reflection);
+  wireFeat("togTitle",  "授業No.見出し", "showLessonTitle", !!feat.lessonTitle);
 
   let h = '<thead><tr><th>教科</th><th style="width:96px">開始No</th>' +
           '<th style="width:96px">時数</th><th style="width:96px">範囲</th>' +
@@ -614,45 +1489,9 @@ function renderSetup(){
   drawUnitEdit();
 }
 
-function drawUnitEdit(){
+function validateUnitEdit(){
   const subj = B.subjects[subject] || {};
   const subjFrom = subj.from || 1, subjTo = subj.to || subjFrom;
-  let h = '<thead><tr><th style="width:22px"></th><th>単元名</th><th style="width:84px">開始</th>' +
-          '<th style="width:84px">終了</th><th style="width:56px">時数</th><th style="width:92px">学期</th>' +
-          '<th style="width:200px">色</th><th style="width:56px"></th></tr></thead><tbody>';
-  editUnits.forEach((u,i)=>{
-    h += '<tr><td><span class="rowbar" style="--swc:var(--u' + (u.c % 20) + ')"></span></td>' +
-      '<td><input class="txt" data-i="' + i + '" data-k="name" value="' + esc(u.name) + '" style="width:100%"></td>' +
-      '<td><input class="txt num" type="number" data-i="' + i + '" data-k="from" value="' + u.from + '"></td>' +
-      '<td><input class="txt num" type="number" data-i="' + i + '" data-k="to" value="' + u.to + '"></td>' +
-      '<td class="num">' + Math.max(0, u.to - u.from + 1) + '</td>' +
-      '<td><select class="plain" data-i="' + i + '" data-k="term">' +
-        [1,2,3].map(t => '<option value="' + t + '"' + (u.term === t ? " selected" : "") + '>' + t + '学期</option>').join("") +
-        '</select></td>' +
-      '<td><div class="swatches">' + Array.from({length:20}, (_,c)=>c).map(c =>
-        '<button class="sw" style="background:var(--u' + c + ')" data-c="' + c + '" data-i="' + i + '"' +
-        ' aria-pressed="' + (u.c === c) + '"></button>').join("") + '</div></td>' +
-      '<td><button class="btn ghost" data-del="' + i + '">削除</button></td></tr>';
-  });
-  const t = $("unitEditTbl");
-  t.innerHTML = h + "</tbody>";
-  t.querySelectorAll("input[data-k],select[data-k]").forEach(el=>{
-    el.onchange = ()=>{
-      const u = editUnits[el.dataset.i], k = el.dataset.k;
-      if(k === "name") u.name = el.value.trim() || "（名前なし）";
-      else u[k] = Math.min(subjTo || 9999, Math.max(subjFrom, Math.round(Number(el.value)) || subjFrom));
-      if(k === "term") u.term = Number(el.value);
-      drawUnitEdit();
-    };
-  });
-  t.querySelectorAll("button.sw").forEach(b=>{
-    b.onclick = ()=>{ editUnits[b.dataset.i].c = Number(b.dataset.c); drawUnitEdit(); };
-  });
-  t.querySelectorAll("button[data-del]").forEach(b=>{
-    b.onclick = ()=>{ editUnits.splice(Number(b.dataset.del), 1); drawUnitEdit(); };
-  });
-
-  /* 検算。範囲の重なり・抜け・学期の逆転を出す。 */
   const msgs = [];
   editUnits.forEach((u,i)=>{
     if(u.from > u.to) msgs.push("「" + u.name + "」の開始が終了より後");
@@ -668,6 +1507,65 @@ function drawUnitEdit(){
     if(byNo[i].term < byNo[i-1].term) msgs.push("学期が No の順に戻っている");
   $("unitSaid").textContent = msgs.length ? "△ " + msgs.join(" / ") : "";
   $("unitSaid").className = "said" + (msgs.length ? " bad" : "");
+}
+
+function drawUnitEdit(){
+  const subj = B.subjects[subject] || {};
+  const subjFrom = subj.from || 1, subjTo = subj.to || subjFrom;
+  let h = '<thead><tr><th style="width:22px"></th><th>単元名</th><th style="width:84px">開始</th>' +
+          '<th style="width:84px">終了</th><th style="width:56px">時数</th><th style="width:92px">学期</th>' +
+          '<th style="width:200px">色</th><th style="width:56px"></th></tr></thead><tbody>';
+  editUnits.forEach((u,i)=>{
+    h += '<tr data-ei="' + i + '"><td><span class="rowbar" style="--swc:var(--u' + (u.c % 20) + ')"></span></td>' +
+      '<td><input class="txt" data-i="' + i + '" data-k="name" value="' + esc(u.name) + '" style="width:100%"></td>' +
+      '<td><input class="txt num" type="number" data-i="' + i + '" data-k="from" value="' + u.from + '"></td>' +
+      '<td><input class="txt num" type="number" data-i="' + i + '" data-k="to" value="' + u.to + '"></td>' +
+      '<td class="num" data-cnt="' + i + '">' + Math.max(0, u.to - u.from + 1) + '</td>' +
+      '<td><select class="plain" data-i="' + i + '" data-k="term">' +
+        [1,2,3].map(t => '<option value="' + t + '"' + (u.term === t ? " selected" : "") + '>' + t + '学期</option>').join("") +
+        '</select></td>' +
+      '<td><div class="swatches">' + Array.from({length:20}, (_,c)=>c).map(c =>
+        '<button class="sw" style="background:var(--u' + c + ')" data-c="' + c + '" data-i="' + i + '"' +
+        ' aria-pressed="' + (u.c === c) + '"></button>').join("") + '</div></td>' +
+      '<td><button class="btn ghost" data-del="' + i + '">削除</button></td></tr>';
+  });
+  const t = $("unitEditTbl");
+  t.innerHTML = h + "</tbody>";
+  /* 入力変更時にテーブル全体を再構築しない（Tab移動時のフォーカス飛びを防ぐ）。 */
+  t.querySelectorAll("input[data-k],select[data-k]").forEach(el=>{
+    el.onchange = ()=>{
+      const idx = Number(el.dataset.i), u = editUnits[idx], k = el.dataset.k;
+      if(k === "name"){
+        u.name = el.value.trim() || "（名前なし）";
+        el.value = u.name;
+      }else if(k === "term"){
+        u.term = Number(el.value);
+      }else{
+        u[k] = Math.min(subjTo || 9999, Math.max(subjFrom, Math.round(Number(el.value)) || subjFrom));
+        el.value = u[k];
+        const cnt = t.querySelector('td[data-cnt="' + idx + '"]');
+        if(cnt) cnt.textContent = Math.max(0, u.to - u.from + 1);
+      }
+      validateUnitEdit();
+    };
+  });
+  t.querySelectorAll("button.sw").forEach(b=>{
+    b.onclick = ()=>{
+      const idx = Number(b.dataset.i), c = Number(b.dataset.c);
+      editUnits[idx].c = c;
+      const tr = t.querySelector('tr[data-ei="' + idx + '"]');
+      if(tr){
+        const bar = tr.querySelector(".rowbar");
+        if(bar) bar.style.setProperty("--swc", "var(--u" + (c % 20) + ")");
+        tr.querySelectorAll("button.sw").forEach(sw =>
+          sw.setAttribute("aria-pressed", String(Number(sw.dataset.c) === c)));
+      }
+    };
+  });
+  t.querySelectorAll("button[data-del]").forEach(b=>{
+    b.onclick = ()=>{ editUnits.splice(Number(b.dataset.del), 1); drawUnitEdit(); };
+  });
+  validateUnitEdit();
 }
 
 $("addUnit").onclick = ()=>{
@@ -688,16 +1586,29 @@ $("addSubj").onclick = ()=> call("apiSaveSubject",
     $("newSubj").value = ""; $("newTotal").value = ""; $("newFrom").value = ""; reload(); });
 
 /* ---------------- 起動 ---------------- */
-function reload(){
-  call("apiTeacherBoot", [], r=>{
-    B = r;
-    const names = Object.keys(B.subjects);
-    if(!subject || names.indexOf(subject) < 0) subject = names[0] || null;
-    if(!subject){ showErr("教科がありません。設定タブの『教科を足す』から入れてください。"); tab = "setup"; }
-    showTab();
-  });
+function applyBoot(r){
+  B = r;
+  const names = Object.keys(B.subjects);
+  if(!subject || names.indexOf(subject) < 0) subject = names[0] || null;
+  if(!subject){ showErr("教科がありません。設定タブの『教科を足す』から入れてください。"); tab = "setup"; }
+  showTab();
 }
-reload();
+function reload(){
+  call("apiTeacherBoot", [], applyBoot);
+}
+(function boot(){
+  let init = null;
+  try{
+    const el = $("initData");
+    if(el && el.textContent && el.textContent.indexOf("<?") < 0){
+      init = JSON.parse(el.textContent);
+    }
+  }catch(e){ init = null; }
+  if(init && init.ok){
+    try{ applyBoot(init); return; }catch(e){}
+  }
+  reload();
+})();
 </script>
 </body>
 </html>

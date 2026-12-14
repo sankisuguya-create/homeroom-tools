@@ -60,11 +60,18 @@ const Store = (function(){
     try { cs.putAll(put, TTL); } catch(e) {}
   }
 
+  /* キャッシュ一括削除のヘルパ（removeAll があれば1回で消す）。 */
+  function removeKeys_(cs, keys){
+    if(!keys.length) return;
+    if(typeof cs.removeAll === "function") cs.removeAll(keys);
+    else keys.forEach(k => cs.remove(k));
+  }
+
   /* 行の削除は全員の索引をずらすので、教科ではなくまとめて捨てる。 */
   function idxDrop_(){
     const cs = CacheService.getScriptCache();
-    cs.remove(IDX_BUILT);
-    Roster.all().forEach(st => cs.remove(idxKey(st.id)));
+    const keys = [IDX_BUILT].concat(Roster.all().map(st => idxKey(st.id)));
+    removeKeys_(cs, keys);
   }
 
   /* 授業ごとの、学級全体の入った人数と評価の合計。
@@ -157,10 +164,13 @@ const Store = (function(){
 
   function dropCache(subject, studentId){
     const cs = CacheService.getScriptCache();
-    if(studentId) cs.remove(keyOf(subject, studentId));
-    else Roster.all().forEach(st => cs.remove(keyOf(subject, st.id)));
-    cs.remove(statKey(subject));
-    if(!studentId) idxDrop_();                    // 手直しを前提に全部捨てる
+    if(studentId){
+      removeKeys_(cs, [keyOf(subject, studentId), statKey(subject)]);
+    }else{
+      const keys = [statKey(subject)].concat(Roster.all().map(st => keyOf(subject, st.id)));
+      removeKeys_(cs, keys);
+      idxDrop_();                    // 手直しを前提に全部捨てる
+    }
   }
 
   /* 書いたあと、その児童のキャッシュだけを新しい値に差し替える。
@@ -187,14 +197,18 @@ const Store = (function(){
     if(!subj) return [];
 
     const mine = recOf(subject, studentId);
+    const unlocks = Meta.activeUnlocks(at);
+    const stuUnl  = !!unlocks.students[String(studentId)];
     const out  = [];
     for(let no = subj.from; no <= subj.to; no++){
       const r = mine[no];                        // [記号, 保存時刻(ms), 更新者]
       const sym = r ? r[0] : null;
+      const unit = Master.unitOf(subject, no);
+      const unl = stuUnl || !!(unit && unlocks.units[subject + "|" + unit.name]);
       out.push({
         no:      no,
         sym:     sym || null,
-        locked:  r && r[1] ? Lock.isLocked(new Date(r[1]), at) : false,
+        locked:  !unl && (r && r[1] ? Lock.isLocked(new Date(r[1]), at) : false),
         /* state は「転写したか」だけを持つ。
            「授業が済んだか」は追わない。時数の範囲は全部いつでも入れられる。 */
         state:   sym ? "done" : "todo",
@@ -204,10 +218,26 @@ const Store = (function(){
     return out;
   }
 
+  /* キャッシュから全員分の raw を組み立てる。1人でも欠けていれば loadAll_ にフォールバック。
+     書き込み時は touchCache_ が最新を保つため、教師画面の通常表示ではシートを読まずに済む。 */
+  function rawAllCached(subject){
+    const cs   = CacheService.getScriptCache();
+    const ids  = Roster.all().map(st => String(st.id));
+    const keys = ids.map(id => keyOf(subject, id));
+    const got  = cs.getAll(keys) || {};
+    const by   = {};
+    for(let i = 0; i < ids.length; i++){
+      const v = got[keys[i]];
+      if(v === undefined || v === null) return loadAll_(subject);
+      by[ids[i]] = JSON.parse(v);
+    }
+    return by;
+  }
+
   /* 1教科ぶんを一度に読み、児童ごとの {No: 記号} にたたむ。
      29人ぶんを1人ずつ読むとシート全体を29回なめることになる。 */
-  function readAll(subject){
-    const raw = loadAll_(subject);               // 教師画面は必ず最新を見る
+  function readAll(subject, useCache){
+    const raw = useCache ? rawAllCached(subject) : loadAll_(subject);
     const by  = {};
     Object.keys(raw).forEach(id => {
       const m = {};
@@ -291,34 +321,46 @@ const Store = (function(){
       if(idx === null){ idxBuild_(); idx = JSON.parse(cs.get(iKey) || "{}"); }
       let hit = idx[bKey] || 0;
 
-      /* 索引が当たったら、そこが本当にその授業の行かを確かめる。
+      /* 索引が当たったら、キー列＋記号＋保存時刻を1回の getRange でまとめて読む。
          途中で行が消えて・挿し込まれてずれていれば、索引を作り直す。 */
+      let hitRow = null;
       if(hit){
-        const chk = sh.getRange(hit, 1, 1, 3).getValues()[0];
-        if(String(chk[0]) !== subject || String(chk[1]) !== String(studentId) ||
-           Number(chk[2]) !== no){
+        const last = sh.getLastRow();
+        if(hit <= last){
+          const chk = sh.getRange(hit, 1, 1, 5).getValues()[0];
+          if(String(chk[0]) === subject && String(chk[1]) === String(studentId) &&
+             Number(chk[2]) === no){
+            hitRow = chk;
+          }
+        }
+        if(!hitRow){
           idxBuild_();
           idx = JSON.parse(cs.get(iKey) || "{}");
           hit = idx[bKey] || 0;
+          if(hit) hitRow = sh.getRange(hit, 1, 1, 5).getValues()[0];
         }
       }else if(sh.getLastRow() > Number(cs.get(IDX_BUILT) || 0)){
         /* 索引を作ったあとに行が増えている。手で足された行かもしれないので作り直す。 */
         idxBuild_();
         idx = JSON.parse(cs.get(iKey) || "{}");
         hit = idx[bKey] || 0;
+        if(hit) hitRow = sh.getRange(hit, 1, 1, 5).getValues()[0];
       }
 
       /* 一斉入力の既定は「空欄だけ」。すでに入っていれば触らない。 */
       if(hit && keepExisting){
-        const cur = sh.getRange(hit, COL.sym + 1).getValue();
+        const cur = hitRow ? hitRow[COL.sym] : sh.getRange(hit, COL.sym + 1).getValue();
         if(cur !== "" && cur !== null) return {ok:true, skipped:true};
       }
 
       /* 児童の書き込みは、サーバ側でロックを引き直す。
-         端末の時計は児童が変えられるので、画面の判定は当てにしない。 */
+         端末の時計は児童が変えられるので、画面の判定は当てにしない。
+         教師が一時ロック解除（補完タイム）を出している児童・単元は許可する。 */
       if(hit && !by){
-        const savedAt = sh.getRange(hit, COL.savedAt + 1).getValue();
-        if(Lock.isLocked(savedAt, at)) return {ok:false, why:"きのうまでの ぶんは なおせません"};
+        const savedAt = hitRow ? hitRow[COL.savedAt] : sh.getRange(hit, COL.savedAt + 1).getValue();
+        if(Lock.isLocked(savedAt, at) && !Meta.isUnlocked(subject, studentId, no, at)){
+          return {ok:false, why:"きのうまでの ぶんは なおせません"};
+        }
       }
 
       if(sym === null){
@@ -327,12 +369,17 @@ const Store = (function(){
         return {ok:true, sym:null};
       }
       const row = [subject, studentId, no, sym, at, by || ""];
-      if(hit) sh.getRange(hit, 1, 1, WIDTH).setValues([row]);
-      else    sh.appendRow(row);
+      let targetRow = hit;
+      if(hit){
+        sh.getRange(hit, 1, 1, WIDTH).setValues([row]);
+      }else{
+        targetRow = sh.getLastRow() + 1;
+        sh.getRange(targetRow, 1, 1, WIDTH).setValues([row]);
+      }
       /* 自分が書いた位置を索引にも入れる（追記で行数が伸びたぶんも合わせる）。 */
-      idx[bKey] = hit || sh.getLastRow();
-      try { cs.put(iKey, JSON.stringify(idx), TTL);
-            cs.put(IDX_BUILT, String(sh.getLastRow()), TTL); } catch(e) {}
+      idx[bKey] = targetRow;
+      try { cs.putAll({ [iKey]: JSON.stringify(idx),
+                        [IDX_BUILT]: String(Math.max(targetRow, sh.getLastRow())) }, TTL); } catch(e) {}
       touchCache_(subject, studentId, no, sym, at.getTime(), by || "");
       return {ok:true, sym:sym, savedAt:at.toISOString()};
     } finally {
@@ -340,22 +387,98 @@ const Store = (function(){
     }
   }
 
-  /* 単元内の1授業を全員に。学級閉鎖・行事・出張のための機能。 */
+  /* 単元内の1授業を全員に。学級閉鎖・行事・出張のための機能。
+     ロック1回＋バッチ書き込みで29人分を一気に反映する。 */
   function bulk(subject, no, sym, overwrite){
     const who = whoAmI();
     if(who.role !== "teacher") return {ok:false, why:"先生だけです"};
-    let put = 0, over = 0;
-    Roster.all().forEach(s => {
-      const r = saveAs(subject, s.id, no, sym, {overwrite: !!overwrite});
-      if(r.ok && !r.skipped){ put++; if(overwrite) over++; }
-    });
-    dropCache(subject);                 // 一斉に入れたので教科ぶんまとめて捨てる
-    return {ok:true, put:put, over:over};
+    const s = (sym === null || sym === undefined || sym === "") ? null : String(sym);
+    if(s !== null && !isMark(s) && valueOfSym(s) === null) return {ok:false, why:"知らない記号"};
+    const n = Number(no);
+    const subj = Master.subject(subject);
+    if(!subj || !n || n < subj.from || n > subj.to) return {ok:false, why:"その授業はありません"};
+
+    const lock = LockService.getScriptLock();
+    if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
+    try{
+      const sh   = sheet();
+      const last = sh.getLastRow();
+      const at   = new Date();
+      const by   = who.email;
+      const roster = Roster.all();
+      const idSet  = {};
+      roster.forEach(st => { idSet[String(st.id)] = true; });
+
+      /* 既存行を1回だけ読んで、対象教科・No の位置を把握する。 */
+      const rows = (last >= 2) ? sh.getRange(2, 1, last - 1, WIDTH).getValues() : [];
+      const hitById = {};
+      for(let i = 0; i < rows.length; i++){
+        if(String(rows[i][COL.subject]) === subject && Number(rows[i][COL.no]) === n){
+          hitById[String(rows[i][COL.id])] = i;          // rows 配列内のインデックス
+        }
+      }
+
+      let put = 0, over = 0;
+      if(s === null){
+        /* 消去：対象行を除外した配列で一括書き戻し＋余剰行を一括削除 */
+        const delIdx = {};
+        roster.forEach(st => {
+          const id = String(st.id);
+          if(hitById[id] !== undefined){
+            delIdx[hitById[id]] = true;
+            put++;
+            if(overwrite) over++;
+          }
+        });
+        if(put){
+          const kept = rows.filter((_, i) => !delIdx[i]);
+          if(kept.length) sh.getRange(2, 1, kept.length, WIDTH).setValues(kept);
+          const newLast = 1 + kept.length;
+          if(last > newLast) sh.deleteRows(newLast + 1, last - newLast);
+        }
+      }else{
+        const addRows = [];
+        const updateIndices = [];
+        roster.forEach(st => {
+          const id = String(st.id);
+          const idx = hitById[id];
+          if(idx !== undefined){
+            const cur = rows[idx][COL.sym];
+            if(!overwrite && cur !== "" && cur !== null) return;
+            rows[idx] = [subject, id, n, s, at, by];
+            updateIndices.push(idx);
+            put++;
+            if(overwrite) over++;
+          }else{
+            addRows.push([subject, id, n, s, at, by]);
+            put++;
+            if(overwrite) over++;
+          }
+        });
+        if(updateIndices.length){
+          /* 更新行が多い場合は個別 setValues より最小〜最大範囲の連続更新、または少数なら個別更新 */
+          if(updateIndices.length <= 5){
+            updateIndices.forEach(idx => sh.getRange(idx + 2, 1, 1, WIDTH).setValues([rows[idx]]));
+          }else{
+            const minI = Math.min.apply(null, updateIndices);
+            const maxI = Math.max.apply(null, updateIndices);
+            sh.getRange(minI + 2, 1, maxI - minI + 1, WIDTH).setValues(rows.slice(minI, maxI + 1));
+          }
+        }
+        if(addRows.length){
+          sh.getRange(last + 1, 1, addRows.length, WIDTH).setValues(addRows);
+        }
+      }
+      dropCache(subject);                 // 一斉に入れたので教科ぶんまとめて捨てる
+      return {ok:true, put:put, over:over};
+    } finally {
+      lock.releaseLock();
+    }
   }
 
   /* readAll は記号だけに削ぎ落とすので、誰が書いたか（貫通の印）が消える。
      教師画面で「どのマスが貫通で直されたか」を出すために、削らない形も返す。 */
-  function rawAll(subject){ return loadAll_(subject); }   // {id: {no: [記号, 保存時刻ms, 更新者]}}
+  function rawAll(subject, useCache){ return useCache ? rawAllCached(subject) : loadAll_(subject); }
 
-  return {read, readAll, rawAll, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo};
+  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo};
 })();

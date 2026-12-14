@@ -55,6 +55,7 @@ function apiBoot(subject){
     open:      Config.openTime(),
     closed:    Hours.isClosedFor(who, at),
     released:  Config.released(),
+    features:  Config.features(),
     appUrl:    appUrl_(),
     toClose:   Hours.minutesToClose(at),
     build:     SERVER_BUILD
@@ -96,6 +97,10 @@ function apiRead(subject){
   const id = isTeacher ? (Roster.all()[0] || {}).id : who.id;
   const rows = id ? Store.read(subject, id, at) : [];
 
+  const unlocks = Meta.activeUnlocks(at);
+  const unlockedUnits = subj.units.filter(u => !!unlocks.units[subject + "|" + u.name]).map(u => u.name);
+  const feat = Config.features();
+
   const out = {
     ok: true, subject: subject,
     /* だれの分を見ているか。教師が開いた画面が「先生」名義で
@@ -104,6 +109,10 @@ function apiRead(subject){
     total: subj.total,
     units: Aggregate.unitsForStudent(subject, id, rows),
     rows: rows,
+    features: feat,
+    lessonTitles: feat.lessonTitle ? Meta.lessonTitles(subject) : {},
+    unlocked: !!(id && unlocks.students[String(id)]),
+    unlockedUnits: unlockedUnits,
     /* 「ここまで授業があった」の線。実施日は持たないので、学級の入力から引く。
        画面の「のこり」はこの線より手前の空欄だけを数える。
        線を引かないと、まだ習っていない授業まで「のこり」に入り、
@@ -186,7 +195,8 @@ function apiSetRated(subject, unitName, rated){
   if(rated){
     const subj = Master.subject(subject);
     const u = subj.units.filter(x => x.name === unitName)[0];
-    const all = Store.readAll(subject);              // 1回だけ読む
+    const all = Store.readAll(subject, true);        // キャッシュ優先で1回だけ読む
+    const items = [];
 
     Roster.all().forEach(st => {
       if(Final.unitValue(subject, st.id, unitName)) return;   // 教師が直したものは残す
@@ -198,8 +208,13 @@ function apiSetRated(subject, unitName, rated){
          見せる／見せないの旗を立てるだけの操作なので、あとで追いつけば
          次の「単元の評価をする」や「仮値をまとめて採用」で拾われる。 */
       if(!meetsRate_(s)){ skipped++; return; }
-      Final.set(subject, st.id, "単元", unitName, s.provSym); adopted++;
+      items.push({subject: subject, studentId: st.id, kind: "単元", target: unitName, value: s.provSym});
     });
+    if(items.length){
+      const res = Final.setMany(items);
+      if(!res.ok) return res;
+      adopted = res.put;
+    }
   }
 
   sh.getRange(row, 7).setValue(!!rated);
@@ -222,22 +237,45 @@ function teacherOnly_(){
   return who.role === "teacher" ? null : {ok:false, why:"先生だけです"};
 }
 
+/* いまの進度から「最新の単元」を選ぶ。
+   3人以上が入力している最大の No を含む単元を優先し、まだ入力がなければ
+   今学期の最初の単元、それも無ければ先頭単元を返す。 */
+function latestUnitOf_(subject, units){
+  if(!units || !units.length) return null;
+  const taught = Store.taughtUpTo(subject);
+  if(taught > 0){
+    const exact = units.filter(u => taught >= u.from && taught <= u.to)[0];
+    if(exact) return exact.name;
+    let last = null;
+    units.forEach(u => { if(u.from <= taught) last = u; });
+    if(last) return last.name;
+  }
+  const m = new Date().getMonth() + 1;
+  const curTerm = (m >= 4 && m <= 7) ? 1 : (m >= 8 && m <= 12) ? 2 : 3;
+  const inTerm = units.filter(u => u.term === curTerm)[0];
+  return (inTerm || units[0]).name;
+}
+
 function apiTeacherBoot(){
   const bad = teacherOnly_(); if(bad) return bad;
   const subjects = {};
+  const latestUnits = {};
   const all = Master.load().subjects;
   Object.keys(all).forEach(n => {
     subjects[n] = {name:n, total:all[n].total, from:all[n].from, to:all[n].to,
                    open:all[n].open, units:all[n].units};
+    latestUnits[n] = latestUnitOf_(n, all[n].units);
   });
   return {
     ok: true,
     className: Config.className(), year: Config.year(),
     subjects: subjects,
+    latestUnits: latestUnits,
     names: Roster.all().map(s => ({id:s.id, no:s.no, name:s.name})),
     rule: Config.rule(),
     lock: Config.lockTime(), open: Config.openTime(),
     released: Config.released(), releaseFrom: RELEASE_FROM,
+    features: Config.features(),
     sheetUrl: SpreadsheetApp.getActive().getUrl(),
     appUrl:   appUrl_(),
     releaseSyms: LEVELS.filter(isReleaseSym),
@@ -247,15 +285,16 @@ function apiTeacherBoot(){
   };
 }
 
-/* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。 */
-function apiUnitTable(subject, unitName){
+/* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。
+   既定はキャッシュから高速に組み立て、forceRefresh=true のときだけシートを読み直す。 */
+function apiUnitTable(subject, unitName, forceRefresh){
   const bad = teacherOnly_(); if(bad) return bad;
   const subj = Master.subject(subject);
   if(!subj) return {ok:false, why:"その教科はありません"};
   const u = subj.units.filter(x => x.name === unitName)[0];
   if(!u) return {ok:false, why:"その単元はありません"};
 
-  const raw  = Store.rawAll(subject);           // 記号だけでなく更新者まで持つ
+  const raw  = Store.rawAll(subject, !forceRefresh);  // 記号だけでなく更新者まで持つ
   const R    = Config.rule();
   const provs = [];
   const rows = Roster.all().map(st => {
@@ -297,10 +336,23 @@ function apiUnitTable(subject, unitName){
      Store をもう一度読み直す必要はない。 */
   const entered  = rows.reduce((a, r) => a + r.n, 0);
   const possible = rows.length * (u.to - u.from + 1);
+  const at       = new Date();
+  const unlocks  = Meta.activeUnlocks(at);
+  const allReasons = Meta.reasonsFor(subject, "単元:");
+  const reasons = {};
+  const refls   = Meta.reflectionsOfUnit(subject, unitName);
+  rows.forEach(r => {
+    const rm = allReasons[r.id + "|単元:" + unitName];
+    if(rm) reasons[r.id] = rm;
+  });
 
   return {ok:true, unit:u, rows:rows, rule:R, ruleText: ruleText_(R),
           mid: symbolOfMedian(mid), midN: provs.length,
-          fillRate: possible ? entered / possible : 0, rateMin: RATE_MIN};
+          fillRate: possible ? entered / possible : 0, rateMin: RATE_MIN,
+          reasons: reasons, reflections: refls,
+          lessonTitles: Meta.lessonTitles(subject),
+          unitUnlocked: !!unlocks.units[subject + "|" + unitName],
+          unlockedStudents: unlocks.students};
 }
 
 function ruleText_(R){
@@ -314,6 +366,16 @@ function ruleText_(R){
        + (R.withD ? "" : " ／ D を除く") + (R.withC ? "" : " ／ C を除く");
 }
 
+/* 教師画面の単元表から1マス貫通編集し、最新表を1往復で返す。 */
+function apiSaveAsUnit(subject, unitName, studentId, no, sym){
+  const res = Store.saveAs(subject, studentId, no, sym);
+  if(!res.ok) return res;
+  const tbl = apiUnitTable(subject, unitName, false);
+  if(!tbl.ok) return tbl;
+  tbl.savedSym = res.sym;
+  return tbl;
+}
+
 /* 採用。値を空にすると採用を取り消す（仮値に戻る）。 */
 function apiAdopt(subject, unitName, studentId, value){
   const bad = teacherOnly_(); if(bad) return bad;
@@ -321,7 +383,7 @@ function apiAdopt(subject, unitName, studentId, value){
     const subj = Master.subject(subject);
     const u = subj && subj.units.find(x => x.name === unitName);
     if(!u) return {ok:false, why:"その単元はありません"};
-    const s = Aggregate.summarize(Store.readAll(subject)[studentId] || {}, u);
+    const s = Aggregate.summarize(Store.readAll(subject, true)[studentId] || {}, u);
     if(!meetsRate_(s)) return {ok:false, why:"記入率が80%未満のため未評価です"};
   }
   return Final.set(subject, studentId, "単元", unitName, value);
@@ -333,8 +395,9 @@ function apiAdoptAll(subject, unitName, overwrite){
   const subj = Master.subject(subject);
   const u = subj && subj.units.filter(x => x.name === unitName)[0];
   if(!u) return {ok:false, why:"その単元はありません"};
-  const all = Store.readAll(subject);
-  let n = 0, skipped = 0, noSym = 0;
+  const all = Store.readAll(subject, true);
+  const items = [];
+  let skipped = 0, noSym = 0;
   Roster.all().forEach(st => {
     if(!overwrite && Final.unitValue(subject, st.id, unitName)) return;
     const s = Aggregate.summarize(all[st.id] || {}, u);
@@ -342,9 +405,43 @@ function apiAdoptAll(subject, unitName, overwrite){
     /* apiSetRated と同じしきい値。まとめて採用するボタンからでも、
        記入率8割未満の児童を素通りさせない。 */
     if(!meetsRate_(s)){ skipped++; return; }
-    Final.set(subject, st.id, "単元", unitName, s.provSym); n++;
+    items.push({subject: subject, studentId: st.id, kind: "単元", target: unitName, value: s.provSym});
   });
-  return {ok:true, put:n, skipped:skipped, noSym:noSym};
+  if(items.length){
+    const res = Final.setMany(items);
+    if(!res.ok) return res;
+  }
+  return {ok:true, put:items.length, skipped:skipped, noSym:noSym};
+}
+
+/* 教科内の全単元について、仮値をまとめて採用する。既採用の値は残す（overwrite=false）。 */
+function apiAdoptAllUnits(subject, overwrite){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const subj = Master.subject(subject);
+  if(!subj) return {ok:false, why:"その教科はありません"};
+  if(!subj.units.length) return {ok:true, put:0, skipped:0, noSym:0, units:0};
+
+  const all = Store.readAll(subject, true);
+  const roster = Roster.all();
+  const R = Config.rule();
+  const items = [];
+  let skipped = 0, noSym = 0;
+
+  subj.units.forEach(u => {
+    roster.forEach(st => {
+      if(!overwrite && Final.unitValue(subject, st.id, u.name)) return;
+      const s = Aggregate.summarize(all[st.id] || {}, u, R);
+      if(!s.provSym){ noSym++; return; }
+      if(!meetsRate_(s)){ skipped++; return; }
+      items.push({subject: subject, studentId: st.id, kind: "単元", target: u.name, value: s.provSym});
+    });
+  });
+
+  if(items.length){
+    const res = Final.setMany(items);
+    if(!res.ok) return res;
+  }
+  return {ok:true, put:items.length, skipped:skipped, noSym:noSym, units:subj.units.length};
 }
 
 /* 一斉入力。既定は空欄だけ。 */
@@ -354,14 +451,16 @@ function apiBulk(subject, no, sym, overwrite){
 }
 
 /* 期末評定。選んだ学期の単元だけで出す。0 は学年末（全学期）。 */
-function apiTermTable(subject, term){
+function apiTermTable(subject, term, forceRefresh){
   const bad = teacherOnly_(); if(bad) return bad;
   const subj = Master.subject(subject);
   if(!subj) return {ok:false, why:"その教科はありません"};
   const units = term ? subj.units.filter(u => u.term === term) : subj.units;
-  const all   = Store.readAll(subject);
+  const all   = Store.readAll(subject, !forceRefresh);
   const R     = Config.rule();
 
+  const allReasons = Meta.reasonsFor(subject, "学期:");
+  const reasons = {};
   const rows = Roster.all().map(st => {
     const per = units.map(u => {
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
@@ -371,16 +470,19 @@ function apiTermTable(subject, term){
       return s.provSym;
     });
     const t = Aggregate.termValue(per, R);
+    const rm = allReasons[st.id + "|学期:" + term];
+    if(rm) reasons[st.id] = rm;
     return {
       id: st.id, name: st.name, per: per,
-      sym: t.v ? symbolOf(t.v) : null, rank: t.rank,
+      perVals: per.map(p => p ? valueOfSym(p) : null),
+      sym: t.v ? symbolOf(t.v) : null, val: t.v, rank: t.rank,
       final: Final.termRank(subject, st.id, term)
     };
   });
   const dist = {A:0, B:0, C:0};
   rows.forEach(r => { const k = r.final || r.rank; if(k) dist[k]++; });
   return {ok:true, units:units.map(u => u.name), rows:rows,
-          dist:dist, rule:R, ruleText: ruleText_(R)};
+          dist:dist, rule:R, ruleText: ruleText_(R), reasons:reasons};
 }
 
 function apiSetRank(subject, term, studentId, rank){
@@ -390,18 +492,27 @@ function apiSetRank(subject, term, studentId, rank){
 
 function apiAdoptRanks(subject, term){
   const bad = teacherOnly_(); if(bad) return bad;
-  const t = apiTermTable(subject, term);
+  const t = apiTermTable(subject, term, false);
   if(!t.ok) return t;
-  let n = 0;
-  t.rows.forEach(r => { if(r.rank){ Final.set(subject, r.id, "学期", term, r.rank); n++; } });
-  return {ok:true, put:n};
+  const items = [];
+  t.rows.forEach(r => {
+    if(r.rank) items.push({subject: subject, studentId: r.id, kind: "学期", target: term, value: r.rank});
+  });
+  if(items.length){
+    const res = Final.setMany(items);
+    if(!res.ok) return res;
+  }
+  return {ok:true, put:items.length};
 }
 
 /* ---- 設定 ---- */
 function apiSaveRule(r){
   const bad = teacherOnly_(); if(bad) return bad;
   const p = {};
-  if(r.released !== undefined) p[RELEASE_FROM + "解放"] = !!r.released;
+  if(r.released !== undefined)        p[RELEASE_FROM + "解放"] = !!r.released;
+  if(r.showGrowth !== undefined)      p["成長バッジ"] = !!r.showGrowth;
+  if(r.showReflection !== undefined)  p["ふりかえり"] = !!r.showReflection;
+  if(r.showLessonTitle !== undefined) p["授業見出し"] = !!r.showLessonTitle;
   if(r.aFrom) p["A下限"]   = r.aFrom;
   if(r.cTo)   p["C上限"]   = r.cTo;
   if(r.stat)  p["代表値"]   = r.stat;
@@ -410,7 +521,7 @@ function apiSaveRule(r){
   if(r.open)  p["開室時刻"]  = r.open;
   configSet(p);
   return {ok:true, rule: Config.rule(), lock: Config.lockTime(),
-          open: Config.openTime(), released: Config.released()};
+          open: Config.openTime(), released: Config.released(), features: Config.features()};
 }
 
 function apiSaveUnits(subject, units){
@@ -442,16 +553,263 @@ function apiReadAs(subject, studentId){
   if(!subj) return {ok:false, why:"その教科はありません"};
 
   const rows = Store.read(subject, studentId, at);
+  const unlocks = Meta.activeUnlocks(at);
+  const unlockedUnits = subj.units.filter(u => !!unlocks.units[subject + "|" + u.name]).map(u => u.name);
+  const feat = Config.features();
   return {
     ok: true, subject: subject,
     viewing: target,
     total: subj.total,
     units: Aggregate.unitsForStudent(subject, studentId, rows),
     rows: rows,
+    features: feat,
+    lessonTitles: feat.lessonTitle ? Meta.lessonTitles(subject) : {},
+    unlocked: !!unlocks.students[String(studentId)],
+    unlockedUnits: unlockedUnits,
     taught: Store.taughtUpTo(subject),
     toClose: Hours.minutesToClose(at),
     avg: teacherAvg_(subject),
     roster: rosterView_(),
     build: SERVER_BUILD
+  };
+}
+
+/* ==================================================================
+   拡張機能 API：ふりかえり・調整理由・授業見出し・一時ロック解除・
+   見取りダッシュボード・個人カルテ。
+================================================================== */
+
+/* 単元末の「ひとことふりかえり」。児童本人または教師が保存する。 */
+function apiSaveReflection(subject, unitName, text, studentId){
+  const who = whoAmI();
+  const at  = new Date();
+  if(who.role === "unknown") return {ok:false, why:"だれか わかりません"};
+  const isTeacher = who.role === "teacher";
+  if(!isTeacher && Hours.isClosed(at)) return {ok:false, why:"いまは つかえません"};
+  if(!isTeacher && !Config.showReflection()) return {ok:false, why:"ふりかえりは いま つかえません"};
+  if(!isTeacher && !Master.isOpen(subject)) return {ok:false, why:"その教科はまだ見られません"};
+  const subj = Master.subject(subject);
+  if(!subj || !subj.units.some(u => u.name === unitName)) return {ok:false, why:"その単元はありません"};
+
+  const sid = isTeacher ? String(studentId || "") : String(who.id);
+  if(!sid) return {ok:false, why:"児童が指定されていません"};
+  const clean = String(text || "").trim().slice(0, 200);
+  return Meta.set("ふりかえり", subject, sid, unitName, clean);
+}
+
+/* 教師だけ。採用値・評定の調整理由メモを保存する。 */
+function apiSaveReason(subject, studentId, kind, target, text){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const k = (kind === "学期" ? "学期:" : "単元:") + String(target);
+  const clean = String(text || "").trim().slice(0, 200);
+  return Meta.set("調整理由", subject, String(studentId), k, clean);
+}
+
+/* 教師だけ。授業No.の短い見出し（めあて・ページ等）を保存する。 */
+function apiSaveLessonTitle(subject, no, text){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const subj = Master.subject(subject);
+  const n = Number(no);
+  if(!subj || !n || n < subj.from || n > subj.to) return {ok:false, why:"その授業はありません"};
+  const clean = String(text || "").trim().slice(0, 60);
+  return Meta.set("授業見出し", subject, "", String(n), clean);
+}
+
+/* 教師だけ。一時ロック解除（補完タイム）。mode = "student" | "unit"。有効期限は当日23:59:59。 */
+function apiSetUnlock(mode, subject, target, on){
+  const bad = teacherOnly_(); if(bad) return bad;
+  let until = "";
+  if(on){
+    const d = new Date();
+    d.setHours(23, 59, 59, 999);
+    until = d.toISOString();
+  }
+  if(mode === "student"){
+    return Meta.set("解除", "", String(target), "児童", until);
+  }
+  if(mode === "unit"){
+    return Meta.set("解除", String(subject), "", "単元:" + String(target), until);
+  }
+  return {ok:false, why:"解除の対象が不明です"};
+}
+
+/* 教師だけ。「今週の気づき（全教科横断）」＋「選択教科の直近10時間未転写マトリクス」。 */
+function apiDashboard(subject){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const allSubj = Master.load().subjects;
+  const names   = Object.keys(allSubj);
+  const roster  = Roster.all();
+
+  const missing = [];   // 直近3時間連続未転写
+  const drops   = [];   // 急落または直近C・D連続
+  const rises   = [];   // 伸びた子・自己ベスト・Z帯以上
+
+  let matrix = null;
+
+  names.forEach(sn => {
+    const subj = allSubj[sn];
+    const taught = Store.taughtUpTo(sn);
+    if(taught < subj.from) return;
+    const by = Store.readAll(sn, true);
+
+    /* 未転写マトリクス（選択教科の直近10時間） */
+    if(sn === subject){
+      const mFrom = Math.max(subj.from, taught - 9);
+      const nos = [];
+      for(let no = mFrom; no <= taught; no++) nos.push(no);
+      const mRows = roster.map(st => {
+        const rec = by[st.id] || {};
+        const vals = nos.map(no => rec[no] || null);
+        const empty = vals.filter(v => !v).length;
+        return {id: st.id, no: st.no, name: st.name, vals: vals, empty: empty};
+      });
+      matrix = {subject: sn, nos: nos, rows: mRows, titles: Meta.lessonTitles(sn)};
+    }
+
+    /* 各児童の気づき抽出 */
+    const checkFrom = Math.max(subj.from, taught - 2);
+    const checkLen  = taught - checkFrom + 1;
+
+    roster.forEach(st => {
+      const rec = by[st.id] || {};
+      if(checkLen >= 3){
+        let emptyStreak = 0;
+        for(let no = checkFrom; no <= taught; no++){
+          if(!rec[no]) emptyStreak++;
+        }
+        if(emptyStreak === checkLen){
+          missing.push({id: st.id, name: st.name, subject: sn,
+            detail: "No." + checkFrom + "〜" + taught + " 連続未入力"});
+        }
+      }
+
+      /* 記号の時系列（休・/ を除く） */
+      const scored = [];
+      for(let no = subj.from; no <= taught; no++){
+        const sym = rec[no];
+        if(sym && !isMark(sym)){
+          const v = valueOfSym(sym);
+          if(v != null) scored.push({no: no, sym: sym, v: v});
+        }
+      }
+      if(!scored.length) return;
+      const recent = scored.slice(-3);
+      const prev   = scored.slice(0, -recent.length);
+      const cdCnt  = recent.filter(x => baseOf(x.v) === "C" || baseOf(x.v) === "D").length;
+      const recentAvg = Aggregate.meanVal(recent.map(x => x.v));
+      const prevAvg   = prev.length >= 2 ? Aggregate.meanVal(prev.map(x => x.v)) : null;
+
+      if(cdCnt >= 2){
+        drops.push({id: st.id, name: st.name, subject: sn,
+          detail: "直近3回に C・D が " + cdCnt + "回（" + recent.map(x => x.sym).join("→") + "）"});
+      }else if(prevAvg != null && (prevAvg - recentAvg) >= 2.0){
+        drops.push({id: st.id, name: st.name, subject: sn,
+          detail: "以前より " + Math.round(prevAvg - recentAvg) + "段低下（" + recent.map(x => x.sym).join("→") + "）"});
+      }
+
+      const prevMax = prev.length ? Math.max.apply(null, prev.map(x => x.v)) : null;
+      const recMax  = Math.max.apply(null, recent.map(x => x.v));
+      const recTop  = recent.filter(x => isTopVal(x.v));
+      if(prevMax != null && recMax > prevMax){
+        rises.push({id: st.id, name: st.name, subject: sn,
+          detail: "自己ベスト更新 " + symbolOf(recMax) + "（No." + recent.filter(x => x.v === recMax).pop().no + "）"});
+      }else if(prevAvg != null && (recentAvg - prevAvg) >= 2.0){
+        rises.push({id: st.id, name: st.name, subject: sn,
+          detail: "以前より +" + Math.round(recentAvg - prevAvg) + "段アップ（" + recent.map(x => x.sym).join("→") + "）"});
+      }else if(recTop.length){
+        const lastTop = recTop[recTop.length - 1];
+        rises.push({id: st.id, name: st.name, subject: sn,
+          detail: lastTop.sym + " 到達（No." + lastTop.no + "）"});
+      }
+    });
+  });
+
+  return {
+    ok: true,
+    missing: missing,
+    drops: drops,
+    rises: rises,
+    matrix: matrix,
+    unlockedStudents: Meta.activeUnlocks(new Date()).students
+  };
+}
+
+/* 教師だけ。児童1人の「全教科カルテ」（個人面談・通知表所見用）。 */
+function apiStudentCarte(studentId){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const st = viewedStudent_(studentId);
+  if(!st) return {ok:false, why:"その児童は名簿にいません"};
+
+  const allSubj = Master.load().subjects;
+  const names   = Object.keys(allSubj);
+  const R       = Config.rule();
+  const at      = new Date();
+
+  const subjects = names.map(sn => {
+    const subj   = allSubj[sn];
+    const by     = Store.readAll(sn, true);
+    const rec    = by[st.id] || {};
+    const taught = Store.taughtUpTo(sn);
+    const refls  = Meta.reflectionsFor(sn, st.id);
+    const unitReasons = Meta.reasonsFor(sn, "単元:");
+    const termReasons = Meta.reasonsFor(sn, "学期:");
+
+    let enteredTaught = 0, totalTaught = 0;
+    const trend = [];
+    for(let no = subj.from; no <= subj.to; no++){
+      const sym = rec[no];
+      if(no <= taught){
+        totalTaught++;
+        if(sym) enteredTaught++;
+      }
+      if(sym && !isMark(sym)){
+        const v = valueOfSym(sym);
+        if(v != null) trend.push({no: no, sym: sym, v: v});
+      }
+    }
+
+    const units = subj.units.map(u => {
+      const s = Aggregate.summarize(rec, u, R);
+      const fin = meetsRate_(s) ? Final.unitValue(sn, st.id, u.name) : null;
+      return {
+        name: u.name, term: u.term, from: u.from, to: u.to,
+        n: s.n, total: s.total, off: s.off, skip: s.skip,
+        prov: s.provSym, final: fin,
+        c: s.c, d: s.d, top: s.top,
+        reflection: refls[u.name] || "",
+        reason: unitReasons[st.id + "|単元:" + u.name] || ""
+      };
+    });
+
+    const termRanks = [1, 2, 3, 0].map(tm => {
+      const us = tm ? subj.units.filter(u => u.term === tm) : subj.units;
+      const per = us.map(u => {
+        const s = Aggregate.summarize(rec, u, R);
+        if(!meetsRate_(s)) return null;
+        return Final.unitValue(sn, st.id, u.name) || s.provSym;
+      });
+      const tv = Aggregate.termValue(per, R);
+      return {
+        term: tm,
+        rank: Final.termRank(sn, st.id, tm) || tv.rank || null,
+        fixed: !!Final.termRank(sn, st.id, tm),
+        reason: termReasons[st.id + "|学期:" + tm] || ""
+      };
+    });
+
+    return {
+      name: sn, open: subj.open, taught: taught,
+      enteredTaught: enteredTaught, totalTaught: totalTaught,
+      units: units, termRanks: termRanks, trend: trend
+    };
+  });
+
+  return {
+    ok: true,
+    student: st,
+    className: Config.className(),
+    year: Config.year(),
+    unlocked: Meta.isStudentUnlocked(st.id, at),
+    subjects: subjects
   };
 }

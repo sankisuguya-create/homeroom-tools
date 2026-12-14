@@ -24,6 +24,7 @@ const CACHE = (function(){
     putAll: o => Object.keys(o).forEach(k => m.set(k, o[k])),
     getAll: ks => { const o = {}; ks.forEach(k => { if(m.has(k)) o[k] = m.get(k); }); return o; },
     remove: k => m.delete(k),
+    removeAll: ks => ks.forEach(k => m.delete(k)),
     _clear: () => m.clear()
   };
 })();

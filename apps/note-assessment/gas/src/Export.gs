@@ -60,6 +60,63 @@ function exportTerm(subject, term){
 
 function apiExportTerm(subject, term){ return exportTerm(subject, term); }
 
+/* 全教科横断の学級評定マトリクスを1枚のシートへ書き出す。 */
+function exportAllSubjects(term){
+  const who = whoAmI();
+  if(who.role !== "teacher") return {ok:false, why:"先生だけです"};
+
+  const allSubj = Master.load().subjects;
+  const names   = Object.keys(allSubj);
+  if(!names.length) return {ok:false, why:"教科がありません"};
+
+  const R = Config.rule();
+  const roster = Roster.all();
+  const bySubj = {};
+  names.forEach(n => { bySubj[n] = Store.readAll(n, true); });
+
+  const sheetName = "出力_全教科_" + (term ? term + "学期" : "学年末");
+  const ss = SpreadsheetApp.getActive();
+  const old = ss.getSheetByName(sheetName);
+  if(old) ss.deleteSheet(old);
+  const sh = ss.insertSheet(sheetName);
+
+  const head = ["出席番号", "児童"].concat(names);
+  const rows = [head];
+
+  roster.forEach(st => {
+    const line = [st.no, st.name];
+    names.forEach(n => {
+      const subj = allSubj[n];
+      const units = term ? subj.units.filter(u => u.term === term) : subj.units;
+      const per = units.map(u => {
+        const s = Aggregate.summarize((bySubj[n] || {})[st.id] || {}, u, R);
+        if(!meetsRate_(s)) return null;
+        return Final.unitValue(n, st.id, u.name) || s.provSym;
+      });
+      const t = Aggregate.termValue(per, R);
+      const chosen = Final.termRank(n, st.id, term) || t.rank || "";
+      line.push(chosen);
+    });
+    rows.push(line);
+  });
+
+  rows.push([]);
+  rows.push(["集計の式", ruleText_(R)]);
+  rows.push(["書き出し", Utilities.formatDate(new Date(),
+    Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm")]);
+
+  sh.getRange(1, 1, rows.length, head.length).setValues(
+    rows.map(r => { const a = r.slice(); while(a.length < head.length) a.push(""); return a; }));
+  sh.getRange(1, 1, 1, head.length).setFontWeight("bold").setBackground("#EFEDE8");
+  sh.setFrozenRows(1);
+  sh.setFrozenColumns(2);
+  sh.autoResizeColumns(1, head.length);
+
+  return {ok:true, sheet:sheetName, rows:roster.length, subjects:names.length};
+}
+
+function apiExportAllSubjects(term){ return exportAllSubjects(term); }
+
 /* スプレッドシートのメニューから直接使えるようにする。 */
 function onOpen(){
   SpreadsheetApp.getUi().createMenu("ノート評価")
