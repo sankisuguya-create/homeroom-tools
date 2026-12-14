@@ -902,6 +902,48 @@ ok("新しいシート（枠1000行）へ1500行を写せる",
 delete SHEETS["枠の検査2"];
 clockReal();
 
+console.log("■ 試算はサーバで計算する・代理入力は1人ぶんの行を返す");
+clockAt("2026-06-10T12:00:00+09:00");
+as("sensei@example.ed.jp");
+/* s03 の「九九」を B×8 → A+×6 にする。後半の中央値は A+、最頻値は B で、単元の仮値から違う。 */
+for(let no = 1; no <= 14; no++) ev("apiSaveAs('算数','s03'," + no + ",'" + (no <= 8 ? "B" : "A+") + "')");
+ev("apiAdopt('算数','九九の表とかけ算','s03','')");
+const valueOfSymOut = x => ev("valueOfSym(" + JSON.stringify(x) + ")");
+const rowOf = (t, id) => t.rows.filter(r => r.id === id)[0];
+const simT  = ev("apiTermTable('算数',1,false,{stat:'最頻値'})");
+const baseT = ev("apiTermTable('算数',1,false)");
+ok("試算の印が立ち、本番の式（baseRule）も返る",
+   simT.ok && simT.simulated === true && simT.rule.stat === "最頻値" && simT.baseRule.stat === "後半の中央値" &&
+   baseT.simulated === false);
+ok("代表値の試算は単元の仮値から計算し直す（s03 の九九が A+ → B）",
+   rowOf(baseT, "s03").per[0] === "A+" && rowOf(simT, "s03").per[0] === "B",
+   "JSON.stringify([apiTermTable('算数',1,false).rows.filter(r=>r.id==='s03')[0].per, apiTermTable('算数',1,false,{stat:'最頻値'}).rows.filter(r=>r.id==='s03')[0].per])");
+ev("apiSaveRule({stat:'最頻値'}); clearAllCache();");
+const realT = ev("apiTermTable('算数',1,false)");
+ok("試算の結果は、本当に設定を変えたときと全員一致する",
+   realT.rows.every(r => { const m = rowOf(simT, r.id);
+     return m && m.val === r.val && m.rank === r.rank && JSON.stringify(m.per) === JSON.stringify(r.per); }));
+ev("apiSaveRule({stat:'後半の中央値'}); clearAllCache();");
+ok("試算の A下限・C上限も同じ式で効く",
+   (function(){ const t = ev("apiTermTable('算数',1,false,{aFrom:'B',cTo:'C'})");
+     return t.ok && t.simulated && t.rows.every(r => r.val == null || r.rank === (r.val >= valueOfSymOut('B') ? "A" : r.val <= valueOfSymOut('C') ? "C" : "B")); })());
+ok("知らない代表値の試算は断る", "apiTermTable('算数',1,false,{stat:'でたらめ'}).ok===false");
+ok("知らない代表値は設定にも保存できない", "apiSaveRule({stat:'でたらめ'}).ok===false && Config.rule().stat==='後半の中央値'");
+ok("代表値の一覧は教師画面の起動で渡る",
+   "(function(){var b=apiTeacherBoot();return Array.isArray(b.statNames) && b.statNames.length===STAT_NAMES.length && b.statNames.indexOf('最高')>=0;})()");
+ok("代理入力の保存は1人ぶんの行だけを返す",
+   "(function(){var r=apiSaveAsUnit('算数','九九の表とかけ算','s03',14,'B');" +
+   "return r.ok && !r.rows && r.row.id==='s03' && r.row.seq[13]==='B' && r.row.edited[13]===true && 'diff' in r.row;})()",
+   "apiSaveAsUnit('算数','九九の表とかけ算','s03',14,'B')");
+ok("1人ぶんの行は表全体の同じ行と一致する（学級差も含む）",
+   "(function(){var r=apiSaveAsUnit('算数','九九の表とかけ算','s03',13,'A');var t=apiUnitTable('算数','九九の表とかけ算');" +
+   "var a=t.rows.filter(function(x){return x.id==='s03';})[0];" +
+   "return ['n','prov','provVal','c','d','final','ready','diff'].every(function(k){return a[k]===r.row[k];}) && JSON.stringify(a.seq)===JSON.stringify(r.row.seq);})()");
+as("sakura@example.ed.jp");
+ok("児童は代理入力の保存を呼べない", "apiSaveAsUnit('算数','九九の表とかけ算','s03',1,'A').ok===false");
+as("sensei@example.ed.jp");
+clockReal();
+
 console.log("■ シートの用意");
 ev("setupSheets()");
 ok("setupSheets が走る（既にあるので何もしない）", alerts.length >= 1, "alerts.length");
