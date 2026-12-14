@@ -7,7 +7,6 @@
 <!-- 色トークンと材質は apps/note-assessment/web/src/ と shared/ui/ から build.py が作ったもの。
      プロトタイプと同じ元を読んでいるので、見た目が割れない。 -->
 <?!= include('tokens') ?>
-<?!= include('material') ?>
 <style>
 /* 待ちの表示：点を0〜3個で回す（正本は - の skills/ui-layout/SKILL.md「待ちの表示」） */
 .ldots{display:inline-block;width:1.6em;text-align:left}
@@ -70,7 +69,10 @@ h2 .fold{order:2}
 .cell .symbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .cell.open .symbtn{--stripe-layer:repeating-linear-gradient(45deg,var(--stripe) 0 5px,transparent 5px 10px)}
 .cell.open.empty .symbtn{border-left-style:dashed;border-right-style:dashed;border-bottom-style:dashed}
-.cell.next-todo .symbtn{box-shadow:0 0 0 2px var(--accent);border-left-style:solid;border-right-style:solid;border-bottom-style:solid}
+.cell.future-soft .symbtn{--stripe-layer:none;background-color:var(--paper);
+  border-left-style:dotted;border-right-style:dotted;border-bottom-style:dotted;
+  color:var(--ink-faint);opacity:.78}
+.cell.next-todo .symbtn{box-shadow:0 0 0 2px var(--accent);border-left-style:solid;border-right-style:solid;border-bottom-style:solid;opacity:1}
 .cell.picking .symbtn{box-shadow:0 0 0 2.5px var(--open)}
 .cell.locked .symbtn:disabled:not(.is-skip){opacity:1;cursor:default;color:var(--ink-soft);
   border-left-color:var(--rule-soft);border-right-color:var(--rule-soft);border-bottom-color:var(--rule-soft)}
@@ -237,20 +239,108 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
 .picker-btn:hover{filter:brightness(.96);border-color:var(--ink-soft)}
 .picker-btn.cur{outline:2.5px solid var(--accent);outline-offset:1px}
 .picker-btn.clear-btn{font-family:var(--font-ja);font-size:12.5px;font-weight:600;color:var(--ink-soft)}
+button.picker-btn.skip-pick{font-family:var(--font-ja);font-size:12px;font-weight:600;
+  background-color:var(--off-bg);color:var(--off-ink);background-image:none}
 .picker-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding-top:4px;border-top:1px solid var(--rule-soft);font-size:12px;color:var(--ink-soft)}
 .picker-foot label{display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
+
+/* ---- 新レイアウト（単元ごと＋自動折り返し＋stickyヘッダー＋クイックバー＋Undoトースト） ---- */
+body.layout-unit .topbar{position:sticky;top:0;z-index:40;
+  background:var(--paper);padding:10px 0 10px;margin:-10px 0 0;
+  border-bottom:1.5px solid var(--rule);display:flex;flex-direction:column;gap:8px}
+body.layout-unit .head{border-bottom:none;padding-bottom:0}
+body.layout-unit .head h1{font-size:19px}
+body.layout-unit .wrap{padding-top:12px;gap:16px}
+.quickbar{background:var(--sheet);border:1.5px solid var(--accent);border-radius:11px;
+  padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  box-shadow:0 2px 10px rgba(47,110,78,.08)}
+.quickbar .qleft{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.quickbar .qtag{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;
+  background:var(--accent);color:#fff}
+.quickbar .qmsg{font-size:14px;font-weight:700}
+.quickbar .qbtn{appearance:none;border:none;border-radius:8px;padding:7px 16px;
+  background:var(--accent);color:#fff;font-family:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+.quickbar .qbtn:hover{filter:brightness(1.06)}
+.legendbar{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--ink-soft);align-items:center}
+.legendbar span{display:inline-flex;align-items:center;gap:6px}
+.lswatch{display:inline-block;width:13px;height:13px;border-radius:3px;border:1.5px solid var(--rule)}
+.lswatch.due{border-style:dashed;border-color:var(--ink-soft);
+  background:repeating-linear-gradient(45deg,var(--stripe) 0 3px,transparent 3px 6px)}
+.lswatch.fut{border-style:dotted;background:var(--paper);opacity:.78}
+.lswatch.done{background:var(--sheet)}
+.ublock{background:var(--sheet);border:1px solid var(--rule);
+  border-top:4px solid var(--ucol,var(--rule));border-radius:12px;overflow:hidden}
+.ublock[data-u="0"]{--ucol:var(--u0)}   .ublock[data-u="1"]{--ucol:var(--u1)}
+.ublock[data-u="2"]{--ucol:var(--u2)}   .ublock[data-u="3"]{--ucol:var(--u3)}
+.ublock[data-u="4"]{--ucol:var(--u4)}   .ublock[data-u="5"]{--ucol:var(--u5)}
+.ublock[data-u="6"]{--ucol:var(--u6)}   .ublock[data-u="7"]{--ucol:var(--u7)}
+.ublock[data-u="8"]{--ucol:var(--u8)}   .ublock[data-u="9"]{--ucol:var(--u9)}
+.ublock[data-u="10"]{--ucol:var(--u10)} .ublock[data-u="11"]{--ucol:var(--u11)}
+.ublock[data-u="12"]{--ucol:var(--u12)} .ublock[data-u="13"]{--ucol:var(--u13)}
+.ublock[data-u="14"]{--ucol:var(--u14)} .ublock[data-u="15"]{--ucol:var(--u15)}
+.ublock[data-u="16"]{--ucol:var(--u16)} .ublock[data-u="17"]{--ucol:var(--u17)}
+.ublock[data-u="18"]{--ucol:var(--u18)} .ublock[data-u="19"]{--ucol:var(--u19)}
+.ublock-head{padding:11px 14px;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--rule-soft)}
+.ublock-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ublock-title .uterm{font-size:11px;font-weight:700;padding:1px 7px;border-radius:5px;
+  background:var(--paper);color:var(--ink-soft);border:1px solid var(--rule-soft)}
+.ublock-title h3{margin:0;font-size:14.5px;font-weight:700}
+.ublock-title .umeta{font-family:var(--font-mono);font-size:11.5px;color:var(--ink-faint)}
+.ublock-title .utodo{font-family:var(--font-mono);font-size:11px;font-weight:700;
+  padding:1px 8px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}
+.ublock-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ublock-val{display:inline-flex;align-items:center;justify-content:center;
+  min-width:68px;height:32px;padding:0 9px;border-radius:6px;border:1px solid var(--rule);
+  font-family:var(--font-mono);font-size:18px;font-weight:700;background:var(--sheet);color:var(--ink)}
+.ublock-val.none{color:var(--ink-faint);background:var(--paper);font-size:15px}
+.ublock-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+.ugrid .cell{padding:0;background:transparent;gap:2px}
+.ugrid .cell .symbtn{border-top-width:1.5px;min-height:38px;border-radius:7px}
+.ugrid .cell .no .unit{display:none}
+.ugrid .cell .nextlbl{font-family:var(--font-ja);font-size:9.5px;font-weight:700;color:var(--accent)}
+.trend-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.trend-tip{font-size:12px;font-weight:600;color:var(--ink-soft);background:var(--paper);
+  padding:2px 10px;border-radius:999px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;
+  background:var(--ink);color:var(--sheet);border-radius:999px;padding:8px 16px;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);display:flex;align-items:center;gap:12px;
+  font-size:13px;font-weight:600;max-width:calc(100vw - 24px)}
+.toast button{appearance:none;border:none;border-radius:999px;padding:4px 12px;
+  background:var(--accent);color:#fff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<?!= include('material') ?>
 </head>
 <body>
 <div class="wrap">
-  <div class="controls">
-    <span class="seg-label">教科</span>
-    <div class="seg" id="subjSeg"></div>
-    <button class="mini" id="refreshBtn" type="button" title="最新の記録を読み直す" style="margin-left:auto">↻ 更新</button>
-    <a class="mini hidden" id="teacherLink" target="_top"
-       style="text-decoration:none">集計と設定 →</a>
+  <div class="topbar" id="topbar">
+    <div class="controls">
+      <span class="seg-label">教科</span>
+      <div class="seg" id="subjSeg"></div>
+      <div class="seg" id="layoutSeg" style="margin-left:auto" title="画面のみかたを きりかえます">
+        <button type="button" data-layout="unit">単元ごと</button>
+        <button type="button" data-layout="classic">ひょう（現行）</button>
+      </div>
+      <button class="mini" id="refreshBtn" type="button" title="最新の記録を読み直す">↻ 更新</button>
+      <a class="mini hidden" id="teacherLink" target="_top"
+         style="text-decoration:none">集計と設定 →</a>
+    </div>
+
+    <div class="head hidden" id="head">
+      <h1 id="title">よみこんで います<span class="ldots" aria-hidden="true"></span></h1>
+      <div class="badges">
+        <span class="badge todo" id="todoBadge"></span>
+        <span class="badge locked" id="lockBadge"></span>
+        <span class="viewnav hidden" id="viewNav">
+          <button class="navbtn" id="prevView" type="button" title="前の児童">◀</button>
+          <select class="viewsel" id="viewSel" aria-label="見る児童"></select>
+          <button class="navbtn" id="nextView" type="button" title="次の児童">▶</button>
+        </span>
+      </div>
+    </div>
   </div>
 
   <div class="busy hidden" id="busy">
@@ -280,21 +370,22 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
     <p class="sub" id="emptySub"></p>
   </div>
 
-  <div class="head hidden" id="head">
-    <h1 id="title">よみこんで います<span class="ldots" aria-hidden="true"></span></h1>
-    <div class="badges">
-      <span class="badge todo" id="todoBadge"></span>
-      <span class="badge locked" id="lockBadge"></span>
-      <span class="viewnav hidden" id="viewNav">
-        <button class="navbtn" id="prevView" type="button" title="前の児童">◀</button>
-        <select class="viewsel" id="viewSel" aria-label="見る児童"></select>
-        <button class="navbtn" id="nextView" type="button" title="次の児童">▶</button>
-      </span>
+  <div class="quickbar hidden" id="quickBar">
+    <div class="qleft">
+      <span class="qtag">つぎは ここ</span>
+      <span class="qmsg" id="quickMsg"></span>
     </div>
+    <button type="button" class="qbtn" id="quickBtn">きごうを えらぶ</button>
+  </div>
+
+  <div class="legendbar hidden" id="legendBar">
+    <span><i class="lswatch due"></i>いれる マス</span>
+    <span><i class="lswatch fut"></i>これから（まだ さきの じゅぎょう）</span>
+    <span><i class="lswatch done"></i>きまった きろく</span>
   </div>
 
   <section id="secLessons" class="hidden">
-    <h2>授業の評価</h2>
+    <h2 id="lessonsH2">授業の評価</h2>
     <div class="lessons" id="lessons"></div>
   </section>
 
@@ -304,7 +395,14 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
   </section>
 
   <section id="secTrend" class="hidden">
-    <h2>きろくの うつりかわり</h2>
+    <div class="trend-head">
+      <h2 style="flex:1">きろくの うつりかわり</h2>
+      <span class="trend-tip" id="trendTip">てんを おすと ばしょへ うつります</span>
+      <div class="seg" id="trendSeg">
+        <button type="button" data-g="term" aria-pressed="true">いまの学期</button>
+        <button type="button" data-g="all" aria-pressed="false">1ねんぜんぶ</button>
+      </div>
+    </div>
     <div class="chartcard">
       <svg class="trend" id="trend" viewBox="0 0 1040 300" role="img" aria-label="授業ごとの評価の推移"></svg>
     </div>
@@ -313,6 +411,10 @@ svg.trend .dot.z{fill:var(--z-line);stroke:var(--sheet);stroke-width:1.5}
 
 <div class="picker-bg hidden" id="pickerBg"></div>
 <div class="picker hidden" id="picker" role="dialog" aria-label="評価をえらぶ"></div>
+<div class="toast hidden" id="toast">
+  <span id="toastMsg"></span>
+  <button type="button" id="undoBtn">もどす</button>
+</div>
 
 <script id="initData" type="application/json"><?!= initData ?></script>
 <?!= include('scale') ?>
@@ -328,6 +430,34 @@ const SUBJ_CACHE = {};             // 教科・児童ごとのクライアント
 let savingCount = 0;               // 保存中リクエスト数（離脱警告用）
 let pickerState = null;            // {cell, row} 現在開いているピッカー対象
 let autoAdvance = null;            // 連続入力モード（教師表示は既定 ON、児童は既定 OFF）
+let layoutMode = "unit";           // "unit"（新・単元ごと） | "classic"（現行・ひょう）
+try{
+  const savedLayout = localStorage.getItem("note_assessment_layout");
+  if(savedLayout === "classic" || savedLayout === "unit") layoutMode = savedLayout;
+}catch(e){}
+let openUnits = null;              // 新レイアウト用：単元名 → 開閉
+let trendScope = "term";           // グラフ表示範囲："term" | "all"
+let lastUndo = null;               // {no, before}
+let toastTimer = null;
+
+function applyLayoutClass(){
+  document.body.classList.toggle("layout-unit", layoutMode === "unit");
+  $("layoutSeg").querySelectorAll("button[data-layout]").forEach(b => {
+    b.setAttribute("aria-pressed", String(b.dataset.layout === layoutMode));
+  });
+}
+applyLayoutClass();
+$("layoutSeg").addEventListener("click", e=>{
+  const b = e.target.closest && e.target.closest("button[data-layout]");
+  if(!b || b.dataset.layout === layoutMode) return;
+  layoutMode = b.dataset.layout;
+  try{ localStorage.setItem("note_assessment_layout", layoutMode); }catch(err){}
+  applyLayoutClass();
+  if(S && Array.isArray(S.rows)){
+    scrolled = false;
+    render();
+  }
+});
 
 window.addEventListener("beforeunload", function(e){
   if(savingCount > 0){ e.preventDefault(); e.returnValue = ""; }
@@ -375,8 +505,10 @@ function applyCellState(c, l){
   const u = unitOf(l.no);
   const open = canEditRow(l);
   const isPicking = !!(pickerState && pickerState.row === l);
+  const isFutSoft = open && !l.sym && (S.taught || 0) > 0 && l.no > S.taught;
   c.className = "cell " + l.state
     + (open ? " open" : "") + (open && !l.sym ? " empty" : "")
+    + (isFutSoft ? " future-soft" : "")
     + (l.locked ? " locked" : "") + (l.edited ? " edited" : "")
     + (l.sym === SKIP ? " skipcell" : "")
     + (isPicking ? " picking" : "");
@@ -470,21 +602,205 @@ function cellHTML(l){
   const showLT = !!(S.features && S.features.lessonTitle);
   const lt = showLT ? ((S.lessonTitles && S.lessonTitles[String(l.no)]) || "") : "";
   const escT = lt.replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+  const isNext = l.no === nextTodoNo();
   return '<div class="cell" data-i="' + l.no + '"' + (escT ? ' title="No.' + l.no + ' ' + escT + '"' : '') + '>' +
     '<div class="no"><span>' + String(l.no).padStart(2,"0") + '</span>' +
-    '<span class="unit">' + (u ? u.name : "") + '</span></div>' +
+    (layoutMode === "unit" && isNext ? '<span class="nextlbl">つぎ</span>' : '<span class="unit">' + (u ? u.name : "") + '</span>') + '</div>' +
     (escT ? '<div class="ltitle">' + escT + '</div>' : '') +
     '<button type="button" class="mat symbtn" aria-label="No.' + l.no + ' の評価">' +
       (cur || "‥") +
     '</button>' + avgHTML(l.no) + '</div>';
 }
 
-/* 表は**1回で組み立てる**。学期ぶんを1つの文字列にしてから流し込む。
-   セルごとに innerHTML を書くと、そのたびに解析が走る。
-   **畳んでいる学期のセルは作らない。** 出さないものを作ると、
-   畳んだのに軽くならない。 */
-function renderGrid(){
+function unitValLook(p){
+  if(!p) return "none";
+  if(isWarnSym(p)) return "is-warn";
+  const j  = Math.min(iOf(p) + 1, NBASE - 1);
+  const nb = BASES[j];
+  return (j >= iTop) ? lookOf(nb) : (nb === "A" ? "is-a" : "");
+}
+
+function ensureOpenUnits(){
+  const units = S.units || [];
+  if(openUnits === null) openUnits = {};
+  const keyOf = u => subject + "|" + u.name;
+  const fresh = units.filter(u => !(keyOf(u) in openUnits));
+  if(!fresh.length) return;
+  const taught = S.taught || 0;
+  const nowT = termNow();
+  let anyOpen = false;
+  fresh.forEach(u => {
+    const rows = S.rows.filter(l => l.no >= u.from && l.no <= u.to);
+    const hasTodo = rows.some(isLeft);
+    const inNow = taught > 0 && taught >= u.from && taught <= u.to;
+    const open = !!(hasTodo || inNow);
+    openUnits[keyOf(u)] = open;
+    if(open) anyOpen = true;
+  });
+  if(!anyOpen && !units.some(u => openUnits[keyOf(u)])){
+    const fallback = fresh.filter(u => u.term === nowT)[0] || fresh[0];
+    if(fallback) openUnits[keyOf(fallback)] = true;
+  }
+}
+
+function wireReflectionBox(container, u){
+  const rw = container.querySelector(".refl-wrap");
+  if(!rw) return;
+  const inp = rw.querySelector(".refl-inp");
+  const stEl = rw.querySelector(".refl-st");
+  rw.addEventListener("click", e => e.stopPropagation());
+  let savedVal = u.reflection || "";
+  const saveRefl = () => {
+    const nextVal = inp.value.trim();
+    if(nextVal === savedVal) return;
+    stEl.textContent = "ほぞん中…";
+    const vid = viewId || (S.viewing && S.viewing.id) || "";
+    google.script.run
+      .withSuccessHandler(function(r){
+        if(r && r.ok){
+          savedVal = r.value || "";
+          u.reflection = savedVal;
+          stEl.textContent = savedVal ? "ほぞん✓" : "";
+          setTimeout(()=>{ if(stEl.textContent === "ほぞん✓") stEl.textContent = ""; }, 2500);
+        }else{
+          stEl.textContent = "×";
+          showErr((r && r.why) || "ふりかえりを ほぞん できませんでした");
+        }
+      })
+      .withFailureHandler(function(){
+        stEl.textContent = "×";
+        showErr("つうしんが できませんでした");
+      })
+      .apiSaveReflection(subject, u.name, nextVal, vid);
+  };
+  inp.addEventListener("blur", saveRefl);
+  inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); inp.blur(); } });
+}
+
+function renderUnitBlocks(){
   closePicker();
+  const box = $("lessons");
+  box.innerHTML = "";
+  ROW_BY_NO = {};
+  S.rows.forEach(l => { ROW_BY_NO[l.no] = l; });
+  ensureOpenUnits();
+
+  const feat = S.features || {};
+  const units = S.units || [];
+  const used = {};
+
+  units.forEach(u => {
+    const rows = S.rows.filter(l => l.no >= u.from && l.no <= u.to);
+    rows.forEach(l => { used[l.no] = 1; });
+    if(!rows.length) return;
+
+    const k = subject + "|" + u.name;
+    const open = !!openUnits[k];
+    const entered = rows.filter(l => !!l.sym).length;
+    const total = rows.length;
+    const todo = rows.filter(isLeft).length;
+    const p = u.sym;
+    const cls = unitValLook(p);
+    const statusText = p ? "せんせいの ひょうか"
+                     : entered === 0 ? "これから"
+                     : entered >= total ? "かくにんちゅう" : "とちゅう";
+    const badges = [];
+    if(feat.growth){
+      if(u.isBest) badges.push('<span class="gbadge best">じこベスト！</span>');
+      if(u.upSteps > 0) badges.push('<span class="gbadge">まえより +' + u.upSteps + 'だん↑</span>');
+      if(u.allDone) badges.push('<span class="gbadge done">ぜんぶにゅうりょく！</span>');
+    }
+    const escR = (u.reflection || "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+
+    const b = document.createElement("div");
+    b.className = "ublock";
+    b.dataset.u = u.c;
+    b.dataset.uname = u.name;
+    b.innerHTML =
+      '<div class="ublock-head">' +
+        '<div class="ublock-title">' +
+          '<span class="uterm">' + termLabel(u.term || 0) + '</span>' +
+          '<h3>' + u.name + '</h3>' +
+          '<span class="umeta">No.' + u.from + '〜' + u.to + '（' + entered + '/' + total + '）</span>' +
+          (todo ? '<span class="utodo">のこり ' + todo + '</span>' : '') +
+        '</div>' +
+        '<div class="ublock-right">' +
+          '<span class="tag' + (p ? ' rated' : '') + '">' + statusText + '</span>' +
+          '<span class="ublock-val mat ' + cls + '"' + (p ? '' : ' title="未評価"') + '>' + (p || "—") + '</span>' +
+          '<button type="button" class="mini ufold" aria-expanded="' + open + '">' + (open ? "かくす" : "ひらく") + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ublock-body' + (open ? '' : ' hidden') + '">' +
+        (badges.length ? '<div class="growth">' + badges.join("") + '</div>' : '') +
+        '<div class="ugrid"></div>' +
+        (feat.reflection
+          ? '<div class="refl-wrap">' +
+              '<input type="text" class="refl-inp" maxlength="200" value="' + escR + '"' +
+              ' placeholder="ふりかえり（くふうしたこと・つぎにがんばること）">' +
+              '<span class="refl-st"></span></div>'
+          : '') +
+      '</div>';
+
+    b.querySelector("button.ufold").addEventListener("click", ()=>{
+      openUnits[k] = !openUnits[k];
+      renderUnitBlocks();
+    });
+    box.appendChild(b);
+
+    if(open){
+      const g = b.querySelector(".ugrid");
+      g.innerHTML = rows.map(cellHTML).join("");
+      const cells = g.children;
+      for(let i = 0; i < cells.length; i++) applyCellState(cells[i], rows[i]);
+      if(feat.reflection) wireReflectionBox(b, u);
+    }
+  });
+
+  /* どの単元にも属さない授業がある場合も取りこぼさない */
+  const rest = S.rows.filter(l => !used[l.no]);
+  if(rest.length){
+    const b = document.createElement("div");
+    b.className = "ublock";
+    b.innerHTML =
+      '<div class="ublock-head"><div class="ublock-title"><h3>そのほかの授業</h3>' +
+      '<span class="umeta">' + rest.length + '時間</span></div></div>' +
+      '<div class="ublock-body"><div class="ugrid"></div></div>';
+    box.appendChild(b);
+    const g = b.querySelector(".ugrid");
+    g.innerHTML = rest.map(cellHTML).join("");
+    const cells = g.children;
+    for(let i = 0; i < cells.length; i++) applyCellState(cells[i], rest[i]);
+  }
+  updateNextTodoHighlight();
+}
+
+function renderQuickBar(){
+  const qb = $("quickBar"), lb = $("legendBar");
+  const isUnit = layoutMode === "unit";
+  lb.classList.toggle("hidden", !isUnit);
+  if(!isUnit){ qb.classList.add("hidden"); return; }
+  const no = nextTodoNo();
+  if(no == null){ qb.classList.add("hidden"); return; }
+  const u = unitOf(no);
+  qb.classList.remove("hidden");
+  $("quickMsg").textContent = "No." + String(no).padStart(2,"0") + (u ? "（" + u.name + "）" : "") + " を いれよう";
+}
+$("quickBtn").addEventListener("click", function(){
+  const no = nextTodoNo();
+  if(no == null) return;
+  jumpToNo(no, true);
+});
+
+/* 表は**1回で組み立てる**。学期ぶんを1つの文字列にしてから流し込む。
+   新レイアウト（unit）のときは単元ブロック表示を使う。 */
+function renderGrid(){
+  if(layoutMode === "unit"){
+    renderUnitBlocks();
+    renderQuickBar();
+    return;
+  }
+  closePicker();
+  renderQuickBar();
   const box = $("lessons");
   box.innerHTML = "";
   ROW_BY_NO = {};
@@ -567,13 +883,13 @@ function openPicker(c, l){
   if(cdSyms.length) html += '<div class="picker-row cols-3">' + cdSyms.map(x => pickerBtnHTML(x, l.sym)).join("") + '</div>';
 
   const marks = [pickerBtnHTML(OFF, l.sym)];
-  if(teacher || l.sym === SKIP) marks.push(pickerBtnHTML(SKIP, l.sym));
+  if(teacher || l.sym === SKIP) marks.push(pickerBtnHTML(SKIP, l.sym, "/（なし）", "skip-pick"));
   marks.push(pickerBtnHTML("", l.sym, "けす", "clear-btn"));
   html += '<div class="picker-row cols-3">' + marks.join("") + '</div>';
 
   html += '<div class="picker-foot">' +
-    '<label><input type="checkbox" id="autoAdvChk"' + (autoAdvance ? ' checked' : '') + '> つぎのマスへ連続入力</label>' +
-    '<span>Esc でとじる</span></div>';
+    '<label><input type="checkbox" id="autoAdvChk"' + (autoAdvance ? ' checked' : '') + '> つづけて いれる</label>' +
+    '<span>タップで きまります</span></div>';
 
   const p = $("picker");
   p.innerHTML = html;
@@ -645,9 +961,27 @@ function scheduleDrawTrend(){
   trendTimer = setTimeout(()=>{ trendTimer = null; drawTrend(); }, 220);
 }
 
+/* Undo トースト表示 */
+function showUndoToast(no, next, before){
+  lastUndo = {no: no, before: before};
+  $("toastMsg").textContent = "No." + no + " を " + (next || "空") + " にしました";
+  $("toast").classList.remove("hidden");
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ $("toast").classList.add("hidden"); lastUndo = null; }, 4000);
+}
+$("undoBtn").addEventListener("click", function(){
+  if(!lastUndo) return;
+  const {no, before} = lastUndo;
+  $("toast").classList.add("hidden");
+  lastUndo = null;
+  const l = ROW_BY_NO[no];
+  const c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
+  if(l && c) onPick(c, l, before, 0, undefined, true);
+});
+
 /* 押した瞬間に反映して、断られたら戻す。
    混雑エラーや一時的通信失敗は 1.5 秒後に 1 回だけ自動リトライして救済する。 */
-function onPick(c, l, next, attempt, origBefore){
+function onPick(c, l, next, attempt, origBefore, isUndo){
   const tries  = attempt || 0;
   const before = (tries === 0) ? l.sym : origBefore;
   if(tries === 0){
@@ -655,7 +989,8 @@ function onPick(c, l, next, attempt, origBefore){
     l.sym   = next;
     l.state = (l.state === "future") ? "future" : (next ? "done" : "todo");
     applyCellState(c, l);
-    renderHead(); renderTermCounts(); updateNextTodoHighlight(); scheduleDrawTrend();
+    renderHead(); renderTermCounts(); renderQuickBar(); updateNextTodoHighlight(); scheduleDrawTrend();
+    if(!isUndo) showUndoToast(l.no, next, before);
     c.classList.add("saving");
     c.querySelector(".symbtn").disabled = true;
     savingCount++;
@@ -672,7 +1007,7 @@ function onPick(c, l, next, attempt, origBefore){
     c.classList.remove("saving");
     l.sym = before;
     l.state = before ? "done" : "todo";
-    applyCellState(c, l); renderHead(); renderTermCounts(); updateNextTodoHighlight(); scheduleDrawTrend();
+    applyCellState(c, l); renderHead(); renderTermCounts(); renderQuickBar(); updateNextTodoHighlight(); scheduleDrawTrend();
     showErr(msg);
   };
 
@@ -702,9 +1037,33 @@ function onPick(c, l, next, attempt, origBefore){
     [api[0]].apply(null, api.slice(1));
 }
 
-/* 見出しの「のこり ◯」だけ当て直す。表は作り直さない。 */
+/* 見出しの「のこり ◯」や単元進捗だけ当て直す。表は作り直さない。 */
 function renderTermCounts(){
   const blocks = $("lessons").children;
+  if(layoutMode === "unit"){
+    for(let i = 0; i < blocks.length; i++){
+      const uname = blocks[i].dataset.uname;
+      if(!uname) continue;
+      const u = (S.units || []).find(x => x.name === uname);
+      if(!u) continue;
+      const rows = S.rows.filter(l => l.no >= u.from && l.no <= u.to);
+      const entered = rows.filter(l => !!l.sym).length;
+      const todo = rows.filter(isLeft).length;
+      const meta = blocks[i].querySelector(".umeta");
+      if(meta) meta.textContent = "No." + u.from + "〜" + u.to + "（" + entered + "/" + rows.length + "）";
+      let tag = blocks[i].querySelector(".utodo");
+      if(!todo){ if(tag) tag.remove(); }
+      else{
+        if(!tag){
+          tag = document.createElement("span");
+          tag.className = "utodo";
+          blocks[i].querySelector(".ublock-title").appendChild(tag);
+        }
+        tag.textContent = "のこり " + todo;
+      }
+    }
+    return;
+  }
   for(let i = 0; i < blocks.length; i++){
     const btn = blocks[i].querySelector("button.fold");
     if(!btn) continue;
@@ -725,9 +1084,28 @@ function renderTermCounts(){
 /* ---- 記号の推移（折れ線） ----
    動機づけ装置。自分が入れた記号の並びを、そのまま高さにして描く。
    帯ごとの段数が違うので、目盛りは掛け算ではなく表（bandStart/bandSize）を引く。 */
+$("trendSeg").addEventListener("click", e=>{
+  const b = e.target.closest && e.target.closest("button[data-g]");
+  if(!b) return;
+  trendScope = b.dataset.g;
+  $("trendSeg").querySelectorAll("button[data-g]").forEach(x =>
+    x.setAttribute("aria-pressed", String(x.dataset.g === trendScope)));
+  drawTrend();
+});
+$("trend").addEventListener("click", e=>{
+  const c = e.target.closest && e.target.closest("circle[data-gno]");
+  if(!c) return;
+  const no = Number(c.dataset.gno);
+  $("trendTip").textContent = "No." + no + "：" + c.dataset.gsym;
+  jumpToNo(no);
+});
+
 function drawTrend(){
-  const data = S.rows.filter(l => l.sym && !isMark(l.sym))
-                     .map(l => ({no:l.no, v:valueOfSym(l.sym), sym:l.sym}));
+  const allData = S.rows.filter(l => l.sym && !isMark(l.sym))
+                        .map(l => ({no:l.no, v:valueOfSym(l.sym), sym:l.sym}));
+  const nowT = termNow();
+  const termData = allData.filter(d => termOfNo(d.no) === nowT);
+  const data = (trendScope === "term" && termData.length) ? termData : allData;
   const W=1040, H=300, L=54, R=14, T=16, B=34;
   const iw=W-L-R, ih=H-T-B, slot=ih/NLEVEL;
   const x = i => L + (data.length<2 ? iw/2 : iw*i/(data.length-1));
@@ -764,7 +1142,7 @@ function drawTrend(){
     s += '<polyline class="path" points="' + data.map((d,i)=>x(i)+","+y(d.v)).join(" ") + '"/>';
   data.forEach((d,i)=>{
     const isTop = isTopSym(d.sym);
-    s += '<circle class="dot'+(isTop?" z":"")+'" cx="'+x(i)+'" cy="'+y(d.v)+'" r="'+(isTop?5.5:3.5)+'"/>';
+    s += '<circle class="dot'+(isTop?" z":"")+'" data-gno="'+d.no+'" data-gsym="'+d.sym+'" style="cursor:pointer" cx="'+x(i)+'" cy="'+y(d.v)+'" r="'+(isTop?6:4)+'"><title>No.'+d.no+'：'+d.sym+'</title></circle>';
     if(i % 2 === 0 || isTop)
       s += '<text class="xlab" x="'+x(i)+'" y="'+(T+ih+16)+'" text-anchor="middle">'+d.no+'</text>';
   });
@@ -801,13 +1179,25 @@ function renderHead(){
   }
 }
 
-/* 指定番号のセルへジャンプ（畳まれた学期なら開いてスクロール＋一瞬ハイライト） */
-function jumpToNo(no){
+/* 指定番号のセルへジャンプ（畳まれた単元／学期なら開いてスクロール＋一瞬ハイライト） */
+function jumpToNo(no, openAfter){
   if(no == null) return;
-  const t = termOfNo(no);
-  if(!openTerms[t]){
-    openTerms[t] = true;
-    renderGrid(); renderUnits();
+  if(layoutMode === "unit"){
+    const u = unitOf(no);
+    if(u){
+      const k = subject + "|" + u.name;
+      if(!openUnits || !openUnits[k]){
+        openUnits = openUnits || {};
+        openUnits[k] = true;
+        renderUnitBlocks();
+      }
+    }
+  }else{
+    const t = termOfNo(no);
+    if(!openTerms[t]){
+      openTerms[t] = true;
+      renderGrid(); renderUnits();
+    }
   }
   const c = $("lessons").querySelector('.cell[data-i="' + no + '"]');
   if(!c) return;
@@ -815,6 +1205,9 @@ function jumpToNo(no){
   c.classList.remove("flash");
   void c.offsetWidth;
   c.classList.add("flash");
+  if(openAfter && ROW_BY_NO[no]){
+    setTimeout(()=> openPicker(c, ROW_BY_NO[no]), 180);
+  }
 }
 
 $("todoBadge").addEventListener("click", function(){
@@ -1034,8 +1427,16 @@ function showOnly(which){
   const faces = {closed:"closedPanel", empty:"emptyPanel", loading:"loading"};
   Object.keys(faces).forEach(k => $(faces[k]).classList.toggle("hidden", k !== which));
   const body = (which === "sheet");
-  ["head","secLessons","secUnits","secTrend"].forEach(id => $(id).classList.toggle("hidden", !body));
-  if(!body){ $("soonbar").classList.add("hidden"); $("unlockbar").classList.add("hidden"); }
+  const isUnit = layoutMode === "unit";
+  ["head","secLessons","secTrend"].forEach(id => $(id).classList.toggle("hidden", !body));
+  $("secUnits").classList.toggle("hidden", !body || isUnit);
+  $("lessonsH2").classList.toggle("hidden", isUnit);
+  if(!body){
+    $("soonbar").classList.add("hidden");
+    $("unlockbar").classList.add("hidden");
+    $("quickBar").classList.add("hidden");
+    $("legendBar").classList.add("hidden");
+  }
 }
 showOnly("loading");
 
@@ -1065,7 +1466,10 @@ function render(){
   }
 
   showOnly("sheet");
-  renderHead(); renderViewSel(); renderSoon(); renderGrid(); renderUnits(); drawTrend(); scrollToNow();
+  renderHead(); renderViewSel(); renderSoon(); renderGrid();
+  if(layoutMode !== "unit") renderUnits();
+  drawTrend();
+  if(layoutMode !== "unit") scrollToNow();
 }
 
 function cacheKeyFor(subj, vid){
