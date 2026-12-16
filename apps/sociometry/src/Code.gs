@@ -15,7 +15,7 @@
  *   入力       showEntry / saveNomination（先生用の入力画面）
  *************************************************************/
 
-const SOCIO_VER = 3;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
+const SOCIO_VER = 4;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
 
 const CLR = {
   mutual:'#1F7A8C', oneway:'#DCEBEE', diag:'#E2E6EC',
@@ -97,6 +97,9 @@ function setupSheets() {
       + '再生成すると過去のスクリーンショットとの対応が切れる。')
       .setFontColor(CLR.warn).setWrap(true);
     roster.setColumnWidth(6, 380);
+  }
+  if (String(roster.getRange(1, 5).getValue()).trim() === '') {
+    roster.getRange(1, 5).setValue('性別（男・女／任意）').setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
   }
 
   let edge = ss.getSheetByName(SHEET_EDGE) || ss.insertSheet(SHEET_EDGE);
@@ -206,18 +209,26 @@ function readRoster_() {
   const sh = ss_().getSheetByName(SHEET_ROSTER);
   const map = {};
   if (!sh || sh.getLastRow() < 2) return map;
-  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues();
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
   vals.forEach(r => {
     const n = parseInt(r[0], 10);
     const nm = String(r[1] || '').trim();
     const ov = String(r[2] || '').trim();   // 表示名の手動指定
     const an = String(r[3] || '').trim();   // 匿名ラベル
-    if (n > 0 && nm) map[n] = { name: nm, short: ov || shortenName_(nm), anon: an };
+    const sex = sexOf_(r[4]);               // 性別（任意。分析の「学級」で男女間の指名を数える）
+    if (n > 0 && nm) map[n] = { name: nm, short: ov || shortenName_(nm), anon: an, sex };
   });
   return map;
 }
 
 // 姓の推定：空白があれば空白前、無ければ先頭3文字
+// 名簿のE列：男／女（M・F、男子・女子も可）。それ以外・空欄は''
+function sexOf_(v) {
+  const t = String(v == null ? '' : v).trim().toUpperCase();
+  if (/^(男|男子|M|MALE)$/.test(t)) return 'M';
+  if (/^(女|女子|F|FEMALE)$/.test(t)) return 'F';
+  return '';
+}
 function shortenName_(full) {
   const parts = String(full).split(/[\s　]+/).filter(String);
   const head = parts.length > 1 ? parts[0] : String(full);
@@ -798,6 +809,7 @@ function sociogramPayload_(term, m, roster) {
     nonresp: r.nonresp, rate: r.rate,
     cliques: idsOf[r.n] || [],
     name: nameOf_(roster, r.n), short: shortOf_(roster, r.n), anon: anonOf_(roster, r.n),
+    sex: roster[r.n] ? (roster[r.n].sex || '') : '',
   }));
 
   return { ver: SOCIO_VER, term, R: m.R, nodes, edges, cliques, pairs, multi, chained, bridges };

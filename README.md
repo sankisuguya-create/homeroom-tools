@@ -15,7 +15,7 @@
 | [CSS（児童理解支援システム）](apps/child-support/) | 学年の名簿（配慮項目・事案・経年の記録）・事案と報告書・クラス替えの案づくりと決定 | [概要](apps/child-support/README.md) | GAS：`dist/gas/` の3つ（`dist/Index.html` は見本） |
 | [スライドまとめ印刷](apps/slide-print/) | Classroomで提出されたGoogleスライドの指定した枚目を一括で画像化して印刷する（GAS） | [概要](apps/slide-print/README.md) | GAS：`src/` の2つ（ビルドなし） |
 | [点数読み上げ](apps/score-reader/) | 成績のスプレッドシートで出席番号と指定列の値を「1番、90…」と読み上げ、紙との照合を耳で行う（GAS・シートに紐づけ） | [概要](apps/score-reader/README.md) | GAS：`src/` の2つ（ビルドなし） |
-| [ソシオメトリ分析](apps/sociometry/) | 学級の「仲の良い友だち」調査を地位ランキング・関係行列・学期変容・関係図にする。紙の回答は名前を押して入れる。本人だけが開けるウェブアプリ（GAS・シートに紐づけ） | [概要](apps/sociometry/README.md) | GAS：`src/` の7つ（ビルドなし） |
+| [ソシオメトリ分析](apps/sociometry/) | 学級の「仲の良い友だち」調査を地位ランキング・関係行列・学期変容・関係図・散布図・児童ごとの推移にする。紙の回答は名前を押して入れる。本人だけが開けるウェブアプリ（GAS・シートに紐づけ） | [概要](apps/sociometry/README.md) | GAS：`src/` の8つ（ビルドなし） |
 
 「本番で使うもの」以外は貼らない。GAS は同じコミットのものを一式で貼る（一部だけ貼り直さない）。手順の詳細は各「概要」。
 

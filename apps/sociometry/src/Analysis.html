@@ -1,0 +1,453 @@
+<!-- 分析（アプリの6つ目のタブ）。児童・散布図・学級・つながりの4つの見方。
+     材料はアプリが持つ全学期の結果（D.per[学期].socio）だけを使い、ここで計算する。サーバーは呼ばない -->
+<style>
+  .an{height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--unit); padding:calc(var(--unit)*2); box-sizing:border-box;}
+  .an *{box-sizing:border-box;}
+  .an-top{display:flex; align-items:center; gap:calc(var(--unit)*2); flex-wrap:wrap;}
+  .an-seg{display:grid; grid-auto-flow:column; grid-auto-columns:calc(var(--target)*2); column-gap:var(--unit);}
+  .an-seg button, .an-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
+  .an-seg button:active, .an-btn:active{transform:scale(.97);}
+  .an-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .an-btn{min-width:var(--target);}
+  .an-sel{height:var(--target); width:calc(var(--target)*4); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:16px; font-weight:700; padding:0 var(--unit); background:var(--panel); color:var(--ink);}
+  .an-sw{display:inline-flex; align-items:center; gap:var(--unit); height:var(--target); border:0; background:none; font:inherit; color:var(--ink); cursor:pointer; padding:0;}
+  .an-sw i{width:calc(var(--unit)*5); height:calc(var(--unit)*3); border-radius:12px; background:var(--line); position:relative; flex:none;}
+  .an-sw i::after{content:''; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:var(--panel); transition:transform .1s;}
+  .an-sw[aria-checked=true] i{background:var(--teal);}
+  .an-sw[aria-checked=true] i::after{transform:translateX(16px);}
+  .an-body{min-height:0; overflow:auto;}
+  .an-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:calc(var(--unit)*1.5) calc(var(--unit)*2);}
+  .an-card h3{font-size:14px; margin:0 0 var(--unit);}
+  .an-note{font-size:12px; color:var(--sub); line-height:1.5; margin:0;}
+  .an-info{margin:0; min-height:var(--target); display:flex; align-items:center; gap:calc(var(--unit)*2); font-size:14px; font-weight:700;}
+  .an-info .sub{font-weight:400; color:var(--sub);}
+  .an-tbl{border-collapse:separate; border-spacing:0; width:100%; font-size:14px; font-variant-numeric:tabular-nums;}
+  .an-tbl th{background:var(--ink); color:var(--panel); text-align:left; padding:var(--unit) calc(var(--unit)*1.5); white-space:nowrap; font-weight:700;}
+  .an-tbl td{padding:calc(var(--unit)*.5) calc(var(--unit)*1.5); border-top:1px solid var(--line); vertical-align:top;}
+  .an-tbl .num{text-align:right; white-space:nowrap;}
+  .an-tbl td .sub{display:block; font-size:12px; color:var(--sub); line-height:1.4;}
+  .an-warn{color:var(--amber-ink); font-weight:700;}
+  /* 児童 */
+  .an-terms{display:grid; gap:calc(var(--unit)*2); margin-top:calc(var(--unit)*2);}
+  .an-ego{display:block; width:100%; height:auto; max-height:220px;}
+  .an-list{margin:var(--unit) 0 0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:13px; line-height:1.5;}
+  .an-list dt{color:var(--sub); white-space:nowrap;}
+  .an-list dd{margin:0;}
+  .an-tag{display:inline-block; font-size:11px; font-weight:700; border:1px solid currentColor; border-radius:4px; padding:0 4px; margin-left:4px; line-height:1.4;}
+  .an-tag.new{color:var(--teal-ink);} .an-tag.keep{color:var(--sub);}
+  .an-key{display:inline-flex; align-items:center; gap:4px; margin-right:calc(var(--unit)*2);}
+  .an-key svg{flex:none;}
+  /* 散布図 */
+  .an-plot{display:grid; grid-template-rows:auto minmax(0,1fr) auto; height:100%; min-height:0; gap:var(--unit);}
+  .an-plot svg{width:100%; height:100%; display:block; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
+  .an-plot .pt{cursor:pointer;}
+  .an-plot .pt circle{stroke:var(--panel); stroke-width:1.5;}
+  .an-plot .pt.cur circle{stroke:var(--ink); stroke-width:3;}
+  .an-plot text{font-family:inherit;}
+  /* つながり */
+  .an-tbl td.who{white-space:nowrap;}
+  .an-two{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:calc(var(--unit)*2); align-items:start;}
+  .an-col{display:grid; gap:calc(var(--unit)*2);}
+  @media (prefers-reduced-motion:reduce){.an *{transition-duration:0s!important}}
+</style>
+
+<div class="an" id="anRoot">
+  <div class="an-top">
+    <div id="anSub" class="an-seg" role="radiogroup" aria-label="分析の見方">
+      <button type="button" role="radio" data-v="child">児童</button>
+      <button type="button" role="radio" data-v="plot">散布図</button>
+      <button type="button" role="radio" data-v="class">学級</button>
+      <button type="button" role="radio" data-v="link">つながり</button>
+    </div>
+    <div id="anTools" class="an-top"></div>
+  </div>
+  <div id="anBody" class="an-body"></div>
+</div>
+
+<script>
+(function () {
+'use strict';
+var KEY = 'socio.app.analysis.v1';
+var C = { teal: '#1F7A8C', amber: '#B45309', out: '#C2410C', into: '#2563EB', gray: '#AAB4C0', ink: '#1B1F2A', sub: '#5B6472', line: '#E2E6EC', white: '#FFFFFF' };
+var D = null, OPT = {}, CACHE = {};
+var S = { sub: 'child', child: null, y: 'out', trail: false, pt: null };
+try { var sv = JSON.parse(localStorage.getItem(KEY) || '{}'); ['sub', 'child', 'y', 'trail'].forEach(function (k) { if (sv[k] != null) S[k] = sv[k]; }); } catch (e) { /* 覚えられない端末ではその回だけ */ }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ sub: S.sub, child: S.child, y: S.y, trail: S.trail })); } catch (e) { /* 同上 */ } }
+
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pct(v) { return v == null || isNaN(v) ? '－' : Math.round(v * 100) + '%'; }
+function r2(v) { return v == null || isNaN(v) ? '－' : (Math.round(v * 100) / 100).toFixed(2); }
+function svgEl(tag, at) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+
+/* ---------- 学期ごとの材料（関係の集合にして覚える） ---------- */
+function T(term) {
+  if (!term || !D || !D.per[term] || !D.per[term].socio) return null;
+  if (CACHE[term]) return CACHE[term];
+  var s = D.per[term].socio, by = {}, outs = {}, ins = {}, mu = {};
+  s.nodes.forEach(function (n) { by[n.n] = n; outs[n.n] = {}; ins[n.n] = {}; mu[n.n] = {}; });
+  var total = 0, unknown = 0, mpairs = 0;
+  s.edges.forEach(function (e) {
+    var add = function (a, b) { if (outs[a]) outs[a][b] = true; if (ins[b]) ins[b][a] = true; total++; };
+    add(e.a, e.b);
+    if (e.mutual) { add(e.b, e.a); mu[e.a][e.b] = true; mu[e.b][e.a] = true; mpairs++; }
+    if (e.unknown) unknown++;
+  });
+  return (CACHE[term] = { term: term, nodes: s.nodes.slice().sort(function (a, b) { return a.n - b.n; }), by: by, outs: outs, ins: ins, mu: mu,
+    total: total, unknown: unknown, mpairs: mpairs, cliques: s.cliques || [], R: s.R });
+}
+function keys(o) { return Object.keys(o || {}).map(Number).sort(function (a, b) { return a - b; }); }
+function name(n) { for (var i = D.terms.length - 1; i >= 0; i--) { var t = T(D.terms[i]); if (t && t.by[n] && t.by[n].name) return t.by[n].name; } return ''; }
+function lab(n) { var nm = name(n); return n + (nm ? ' ' + nm : ''); }
+function labs(a) { return a.length ? esc(a.map(lab).join('、')) : 'なし'; }
+function prevTerm(term) { var i = D.terms.indexOf(term); return i > 0 ? D.terms[i - 1] : null; }
+// 返報率：挙げた相手のうち、挙げ返してくれた割合（指名0・未回答は分からない）
+function recip(t, n) { var nd = t.by[n]; if (!nd || nd.nonresp || !nd.out) return null; return nd.mutual / nd.out; }
+
+/* ---------- 枠 ---------- */
+function mount(data, opt) {
+  D = data; OPT = opt || {}; CACHE = {};
+  var last = T(D.terms[D.terms.length - 1]);
+  if (last && (S.child == null || !last.by[S.child])) S.child = last.nodes.length ? last.nodes[0].n : null;
+  render();
+}
+function usesTerm() { return S.sub !== 'class'; }
+function setSub(v) { S.sub = v; S.pt = null; save(); render(); if (OPT.onSub) OPT.onSub(); }
+function render() {
+  var bs = $('anSub').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === S.sub ? 'true' : 'false');
+  $('anTools').innerHTML = ''; $('anBody').style.overflow = 'auto';
+  if (!D || !D.terms || !D.terms.length) { $('anBody').innerHTML = '<p class="an-note">「設定」に学期がありません。</p>'; return; }
+  ({ child: viewChild, plot: viewPlot, 'class': viewClass, link: viewLink })[S.sub]();
+}
+function term() { return OPT.term ? OPT.term() : D.terms[D.terms.length - 1]; }
+
+/* ---------- 児童：1人を学期ごとに ---------- */
+function viewChild() {
+  var all = {}; D.terms.forEach(function (tm) { var t = T(tm); if (t) t.nodes.forEach(function (n) { all[n.n] = true; }); });
+  var list = keys(all);
+  if (!list.length) { $('anBody').innerHTML = '<p class="an-note">在籍の児童がいません。</p>'; return; }
+  if (list.indexOf(S.child) < 0) S.child = list[0];
+  var tools = $('anTools');
+  tools.innerHTML = '<button type="button" class="an-btn" id="anPrev" aria-label="前の児童">◀</button>'
+    + '<select id="anKid" class="an-sel" aria-label="児童">' + list.map(function (n) { return '<option value="' + n + '"' + (n === S.child ? ' selected' : '') + '>' + esc(lab(n)) + '</option>'; }).join('') + '</select>'
+    + '<button type="button" class="an-btn" id="anNext" aria-label="次の児童">▶</button>';
+  var go = function (n) { S.child = n; save(); render(); };
+  $('anKid').onchange = function (e) { go(parseInt(e.target.value, 10)); };
+  var i = list.indexOf(S.child);
+  $('anPrev').disabled = i <= 0; $('anNext').disabled = i >= list.length - 1;
+  $('anPrev').onclick = function () { if (i > 0) go(list[i - 1]); };
+  $('anNext').onclick = function () { if (i < list.length - 1) go(list[i + 1]); };
+
+  var n = S.child;
+  var h = '<div class="an-card"><table class="an-tbl"><thead><tr><th>学期</th><th class="num">被指名</th><th class="num">選択率</th><th class="num">指名</th><th class="num">相互</th>'
+        + '<th class="num">返報率</th><th>グループ</th><th>状態</th></tr></thead><tbody>';
+  D.terms.forEach(function (tm) {
+    var t = T(tm), nd = t && t.by[n];
+    if (!nd) { h += '<tr><td>' + esc(tm) + '</td><td colspan="7" class="an-note">在籍していない</td></tr>'; return; }
+    var st = (D.per[tm].ranking || []).filter(function (r) { return r.n === n; })[0];
+    h += '<tr><td>' + esc(tm) + '</td><td class="num">' + nd.in + '</td><td class="num">' + pct(nd.rate) + '</td>'
+       + '<td class="num">' + (nd.nonresp ? '未回答' : nd.out) + '</td><td class="num">' + (nd.nonresp ? '不明' : nd.mutual) + '</td>'
+       + '<td class="num">' + pct(recip(t, n)) + '</td><td>' + (nd.cliques && nd.cliques.length ? 'G' + nd.cliques.join('・G') : '') + '</td>'
+       + '<td' + (nd.isolate ? ' class="an-warn"' : '') + '>' + esc(st ? st.status : '') + '</td></tr>';
+  });
+  h += '</tbody></table><p class="an-note" style="margin-top:8px">返報率＝挙げた相手のうち、挙げ返してくれた割合。グループ＝3人以上の全員が相互の輪（関係図の G と同じ番号）。</p></div>';
+  h += '<p class="an-note" style="margin-top:16px">'
+     + '<span class="an-key"><svg width="28" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="' + C.teal + '" stroke-width="3"/></svg>相互</span>'
+     + '<span class="an-key"><svg width="28" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="' + C.out + '" stroke-width="2"/></svg>この児童が挙げた（返されていない）</span>'
+     + '<span class="an-key"><svg width="28" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="' + C.into + '" stroke-width="2" stroke-dasharray="5 3"/></svg>この児童を挙げた（返していない）</span>'
+     + '<span class="an-tag new">新</span> 前の学期には無かった　<span class="an-tag keep">続</span> 前の学期から続いている</p>';
+  h += '<div class="an-terms" style="grid-template-columns:repeat(' + D.terms.length + ',minmax(0,1fr))">';
+  D.terms.forEach(function (tm) { h += '<div class="an-card" data-term="' + esc(tm) + '"><h3>' + esc(tm) + '</h3></div>'; });
+  $('anBody').innerHTML = h + '</div>';
+  D.terms.forEach(function (tm) { egoCard($('anBody').querySelector('[data-term="' + tm + '"]'), tm, n); });
+}
+
+function egoCard(box, tm, n) {
+  var t = T(tm), nd = t && t.by[n];
+  if (!nd) { box.insertAdjacentHTML('beforeend', '<p class="an-note">在籍していない</p>'); return; }
+  var mu = keys(t.mu[n]), out = keys(t.outs[n]).filter(function (b) { return !t.mu[n][b]; }), inn = keys(t.ins[n]).filter(function (a) { return !t.mu[n][a]; });
+  var pv = prevTerm(tm), p = pv ? T(pv) : null;
+  var mark = function (set) { return function (b) { var was = p && p.by[n] && set(p, b); return esc(lab(b)) + (p && p.by[n] ? (was ? '<span class="an-tag keep">続</span>' : '<span class="an-tag new">新</span>') : ''); }; };
+  var W = 260, H = 200, cx = W / 2, cy = H / 2, R = 78;
+  var svg = svgEl('svg', { 'class': 'an-ego', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': tm + ' の ' + lab(n) + ' の関係' });
+  var defs = svgEl('defs', {});
+  [['o', C.out], ['i', C.into]].forEach(function (m) {
+    var mk = svgEl('marker', { id: 'anA' + m[0] + tm, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' });
+    mk.appendChild(svgEl('path', { d: 'M0,0 L10,5 L0,10 z', fill: m[1] })); defs.appendChild(mk);
+  });
+  svg.appendChild(defs);
+  var nb = mu.concat(out, inn);
+  nb.forEach(function (b, i) {
+    var a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(nb.length, 1), x = cx + R * Math.cos(a), y = cy + R * Math.sin(a) * 0.85;
+    var dx = x - cx, dy = y - cy, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L;
+    var isMu = t.mu[n][b], isOut = !isMu && t.outs[n][b];
+    var x1 = cx + ux * 16, y1 = cy + uy * 16, x2 = x - ux * 12, y2 = y - uy * 12;
+    var at = isMu ? { stroke: C.teal, 'stroke-width': 3 }
+           : isOut ? { stroke: C.out, 'stroke-width': 2, 'marker-end': 'url(#anAo' + tm + ')' }
+           : { stroke: C.into, 'stroke-width': 2, 'stroke-dasharray': '5 3', 'marker-end': 'url(#anAi' + tm + ')' };
+    if (!isMu && !isOut) { var sx = x1, sy = y1; x1 = x2; y1 = y2; x2 = sx; y2 = sy; }
+    at.x1 = x1; at.y1 = y1; at.x2 = x2; at.y2 = y2; svg.appendChild(svgEl('line', at));
+    svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 10, fill: isMu ? C.teal : C.white, stroke: isMu ? C.teal : C.gray, 'stroke-width': 1.5 }));
+    var tx = svgEl('text', { x: x, y: y + 3.5, 'text-anchor': 'middle', 'font-size': 10, fill: isMu ? C.white : C.ink }); tx.textContent = b; svg.appendChild(tx);
+  });
+  svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 15, fill: nd.isolate ? C.amber : C.ink, stroke: C.white, 'stroke-width': 2, 'stroke-dasharray': nd.nonresp ? '3 2' : '' }));
+  var ct = svgEl('text', { x: cx, y: cy + 4, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: C.white }); ct.textContent = n; svg.appendChild(ct);
+  if (!nb.length) { var e = svgEl('text', { x: cx, y: cy + 40, 'text-anchor': 'middle', 'font-size': 12, fill: C.sub }); e.textContent = nd.nonresp ? '未回答・挙げられていない' : 'つながりなし'; svg.appendChild(e); }
+  box.appendChild(svg);
+  var lost = p && p.by[n] ? keys(p.mu[n]).filter(function (b) { return !t.mu[n][b]; }) : [];
+  var h = '<dl class="an-list">';
+  if (nd.nonresp) h += '<dt>この学期</dt><dd>未回答（挙げた相手は分からない）</dd>';
+  else {
+    h += '<dt>相互</dt><dd>' + (mu.length ? mu.map(mark(function (q, b) { return q.mu[n][b]; })).join('、') : 'なし') + '</dd>';
+    h += '<dt>挙げた</dt><dd>' + (out.length ? out.map(mark(function (q, b) { return q.outs[n][b]; })).join('、') : 'なし') + '</dd>';
+  }
+  h += '<dt>挙げられた</dt><dd>' + (inn.length ? inn.map(mark(function (q, b) { return q.ins[n][b]; })).join('、') : 'なし') + '</dd>';
+  if (p && p.by[n]) h += '<dt>消えた相互</dt><dd>' + labs(lost) + '</dd>';
+  box.insertAdjacentHTML('beforeend', h + '</dl>');
+}
+
+/* ---------- 散布図：選択率 × 指名数（または返報率） ---------- */
+function viewPlot() {
+  var tm = term(), t = T(tm), pv = prevTerm(tm), p = pv ? T(pv) : null;
+  $('anTools').innerHTML = '<span class="an-note">縦の軸</span><div id="anY" class="an-seg" role="radiogroup" aria-label="縦の軸">'
+    + '<button type="button" role="radio" data-v="out">指名数</button><button type="button" role="radio" data-v="recip">返報率</button></div>'
+    + (p ? '<button type="button" id="anTrail" class="an-sw" role="switch" aria-checked="' + S.trail + '"><i></i>' + esc(pv) + 'からの動き</button>' : '');
+  var ys = $('anY').querySelectorAll('button');
+  for (var i = 0; i < ys.length; i++) { ys[i].setAttribute('aria-checked', ys[i].dataset.v === S.y ? 'true' : 'false'); ys[i].onclick = function (e) { S.y = e.currentTarget.dataset.v; save(); render(); }; }
+  if ($('anTrail')) $('anTrail').onclick = function () { S.trail = !S.trail; save(); render(); };
+  $('anBody').style.overflow = 'hidden';
+  if (!t || !t.nodes.length) { $('anBody').innerHTML = '<p class="an-note">在籍の児童がいません。</p>'; return; }
+  $('anBody').innerHTML = '<div class="an-plot"><p id="anPtInfo" class="an-info"></p><svg id="anSvg"></svg><p id="anOff" class="an-note"></p></div>';
+
+  var yOf = function (tt, n) { var nd = tt.by[n]; if (!nd || nd.nonresp) return null; return S.y === 'out' ? nd.out : recip(tt, n); };
+  var pts = [], off = [];
+  t.nodes.forEach(function (nd) { var y = yOf(t, nd.n); if (y == null) off.push(nd.n); else pts.push({ n: nd.n, x: nd.rate, y: y, iso: nd.isolate }); });
+  var svg = $('anSvg'), box = svg.getBoundingClientRect(), W = Math.max(400, box.width), H = Math.max(240, box.height);
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  var m = { l: 56, r: 24, t: 28, b: 44 };   // 上は区画の名前の行
+  var xs = pts.map(function (q) { return q.x; }), yv = pts.map(function (q) { return q.y; });
+  if (p && S.trail) p.nodes.forEach(function (nd) { xs.push(nd.rate || 0); var y = yOf(p, nd.n); if (y != null) yv.push(y); });
+  var xstep = Math.max(0.05, Math.ceil(Math.max.apply(null, xs.concat([0])) / 4 / 0.05) * 0.05), xmax = xstep * 4;   // 目盛りは5%刻みの4等分
+  var ystep = S.y === 'out' ? Math.max(1, Math.ceil(Math.max.apply(null, yv.concat([1])) / 4)) : 0.25;
+  var ymax = S.y === 'out' ? ystep * Math.ceil(Math.max.apply(null, yv.concat([1])) / ystep) : 1;
+  var pad = 0.08;   // 端の点が枠で切れないよう、上と右に余白をとる
+  var X = function (v) { return m.l + (W - m.l - m.r) * v / (xmax * (1 + pad)); }, Y = function (v) { return H - m.b - (H - m.t - m.b) * v / (ymax * (1 + pad)); };
+  var med = function (a) { var s = a.slice().sort(function (x, y) { return x - y; }), k = s.length; return k ? (k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2) : 0; };
+  var mx = med(pts.map(function (q) { return q.x; })), my = med(pts.map(function (q) { return q.y; }));
+  var add = function (tag, at, txt) { var e = svgEl(tag, at); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+  // 目盛り
+  for (var k = 0; k <= 4; k++) {
+    var xv = xstep * k, yy = S.y === 'out' ? ystep * k : 0.25 * k;
+    if (yy > ymax + 1e-9) yy = null;
+    add('line', { x1: X(xv), y1: m.t, x2: X(xv), y2: H - m.b, stroke: C.line });
+    add('text', { x: X(xv), y: H - m.b + 16, 'text-anchor': 'middle', 'font-size': 11, fill: C.sub }, Math.round(xv * 100) + '%');
+    if (yy == null) continue;
+    add('line', { x1: m.l, y1: Y(yy), x2: W - m.r, y2: Y(yy), stroke: C.line });
+    add('text', { x: m.l - 8, y: Y(yy) + 4, 'text-anchor': 'end', 'font-size': 11, fill: C.sub }, S.y === 'out' ? yy + '人' : Math.round(yy * 100) + '%');
+  }
+  add('text', { x: (m.l + W - m.r) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: C.ink }, '選択率（挙げられやすさ）→');
+  add('text', { x: 14, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: C.ink, transform: 'rotate(-90 14 ' + (m.t + H - m.b) / 2 + ')' },
+      S.y === 'out' ? '指名数（挙げた人数）→' : '返報率（挙げた相手から返された割合）→');
+  // 中央値の線と4つの区画の名前
+  add('line', { x1: X(mx), y1: m.t, x2: X(mx), y2: H - m.b, stroke: C.sub, 'stroke-dasharray': '4 4' });
+  add('line', { x1: m.l, y1: Y(my), x2: W - m.r, y2: Y(my), stroke: C.sub, 'stroke-dasharray': '4 4' });
+  var Q = S.y === 'out'
+    ? ['挙げるが、挙げられにくい', '挙げ、挙げられる', '挙げも挙げられもしにくい', '挙げられるが、あまり挙げない']
+    : ['挙げられにくいが、挙げた相手とは相互', '挙げられ、相互も多い', '挙げられにくく、挙げても返されにくい', '挙げられるが、挙げた相手から返されにくい'];
+  add('text', { x: m.l + 6, y: m.t - 6, 'font-size': 12, fill: C.sub }, '↖ ' + Q[0]);
+  add('text', { x: W - m.r - 6, y: m.t - 6, 'text-anchor': 'end', 'font-size': 12, fill: C.sub }, Q[1] + ' ↗');
+  add('text', { x: m.l + 6, y: H - m.b - 8, 'font-size': 12, fill: C.sub }, '↙ ' + Q[2]);
+  add('text', { x: W - m.r - 6, y: H - m.b - 8, 'text-anchor': 'end', 'font-size': 12, fill: C.sub }, Q[3] + ' ↘');
+  // 重なる点はずらす（同じ値の児童を輪に並べる）
+  var grp = {}; pts.forEach(function (q) { var key = q.x.toFixed(4) + '|' + q.y; (grp[key] = grp[key] || []).push(q); });
+  Object.keys(grp).forEach(function (key) { var g = grp[key]; g.forEach(function (q, i) { var a = 2 * Math.PI * i / g.length, d = g.length > 1 ? 12 + 2 * g.length : 0; q.px = X(q.x) + d * Math.cos(a); q.py = Y(q.y) + d * Math.sin(a); }); });
+  if (p) pts.forEach(function (q) {
+    var me = q.n === S.pt; if (!S.trail && !me) return;
+    var o = p.by[q.n], oy = o ? yOf(p, q.n) : null; if (!o || oy == null) return;
+    var col = me ? C.ink : C.gray;
+    add('line', { x1: X(o.rate || 0), y1: Y(oy), x2: q.px, y2: q.py, stroke: col, 'stroke-width': me ? 2 : 1.5 });
+    add('circle', { cx: X(o.rate || 0), cy: Y(oy), r: me ? 4 : 3, fill: C.white, stroke: col, 'stroke-width': 1.5 });
+  });
+  pts.forEach(function (q) {
+    var g = add('g', { 'class': 'pt' + (S.pt === q.n ? ' cur' : ''), 'data-n': q.n });
+    g.appendChild(svgEl('circle', { cx: q.px, cy: q.py, r: 22, fill: 'transparent', stroke: 'none' }));   // 押せる範囲は丸より広く
+    g.appendChild(svgEl('circle', { cx: q.px, cy: q.py, r: 11, fill: q.iso ? C.amber : C.teal }));
+    var tx = svgEl('text', { x: q.px, y: q.py + 3.5, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: C.white, 'pointer-events': 'none' }); tx.textContent = q.n; g.appendChild(tx);
+  });
+  svg.onclick = function (e) { var g = e.target.closest ? e.target.closest('.pt') : null; if (!g) return; S.pt = parseInt(g.getAttribute('data-n'), 10); render(); };
+  $('anOff').textContent = (off.length ? '図に無い児童（' + (S.y === 'out' ? '未回答' : '未回答・指名0人') + '）：' + off.map(lab).join('、') + '　' : '')
+    + '点線＝中央値。橙の点＝被指名ゼロ。指名数は「何人書いてもよい」調査なので、書き方の癖が混ざる（返報率で見ると癖が減る）。';
+  var info = $('anPtInfo');
+  if (S.pt != null && t.by[S.pt] && pts.some(function (q) { return q.n === S.pt; })) {
+    var nd = t.by[S.pt];
+    info.innerHTML = esc(lab(S.pt)) + '<span class="sub">' + (p && !S.trail && p.by[S.pt] ? '（白い点＝' + esc(pv) + '）' : '') + '選択率 ' + pct(nd.rate) + '・指名 ' + nd.out + '人・相互 ' + nd.mutual + '人・返報率 ' + pct(recip(t, S.pt)) + '</span>'
+      + '<button type="button" class="an-btn" id="anToChild">この児童を見る</button>';
+    $('anToChild').onclick = function () { S.child = S.pt; setSub('child'); };
+  } else info.innerHTML = '<span class="sub">点を押すと、その児童の値を出します。</span>';
+}
+
+/* ---------- 学級：全体の指標を学期ごとに ---------- */
+function gini(a) {
+  var s = a.slice().sort(function (x, y) { return x - y; }), n = s.length, sum = 0, acc = 0;
+  s.forEach(function (v, i) { sum += v; acc += (i + 1) * v; });
+  return n && sum ? (2 * acc) / (n * sum) - (n + 1) / n : null;
+}
+function classRow(t) {
+  var N = t.nodes.length, R = t.R, resp = t.nodes.filter(function (n) { return !n.nonresp; });
+  var ins = t.nodes.map(function (n) { return n.in; }).sort(function (a, b) { return b - a; });
+  var top3 = ins.slice(0, 3).reduce(function (a, b) { return a + b; }, 0);
+  var known = t.total - t.unknown;
+  return {
+    size: R + '／' + N, total: t.total, mean: R ? Math.round(t.total / R * 10) / 10 : null,
+    density: R && N > 1 ? t.total / (R * (N - 1)) : null,
+    recip: known ? (t.mpairs * 2) / known : null,
+    iso: t.nodes.filter(function (n) { return n.isolate; }).length,
+    noMu: resp.filter(function (n) { return n.mutual === 0; }).length,
+    groups: t.cliques.length,
+    gini: gini(t.nodes.map(function (n) { return n.in; })),
+    top3: t.total ? top3 / t.total : null,
+  };
+}
+function sexRow(t) {
+  var c = { MM: 0, FF: 0, MF: 0, FM: 0 }, muX = 0, any = false;
+  t.nodes.forEach(function (a) { keys(t.outs[a.n]).forEach(function (b) {
+    var sa = a.sex, sb = t.by[b] && t.by[b].sex; if (!sa || !sb) return; any = true; c[sa + sb]++;
+    if (a.n < b && t.mu[a.n][b] && sa !== sb) muX++;
+  }); });
+  var same = c.MM + c.FF, cross = c.MF + c.FM;
+  return any ? { same: same + cross ? same / (same + cross) : null, MF: c.MF, FM: c.FM, muX: muX } : null;
+}
+function viewClass() {
+  var ts = D.terms.map(T), rows = ts.map(function (t) { return t ? classRow(t) : null; });
+  var defs = [
+    ['size', '回答者／在籍', ''],
+    ['total', '指名の総数', ''],
+    ['mean', '平均指名数', '回答者1人あたり。学期で3割以上ぶれたら、選択率の比較は割り引く'],
+    ['density', '密度', 'あり得る指名（回答者×(在籍−1)）のうち、書かれた割合'],
+    ['recip', '相互率', '指名のうち、相手からも挙げられている割合（相手が未回答の指名は除く）'],
+    ['iso', '被指名ゼロ', '人数'],
+    ['noMu', '相互ゼロ', '回答者のうち、相互の相手がいない人数'],
+    ['groups', 'グループ', '3人以上の全員が相互の輪の数'],
+    ['gini', '被指名の偏り', 'ジニ係数。0＝全員同じ数、1に近いほど一部に集中'],
+    ['top3', '上位3人の割合', '指名のうち、最も挙げられた3人が受けた割合'],
+  ];
+  var fmt = function (k, v) { return v == null ? '－' : (k === 'density' || k === 'recip' || k === 'top3') ? pct(v) : k === 'gini' ? r2(v) : v; };
+  var k = D.terms.length;
+  var h = '<div class="an-card"><table class="an-tbl"><thead><tr><th>指標</th>' + D.terms.map(function (tm) { return '<th class="num">' + esc(tm) + '</th>'; }).join('')
+        + (k > 1 ? '<th class="num">直近の変化</th>' : '') + '</tr></thead><tbody>';
+  defs.forEach(function (d) {
+    h += '<tr><td>' + d[1] + (d[2] ? '<span class="sub">' + d[2] + '</span>' : '') + '</td>';
+    rows.forEach(function (r) { h += '<td class="num">' + (r ? fmt(d[0], r[d[0]]) : '－') + '</td>'; });
+    if (k > 1) {
+      var a = rows[k - 2], b = rows[k - 1], dv = '';
+      if (a && b && typeof a[d[0]] === 'number' && typeof b[d[0]] === 'number') {
+        var x = b[d[0]] - a[d[0]], pc = d[0] === 'density' || d[0] === 'recip' || d[0] === 'top3';
+        var v = pc ? Math.round(x * 100) : d[0] === 'gini' ? Math.round(x * 100) / 100 : Math.round(x * 10) / 10;
+        dv = (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v) + (pc ? 'pt' : '');
+      }
+      h += '<td class="num">' + dv + '</td>';
+    }
+    h += '</tr>';
+  });
+  h += '</tbody></table></div>';
+  var sx = ts.map(function (t) { return t ? sexRow(t) : null; });
+  h += '<div class="an-card" style="margin-top:16px"><h3>男女</h3>';
+  if (!sx.some(Boolean)) h += '<p class="an-note">名簿のE列（性別）に「男」「女」を書くと、男女の間の指名を数えます。空欄の児童は数えません。</p>';
+  else {
+    h += '<table class="an-tbl"><thead><tr><th>指標</th>' + D.terms.map(function (tm) { return '<th class="num">' + esc(tm) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    [['same', '同性への指名の割合', function (v) { return pct(v); }], ['MF', '男子 → 女子の指名', String], ['FM', '女子 → 男子の指名', String], ['muX', '男女の相互のペア', String]]
+      .forEach(function (d) { h += '<tr><td>' + d[1] + '</td>' + sx.map(function (r) { return '<td class="num">' + (r && r[d[0]] != null ? d[2](r[d[0]]) : '－') + '</td>'; }).join('') + '</tr>'; });
+    h += '</tbody></table><p class="an-note" style="margin-top:8px">性別が書かれた児童どうしの指名だけを数える。</p>';
+  }
+  $('anBody').innerHTML = h + '</div>';
+}
+
+/* ---------- つながり：候補・橋渡し・続いた関係 ---------- */
+// 媒介中心性（Brandes 法・向きを問わないつながり）。0〜1 に正規化
+function betweenness(t) {
+  var V = t.nodes.map(function (n) { return n.n; }), adj = {}, cb = {};
+  V.forEach(function (v) { adj[v] = {}; cb[v] = 0; });
+  V.forEach(function (a) { keys(t.outs[a]).forEach(function (b) { if (adj[b]) { adj[a][b] = true; adj[b][a] = true; } }); });
+  V.forEach(function (s) {
+    var st = [], P = {}, sg = {}, d = {}, dl = {};
+    V.forEach(function (v) { P[v] = []; sg[v] = 0; d[v] = -1; dl[v] = 0; });
+    sg[s] = 1; d[s] = 0; var q = [s];
+    while (q.length) { var v = q.shift(); st.push(v); keys(adj[v]).forEach(function (w) {
+      if (d[w] < 0) { q.push(w); d[w] = d[v] + 1; }
+      if (d[w] === d[v] + 1) { sg[w] += sg[v]; P[w].push(v); } }); }
+    while (st.length) { var w = st.pop(); P[w].forEach(function (v) { dl[v] += sg[v] / sg[w] * (1 + dl[w]); }); if (w !== s) cb[w] += dl[w]; }
+  });
+  var n = V.length, norm = n > 2 ? (n - 1) * (n - 2) : 1;   // 向きを問わない時は各組を2回数えるので (n-1)(n-2) で割る
+  V.forEach(function (v) { cb[v] = cb[v] / norm; });
+  return cb;
+}
+function viewLink() {
+  var tm = term(), t = T(tm), pv = prevTerm(tm), p = pv ? T(pv) : null;
+  $('anTools').innerHTML = '<span class="an-note">' + esc(tm) + 'の結果（学期は上で切り替える）</span>';
+  if (!t || !t.nodes.length) { $('anBody').innerHTML = '<p class="an-note">在籍の児童がいません。</p>'; return; }
+  // 候補：被指名ゼロ、または回答して相互ゼロの児童
+  var targets = t.nodes.filter(function (n) { return n.isolate || (!n.nonresp && n.mutual === 0); });
+  var L = '<div class="an-card"><h3>つながりの候補（班・席を決める時に）</h3>'
+        + '<p class="an-note">被指名ゼロ、または相互の相手がいない児童について、近くにすると関係が生まれやすい候補を、根拠の強い順に3つに分けて出す。決めるのは担任（ここは候補まで）。</p>';
+  if (!targets.length) L += '<p class="an-note" style="margin-top:8px">該当する児童はいません。</p>';
+  else {
+    L += '<table class="an-tbl" style="margin-top:8px"><thead><tr><th>児童</th><th>① この児童を挙げている</th><th>② この児童が挙げた</th><th>③ ②の相手の相互の友だち</th></tr></thead><tbody>';
+    targets.forEach(function (nd) {
+      var n = nd.n, a = keys(t.ins[n]).filter(function (x) { return !t.mu[n][x]; }), b = keys(t.outs[n]).filter(function (x) { return !t.mu[n][x]; });
+      var seen = {}; seen[n] = true; a.concat(b).forEach(function (x) { seen[x] = true; });
+      var c = {}; b.forEach(function (x) { keys(t.mu[x]).forEach(function (y) { if (!seen[y]) c[y] = true; }); });
+      var cl = function (arr) { return arr.length ? esc(arr.map(lab).join('、')) : '<span class="an-note">なし</span>'; };
+      L += '<tr><td class="who"><b>' + esc(lab(n)) + '</b><span class="sub">' + (nd.isolate ? '被指名ゼロ' : '相互ゼロ') + (nd.nonresp ? '・未回答' : '') + '</span></td><td>' + cl(a) + '</td><td>' + (nd.nonresp ? '<span class="an-note">未回答</span>' : cl(b)) + '</td><td>' + cl(keys(c)) + '</td></tr>';
+    });
+    L += '</tbody></table>';
+  }
+  L += '</div>';
+
+  var cb = betweenness(t), top = t.nodes.map(function (n) { return { n: n.n, v: cb[n.n] }; }).filter(function (x) { return x.v > 0.05; })
+    .sort(function (a, b) { return b.v - a.v; }).slice(0, 6);
+  var R1 = '<div class="an-card"><h3>橋渡し役（グループとグループの間にいる児童）</h3>'
+    + (top.length ? '<table class="an-tbl"><thead><tr><th>児童</th><th class="num">媒介中心性</th><th>グループ</th></tr></thead><tbody>'
+      + top.map(function (x) { var nd = t.by[x.n]; return '<tr><td>' + esc(lab(x.n)) + '</td><td class="num">' + r2(x.v) + '</td><td>' + (nd.cliques.length ? 'G' + nd.cliques.join('・G') : '') + '</td></tr>'; }).join('')
+      + '</tbody></table>' : '<p class="an-note">目立つ児童はいません。</p>')
+    + '<p class="an-note" style="margin-top:8px">ほかの2人を最短でつなぐ道のうち、その児童を通る割合（向きは問わない。0.05を超える児童だけ）。この児童が休む・転出すると、学級のつながりが分かれやすい。</p></div>';
+
+  var R2 = '<div class="an-card"><h3>続いている相互（' + esc(D.terms.join('・')) + '）</h3>';
+  var keep = [], mutTerms = D.terms.map(T).filter(Boolean);
+  t.nodes.forEach(function (a) { keys(t.mu[a.n]).forEach(function (b) {
+    if (a.n > b) return;
+    var cnt = 0, poss = 0;
+    mutTerms.forEach(function (q) { if (!q.by[a.n] || !q.by[b] || q.by[a.n].nonresp || q.by[b].nonresp) return; poss++; if (q.mu[a.n][b]) cnt++; });
+    if (poss >= 2 && cnt === poss) keep.push(lab(a.n) + ' ↔ ' + lab(b));
+  }); });
+  R2 += keep.length ? '<p style="margin:0;font-size:13px;line-height:1.6">' + keep.map(esc).join('<br>') + '</p>' : '<p class="an-note">2学期以上続いた相互はありません。</p>';
+  R2 += '<p class="an-note" style="margin-top:8px">両方が回答した学期のすべてで相互だったペア（' + esc(tm) + 'に相互のもの）。</p></div>';
+
+  var R3 = '<div class="an-card"><h3>グループの入れ替わり' + (p ? '（' + esc(pv) + '→' + esc(tm) + '）' : '') + '</h3>';
+  if (!p) R3 += '<p class="an-note">前の学期がありません。</p>';
+  else if (!t.cliques.length) R3 += '<p class="an-note">' + esc(tm) + 'にグループ（3人以上の相互の輪）はありません。</p>';
+  else {
+    R3 += '<dl class="an-list">';
+    t.cliques.forEach(function (c) {
+      var best = null, bj = 0;
+      p.cliques.forEach(function (o) { var inter = c.members.filter(function (x) { return o.members.indexOf(x) >= 0; }).length, uni = c.members.length + o.members.length - inter; var j = inter / uni; if (j > bj) { bj = j; best = o; } });
+      var txt;
+      if (!best) txt = '新しいグループ';
+      else {
+        var stay = c.members.filter(function (x) { return best.members.indexOf(x) >= 0; }), add = c.members.filter(function (x) { return best.members.indexOf(x) < 0; }), gone = best.members.filter(function (x) { return c.members.indexOf(x) < 0; });
+        txt = esc(pv) + 'の G' + best.id + ' から ' + stay.length + '人そのまま' + (add.length ? '・加わった ' + esc(add.join('、')) : '') + (gone.length ? '・抜けた ' + esc(gone.join('、')) : '');
+      }
+      R3 += '<dt>G' + c.id + '（' + esc(c.members.join('・')) + '）</dt><dd>' + txt + '</dd>';
+    });
+    R3 += '</dl><p class="an-note" style="margin-top:8px">数字は出席番号。前の学期で最も重なるグループと比べる。</p>';
+  }
+  R3 += '</div>';
+  $('anBody').innerHTML = '<div class="an-two"><div class="an-col">' + L + '</div><div class="an-col">' + R1 + R2 + R3 + '</div></div>';
+}
+
+$('anSub').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.dataset.v !== S.sub) setSub(b.dataset.v); });
+var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.sub === 'plot' && $('anRoot').offsetParent) render(); }, 150); });
+window.AnalysisView = { mount: mount, render: render, usesTerm: usesTerm, showChild: function (n) { S.child = n; setSub('child'); } };
+window.__analysis = { state: function () { return S; }, betweenness: function (tm) { return betweenness(T(tm)); }, classRow: function (tm) { return classRow(T(tm)); } };
+})();
+</script>

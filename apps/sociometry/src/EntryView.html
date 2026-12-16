@@ -118,7 +118,7 @@
    保存は1人ずつ。押した瞬間に画面を進め、保存は後ろで順に送る（失敗したらその児童を元に戻して知らせる）。 */
 (function () {
 'use strict';
-var WANT = 3;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
 
 /* mount(payload, opts) で学期のデータを入れる。opts.onSaved：1人分を保存できた時、opts.onDone：最後の児童を保存し終えた時 */
 var P = {}, OPTS = {}, kids = [], byN = {}, blocked = false;
@@ -434,7 +434,7 @@ function mount(payload, opts) {
 
   if (blocked) {
     setMsg('Code.gs と入力画面の版が違うので保存できません（Code.gs ' + esc(P.ver) + '／入力画面 ' + WANT + '）。\n'
-      + 'src の7つのファイルを同じ版で貼り直してください。', true);
+      + 'src の8つのファイルを同じ版で貼り直してください。', true);
   } else {
     var done = kids.filter(function (k) { return saved[k.n].status !== 'empty'; }).length;
     setMsg(done ? ('入力済の ' + done + '人 はそのまま残っています。未入力の最初の児童から始めます。')

@@ -138,7 +138,7 @@ test('entryPayload_：入力画面に渡す材料', () => {
   G.saveNomination('3学期', 3, 'none', []);
   G.saveNomination('3学期', 5, 'absent', []);
   const p = j(G.entryPayload_('3学期'));
-  assert.equal(p.ver, 3);
+  assert.equal(p.ver, 4);
   assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
   assert.equal(p.kids[0].name, '佐藤 健太');
   assert.deepEqual(p.rows, { 2: [1] });
@@ -198,7 +198,7 @@ const BOOK2 = () => ({
 test('appData_：全学期の結果を1回で組み立てる', () => {
   const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE });
   const d = j(G.appData_());
-  assert.equal(d.ver, 3);
+  assert.equal(d.ver, 4);
   assert.deepEqual(d.terms, ['2学期', '3学期']);
   assert.equal(d.per['3学期'].R, 3);
   assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（選択率100%）
@@ -253,4 +253,11 @@ test('保存1回で、スプレッドシートを開くのは1回。見出しは
   assert.match(String(G3.__book['指名'].getRange('G2').getValue()), /C列が空の行/);
   G3.saveNomination('3学期', 2, 'absent', []);
   assert.match(String(G3.__book['設定'].getRange(1, 4).getValue()), /未回答番号/);
+});
+
+test('名簿のE列の性別を読む（男・女・M・F。ほかは空）', () => {
+  const b = BOOK2(); b['名簿'] = b['名簿'].map((r, i) => r.concat([['性別', '男', '女子', 'm', '？'][i]]));
+  const G = loadCode({ strip: true, sheets: b, file: FILE });
+  const d = j(G.appData_());
+  assert.deepEqual(d.per['3学期'].socio.nodes.map(n => n.sex), ['M', 'F', 'M', '']);
 });

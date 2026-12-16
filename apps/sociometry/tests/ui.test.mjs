@@ -153,7 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const R = G.readRoster_();
   const nodes = m.rows.map(r => ({ n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate, nonresp: r.nonresp, rate: r.rate,
     cliques: cq.idsOf[r.n] || [], name: G.nameOf_(R, r.n), short: G.shortOf_(R, r.n), anon: G.anonOf_(R, r.n) }));
-  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 3, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
+  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 4, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
   const ctx = await browser.newContext({ viewport: { width: 920, height: 680 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
@@ -236,6 +236,38 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await noPageScroll(), '変容：画面全体はスクロールしない');
   ok(await p.$eval('#apTerm', s => s.disabled), '変容：学期は選べない（全学期をまとめて見る）');
 
+  // 分析：児童・散布図・学級・つながり
+  await tab('more');
+  ok(await p.locator('#anSub [data-v=child][aria-checked=true]').count() === 1, '分析：初めは「児童」');
+  await p.selectOption('#anKid', '1');
+  ok(/2学期/.test(await p.textContent('#anBody')) && await p.locator('#anBody svg.an-ego').count() === 2, '分析・児童：学期ごとの小さな関係図（2学期分）');
+  const card2 = await p.textContent('#anBody [data-term="2学期"]');
+  ok(/相互2 鈴木 美咲、3 高橋 翔/.test(card2) && /挙げられた4 田中 陽菜/.test(card2), '分析・児童：相互と挙げられた相手：' + card2.slice(0, 80));
+  ok(/消えた相互/.test(await p.textContent('#anBody [data-term="3学期"]')), '分析・児童：前の学期から消えた相互を出す');
+  await p.click('#anNext');
+  ok(await p.$eval('#anKid', s => s.value) === '2', '分析・児童：▶ で次の児童');
+  ok(await noPageScroll(), '分析・児童：画面全体はスクロールしない');
+  await p.click('#anSub [data-v=plot]');
+  ok(await p.locator('#anSvg .pt').count() === 29, '分析・散布図：在籍29人の点（3学期は5番が未回答だが2学期を見ている）：' + await p.locator('#anSvg .pt').count());
+  await p.click('#anSvg .pt[data-n="1"]');
+  ok(/1 佐藤 健太.*選択率/.test(await p.textContent('#anPtInfo')), '分析・散布図：点を押すと値');
+  await p.click('#anY [data-v=recip]');
+  ok(/指名0人/.test(await p.textContent('#anOff')), '分析・散布図：返報率では指名0人の児童を図の外に書く');
+  await p.click('#anToChild');
+  ok(await p.locator('#anSub [data-v=child][aria-checked=true]').count() === 1 && await p.$eval('#anKid', s => s.value) === '1', '分析・散布図：「この児童を見る」で児童の画面へ');
+  await p.click('#anSub [data-v=class]');
+  ok(await p.$eval('#apTerm', s => s.disabled), '分析・学級：学期は選べない（全学期をまとめて見る）');
+  const cr = await p.evaluate(() => window.__analysis.classRow('2学期'));
+  ok(cr.iso > 0 && Math.abs(cr.recip - 8 / 10) < 1e-9, '分析・学級：相互率＝相互の指名8 ÷ 指名10：' + JSON.stringify(cr));
+  ok(/名簿のE列/.test(await p.textContent('#anBody')), '分析・学級：性別が無ければ書き方を出す');
+  await p.click('#anSub [data-v=link]');
+  ok(!(await p.$eval('#apTerm', s => s.disabled)), '分析・つながり：学期を選べる');
+  const lk = await p.textContent('#anBody');
+  ok(/つながりの候補/.test(lk) && /8 中村 葵/.test(lk), '分析・つながり：相互ゼロの児童（8番）の候補');
+  const bt = await p.evaluate(() => window.__analysis.betweenness('2学期'));
+  ok(bt[1] > 0 && bt[6] > 0 && bt[9] === 0, '分析・つながり：橋渡し（1番・6番が間にいる）');
+  ok(await noPageScroll(), '分析：画面全体はスクロールしない');
+
   // 入力して関係図へ移ると、保存を待ってから読み直す
   await tab('entry');
   ok(!(await p.$eval('#apTerm', s => s.disabled)), '変容から離れると学期を選べる');
@@ -273,7 +305,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
 
 {
   const G = loadCode({ sheets: {} });
-  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 3, error: e.message }); }
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 4, error: e.message }); }
   const file = page('App.html', payload);
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));

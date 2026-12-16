@@ -21,7 +21,7 @@
   .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
-  .ap-tabs{display:grid; grid-template-columns:repeat(5, calc(var(--target)*2)); column-gap:var(--unit);}
+  .ap-tabs{display:grid; grid-template-columns:repeat(6, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-tabs button, .ap-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
     font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
   .ap-tabs button:active, .ap-btn:active{transform:scale(.97);}
@@ -107,6 +107,7 @@
       <button type="button" role="tab" data-tab="rank"   aria-controls="vRank">地位</button>
       <button type="button" role="tab" data-tab="matrix" aria-controls="vMatrix">行列</button>
       <button type="button" role="tab" data-tab="change" aria-controls="vChange">変容</button>
+      <button type="button" role="tab" data-tab="more"   aria-controls="vMore">分析</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
     <button type="button" id="apReload" class="ap-btn">読み直す</button>
@@ -141,6 +142,7 @@
       </div>
     </section>
     <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
+    <section id="vMore" class="ap-view" hidden><?!= include_('Analysis') ?></section>
   </main>
 
 <script id="app-data" type="application/json"><?!= payload ?></script>
@@ -148,7 +150,7 @@
 <script>
 (function () {
 'use strict';
-var WANT = 3;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
 var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.app.rankSort';
 
 var D;
@@ -164,7 +166,7 @@ function per() { return (D.per || {})[S.term] || null; }
 
 function setStatus(html, warn) { var el = $('apStatus'); el.className = 'ap-status' + (warn ? ' warn' : ''); el.innerHTML = html; }
 function stamp() {
-  var w = (D.ver !== WANT) ? '⚠ Code.gs と画面の版が違います（Code.gs ' + esc(D.ver) + '／画面 ' + WANT + '）。src の7つを同じ版で貼り直してください。\n' : '';
+  var w = (D.ver !== WANT) ? '⚠ Code.gs と画面の版が違います（Code.gs ' + esc(D.ver) + '／画面 ' + WANT + '）。src の8つを同じ版で貼り直してください。\n' : '';
   setStatus(w + esc(D.loadedAt || '') + ' に読み込み', !!w);
 }
 
@@ -172,7 +174,7 @@ function call(name, args) {
   return new Promise(function (res, rej) {
     if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
     var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
-    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません。src の7つを同じ版で貼り直してください。'));
+    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません。src の8つを同じ版で貼り直してください。'));
     r[name].apply(r, args || []);
   });
 }
@@ -341,7 +343,7 @@ function renderChange() {
 
 /* ---------- 学期・タブ ---------- */
 // 見えている画面だけを描く。学期・材料が変わったら印（stale）を付け、その画面を開いた時に描く
-var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix'];
+var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];
 function draw(t) {
   var p = per();
   if (t === 'entry' && window.EntryView) EntryView.mount(p ? p.entry : {}, {
@@ -352,6 +354,7 @@ function draw(t) {
   else if (t === 'rank') renderRank();
   else if (t === 'matrix') renderMatrix();
   else if (t === 'change') renderChange();
+  else if (t === 'more' && window.AnalysisView) AnalysisView.mount(D, { term: function () { return S.term; }, onSub: syncTerm });
   S.stale[t] = false;
 }
 function mountTerm(all) {
@@ -361,14 +364,18 @@ function mountTerm(all) {
 
 function showTab(t) {
   S.tab = t; put(KEY_TAB, t);
-  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange' };
+  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange', more: 'vMore' };
   Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== t); });
   var bs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
-  // 変容は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
-  $('apTerm').disabled = (t === 'change');
-  $('apTerm').title = (t === 'change') ? '変容は全学期をまとめて見ます' : '';
   if (S.stale[t] !== false) draw(t);
+  syncTerm();
+}
+// 変容と分析の「学級」は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
+function syncTerm() {
+  var all = S.tab === 'change' || (S.tab === 'more' && window.AnalysisView && !AnalysisView.usesTerm());
+  $('apTerm').disabled = all;
+  $('apTerm').title = all ? 'この画面は全学期をまとめて見ます' : '';
 }
 
 // 入力の画面から離れる時：いまの児童を保存し、保存があれば全体を読み直してから進む
@@ -414,7 +421,7 @@ function buildTerms() {
   S.term = terms.indexOf(st) >= 0 ? st : (terms[terms.length - 1] || null);
   S.sort = get(KEY_SORT) === 'n' ? 'n' : 'rate';
   var tb = get(KEY_TAB);
-  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change'].indexOf(tb) >= 0 ? tb : 'socio';
+  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more'].indexOf(tb) >= 0 ? tb : 'socio';
   buildTerms();
   showTab(S.tab);
   stamp();
