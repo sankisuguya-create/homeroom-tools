@@ -69,7 +69,7 @@
     google.script.run.withSuccessHandler(function(info){
       if(!info || info.ver !== WANT){
         setStatus('Code.gs と Sidebar の版が違います（Code.gs '+(info&&info.ver)+'／Sidebar '+WANT+'）。\n'
-          +'src の8つのファイルを同じ版で貼り直してください。', true);
+          +'dist/Code.gs を貼り直してください。', true);
       }
       var terms = info ? info.terms : [];
       var al=document.getElementById('appLink');
@@ -84,7 +84,7 @@
       });
       if(!terms || !terms.length) setStatus('「設定」シートに学期がありません。メニュー→初期シートを作成。', true);
     }).withFailureHandler(function(e){
-      setStatus(/getPanelInfo/.test(e.message) ? 'Code.gs が古い版です。src の8つのファイルを同じ版で貼り直してください。' : e.message, true);
+      setStatus(/getPanelInfo/.test(e.message) ? 'Code.gs が古い版です。dist/Code.gs を貼り直してください。' : e.message, true);
     }).getPanelInfo();
   }
   function run(fn, needTerm){
@@ -94,7 +94,7 @@
       .withSuccessHandler(function(msg){ setStatus(msg,false); btns.forEach(function(b){b.disabled=false;}); })
       .withFailureHandler(function(e){ setStatus(e.message,true); btns.forEach(function(b){b.disabled=false;}); });
     if(typeof handler[fn] !== 'function'){
-      setStatus('サーバーに「'+fn+'」がありません（Sidebar 版 '+WANT+'）。src の8つのファイルを同じ版で貼り直してください。', true);
+      setStatus('サーバーに「'+fn+'」がありません（Sidebar 版 '+WANT+'）。dist/Code.gs を貼り直してください。', true);
       btns.forEach(function(b){b.disabled=false;}); return;
     }
     if(needTerm){

@@ -20,6 +20,7 @@
   apps/classroom-clock/dist/
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
+  apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
 
   python3 scripts/build.py
   python3 scripts/build.py --check
@@ -285,6 +286,18 @@ def write_or_check(dest: pathlib.Path, built: str, check: bool, bad):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(built, encoding="utf-8")
 
+SOCIO = ROOT / "apps" / "sociometry"
+SOCIO_HTML = ["App", "SocioView", "EntryView", "Analysis", "Sidebar", "Sociogram", "Entry"]
+
+def socio_targets():
+    import json
+    code = (SOCIO / "src" / "Code.gs").read_text(encoding="utf-8")
+    pages = {n: (SOCIO / "src" / (n + ".html")).read_text(encoding="utf-8") for n in SOCIO_HTML}
+    tail = ("\n\n/* ========== 画面の HTML（scripts/build.py が src/*.html から作る。ここは直さず src を直す） ========== */\n"
+            "const HTML_ = " + json.dumps(pages, ensure_ascii=False, indent=0) + ";\n")
+    head = "// 生成物：apps/sociometry/src から scripts/build.py が作る。GAS には、このファイル1つを「コード.gs」に貼る（HTML ファイルは要らない）\n"
+    yield SOCIO / "dist" / "Code.gs", head + code + tail
+
 def main():
     check = "--check" in sys.argv
     check_css_dups()
@@ -317,6 +330,11 @@ def main():
         write_or_check(dest, built, check, bad)
         if not check:
             print("  %-18s ← child-support/src（%s）" % (("gas/" + dest.name), build))
+
+    for dest, built in socio_targets():
+        write_or_check(dest, built, check, bad)
+        if not check:
+            print("  %-18s ← sociometry/src（HTML を同梱）" % ("dist/" + dest.name))
 
     if bad:
         print("\n" + ("正本と一致しない生成物" if check else "作れなかった生成物") + ":\n  " + "\n  ".join(bad))

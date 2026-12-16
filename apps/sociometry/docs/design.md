@@ -136,3 +136,9 @@
 - `SOCIO_VER`（Code.gs）と、Sidebar・SocioView・EntryView・App の `WANT` を同じ値にする。やりとりの形を変えたら上げる（`principles/gas-javascript-notes.md` §4）。
 - Sidebar は `getPanelInfo` で、関係図・入力画面・アプリは材料の `ver` で照らす。入力画面は版が違えば保存させない（材料の形が違うと誤った行を書くため）。
 - 画面が呼ぶサーバーの関数はすべて `function 名前(` の宣言（テストで文面から確かめる。§9）。
+
+## 1ファイル配布
+
+- 貼る手間を1回にするため、`scripts/build.py` が `src/Code.gs` と7つの HTML を `dist/Code.gs` 1つにまとめる（HTML は `const HTML_ = {...}` に文字列で入る）。
+- `htmlSrc_(name)` は `HTML_` を先に見て、無ければ従来どおり HTML ファイルを読む。古い HTML ファイルが残っていても使われない。
+- 直すのは `src/`。`dist/` は生成物（`build.py --check` で一致を確かめる）。
