@@ -89,6 +89,48 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 表示の調整（名前の並び） ---------- */
+{
+  const G = loadCode({ sheets: book() });
+  const file = page('Entry.html', G.jsonForHtml_(G.entryPayload_('3学期')));
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 600 } });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + file);
+  const cols = () => p.$eval('#grid', g => getComputedStyle(g).gridTemplateColumns.split(' ').length);
+  const box = () => p.$eval('#grid .et-kid[data-n="2"]', b => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), fs: getComputedStyle(b).fontSize }; });
+  const val = (k) => p.textContent(`#lay .et-row[data-k=${k}] .val`);
+  const step = (k, d) => p.click(`#lay .et-row[data-k=${k}] .et-step[data-d="${d}"]`);
+  ok(await cols() === 7 && (await box()).h === 50 && (await box()).fs === '14px', '既定は 7列・高さ50px・文字14px');
+  ok(await p.locator('#lay').isHidden(), '調整のパネルは閉じている');
+  await p.click('#layBtn');
+  ok(await p.locator('#lay').isVisible() && await val('rows') === '5行', 'パネルを開く（29人・7列で5行）');
+  await step('cols', -1); await step('cols', -1);
+  ok(await cols() === 5 && await val('rows') === '6行', '列を減らすと行が連動する（5列・6行）');
+  await step('rows', -1);
+  ok(await val('rows') === '5行' && await cols() === 6, '行を減らすと、その行数になる列数にする（6列・5行）');
+  await step('h', 1); await step('h', 1); await step('fs', 1); await step('fs', 1);
+  ok((await box()).h === 58 && (await box()).fs === '16px', '高さ・文字を変えると、すぐ効く');
+  ok(await p.locator('#lay .et-row[data-k=w] .et-step').first().isDisabled(), '画面の幅に合わせている間は横幅を変えない');
+  await p.click('#fitW');
+  await step('w', -1); await step('w', -1);
+  ok((await box()).w === 120 && await val('w') === '120px', '横幅を指定する（120px）');
+  for (let i = 0; i < 5; i++) await step('h', -1);
+  ok((await box()).h === 38 && /50px未満/.test(await p.textContent('#layNote')), '50px未満は指で押しにくいと知らせる');
+  await p.keyboard.press('Escape');
+  ok(await p.locator('#lay').isHidden(), 'Esc で閉じる');
+  ok((await p.evaluate(() => window.__entry.state().cur)) === 1, '調整の操作で児童が進まない');
+  await p.reload();
+  ok(await cols() === 6 && (await box()).w === 120 && (await box()).h === 38, '開き直しても同じ並び（端末に保存）');
+  await p.click('#layBtn'); await p.click('#layReset');
+  ok(await cols() === 7 && (await box()).h === 50, '元に戻す');
+  for (let i = 0; i < 12; i++) await step('fs', 1);
+  ok(/欠けている/.test(await p.textContent('#layNote')), '文字が大きすぎて名前が欠ければ知らせる');
+  await p.click('#layReset');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  fs.copyFileSync(file, path.join(OUT, 'entry-check.html'));
+  await ctx.close();
+}
+
 /* ---------- 版の食い違い ---------- */
 {
   const G = loadCode({ sheets: book() });
