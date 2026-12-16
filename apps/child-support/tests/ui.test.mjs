@@ -336,7 +336,24 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(n0 > 0 && await p.locator('.ilist').count() === 0 && await p.locator('.iassist').count() === 0 && await p.locator('#iadd2nd').count() === 1 && await p.locator('#iq').count() === 1, '初めの画面は新規作成・検索と事案カードだけ（左右の欄は出さない）');
   await p.fill('#iq', 'いじめ');
   ok(await p.locator('.icard').count() < n0 && await p.locator('.icard .itg', { hasText: 'いじめ' }).count() > 0, '検索でカードが絞られ、種別のタグにいじめが出る');
+  { // 一覧には要約だけ（本文なし）。記録の本文だけにある言葉は、サーバーで探して見つかる
+    const w = await p.evaluate(() => { const x = App.st.data.incidents.find(y => y.lite); if (!x) return null;
+      return App.pf().incident(x.id).then(f => { const t = (f.report && f.report.s1.kk[0] || {}).t || ''; return { id: x.id, n: App.st.data.incidents.filter(y => y.lite).length, all: App.st.data.incidents.length, w: t.replace(/[ 　]/g, '').slice(0, 6) }; }); });
+    ok(w && w.n === w.all, '学年を開いた時の事案は、すべて要約だけ（関係図・報告書の本文を送らない）');
+    if (w && w.w) {
+      await p.fill('#iq', w.w);
+      await p.waitForFunction(id => !/検索中/.test(document.getElementById('inote').textContent) && !!document.querySelector('.icard[data-isel="' + id + '"]'), w.id, { timeout: 5000 }).catch(() => {});
+      ok(await p.locator('.icard[data-isel="' + w.id + '"]').count() === 1, '記録の本文（経緯）にだけある言葉でも見つかる：' + w.w);
+    } else ok(false, '経緯のある事案が見本に無い');
+  }
   await p.fill('#iq', '');
+  { // 事案を開くと本文を1件だけ読み、関係図と記録を出す
+    const id = await p.locator('.icard').first().getAttribute('data-isel');
+    await p.click('.icard[data-isel="' + id + '"]');
+    await p.waitForSelector('#iedit', { timeout: 5000 });
+    ok(await p.evaluate(i => !App.st.data.incidents.find(x => x.id === +i).lite, id) && await p.locator('.ipane h3', { hasText: '経緯' }).count() > 0, '事案を開くと本文を読み、記録の欄を出す');
+    await p.click('#ihome'); await p.waitForSelector('#iq');
+  }
   await p.click('#ihset'); await p.click('[data-hga]'); await p.waitForFunction(n => document.querySelectorAll('.icard').length > n, n0);
   ok(/全学年/.test(await p.textContent('#inote')), '事案の検索の設定で全学年にすると、ほかの学年の事案も出る');
   await p.click('[data-hgr]');

@@ -14,7 +14,7 @@
     var y = (d.years || []).filter(function (x) { return x.fy === FY; })[0], care = 0;
     if (y) y.rows.forEach(function (r) { if (C.ATTRS.some(function (at) { return +r.a[at.k] > 0; })) care++; });
     var incs = (d.incidents || []).filter(function (x) { return x.date >= from; });
-    var open = incs.filter(function (x) { return ((x.report || {}).status || 'open') === 'open'; }).length, month = incs.filter(function (x) { return x.date.slice(0, 7) === mon; }).length;
+    var open = incs.filter(function (x) { return ((x.report || x.sum || {}).status || 'open') === 'open'; }).length, month = incs.filter(function (x) { return x.date.slice(0, 7) === mon; }).length;
     var np = ((d.plans || {}).plans || []).length;
     var chips = {
       rost: !v.rost ? wrap('') : wrap(care ? chip('配慮あり ' + care + '人') : ''),

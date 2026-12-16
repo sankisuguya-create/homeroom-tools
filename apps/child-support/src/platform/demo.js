@@ -230,6 +230,14 @@
   }
   function E_REPORT() { return g.Report; }
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  // 一覧に送る要約（本物の apiBoot・apiAllIncidents と同じ形。関係図・報告書の本文は送らない）
+  function liteInc(x) {
+    var rp = g.Report.norm(x.report), o = {};
+    Object.keys(x).forEach(function (k) { if (k !== 'report' && k !== 'diagram') o[k] = x[k]; });
+    o.lite = 1;
+    o.sum = { status: x.report ? rp.status : '', reported: rp.reported, level: x.report ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v).length ? 'f2' : 'f1') : '', nodes: x.diagram ? x.diagram.nodes.map(function (n) { return String(n.id); }) : [] };
+    return o;
+  }
   function later(v) { return new Promise(function (res) { setTimeout(function () { res(clone(v)); }, 30); }); }
 
   // その学年（今年度の学年）の児童が、各年度に何年何組だったか
@@ -277,7 +285,7 @@
       Object.keys(idset).forEach(function (id) { kids[id] = S.kids[id]; });
       return later({
         fy: FY, grade: grade, years: years, kids: kids, ncls: years.reduce(function (o, y) { o[y.fy] = (S.ncls || {})[y.fy + '_' + y.grade] | 0; return o; }, {}),
-        incidents: S.inc.filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); }),
+        incidents: S.inc.filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); }).map(liteInc),
         pairs: S.pairs[grade] || [], carry: carryOf(grade), plans: S.plans[grade] || [], planMeta: S.planMeta[grade] || null, decision: S.decisions[grade] || null,
         transfers: clone(S.transfers[grade] || []),
         scores: clone((S.scores || {})[grade] || {})
@@ -365,7 +373,20 @@
       return later({ title: /docs\.google\.com/.test(url) ? '（見本）取得した文書の名前' : '' });
     },
     setScores: function (fy, grade, v) { S.scores = S.scores || {}; var g0 = grade - (fy - FY); (S.scores[g0] = S.scores[g0] || {})[fy] = clone(v); return later({ ok: true }); },
-    allIncidents: function () { gen(); return later(clone(S.inc)); },
+    allIncidents: function () { gen(); return later(S.inc.map(liteInc)); },
+    // 事案を1件、本文まで（本物と同じく、開いた時に読む）
+    incident: function (id) { gen(); var x = S.inc.filter(function (y) { return y.id === +id; })[0]; return x ? later(x) : Promise.reject(new Error('事案が見つかりません（ほかの先生が消したかもしれません）')); },
+    searchIncidents: function (q) {
+      gen(); var ws = String(q || '').split(/[ 　]+/).filter(Boolean), hits = {};
+      S.inc.forEach(function (x) {
+        var rp = g.Report.norm(x.report), all = [];
+        ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { all.push(r.t); }); });
+        all = all.join(' ').replace(/[ 　]/g, '');
+        var m = []; ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+        if (m.length) hits[x.id] = m;
+      });
+      return later({ hits: hits });
+    },
     schoolKids: function () { gen();
       var out = [];
       for (var gr = 1; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { var s = S.kids[r.id]; var a = {}; C.ATTRS.forEach(function (at) { if (r.a[at.k]) a[at.k] = r.a[at.k]; }); out.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: r.cls, a: a }); });
