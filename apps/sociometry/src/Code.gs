@@ -66,7 +66,7 @@ function onOpen() {
 
 function showSidebar() {
   rememberSs_();
-  const html = HtmlService.createHtmlOutputFromFile('Sidebar').setTitle('ソシオメトリ分析');
+  const html = HtmlService.createHtmlOutput(htmlSrc_('Sidebar')).setTitle('ソシオメトリ分析');
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
@@ -818,7 +818,7 @@ function sociogramPayload_(term, m, roster) {
 function showSociogram(term) {
   const { m } = loadMetrics_(term);
   const roster = readRoster_();
-  const tpl = HtmlService.createTemplateFromFile('Sociogram');
+  const tpl = HtmlService.createTemplate(htmlSrc_('Sociogram'));
   tpl.payload = jsonForHtml_(sociogramPayload_(term, m, roster));
   const html = tpl.evaluate().setWidth(920).setHeight(680);
   SpreadsheetApp.getUi().showModalDialog(html, '関係図 — ' + term);
@@ -849,7 +849,7 @@ function entryPayloadFrom_(t, nom, roster) {
 }
 
 function showEntry(term) {
-  const tpl = HtmlService.createTemplateFromFile('Entry');
+  const tpl = HtmlService.createTemplate(htmlSrc_('Entry'));
   tpl.payload = jsonForHtml_(entryPayload_(term));
   const html = tpl.evaluate().setWidth(1100).setHeight(600);
   SpreadsheetApp.getUi().showModalDialog(html, '指名を入力 — ' + term);
@@ -892,7 +892,7 @@ function saveNomination(term, a, status, list) {
 
 /* ========== ウェブアプリ（開けるのは本人だけ。全学期の結果を1回で渡す） ========== */
 function doGet() {
-  const tpl = HtmlService.createTemplateFromFile('App');
+  const tpl = HtmlService.createTemplate(htmlSrc_('App'));
   let data;
   try { data = appData_(); } catch (e) { data = { ver: SOCIO_VER, error: e && e.message ? e.message : String(e) }; }
   tpl.payload = jsonForHtml_(data);
@@ -902,6 +902,13 @@ function doGet() {
 
 // 画面の部品（SocioView・EntryView）をテンプレートに差し込む
 function include_(name) {
+  return htmlSrc_(name);
+}
+
+// 画面の HTML。dist/Code.gs（1ファイルで貼る形）は末尾の HTML_ に全画面を持つ。
+// src を個別に貼った時は、同じ名前の HTML ファイルから読む
+function htmlSrc_(name) {
+  if (typeof HTML_ !== 'undefined' && HTML_[name] != null) return HTML_[name];
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 

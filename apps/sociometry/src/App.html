@@ -189,7 +189,7 @@ function per() { return (D.per || {})[S.term] || null; }
 
 function setStatus(html, warn) { var el = $('apStatus'); el.className = 'ap-status' + (warn ? ' warn' : ''); el.innerHTML = html; }
 function stamp() {
-  var w = (D.ver !== WANT) ? '⚠ Code.gs と画面の版が違います（Code.gs ' + esc(D.ver) + '／画面 ' + WANT + '）。src の8つを同じ版で貼り直してください。\n' : '';
+  var w = (D.ver !== WANT) ? '⚠ Code.gs と画面の版が違います（Code.gs ' + esc(D.ver) + '／画面 ' + WANT + '）。dist/Code.gs を貼り直してください。\n' : '';
   setStatus(w + esc(D.loadedAt || '') + ' に読み込み', !!w);
 }
 
@@ -197,7 +197,7 @@ function call(name, args) {
   return new Promise(function (res, rej) {
     if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
     var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
-    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません。src の8つを同じ版で貼り直してください。'));
+    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません。dist/Code.gs を貼り直してください。'));
     r[name].apply(r, args || []);
   });
 }

@@ -434,7 +434,7 @@ function mount(payload, opts) {
 
   if (blocked) {
     setMsg('Code.gs と入力画面の版が違うので保存できません（Code.gs ' + esc(P.ver) + '／入力画面 ' + WANT + '）。\n'
-      + 'src の8つのファイルを同じ版で貼り直してください。', true);
+      + 'dist/Code.gs を貼り直してください。', true);
   } else {
     var done = kids.filter(function (k) { return saved[k.n].status !== 'empty'; }).length;
     setMsg(done ? ('入力済の ' + done + '人 はそのまま残っています。未入力の最初の児童から始めます。')
