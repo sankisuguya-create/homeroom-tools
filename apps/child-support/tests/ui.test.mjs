@@ -619,6 +619,20 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const g = await p.evaluate(() => { const t = document.querySelector('.tip.big').getBoundingClientRect(), c = document.querySelector('#rtab td.memo[data-mtip]').getBoundingClientRect(); return { above: t.bottom <= c.top + 1, fs: parseFloat(getComputedStyle(document.querySelector('.tip.big')).fontSize) }; });
   ok(g.above, '備考の全文はセルの上に出る');
   ok(g.fs >= 18, '備考の全文は大きな字 ' + g.fs);
+  // 説明は画面や窓をまたいで残さない。窓を閉じた直後は、ポインタを動かすまで出さない（タッチでは動かないため、残り続けた）
+  { const tipHidden = () => p.evaluate(() => document.querySelector('.tip').hidden);
+    await p.evaluate(() => App.go('menu')); await p.waitForSelector('.bigs3');
+    ok(await tipHidden(), '備考の説明はメニューの画面へ持ち越さない');
+    await p.evaluate(() => App.go('roster')); await p.waitForSelector('#rtab td.memo[data-mtip]');
+    const c2 = p.locator('#rtab td.memo[data-mtip]').first();
+    await c2.hover({ position: { x: 6, y: 6 } }); await p.waitForFunction(() => !document.querySelector('.tip').hidden);
+    await p.evaluate(() => App.openDlg({ html: () => '<div class="pop" data-close="1"><div class="dlg">x</div></div>' }));
+    ok(await tipHidden(), '窓を開くと、後ろの画面の説明は消える');
+    await p.evaluate(() => { App.closeDlg(); document.querySelector('#rtab td.memo[data-mtip]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+    await p.waitForTimeout(400);
+    ok(await tipHidden(), '窓を閉じた直後は、動かしていないポインタの下の説明を出さない');
+    await c2.hover({ position: { x: 20, y: 10 } }); await p.waitForFunction(() => !document.querySelector('.tip').hidden, null, { timeout: 3000 });
+    ok(true, 'ポインタを動かすと、また説明が出る'); }
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }

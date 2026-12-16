@@ -190,11 +190,12 @@
   App.tryCloseDlg = function () { if (App.dlgDirty && !confirm('入力した内容は保存されていません。閉じますか？')) return; App.closeDlg(); };
   App.openDlg = function (d) {
     if (App.dlg !== d) App.dlgDirty = false;
+    if (App.dlg !== d && App.tipReset) App.tipReset(); // 窓を開く時は、後ろの画面の説明を消す
     App.dlg = d; App.$('layer').innerHTML = d.html();
     if (d.focus) { var f = App.$(d.focus); if (f) { f.focus(); if (f.setSelectionRange && /^(TEXTAREA|INPUT)$/.test(f.tagName) && f.type !== 'date') { var n = f.value.length; f.setSelectionRange(n, n); } } }
   };
   App.refreshDlg = function () { if (App.dlg) App.openDlg(App.dlg); };
-  App.closeDlg = function () { var d = App.dlg; App.dlg = null; App.dlgDirty = false; App.$('layer').innerHTML = ''; if (d && d.onClose) d.onClose(); };
+  App.closeDlg = function () { if (App.dlg && App.tipReset) App.tipReset(); var d = App.dlg; App.dlg = null; App.dlgDirty = false; App.$('layer').innerHTML = ''; if (d && d.onClose) d.onClose(); };
 
   // 保存状態（自動保存の結果を必ず画面に返す）
   // 表示は上部の見出し行（#save）と、クラス分けの帯（#save2）の両方。帯を描き直した時は App.saveState() で戻す

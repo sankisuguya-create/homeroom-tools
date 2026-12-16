@@ -3427,11 +3427,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   App.tryCloseDlg = function () { if (App.dlgDirty && !confirm('入力した内容は保存されていません。閉じますか？')) return; App.closeDlg(); };
   App.openDlg = function (d) {
     if (App.dlg !== d) App.dlgDirty = false;
+    if (App.dlg !== d && App.tipReset) App.tipReset(); // 窓を開く時は、後ろの画面の説明を消す
     App.dlg = d; App.$('layer').innerHTML = d.html();
     if (d.focus) { var f = App.$(d.focus); if (f) { f.focus(); if (f.setSelectionRange && /^(TEXTAREA|INPUT)$/.test(f.tagName) && f.type !== 'date') { var n = f.value.length; f.setSelectionRange(n, n); } } }
   };
   App.refreshDlg = function () { if (App.dlg) App.openDlg(App.dlg); };
-  App.closeDlg = function () { var d = App.dlg; App.dlg = null; App.dlgDirty = false; App.$('layer').innerHTML = ''; if (d && d.onClose) d.onClose(); };
+  App.closeDlg = function () { if (App.dlg && App.tipReset) App.tipReset(); var d = App.dlg; App.dlg = null; App.dlgDirty = false; App.$('layer').innerHTML = ''; if (d && d.onClose) d.onClose(); };
 
   // 保存状態（自動保存の結果を必ず画面に返す）
   // 表示は上部の見出し行（#save）と、クラス分けの帯（#save2）の両方。帯を描き直した時は App.saveState() で戻す
@@ -8591,6 +8592,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   App.viewOff = function () { var FY0 = App.pf().fiscalYear; return (App.st.viewFy || FY0) - FY0; };
   App.viewLabel = function () { var off = App.viewOff(); return (off ? (App.pf().fiscalYear + off) + '年度 ' : '') + g.CONFIG.gradeLabel(App.st.grade + off); };
   App.go = function (screen, grade) {
+    if (App.tipReset) App.tipReset(); // 前の画面の説明（名簿の備考など）を次の画面へ持ち越さない
     var st = App.st, prev = App.screens[st.screen], from = st.screen;
     if (prev && prev.dirty && st.screen !== screen && prev.dirty() && !confirm('保存していない変更があります。保存せずに移りますか？')) return Promise.resolve(); // 設定を直して保存せずにメニューへ、など
     if (prev && prev.leave) prev.leave(screen); // 行き先を渡す（同じ画面の読み直しでは、ためた変更を捨てない）
@@ -8710,8 +8712,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   });
   // アイコンの説明：カーソルを合わせると、その項目の意味と＋の付け方を出す（枠は1つを使い回す）
   var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
-  var tipOn = null, tipTimer = 0;
+  var tipOn = null, tipTimer = 0, tipMute = null;
   function hideTip() { clearTimeout(tipTimer); tipTimer = 0; tip.hidden = true; tipOn = null; }
+  // 画面を移る・窓を開け閉めする時は、説明を消し、指やマウスを動かすまで出さない。
+  // 止まったポインタの下に新しい画面の要素が来ただけで出ると、前の画面の説明（名簿の備考など）がメニューにも残って見えるため
+  App.tipReset = function () { hideTip(); tipMute = tipMute || { x: LASTXY[0], y: LASTXY[1] }; };
+  var LASTXY = [-1, -1];
   function showTip(b) {
     tip.className = 'tip';
     if (b.dataset.mtip != null) { // 名簿の備考：全文を大きな字で（年配の先生にも読みやすく）。兄弟は下に丸い札
@@ -8735,19 +8741,28 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     tip.hidden = false;
     place(b);
   }
-  document.addEventListener('mouseover', function (e) {
-    var b = e.target.closest && e.target.closest('.b[data-a],[data-kc],td[data-mtip]');
+  document.addEventListener('mouseover', function (e) { if (!tipMute) tipAt(e.target); });
+  // 動いたら（2px より大きく）、または押したら、止めていた説明を再び出せるようにし、今ある所で判定する
+  document.addEventListener('mousemove', function (e) {
+    LASTXY = [e.clientX, e.clientY];
+    if (tipMute && (Math.abs(e.clientX - tipMute.x) > 2 || Math.abs(e.clientY - tipMute.y) > 2)) { tipMute = null; tipAt(e.target); }
+  }, true);
+  document.addEventListener('pointerdown', function (e) { LASTXY = [e.clientX, e.clientY]; if (tipMute) { tipMute = null; tipAt(e.target); } }, true);
+  // 説明の元の要素が描き直しで消えたら、説明も消す（画面の中の描き直しでも残さない）
+  if (g.MutationObserver) new MutationObserver(function () { if (tipOn && !tipOn.isConnected) hideTip(); }).observe(document.body, { childList: true, subtree: true });
+  function tipAt(target) {
+    var b = target && target.closest && target.closest('.b[data-a],[data-kc],td[data-mtip]');
     if (b === tipOn) return;
     clearTimeout(tipTimer); tipTimer = 0;
     tipOn = b;
     if (!b) { tip.hidden = true; return; }
     if (b.dataset.mtip != null) {
       tip.hidden = true;
-      tipTimer = setTimeout(function () { if (tipOn === b) showTip(b); }, 260);
+      tipTimer = setTimeout(function () { if (tipOn === b && b.isConnected && !tipMute) showTip(b); }, 260);
     } else {
       showTip(b);
     }
-  });
+  }
   function place(b) {
     // 上に出す（下に出すと、続けて見たい下の行を隠すため）。上に入らない時だけ下
     var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
