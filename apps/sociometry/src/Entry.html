@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
 <base target="_top">
 <meta name="ui-layout" content="target=50; unit=8; reader=teacher">
@@ -8,6 +8,7 @@
 <body>
 <?!= include_('EntryView') ?>
 <script id="entry-data" type="application/json"><?!= payload ?></script>
+<script>document.documentElement.lang = 'ja';</script>
 <script>
 (function () {
   var p;

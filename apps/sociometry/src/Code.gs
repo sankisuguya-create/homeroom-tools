@@ -28,13 +28,17 @@ const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けて�
 
 const PROP_SS = 'SOCIO_SS_ID';
 
-// 分析するスプレッドシート。シートから開いた時はそのシート、ウェブアプリから開いた時は覚えておいた ID のシート
+// 分析するスプレッドシート。シートから開いた時はそのシート、ウェブアプリから開いた時は覚えておいた ID のシート。
+// 1回の実行（doGet・google.script.run の1回）の間は同じものを使う。openById は1回ごとに通信があり、
+// 読み込み1回で4回、保存1回で3回開き直していた
+let SS_CACHE_ = null;
 function ss_() {
+  if (SS_CACHE_) return SS_CACHE_;
   const a = SpreadsheetApp.getActive();
-  if (a) return a;
+  if (a) return (SS_CACHE_ = a);
   const id = PropertiesService.getScriptProperties().getProperty(PROP_SS);
   if (!id) throw new Error('スプレッドシートがまだ登録されていません。スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行してください。');
-  return SpreadsheetApp.openById(id);
+  return (SS_CACHE_ = SpreadsheetApp.openById(id));
 }
 // シートから開いた時に、そのシートの ID を覚える（ウェブアプリが同じシートを読むため）
 function rememberSs_() {
@@ -860,11 +864,13 @@ function saveNomination(term, a, status, list) {
     if (next.length) sh.getRange(2, 1, next.length, 3).setValues(next);
     if (vals.length > next.length) sh.getRange(2 + next.length, 1, vals.length - next.length, 3).clearContent();
 
-    ensureHeaders_();
     const conf = ss.getSheetByName(SHEET_CONF);
     const cur = parseNums_(conf.getRange(t.row, 4).getValue());
     const want = setNonresp_(cur, a, status === 'absent');
-    if (want.join(',') !== cur.join(',')) conf.getRange(t.row, 4).setValue(want.join(', '));
+    const nonrespChanged = want.join(',') !== cur.join(',');
+    // 見出しと説明は、それを使う行を書く時だけ確かめる（毎回の保存で2回の読み出しを省く）
+    if (nonrespChanged || status === 'none') ensureHeaders_();
+    if (nonrespChanged) conf.getRange(t.row, 4).setValue(want.join(', '));
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();

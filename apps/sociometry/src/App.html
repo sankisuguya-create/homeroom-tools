@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
 <base target="_top">
 <meta charset="utf-8">
@@ -9,15 +9,16 @@
   :root{
     --target:50px; --unit:8px;
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
-    --teal:#1F7A8C; --amber:#B45309; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE;
+    --teal:#1F7A8C; --amber:#B45309; --amber-ink:#92400E; --teal-ink:#13525E; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE;
   }
   html,body{margin:0; height:100%; background:var(--ground);}
-  body{font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif; color:var(--ink); font-size:14px;
+  body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:14px;
     display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;}
   .ap-bar, .ap-bar *, .ap-view, .ap-view *{box-sizing:border-box;}
 
   .ap-bar{display:flex; align-items:center; gap:var(--unit); padding:var(--unit) calc(var(--unit)*2);
     background:var(--panel); border-bottom:1px solid var(--line);}
+  .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
   .ap-tabs{display:grid; grid-template-columns:repeat(5, calc(var(--target)*2)); column-gap:var(--unit);}
@@ -28,7 +29,7 @@
   .ap-btn{width:calc(var(--target)*2.4); white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; text-decoration:none;}
   .ap-btn:disabled{opacity:.45; cursor:default; transform:none;}
   .ap-status{flex:1; text-align:right; font-size:12px; color:var(--sub); line-height:1.4; white-space:pre-wrap;}
-  .ap-status.warn{color:var(--amber);}
+  .ap-status.warn{color:var(--amber-ink);}
 
   main{min-height:0; position:relative;}
   .ap-view{height:100%; min-height:0;}
@@ -36,7 +37,7 @@
   .ap-pad{height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--unit); padding:calc(var(--unit)*2);}
   .ap-tools{display:flex; align-items:center; gap:calc(var(--unit)*2); flex-wrap:wrap;}
   .ap-note{font-size:12px; color:var(--sub); line-height:1.5; margin:0;}
-  .ap-warn{font-size:13px; color:var(--amber); line-height:1.5; margin:0; white-space:pre-wrap;}
+  .ap-warn{font-size:13px; color:var(--amber-ink); line-height:1.5; margin:0; white-space:pre-wrap;}
   .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
@@ -62,11 +63,17 @@
   .ap-mx tbody th{position:sticky; left:0; z-index:1; background:var(--ink); color:var(--panel); text-align:left;
     padding:0 var(--unit); width:auto; white-space:nowrap; font-size:max(11px, min(13px, calc(var(--c)*.7)));}
   .ap-mx thead th.corner{left:0; z-index:3; font-size:12px; padding:0 var(--unit); text-align:left;}
-  .ap-mx thead th.isoh{background:var(--iso); color:var(--amber);}
+  .ap-mx thead th.isoh{background:var(--iso); color:var(--amber-ink);}
   .ap-mx td.mu{background:var(--teal); color:var(--panel);}
-  .ap-mx td.ow{background:var(--oneway); color:var(--teal);}
+  .ap-mx td.ow{background:var(--oneway); color:var(--teal-ink);}
   .ap-mx td.dg{background:var(--line);}
   .ap-mx td.nr{background:var(--non); color:var(--sub);}
+  .ap-mx td{cursor:pointer;}
+  .ap-mx th.hl{background:var(--panel)!important; color:var(--ink)!important; box-shadow:inset 0 0 0 2px var(--ink);}
+  .ap-mx td.hl:not(.mu):not(.ow):not(.dg){background:#EEF2F5;}
+  .ap-mx td.cur{box-shadow:inset 0 0 0 3px var(--ink);}
+  .ap-info{margin:0; min-height:calc(var(--unit)*3); font-size:14px; font-weight:700; line-height:calc(var(--unit)*3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ap-info .sub{font-weight:400; color:var(--sub);}
 
   /* 学期変容 */
   .ap-chg{height:100%; display:grid; grid-template-columns:minmax(320px,38%) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:calc(var(--unit)*2); padding:calc(var(--unit)*2);}
@@ -76,9 +83,9 @@
   .ap-card dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:13px; line-height:1.5;}
   .ap-card dt{color:var(--sub); white-space:nowrap;}
   .ap-card dd{margin:0;}
-  .ap-card dd.warn{color:var(--amber);}
+  .ap-card dd.warn{color:var(--amber-ink);}
   .ap-tbl tr.watch td:first-child{box-shadow:inset 4px 0 0 var(--amber);}
-  .ap-tag{font-size:12px; color:var(--amber); font-weight:700;}
+  .ap-tag{font-size:12px; color:var(--amber-ink); font-weight:700;}
   .ap-spark circle{fill:var(--teal); stroke:var(--panel); stroke-width:1.5;}
   .ap-spark polyline{fill:none; stroke:var(--teal); stroke-width:2;}
   .ap-spark line{stroke:var(--line); stroke-width:1;}
@@ -126,7 +133,10 @@
     </section>
     <section id="vMatrix" class="ap-view" hidden>
       <div class="ap-pad">
-        <p class="ap-note">● 相互　○ 一方向（行の児童が列の児童を挙げた）　△ 挙げたが相手が未回答（相互か不明）　－ 未回答の児童の行　橙の列見出し＝被指名ゼロ</p>
+        <div>
+          <p class="ap-note">● 相互　○ 一方向（行の児童が列の児童を挙げた）　△ 挙げたが相手が未回答（相互か不明）　－ 未回答の児童の行　橙の列見出し＝被指名ゼロ</p>
+          <p id="mxInfo" class="ap-info" aria-live="polite"></p>
+        </div>
         <div class="ap-scroll" id="mxBox"></div>
       </div>
     </section>
@@ -134,6 +144,7 @@
   </main>
 
 <script id="app-data" type="application/json"><?!= payload ?></script>
+<script>document.documentElement.lang = 'ja';</script>
 <script>
 (function () {
 'use strict';
@@ -142,7 +153,7 @@ var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.ap
 
 var D;
 try { D = JSON.parse(document.getElementById('app-data').textContent || '{}'); } catch (e) { D = { error: '材料を読めませんでした：' + e.message }; }
-var S = { term: null, tab: 'socio', sort: 'rate', dirty: false, busy: false };
+var S = { term: null, tab: 'socio', sort: 'rate', dirty: false, busy: false, stale: {}, mxCur: null };
 
 function $(id) { return document.getElementById(id); }
 function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -189,43 +200,92 @@ function renderRank() {
 }
 
 /* ---------- 関係行列（窓の高さに合わせてマスの大きさを決める） ---------- */
+var MX = null;   // 描いた行列の材料（押したマスの読みに使う）
 function renderMatrix() {
   var p = per(), box = $('mxBox');
-  if (!p || !p.socio || !p.socio.nodes.length) { box.innerHTML = '<div class="ap-empty">在籍の児童がいません。</div>'; return; }
+  if (!p || !p.socio || !p.socio.nodes.length) { box.innerHTML = '<div class="ap-empty">在籍の児童がいません。</div>'; MX = null; mxInfo(); return; }
   var nodes = p.socio.nodes.slice().sort(function (a, b) { return a.n - b.n; });
-  var es = {}, non = {}, iso = {};
+  var es = {}, by = {};
   p.socio.edges.forEach(function (e) { es[e.a + '>' + e.b] = true; if (e.mutual) es[e.b + '>' + e.a] = true; });
-  nodes.forEach(function (n) { if (n.nonresp) non[n.n] = true; if (n.isolate) iso[n.n] = true; });
-  var name = {}; nodes.forEach(function (n) { name[n.n] = n.name || ''; });
+  nodes.forEach(function (n) { by[n.n] = n; });
   // 全員が縦に収まる大きさ（14〜32px）。40人を超えるなどで収まらない時だけ、表の中でスクロールする
   var avail = box.clientHeight || 520;
   var c = Math.max(14, Math.min(32, Math.floor((avail - 2) / (nodes.length + 1))));
+  // 説明（title）はマスごとに持たない。押したマスの読みを表の上の1行に出す（タッチでも読める）。
+  // マウスで指すだけでは変えない（押して選んだマスが、マウスを動かすたびに上書きされるため）
   var h = '<table class="ap-mx" style="--c:' + c + 'px"><thead><tr><th class="corner">指名↓ 被指名→</th>';
-  nodes.forEach(function (n) { h += '<th class="' + (iso[n.n] ? 'isoh' : '') + '" title="' + esc(n.n + ' ' + name[n.n]) + (iso[n.n] ? '（被指名ゼロ）' : '') + '">' + n.n + '</th>'; });
+  nodes.forEach(function (n) { h += '<th' + (n.isolate ? ' class="isoh"' : '') + '>' + n.n + '</th>'; });
   h += '</tr></thead><tbody>';
   nodes.forEach(function (r) {
-    h += '<tr><th>' + r.n + ' ' + esc(name[r.n]) + (non[r.n] ? '（未回答）' : '') + '</th>';
+    h += '<tr><th>' + r.n + ' ' + esc(r.name || '') + (r.nonresp ? '（未回答）' : '') + '</th>';
     nodes.forEach(function (col) {
-      var cls = '', t = '', tip = r.n + ' ' + name[r.n] + ' → ' + col.n + ' ' + name[col.n];
-      if (r.n === col.n) { cls = 'dg'; tip = ''; }
-      else if (non[r.n]) { cls = 'nr'; t = '－'; tip += '（未回答）'; }
-      else if (es[r.n + '>' + col.n] && es[col.n + '>' + r.n]) { cls = 'mu'; t = '●'; tip += '（相互）'; }
-      else if (es[r.n + '>' + col.n] && non[col.n]) { cls = 'ow'; t = '△'; tip += '（相手が未回答）'; }
-      else if (es[r.n + '>' + col.n]) { cls = 'ow'; t = '○'; tip += '（一方向）'; }
-      else tip = '';
-      h += '<td class="' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + t + '</td>';
+      var k = '', t = '';
+      if (r.n === col.n) k = 'dg';
+      else if (r.nonresp) { k = 'nr'; t = '－'; }
+      else if (es[r.n + '>' + col.n] && es[col.n + '>' + r.n]) { k = 'mu'; t = '●'; }
+      else if (es[r.n + '>' + col.n] && col.nonresp) { k = 'ow'; t = '△'; }
+      else if (es[r.n + '>' + col.n]) { k = 'ow'; t = '○'; }
+      h += '<td' + (k ? ' class="' + k + '"' : '') + '>' + t + '</td>';
     });
     h += '</tr>';
   });
   box.innerHTML = h + '</tbody></table>';
+  MX = { nodes: nodes, by: by, es: es };
+  // 学期を替えても、同じ児童が両方いれば同じマスを示し続ける
+  var cur = S.mxCur;
+  if (cur && (cur.r == null || by[cur.r]) && (cur.c == null || by[cur.c])) mxPick(cur.r, cur.c); else { S.mxCur = null; mxInfo(); }
+}
+
+function mxLab(n) { var nd = MX.by[n]; return n + (nd && nd.name ? ' ' + nd.name : ''); }
+function mxInfo(html) {
+  $('mxInfo').innerHTML = html || '<span class="sub">マスを押すと、ここに「だれ → だれ」と相互かどうかを出します。番号の見出しを押すと、その児童の人数を出します。</span>';
+}
+// r：行（指名した児童）、c：列（指名された児童）。片方だけなら見出し
+function mxPick(r, c) {
+  if (!MX) return;
+  var tb = $('mxBox').querySelector('table'); if (!tb) return;
+  var old = tb.querySelectorAll('.hl, .cur');
+  for (var i = 0; i < old.length; i++) old[i].classList.remove('hl', 'cur');
+  var ri = r == null ? -1 : MX.nodes.findIndex(function (n) { return n.n === r; });
+  var ci = c == null ? -1 : MX.nodes.findIndex(function (n) { return n.n === c; });
+  var rows = tb.rows;   // 0 は見出しの行
+  if (ri >= 0) { var tr = rows[ri + 1]; for (var x = 0; x < tr.cells.length; x++) tr.cells[x].classList.add('hl'); }
+  if (ci >= 0) for (var y = 0; y < rows.length; y++) rows[y].cells[ci + 1].classList.add('hl');
+  if (ri >= 0 && ci >= 0) rows[ri + 1].cells[ci + 1].classList.add('cur');
+  S.mxCur = { r: r, c: c };
+  var info;
+  if (ri >= 0 && ci >= 0) {
+    var a = MX.by[r], b = MX.by[c], ab = MX.es[r + '>' + c], ba = MX.es[c + '>' + r];
+    if (r === c) info = esc(mxLab(r)) + '<span class="sub">（本人）</span>';
+    else if (a.nonresp) info = esc(mxLab(r)) + ' は未回答<span class="sub">（指名は分からない）</span>';
+    else {
+      var what = (ab && ba) ? '相互' : ab ? (b.nonresp ? '挙げた（相手が未回答なので相互かは分からない）' : '一方向（挙げたが、挙げられていない）')
+               : ba ? '挙げていない（' + esc(mxLab(c)) + ' からは挙げられている）' : '挙げていない';
+      info = esc(mxLab(r)) + ' → ' + esc(mxLab(c)) + '：' + what;
+    }
+  } else {
+    var n = MX.by[ri >= 0 ? r : c];
+    info = esc(mxLab(n.n)) + '：被指名 ' + n.in + '人・'
+         + (n.nonresp ? '未回答（指名と相互は分からない）' : '指名 ' + n.out + '人・相互 ' + n.mutual + '人');
+  }
+  mxInfo(info);
+}
+function mxTarget(el) {
+  var cell = el && el.closest ? el.closest('td, th') : null;
+  if (!cell || !MX || cell.classList.contains('corner')) return null;
+  var tr = cell.parentNode, inHead = tr.parentNode.tagName === 'THEAD';
+  var ci = cell.cellIndex - 1, ri = tr.sectionRowIndex;
+  if (inHead) return ci >= 0 ? { r: null, c: MX.nodes[ci].n } : null;
+  if (ci < 0) return { r: MX.nodes[ri].n, c: null };
+  return { r: MX.nodes[ri].n, c: MX.nodes[ci].n };
 }
 
 /* ---------- 学期変容 ---------- */
 function spark(vals, max) {
-  var W = 96, H = 26, n = vals.length, pts = [];
+  var W = 96, H = 20, n = vals.length, pts = [];   // 高さを詰めて、表に見える行を増やす
   vals.forEach(function (v, i) {
     if (v == null) return;
-    var x = n > 1 ? 5 + (W - 10) * i / (n - 1) : W / 2, y = H - 4 - (H - 8) * (max ? v / max : 0);
+    var x = n > 1 ? 5 + (W - 10) * i / (n - 1) : W / 2, y = H - 4 - (H - 7) * (max ? v / max : 0);
     pts.push([x, y, v, i]);
   });
   var s = '<svg class="ap-spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
@@ -241,7 +301,7 @@ function renderChange() {
   var nm = {}; c.rates.forEach(function (r) { nm[r.n] = r.name; });
   var lab = function (n) { return n + (nm[n] ? ' ' + nm[n] : ''); };
   var list = function (a) { return a.length ? esc(a.map(lab).join('、')) : 'なし'; };
-  var strs = function (a) { return a.length ? esc(a.join('、')) : 'なし'; };
+  var strs = function (a) { return a.length ? a.map(esc).join('<br>') : 'なし'; };   // 相互のペアは1行に1組
   var reason = {};
   c.newlyIso.forEach(function (n) { reason[n] = '新たに孤立'; });
   c.recovered.forEach(function (n) { reason[n] = '孤立から回復'; });
@@ -257,7 +317,7 @@ function renderChange() {
      + '<dt>全学期で被指名ゼロ</dt><dd class="' + (c.persistIso.length ? 'warn' : '') + '">' + list(c.persistIso) + '</dd>'
      + '<dt>新しい相互</dt><dd>' + strs(c.gained) + '</dd>'
      + '<dt>消えた相互</dt><dd>' + strs(c.lost) + '</dd>'
-     + (c.unknown.length ? '<dt>判定できない</dt><dd>' + strs(c.unknown) + '（どちらかの学期で片方が未回答）</dd>' : '')
+     + (c.unknown.length ? '<dt>判定できない</dt><dd>' + strs(c.unknown) + '<br><span class="ap-note">どちらかの学期で片方が未回答</span></dd>' : '')
      + (c.nonresp.length ? '<dt>未回答</dt><dd>' + esc(c.nonresp.map(function (x) { return x.name + '：' + x.nums.map(lab).join('、'); }).join('／')) + '</dd>' : '')
      + '</dl>' + (c.warnings.length ? '<p class="ap-warn">⚠ ' + esc(c.warnings.join('\n⚠ ')) + '</p>' : '') + '</div>';
 
@@ -280,15 +340,23 @@ function renderChange() {
 }
 
 /* ---------- 学期・タブ ---------- */
-function mountTerm() {
+// 見えている画面だけを描く。学期・材料が変わったら印（stale）を付け、その画面を開いた時に描く
+var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix'];
+function draw(t) {
   var p = per();
-  if (window.EntryView) EntryView.mount(p ? p.entry : {}, {
+  if (t === 'entry' && window.EntryView) EntryView.mount(p ? p.entry : {}, {
     onSaved: function () { S.dirty = true; },
     onDone: function () { setStatus('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
   });
-  if (window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver });
-  renderRank(); renderChange();
-  if (S.tab === 'matrix') renderMatrix();
+  else if (t === 'socio' && window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver });
+  else if (t === 'rank') renderRank();
+  else if (t === 'matrix') renderMatrix();
+  else if (t === 'change') renderChange();
+  S.stale[t] = false;
+}
+function mountTerm(all) {
+  TERM_VIEWS.concat(all ? ['change'] : []).forEach(function (t) { S.stale[t] = true; });
+  draw(S.tab);
 }
 
 function showTab(t) {
@@ -297,7 +365,10 @@ function showTab(t) {
   Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== t); });
   var bs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
-  if (t === 'matrix') renderMatrix();
+  // 変容は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
+  $('apTerm').disabled = (t === 'change');
+  $('apTerm').title = (t === 'change') ? '変容は全学期をまとめて見ます' : '';
+  if (S.stale[t] !== false) draw(t);
 }
 
 // 入力の画面から離れる時：いまの児童を保存し、保存があれば全体を読み直してから進む
@@ -315,7 +386,7 @@ function reload(then) {
     S.busy = false; $('apReload').disabled = false;
     D = d; S.dirty = false;
     if (D.terms.indexOf(S.term) < 0) S.term = D.terms[D.terms.length - 1] || null;
-    buildTerms(); mountTerm(); stamp();
+    buildTerms(); mountTerm(true); stamp();
     if (then) then();
   }, function (err) {
     S.busy = false; $('apReload').disabled = false;
@@ -346,7 +417,6 @@ function buildTerms() {
   S.tab = ['entry', 'socio', 'rank', 'matrix', 'change'].indexOf(tb) >= 0 ? tb : 'socio';
   buildTerms();
   showTab(S.tab);
-  mountTerm();
   stamp();
 
   $('apTerm').addEventListener('change', function (e) {
@@ -367,8 +437,13 @@ function buildTerms() {
   $('apReload').addEventListener('click', function () {
     if (S.tab === 'entry' && window.EntryView) EntryView.flush().then(function () { reload(); }); else reload();
   });
+  var mx = $('mxBox');
+  mx.addEventListener('click', function (e) { var t = mxTarget(e.target); if (t) mxPick(t.r, t.c); });
   var rt;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.tab === 'matrix') renderMatrix(); }, 150); });
+  window.addEventListener('resize', function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { S.stale.matrix = true; if (S.tab === 'matrix') draw('matrix'); }, 150);
+  });
   window.__app = { state: function () { return S; }, data: function () { return D; } };
 })();
 })();

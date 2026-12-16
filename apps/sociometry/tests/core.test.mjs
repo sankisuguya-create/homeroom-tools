@@ -227,3 +227,30 @@ test('doGet：読めない時も画面にエラーを渡す', () => {
   assert.equal(G.doGet(), 'page');
   assert.match(JSON.parse(payload).error, /「設定」シートがありません/);
 });
+
+// サーバーの呼び出しの数（実物では1回ごとに通信がある）。ウェブアプリから開いた形で数える
+test('ウェブアプリの読み込み1回で、スプレッドシートを開くのは1回・読み出しは3回', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, webapp: true });
+  const d = j(G.appData_());
+  assert.equal(d.per['3学期'].R, 3);                // 覚えた ID のシートを読めている
+  const c = G.__calls();
+  assert.equal(c.openById, 1, JSON.stringify(c));
+  assert.equal(c.read, 3, JSON.stringify(c));       // 設定・指名・名簿を1回ずつ
+});
+
+test('保存1回で、スプレッドシートを開くのは1回。見出しは要る時だけ確かめる', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, webapp: true });
+  G.saveNomination('3学期', 3, 'named', [1, 2]);
+  const named = G.__calls();
+  assert.equal(named.openById, 1, JSON.stringify(named));
+  assert.equal(named.read, 3, JSON.stringify(named)); // 設定・指名の行・未回答の欄
+  const G2 = loadCode({ strip: true, sheets: BOOK2(), file: FILE, webapp: true });
+  G2.saveNomination('3学期', 3, 'absent', []);
+  assert.equal(String(G2.__book['設定'].getRange(1, 4).getValue()), '未回答');   // 既にある見出しは書き換えない
+  assert.equal(String(G2.__book['設定'].getRange(3, 4).getValue()), '3, 4');
+  const G3 = loadCode({ strip: true, sheets: BOOK(), file: FILE, webapp: true });   // 見出しの無いシート
+  G3.saveNomination('3学期', 3, 'none', []);
+  assert.match(String(G3.__book['指名'].getRange('G2').getValue()), /C列が空の行/);
+  G3.saveNomination('3学期', 2, 'absent', []);
+  assert.match(String(G3.__book['設定'].getRange(1, 4).getValue()), /未回答番号/);
+});

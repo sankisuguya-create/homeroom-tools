@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ja">
 <head>
 <base target="_top">
 <style>
@@ -7,7 +7,7 @@
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC;
     --teal:#1F7A8C; --amber:#B45309; --ground:#F6F7F9;
   }
-  body{font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;
+  body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;
     color:var(--ink); margin:0; padding:14px; background:var(--ground); font-size:13px;}
   h1{font-size:14px; margin:0 0 4px;}
   p.note{font-size:11px; color:var(--sub); margin:0 0 12px; line-height:1.5;}
@@ -54,6 +54,7 @@
 
   <div id="status">シートを整えたら「操作パネル」から実行してください。</div>
 
+<script>document.documentElement.lang = 'ja';</script>
 <script>
   var WANT = 3;   // Code.gs の SOCIO_VER と同じ値
   function setStatus(msg, warn){
