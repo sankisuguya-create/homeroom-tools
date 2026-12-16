@@ -1133,9 +1133,11 @@
   // ===== xlsx のシートの XML に値を書く（罫線・結合・入力規則はそのまま） =====
   function xesc(s) { return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#10;'); } // 改行は文字参照にする（そのままの改行を捨てる表計算ソフトがある）
   function colNum(c) { var n = 0; for (var i = 0; i < c.length; i++) n = n * 26 + c.charCodeAt(i) - 64; return n; }
+  var CELL_MAX = 32767; // Excel の1つのセルに入る字数。超えると Excel が開く時に修復を求めるので、末尾を切って断り書きを付ける
   function cellXml(ref, attrs, v) {
     attrs = (attrs || '').replace(/\s+t="[^"]*"/, '');
     if (typeof v === 'number') return '<c r="' + ref + '"' + attrs + '><v>' + v + '</v></c>';
+    v = String(v); if (v.length > CELL_MAX) { var tail = '\n…（Excel の1つの欄に入る字数を超えたため、ここまで。全文はシステムの記録を見てください）'; v = v.slice(0, CELL_MAX - tail.length) + tail; }
     return '<c r="' + ref + '"' + attrs + ' t="inlineStr"><is><t xml:space="preserve">' + xesc(v) + '</t></is></c>';
   }
   function setCell(xml, ref, v) {
@@ -1195,7 +1197,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_48f0a003cb07';
+var SERVER_BUILD = 'BUILD_89b1d09daabf';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2321,11 +2323,12 @@ function incidentInput_(x) {
   if (rjson.length > 45000) throw userError_('記録が長すぎます。分けて書いてください');
   return { ids: ids, roles: roles, diagram: dg, json: json, date: date, dateEnd: end, detail: plainText_(String(x.detail || '').trim(), 5000), type: plainText_(String(x.type), 60), url: String(x.url || ''), links: links, report: rp, rjson: rjson };
 }
-// 報告書の記録（発覚・経緯・指導、様式Ⅱの追記）を確かめる。文字数と行数に上限を置く
+// 報告書の記録（発覚・経緯・指導、様式Ⅱの追記）を確かめる。行の文字数には上限を置かない（利用者の判断 2026-12）。
+// 1つの欄は80行まで。記録全体は1つのセル（表計算のセルは5万字まで）に入れるので、呼び出し側で45,000字までに止める
 function reportInput_(r) {
   var rp = Report.norm(r), cut = function (a) {
     if (a.length > 80) throw userError_('記録の行が多すぎます（1つの欄に80行まで）');
-    return a.map(function (x) { return { d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '', p: String(x.p).slice(0, 20), t: String(x.t).slice(0, 2000) }; });
+    return a.map(function (x) { return { d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '', p: String(x.p).slice(0, 20), t: String(x.t) }; });
   };
   ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k] = cut(rp.s1[k]); });
   ['sd', 'vi', 'ha'].forEach(function (k) { rp.s2[k] = cut(rp.s2[k]); });

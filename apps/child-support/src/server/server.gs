@@ -1128,11 +1128,12 @@ function incidentInput_(x) {
   if (rjson.length > 45000) throw userError_('記録が長すぎます。分けて書いてください');
   return { ids: ids, roles: roles, diagram: dg, json: json, date: date, dateEnd: end, detail: plainText_(String(x.detail || '').trim(), 5000), type: plainText_(String(x.type), 60), url: String(x.url || ''), links: links, report: rp, rjson: rjson };
 }
-// 報告書の記録（発覚・経緯・指導、様式Ⅱの追記）を確かめる。文字数と行数に上限を置く
+// 報告書の記録（発覚・経緯・指導、様式Ⅱの追記）を確かめる。行の文字数には上限を置かない（利用者の判断 2026-12）。
+// 1つの欄は80行まで。記録全体は1つのセル（表計算のセルは5万字まで）に入れるので、呼び出し側で45,000字までに止める
 function reportInput_(r) {
   var rp = Report.norm(r), cut = function (a) {
     if (a.length > 80) throw userError_('記録の行が多すぎます（1つの欄に80行まで）');
-    return a.map(function (x) { return { d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '', p: String(x.p).slice(0, 20), t: String(x.t).slice(0, 2000) }; });
+    return a.map(function (x) { return { d: /^\d{4}-\d{2}-\d{2}$/.test(x.d) ? x.d : '', p: String(x.p).slice(0, 20), t: String(x.t) }; });
   };
   ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k] = cut(rp.s1[k]); });
   ['sd', 'vi', 'ha'].forEach(function (k) { rp.s2[k] = cut(rp.s2[k]); });

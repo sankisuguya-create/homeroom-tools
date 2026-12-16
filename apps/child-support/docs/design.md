@@ -73,7 +73,7 @@
 | `pairs_carry` | id_a, id_b, type, 元の年度 |
 | `settings` の `plans_<年度>_<学年>` | 学年の案すべてを1つの JSON（ver・by・at・plans）。版が読み込んだ時と違えば保存を断る（同時保存の検知）。45,000字を超えたら保存を断る（セルの上限5万字） |
 | `decisions` | 年度, 学年, 案, by, at, 取り消し, names（組の番号。空＝仮） |
-| `incidents` | inc_id, date, date_end, type, url, file_id, title, detail, diagram, by, at, deleted |
+| `incidents` | inc_id, date, date_end, type, url, file_id, title, detail, diagram, by, at, deleted, report, photos, links。report は記録（発覚・経緯・指導・様式Ⅱの追記）の JSON。行の文字数に上限は無い（利用者の判断 2026-12）。1つの欄は80行まで、記録全体は45,000字まで（1つのセルは5万字までのため）。Excel の様式に書き出す時は、1つの欄が32,767字を超えたら末尾を切って断り書きを付ける |
 | `incident_kids` | inc_id, id8, role（1件の事案に複数の児童。役割は関係図から決める） |
 | `log` | at, by, action, n（個人情報を入れない） |
 
