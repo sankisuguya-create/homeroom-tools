@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
-import { loadCode, read } from './gas-env.mjs';
+import { loadCode, read, resolveIncludes, stripComments } from './gas-env.mjs';
 
 let chromium;
 try { const r = createRequire(import.meta.url); let m; try { m = r('playwright'); } catch { m = r(path.join(execSync('npm root -g').toString().trim(), 'playwright')); } chromium = m.chromium; }
@@ -22,7 +22,9 @@ const book = () => ({
 });
 const page = (file, payload) => {
   const f = path.join(OUT, file);
-  fs.writeFileSync(f, read(file).replace('<?!= payload ?>', payload));
+  // サーバーと同じく、差し込む部品はコメントを消した形（include_ は getContent() を使う）
+  const html = read(file).replace(/<\?!= include_\('(\w+)'\) \?>/g, (_, n) => stripComments(read(n + '.html')));
+  fs.writeFileSync(f, html.replace('<?!= payload ?>', () => payload));
   return f;
 };
 
@@ -151,7 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const R = G.readRoster_();
   const nodes = m.rows.map(r => ({ n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate, nonresp: r.nonresp, rate: r.rate,
     cliques: cq.idsOf[r.n] || [], name: G.nameOf_(R, r.n), short: G.shortOf_(R, r.n), anon: G.anonOf_(R, r.n) }));
-  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 2, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
+  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 3, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
   const ctx = await browser.newContext({ viewport: { width: 920, height: 680 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
@@ -167,6 +169,86 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('circle.node >> nth=5');
   ok(/未回答（調査を受けていないので/.test(await p.textContent('#panel')), '未回答の児童を選ぶと、指名は分からないと出す');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
+/* ---------- ウェブアプリ ---------- */
+{
+  const b = book();
+  b['設定'] = [['学期', '最大出席番号', '除外番号', '未回答'], ['2学期', 29, '', ''], ['3学期', 29, '', '5']];
+  // 2学期：1-2-3 の相互の輪、4→1、6↔7、8→6 ／ 3学期：入力の途中（2番・3番だけ）
+  b['指名'] = [['学期', 'A', 'B'], ...[[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2], [4, 1], [6, 7], [7, 6], [8, 6]].map(([a, c]) => ['2学期', a, c]),
+    ['3学期', 2, 1], ['3学期', 2, 3], ['3学期', 3, 1], ['3学期', 3, 2]];
+  const G = loadCode({ sheets: b });
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } });   // 教師用 Chromebook のブラウザの中の広さ（目安）
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const calls = [];
+  await p.exposeFunction('__srv', (name, args) => { calls.push(name); return JSON.parse(JSON.stringify(G[name](...args))); });
+  await p.addInitScript(() => {
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = {
+      withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; },
+      saveNomination(...a) { setTimeout(() => window.__srv('saveNomination', a).then(ok, e => ng(e)), 20); },
+      apiLoad() { setTimeout(() => window.__srv('apiLoad', []).then(ok, e => ng(e)), 20); },
+    }; return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  const noPageScroll = () => p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+  const tab = (t) => p.click(`.ap-tabs [data-tab=${t}]`);
+
+  ok(await p.locator('#vSocio').isVisible() && await p.$eval('#apTerm', s => s.value) === '3学期', '初めは最後の学期の関係図');
+  ok(/在籍29（未回答1）/.test(await p.textContent('#stat')), '関係図に3学期の要約');
+  ok(await noPageScroll(), '関係図：画面全体はスクロールしない（1366×650）');
+  const sv = await p.$eval('#svg', s => { const r = s.getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth && r.height > 400; });
+  ok(sv, '関係図：図が窓に収まり、高さ400px以上');
+  const side = await p.$eval('.sg-side', s => getComputedStyle(s).overflowY);
+  ok(side === 'auto', '関係図：説明は右の欄の中でスクロール');
+
+  await p.selectOption('#apTerm', '2学期');
+  ok(/2学期／在籍29/.test(await p.textContent('#stat')), '学期を切り替える');
+  await tab('rank');
+  ok(await p.locator('#rankBox tbody tr').count() === 29 && await noPageScroll(), '地位：29行、画面全体はスクロールしない');
+  ok((await p.locator('#rankBox tbody tr').first().textContent()).startsWith('1'), '地位：選択率の順（1番が最上位）');
+  await p.click('#rankSort [data-v=n]');
+  ok((await p.$$eval('#rankBox tbody tr td:first-child', t => t.slice(0, 3).map(x => x.textContent))).join() === '1,2,3', '地位：番号の順');
+  await tab('matrix');
+  const mx = await p.$eval('#mxBox', b => ({ fit: b.scrollHeight <= b.clientHeight + 1, cells: b.querySelectorAll('td.mu').length }));
+  ok(mx.fit && mx.cells === 8, '行列：窓の高さに収まり、相互の●が8つ：' + JSON.stringify(mx));
+  ok(await noPageScroll(), '行列：画面全体はスクロールしない');
+  await tab('change');
+  ok(/新たに孤立/.test(await p.textContent('#chgBox')) && await p.locator('#chgBox tr.watch').count() > 0, '変容：直近2学期の変化と注目の児童');
+  ok(/未回答3学期：5 /.test(await p.textContent('#chgBox')), '変容：未回答の児童を出す');
+  ok(await noPageScroll(), '変容：画面全体はスクロールしない');
+
+  // 入力して関係図へ移ると、保存を待ってから読み直す
+  await p.selectOption('#apTerm', '3学期');
+  await tab('entry');
+  ok(await p.$eval('#who', s => s.value) === '1', '入力：未入力の最初の児童（1番）');
+  await p.click('#grid .et-kid[data-n="2"]'); await p.click('#grid .et-kid[data-n="3"]');
+  await tab('socio');
+  await p.waitForFunction(() => document.querySelector('#vSocio') && !document.querySelector('#vSocio').hidden);
+  ok(calls.join() === 'saveNomination,apiLoad', '入力から離れる時に保存し、読み直す：' + calls.join());
+  ok(await p.locator('#vSocio').isVisible() && /グループ1/.test(await p.textContent('#stat')), '読み直した結果（1-2-3 がグループに）を関係図に出す');
+  await tab('rank');
+  ok(calls.length === 2, '保存の無いタブの切り替えでは読み直さない');
+  await p.click('#apReload'); await p.waitForFunction(() => !document.getElementById('apReload').disabled);
+  ok(calls.join() === 'saveNomination,apiLoad,apiLoad', '「読み直す」で読み直す');
+  await p.reload();
+  ok(await p.locator('#vRank').isVisible(), '開き直すと前のタブ（端末に保存）');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  fs.copyFileSync(file, path.join(OUT, 'app-check.html'));
+  await ctx.close();
+}
+
+{
+  const G = loadCode({ sheets: {} });
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 3, error: e.message }); }
+  const file = page('App.html', payload);
+  const ctx = await browser.newContext(); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + file);
+  ok(/開けませんでした：「設定」シートがありません/.test(await p.textContent('main')) && errs.length === 0, 'シートが無い時は理由と確かめることを出す');
   await ctx.close();
 }
 

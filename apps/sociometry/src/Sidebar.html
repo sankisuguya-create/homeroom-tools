@@ -34,6 +34,8 @@
   <h1>ソシオメトリ分析</h1>
   <p class="note">「設定」「指名」シートを読み、結果を各シートに書き出す。指標は選択率（被指名数÷自分以外の回答者数。未回答がいなければ在籍−1）が基準。</p>
 
+  <p class="note" id="appLink"></p>
+
   <label>学期を選択</label>
   <select id="term"></select>
 
@@ -53,7 +55,7 @@
   <div id="status">シートを整えたら「操作パネル」から実行してください。</div>
 
 <script>
-  var WANT = 2;   // Code.gs の SOCIO_VER と同じ値
+  var WANT = 3;   // Code.gs の SOCIO_VER と同じ値
   function setStatus(msg, warn){
     var el=document.getElementById('status');
     el.textContent=msg; el.className = warn ? 'warn' : '';
@@ -66,9 +68,14 @@
     google.script.run.withSuccessHandler(function(info){
       if(!info || info.ver !== WANT){
         setStatus('Code.gs と Sidebar の版が違います（Code.gs '+(info&&info.ver)+'／Sidebar '+WANT+'）。\n'
-          +'Code.gs・Sidebar・Sociogram・Entry の4つを同じ版で貼り直してください。', true);
+          +'src の7つのファイルを同じ版で貼り直してください。', true);
       }
       var terms = info ? info.terms : [];
+      var al=document.getElementById('appLink');
+      if(info && info.appUrl){
+        al.innerHTML=''; var a=document.createElement('a'); a.href=info.appUrl; a.target='_blank'; a.rel='noopener';
+        a.textContent='アプリで開く（入力・関係図・地位・行列・変容）'; al.appendChild(a);
+      } else { al.textContent='アプリはまだ公開されていません（README「アプリとして開く」）。'; }
       var sel=document.getElementById('term');
       sel.innerHTML='';
       (terms||[]).forEach(function(t){
@@ -76,7 +83,7 @@
       });
       if(!terms || !terms.length) setStatus('「設定」シートに学期がありません。メニュー→初期シートを作成。', true);
     }).withFailureHandler(function(e){
-      setStatus(/getPanelInfo/.test(e.message) ? 'Code.gs が古い版です。4つのファイルを同じ版で貼り直してください。' : e.message, true);
+      setStatus(/getPanelInfo/.test(e.message) ? 'Code.gs が古い版です。src の7つのファイルを同じ版で貼り直してください。' : e.message, true);
     }).getPanelInfo();
   }
   function run(fn, needTerm){
@@ -86,7 +93,7 @@
       .withSuccessHandler(function(msg){ setStatus(msg,false); btns.forEach(function(b){b.disabled=false;}); })
       .withFailureHandler(function(e){ setStatus(e.message,true); btns.forEach(function(b){b.disabled=false;}); });
     if(typeof handler[fn] !== 'function'){
-      setStatus('サーバーに「'+fn+'」がありません（Sidebar 版 '+WANT+'）。4つのファイルを同じ版で貼り直してください。', true);
+      setStatus('サーバーに「'+fn+'」がありません（Sidebar 版 '+WANT+'）。src の7つのファイルを同じ版で貼り直してください。', true);
       btns.forEach(function(b){b.disabled=false;}); return;
     }
     if(needTerm){

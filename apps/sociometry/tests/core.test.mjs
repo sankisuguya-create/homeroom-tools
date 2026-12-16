@@ -138,7 +138,7 @@ test('entryPayload_：入力画面に渡す材料', () => {
   G.saveNomination('3学期', 3, 'none', []);
   G.saveNomination('3学期', 5, 'absent', []);
   const p = j(G.entryPayload_('3学期'));
-  assert.equal(p.ver, 2);
+  assert.equal(p.ver, 3);
   assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
   assert.equal(p.kids[0].name, '佐藤 健太');
   assert.deepEqual(p.rows, { 2: [1] });
@@ -164,18 +164,66 @@ test('画面が呼ぶサーバーの関数は、すべて function 名前( で�
   const side = read('Sidebar.html');
   for (const m of side.matchAll(/run\('(\w+)'/g)) names.add(m[1]);
   for (const m of side.matchAll(/\}\)\.(\w+)\(\);/g)) names.add(m[1]);
-  for (const m of read('Entry.html').matchAll(/call\('(\w+)'/g)) names.add(m[1]);
-  assert.ok(names.has('getPanelInfo') && names.has('saveNomination') && names.has('showEntry'), [...names].join(','));
+  for (const f of ['EntryView.html', 'App.html']) for (const m of read(f).matchAll(/call\('(\w+)'/g)) names.add(m[1]);
+  assert.ok(['getPanelInfo', 'saveNomination', 'showEntry', 'apiLoad'].every(n => names.has(n)), [...names].join(','));
+  assert.match(stripComments(code), /^function doGet\(/m);
+  // テンプレートが差し込む部品は、ファイルがあり、サーバーの関数 include_ が宣言されている
+  for (const f of ['App.html', 'Entry.html', 'Sociogram.html']) {
+    for (const m of read(f).matchAll(/include_\('(\w+)'\)/g)) assert.ok(read(m[1] + '.html').length > 0, m[1]);
+  }
+  assert.match(stripComments(code), /^function include_\(/m);
   for (const n of names) {
     assert.ok(!n.endsWith('_'), n + ' は _ で終わるので画面から呼べない');
     assert.ok(new RegExp('^function ' + n + '\\(', 'm').test(stripComments(code)), n + ' が宣言されていない');
   }
 });
 
-test('版番号が4つのファイルで一致している', () => {
+test('版番号が Code.gs と画面のファイルで一致している', () => {
   if (FILE) return;
   const v = /const SOCIO_VER = (\d+);/.exec(read('Code.gs'))[1];
-  for (const f of ['Sidebar.html', 'Sociogram.html', 'Entry.html']) {
+  for (const f of ['Sidebar.html', 'SocioView.html', 'EntryView.html', 'App.html']) {
     assert.equal(/var WANT = (\d+);/.exec(read(f))?.[1], v, f);
   }
+});
+
+/* ---------- ウェブアプリの材料 ---------- */
+const BOOK2 = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号', '未回答'], ['2学期', 4, '', ''], ['3学期', 4, '', '4']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名'], [1, '佐藤 健太', '', 'QX'], [2, '鈴木 美咲', '', 'MB'], [3, '高橋 翔', '', 'TT'], [4, '伊藤 結衣', '', 'KR']],
+  '指名': [['学期', 'A', 'B'],
+    ['2学期', 1, 2], ['2学期', 2, 1], ['2学期', 3, 4], ['2学期', 4, 3], ['2学期', 1, 3],
+    ['3学期', 1, 2], ['3学期', 2, 1], ['3学期', 3, 4], ['3学期', 1, 3], ['3学期', 2, 3]],
+});
+
+test('appData_：全学期の結果を1回で組み立てる', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE });
+  const d = j(G.appData_());
+  assert.equal(d.ver, 3);
+  assert.deepEqual(d.terms, ['2学期', '3学期']);
+  assert.equal(d.per['3学期'].R, 3);
+  assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（選択率100%）
+  assert.equal(d.per['3学期'].ranking.find(r => r.n === 4).status, '未回答（相互は不明）');
+  assert.equal(d.per['3学期'].socio.edges.find(e => e.a === 3 && e.b === 4).unknown, true);
+  assert.equal(d.per['3学期'].entry.kids.length, 4);
+  assert.equal(d.sheetUrl, 'https://docs.google.com/spreadsheets/d/SSID');
+  // 学期変容：3-4 の相互は、3学期に4番が未回答なので「判定できない」
+  assert.deepEqual(d.change.unknown, ['3 高橋 翔 ↔ 4 伊藤 結衣']);
+  assert.deepEqual(d.change.lost, []);
+  assert.equal(d.change.totals[1].mean, 1.7);                         // 指名5件 ÷ 回答者3人
+  assert.equal(d.change.rates.length, 4);
+  assert.equal(d.change.rates.find(r => r.n === 4).vals[1], 1 / 3);   // 4番を挙げられたのは回答者3人
+});
+
+test('appData_：学期が1つなら変容は無い', () => {
+  const b = BOOK2(); b['設定'] = b['設定'].slice(0, 2);
+  const G = loadCode({ strip: true, sheets: b, file: FILE });
+  assert.equal(G.appData_().change, null);
+});
+
+test('doGet：読めない時も画面にエラーを渡す', () => {
+  const G = loadCode({ strip: true, sheets: {}, file: FILE });
+  let payload = null;
+  G.HtmlService = { createTemplateFromFile: () => { const t = { evaluate: () => ({ setTitle: () => ({ addMetaTag: () => 'page' }) }) }; return new Proxy(t, { set: (o, k, v) => { if (k === 'payload') payload = v; o[k] = v; return true; } }); } };
+  assert.equal(G.doGet(), 'page');
+  assert.match(JSON.parse(payload).error, /「設定」シートがありません/);
 });

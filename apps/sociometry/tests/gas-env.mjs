@@ -50,11 +50,15 @@ export function loadCode({ strip = false, sheets = {}, file = null } = {}) {
   if (strip) code = stripComments(code);
   const book = {};
   Object.entries(sheets).forEach(([n, rows]) => { book[n] = new FakeSheet(n, rows); });
-  const ss = { getSheetByName: (n) => book[n] || null, setActiveSheet() {} };
+  const ss = { getSheetByName: (n) => book[n] || null, setActiveSheet() {}, getId: () => 'SSID', getUrl: () => 'https://docs.google.com/spreadsheets/d/SSID' };
   const ctx = {
     console,
     SpreadsheetApp: { getActive: () => ss, flush() {}, newDataValidation: () => chain, getUi: () => chain },
     LockService: { getDocumentLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
+    Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
+    Utilities: { formatDate: () => '12/16 21:05' },
     HtmlService: chain,
   };
   vm.createContext(ctx);
@@ -62,3 +66,6 @@ export function loadCode({ strip = false, sheets = {}, file = null } = {}) {
   ctx.__book = book;
   return ctx;
 }
+
+// テンプレートの <?!= include_('X') ?> を、X.html の中身で置き換える（サーバーの evaluate と同じ結果にする）
+export const resolveIncludes = (h) => h.replace(/<\?!= include_\('(\w+)'\) \?>/g, (_, n) => read(n + '.html'));

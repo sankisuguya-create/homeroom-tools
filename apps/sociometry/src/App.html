@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="ui-layout" content="target=50; unit=8; reader=teacher">
+<style>
+  /* ウェブアプリの枠（教師の画面）。入力・関係図は部品（EntryView・SocioView）を差し込み、地位・行列・変容はここで描く */
+  :root{
+    --target:50px; --unit:8px;
+    --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
+    --teal:#1F7A8C; --amber:#B45309; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE;
+  }
+  html,body{margin:0; height:100%; background:var(--ground);}
+  body{font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif; color:var(--ink); font-size:14px;
+    display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;}
+  .ap-bar, .ap-bar *, .ap-view, .ap-view *{box-sizing:border-box;}
+
+  .ap-bar{display:flex; align-items:center; gap:var(--unit); padding:var(--unit) calc(var(--unit)*2);
+    background:var(--panel); border-bottom:1px solid var(--line);}
+  .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
+    font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
+  .ap-tabs{display:grid; grid-template-columns:repeat(5, calc(var(--target)*2)); column-gap:var(--unit);}
+  .ap-tabs button, .ap-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
+  .ap-tabs button:active, .ap-btn:active{transform:scale(.97);}
+  .ap-tabs button[aria-selected=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .ap-btn{width:calc(var(--target)*2.4); white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; text-decoration:none;}
+  .ap-btn:disabled{opacity:.45; cursor:default; transform:none;}
+  .ap-status{flex:1; text-align:right; font-size:12px; color:var(--sub); line-height:1.4; white-space:pre-wrap;}
+  .ap-status.warn{color:var(--amber);}
+
+  main{min-height:0; position:relative;}
+  .ap-view{height:100%; min-height:0;}
+  .ap-view[hidden]{display:none;}
+  .ap-pad{height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--unit); padding:calc(var(--unit)*2);}
+  .ap-tools{display:flex; align-items:center; gap:calc(var(--unit)*2); flex-wrap:wrap;}
+  .ap-note{font-size:12px; color:var(--sub); line-height:1.5; margin:0;}
+  .ap-warn{font-size:13px; color:var(--amber); line-height:1.5; margin:0; white-space:pre-wrap;}
+  .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
+  .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
+  .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .ap-scroll{min-height:0; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
+
+  /* 表（地位・変容） */
+  .ap-tbl{border-collapse:separate; border-spacing:0; width:100%; font-size:14px;}
+  .ap-tbl th{position:sticky; top:0; z-index:1; background:var(--ink); color:var(--panel); font-weight:700; text-align:left;
+    padding:var(--unit) calc(var(--unit)*1.5); white-space:nowrap;}
+  .ap-tbl td{padding:calc(var(--unit)*.5) calc(var(--unit)*1.5); border-top:1px solid var(--line); white-space:nowrap;}
+  .ap-tbl td.num, .ap-tbl th.num{text-align:right; font-variant-numeric:tabular-nums;}
+  .ap-tbl tr.iso td{background:var(--iso);}
+  .ap-tbl tr.non td{background:var(--non); color:var(--sub);}
+  .ap-bar-cell{display:flex; align-items:center; gap:var(--unit);}
+  .ap-bar-track{width:120px; height:10px; background:var(--non); border-radius:4px; overflow:hidden; flex:none;}
+  .ap-bar-fill{height:100%; background:var(--teal); border-radius:0 4px 4px 0;}
+
+  /* 関係行列 */
+  .ap-mx{border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;}
+  .ap-mx th, .ap-mx td{width:var(--c); min-width:var(--c); height:var(--c); padding:0; text-align:center; font-size:max(10px, calc(var(--c)*.55)); line-height:1;
+    border-right:1px solid var(--line); border-bottom:1px solid var(--line);}
+  .ap-mx thead th{position:sticky; top:0; z-index:2; background:var(--ink); color:var(--panel);}
+  .ap-mx tbody th{position:sticky; left:0; z-index:1; background:var(--ink); color:var(--panel); text-align:left;
+    padding:0 var(--unit); width:auto; white-space:nowrap; font-size:max(11px, min(13px, calc(var(--c)*.7)));}
+  .ap-mx thead th.corner{left:0; z-index:3; font-size:12px; padding:0 var(--unit); text-align:left;}
+  .ap-mx thead th.isoh{background:var(--iso); color:var(--amber);}
+  .ap-mx td.mu{background:var(--teal); color:var(--panel);}
+  .ap-mx td.ow{background:var(--oneway); color:var(--teal);}
+  .ap-mx td.dg{background:var(--line);}
+  .ap-mx td.nr{background:var(--non); color:var(--sub);}
+
+  /* 学期変容 */
+  .ap-chg{height:100%; display:grid; grid-template-columns:minmax(320px,38%) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:calc(var(--unit)*2); padding:calc(var(--unit)*2);}
+  .ap-chg-l{min-height:0; overflow:auto; display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
+  .ap-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:calc(var(--unit)*1.5) calc(var(--unit)*2);}
+  .ap-card h3{font-size:14px; margin:0 0 var(--unit);}
+  .ap-card dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:13px; line-height:1.5;}
+  .ap-card dt{color:var(--sub); white-space:nowrap;}
+  .ap-card dd{margin:0;}
+  .ap-card dd.warn{color:var(--amber);}
+  .ap-tbl tr.watch td:first-child{box-shadow:inset 4px 0 0 var(--amber);}
+  .ap-tag{font-size:12px; color:var(--amber); font-weight:700;}
+  .ap-spark circle{fill:var(--teal); stroke:var(--panel); stroke-width:1.5;}
+  .ap-spark polyline{fill:none; stroke:var(--teal); stroke-width:2;}
+  .ap-spark line{stroke:var(--line); stroke-width:1;}
+
+  .ap-empty{padding:calc(var(--unit)*4); color:var(--sub); line-height:1.7; white-space:pre-wrap;}
+
+  .ldots{display:inline-block;width:1.6em;text-align:left}
+  .ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
+  @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  @media (prefers-reduced-motion:reduce){.ap-bar *, .ap-view *{transition-duration:0s!important}.ldots::after{animation:none;content:'...'}}
+</style>
+</head>
+<body>
+  <header class="ap-bar">
+    <select id="apTerm" class="ap-term" aria-label="学期"></select>
+    <div class="ap-tabs" role="tablist" aria-label="画面">
+      <button type="button" role="tab" data-tab="entry"  aria-controls="vEntry">入力</button>
+      <button type="button" role="tab" data-tab="socio"  aria-controls="vSocio">関係図</button>
+      <button type="button" role="tab" data-tab="rank"   aria-controls="vRank">地位</button>
+      <button type="button" role="tab" data-tab="matrix" aria-controls="vMatrix">行列</button>
+      <button type="button" role="tab" data-tab="change" aria-controls="vChange">変容</button>
+    </div>
+    <div id="apStatus" class="ap-status" aria-live="polite"></div>
+    <button type="button" id="apReload" class="ap-btn">読み直す</button>
+    <a id="apSheet" class="ap-btn" target="_blank" rel="noopener">シートを開く</a>
+  </header>
+
+  <main>
+    <section id="vEntry" class="ap-view" hidden><?!= include_('EntryView') ?></section>
+    <section id="vSocio" class="ap-view" hidden><?!= include_('SocioView') ?></section>
+    <section id="vRank" class="ap-view" hidden>
+      <div class="ap-pad">
+        <div>
+          <div class="ap-tools">
+            <div id="rankSort" class="ap-seg" role="radiogroup" aria-label="並び順">
+              <button type="button" role="radio" data-v="rate">選択率の順</button>
+              <button type="button" role="radio" data-v="n">番号の順</button>
+            </div>
+            <p class="ap-note">選択率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。<br>橙の行＝被指名ゼロ／灰色の行＝未回答（指名と相互は分からない）</p>
+          </div>
+          <p id="rankWarn" class="ap-warn"></p>
+        </div>
+        <div class="ap-scroll" id="rankBox"></div>
+      </div>
+    </section>
+    <section id="vMatrix" class="ap-view" hidden>
+      <div class="ap-pad">
+        <p class="ap-note">● 相互　○ 一方向（行の児童が列の児童を挙げた）　△ 挙げたが相手が未回答（相互か不明）　－ 未回答の児童の行　橙の列見出し＝被指名ゼロ</p>
+        <div class="ap-scroll" id="mxBox"></div>
+      </div>
+    </section>
+    <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
+  </main>
+
+<script id="app-data" type="application/json"><?!= payload ?></script>
+<script>
+(function () {
+'use strict';
+var WANT = 3;   // Code.gs の SOCIO_VER と同じ値
+var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.app.rankSort';
+
+var D;
+try { D = JSON.parse(document.getElementById('app-data').textContent || '{}'); } catch (e) { D = { error: '材料を読めませんでした：' + e.message }; }
+var S = { term: null, tab: 'socio', sort: 'rate', dirty: false, busy: false };
+
+function $(id) { return document.getElementById(id); }
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function put(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない端末ではその回だけ */ } }
+function pct(v) { return v == null ? '' : Math.round(v * 100) + '%'; }
+function per() { return (D.per || {})[S.term] || null; }
+
+function setStatus(html, warn) { var el = $('apStatus'); el.className = 'ap-status' + (warn ? ' warn' : ''); el.innerHTML = html; }
+function stamp() {
+  var w = (D.ver !== WANT) ? '⚠ Code.gs と画面の版が違います（Code.gs ' + esc(D.ver) + '／画面 ' + WANT + '）。src の7つを同じ版で貼り直してください。\n' : '';
+  setStatus(w + esc(D.loadedAt || '') + ' に読み込み', !!w);
+}
+
+function call(name, args) {
+  return new Promise(function (res, rej) {
+    if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません。src の7つを同じ版で貼り直してください。'));
+    r[name].apply(r, args || []);
+  });
+}
+
+/* ---------- 地位ランキング ---------- */
+function renderRank() {
+  var p = per();
+  var seg = $('rankSort').querySelectorAll('button');
+  for (var i = 0; i < seg.length; i++) seg[i].setAttribute('aria-checked', seg[i].dataset.v === S.sort ? 'true' : 'false');
+  $('rankWarn').textContent = p && p.warnings.length ? '⚠ ' + p.warnings.join('\n⚠ ') : '';
+  if (!p || !p.ranking.length) { $('rankBox').innerHTML = '<div class="ap-empty">在籍の児童がいません。「設定」の最大出席番号・除外番号を確かめてください。</div>'; return; }
+  var rows = p.ranking.slice();
+  if (S.sort === 'n') rows.sort(function (a, b) { return a.n - b.n; });
+  var h = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th><th class="num">被指名</th><th>選択率</th>'
+        + '<th class="num">相互</th><th class="num">指名</th><th>状態</th></tr></thead><tbody>';
+  rows.forEach(function (r) {
+    var cls = r.isolate ? 'iso' : (r.nonresp ? 'non' : '');
+    var w = Math.max(0, Math.min(1, r.rate)) * 100;
+    h += '<tr class="' + cls + '"><td class="num">' + r.n + '</td><td>' + esc(r.name) + '</td><td class="num">' + r.in + '</td>'
+       + '<td><div class="ap-bar-cell"><div class="ap-bar-track"><div class="ap-bar-fill" style="width:' + w.toFixed(1) + '%"></div></div><span class="num">' + pct(r.rate) + '</span></div></td>'
+       + '<td class="num">' + (r.nonresp ? '不明' : r.mutual) + '</td><td class="num">' + (r.nonresp ? '未回答' : r.out) + '</td>'
+       + '<td>' + esc(r.status) + '</td></tr>';
+  });
+  $('rankBox').innerHTML = h + '</tbody></table>';
+}
+
+/* ---------- 関係行列（窓の高さに合わせてマスの大きさを決める） ---------- */
+function renderMatrix() {
+  var p = per(), box = $('mxBox');
+  if (!p || !p.socio || !p.socio.nodes.length) { box.innerHTML = '<div class="ap-empty">在籍の児童がいません。</div>'; return; }
+  var nodes = p.socio.nodes.slice().sort(function (a, b) { return a.n - b.n; });
+  var es = {}, non = {}, iso = {};
+  p.socio.edges.forEach(function (e) { es[e.a + '>' + e.b] = true; if (e.mutual) es[e.b + '>' + e.a] = true; });
+  nodes.forEach(function (n) { if (n.nonresp) non[n.n] = true; if (n.isolate) iso[n.n] = true; });
+  var name = {}; nodes.forEach(function (n) { name[n.n] = n.name || ''; });
+  // 全員が縦に収まる大きさ（14〜32px）。40人を超えるなどで収まらない時だけ、表の中でスクロールする
+  var avail = box.clientHeight || 520;
+  var c = Math.max(14, Math.min(32, Math.floor((avail - 2) / (nodes.length + 1))));
+  var h = '<table class="ap-mx" style="--c:' + c + 'px"><thead><tr><th class="corner">指名↓ 被指名→</th>';
+  nodes.forEach(function (n) { h += '<th class="' + (iso[n.n] ? 'isoh' : '') + '" title="' + esc(n.n + ' ' + name[n.n]) + (iso[n.n] ? '（被指名ゼロ）' : '') + '">' + n.n + '</th>'; });
+  h += '</tr></thead><tbody>';
+  nodes.forEach(function (r) {
+    h += '<tr><th>' + r.n + ' ' + esc(name[r.n]) + (non[r.n] ? '（未回答）' : '') + '</th>';
+    nodes.forEach(function (col) {
+      var cls = '', t = '', tip = r.n + ' ' + name[r.n] + ' → ' + col.n + ' ' + name[col.n];
+      if (r.n === col.n) { cls = 'dg'; tip = ''; }
+      else if (non[r.n]) { cls = 'nr'; t = '－'; tip += '（未回答）'; }
+      else if (es[r.n + '>' + col.n] && es[col.n + '>' + r.n]) { cls = 'mu'; t = '●'; tip += '（相互）'; }
+      else if (es[r.n + '>' + col.n] && non[col.n]) { cls = 'ow'; t = '△'; tip += '（相手が未回答）'; }
+      else if (es[r.n + '>' + col.n]) { cls = 'ow'; t = '○'; tip += '（一方向）'; }
+      else tip = '';
+      h += '<td class="' + cls + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + t + '</td>';
+    });
+    h += '</tr>';
+  });
+  box.innerHTML = h + '</tbody></table>';
+}
+
+/* ---------- 学期変容 ---------- */
+function spark(vals, max) {
+  var W = 96, H = 26, n = vals.length, pts = [];
+  vals.forEach(function (v, i) {
+    if (v == null) return;
+    var x = n > 1 ? 5 + (W - 10) * i / (n - 1) : W / 2, y = H - 4 - (H - 8) * (max ? v / max : 0);
+    pts.push([x, y, v, i]);
+  });
+  var s = '<svg class="ap-spark" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
+        + '<line x1="0" y1="' + (H - 4) + '" x2="' + W + '" y2="' + (H - 4) + '"/>';
+  if (pts.length > 1) s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
+  pts.forEach(function (p) { s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5"><title>' + esc(D.change.terms[p[3]] + '：' + pct(p[2])) + '</title></circle>'; });
+  return s + '</svg>';
+}
+
+function renderChange() {
+  var box = $('chgBox'), c = D.change;
+  if (!c) { box.innerHTML = '<div class="ap-empty">学期変容には「設定」に2学期以上が必要です。</div>'; return; }
+  var nm = {}; c.rates.forEach(function (r) { nm[r.n] = r.name; });
+  var lab = function (n) { return n + (nm[n] ? ' ' + nm[n] : ''); };
+  var list = function (a) { return a.length ? esc(a.map(lab).join('、')) : 'なし'; };
+  var strs = function (a) { return a.length ? esc(a.join('、')) : 'なし'; };
+  var reason = {};
+  c.newlyIso.forEach(function (n) { reason[n] = '新たに孤立'; });
+  c.recovered.forEach(function (n) { reason[n] = '孤立から回復'; });
+  c.persistIso.forEach(function (n) { reason[n] = '全学期で被指名ゼロ'; });
+  c.watch.forEach(function (n) { if (!reason[n]) reason[n] = '変動が大きい'; });
+
+  var L = '<div class="ap-card"><h3>指名総量</h3><table class="ap-tbl"><thead><tr><th>学期</th><th class="num">回答者</th><th class="num">総指名</th><th class="num">平均</th></tr></thead><tbody>';
+  c.totals.forEach(function (t) { L += '<tr><td>' + esc(t.name) + '</td><td class="num">' + t.R + '／' + t.N + '</td><td class="num">' + t.total + '</td><td class="num">' + t.mean + '</td></tr>'; });
+  L += '</tbody></table>' + (c.meanWarn ? '<p class="ap-warn">⚠ 平均指名数が学期間で3割以上ぶれています。個々の推移は割り引いて読む。</p>' : '') + '</div>';
+  L += '<div class="ap-card"><h3>直近2学期の変化（' + esc(c.prevName) + '→' + esc(c.lastName) + '）</h3><dl>'
+     + '<dt>新たに孤立</dt><dd class="' + (c.newlyIso.length ? 'warn' : '') + '">' + list(c.newlyIso) + '</dd>'
+     + '<dt>孤立から回復</dt><dd>' + list(c.recovered) + '</dd>'
+     + '<dt>全学期で被指名ゼロ</dt><dd class="' + (c.persistIso.length ? 'warn' : '') + '">' + list(c.persistIso) + '</dd>'
+     + '<dt>新しい相互</dt><dd>' + strs(c.gained) + '</dd>'
+     + '<dt>消えた相互</dt><dd>' + strs(c.lost) + '</dd>'
+     + (c.unknown.length ? '<dt>判定できない</dt><dd>' + strs(c.unknown) + '（どちらかの学期で片方が未回答）</dd>' : '')
+     + (c.nonresp.length ? '<dt>未回答</dt><dd>' + esc(c.nonresp.map(function (x) { return x.name + '：' + x.nums.map(lab).join('、'); }).join('／')) + '</dd>' : '')
+     + '</dl>' + (c.warnings.length ? '<p class="ap-warn">⚠ ' + esc(c.warnings.join('\n⚠ ')) + '</p>' : '') + '</div>';
+
+  var max = 0; c.rates.forEach(function (r) { r.vals.forEach(function (v) { if (v != null && v > max) max = v; }); });
+  var R = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th>';
+  c.terms.forEach(function (t) { R += '<th class="num">' + esc(t) + '</th>'; });
+  R += '<th class="num">変化</th><th>推移</th><th>注目</th></tr></thead><tbody>';
+  var k = c.terms.length;
+  c.rates.forEach(function (r) {
+    var a = r.vals[k - 2], b = r.vals[k - 1];
+    var d = (a != null && b != null) ? Math.round((b - a) * 100) : null;
+    R += '<tr class="' + (reason[r.n] ? 'watch' : '') + '"><td class="num">' + r.n + '</td><td>' + esc(r.name) + '</td>';
+    r.vals.forEach(function (v) { R += '<td class="num">' + pct(v) + '</td>'; });
+    R += '<td class="num">' + (d == null ? '' : (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + 'pt') + '</td>'
+       + '<td>' + spark(r.vals, max) + '</td><td>' + (reason[r.n] ? '<span class="ap-tag">' + esc(reason[r.n]) + '</span>' : '') + '</td></tr>';
+  });
+  R += '</tbody></table>';
+  box.innerHTML = '<div class="ap-chg"><div class="ap-chg-l">' + L + '</div>'
+    + '<div class="ap-pad" style="padding:0"><p class="ap-note">選択率の推移（推移の線は全員同じ目盛り。左の太い印＝注目の児童）</p><div class="ap-scroll">' + R + '</div></div></div>';
+}
+
+/* ---------- 学期・タブ ---------- */
+function mountTerm() {
+  var p = per();
+  if (window.EntryView) EntryView.mount(p ? p.entry : {}, {
+    onSaved: function () { S.dirty = true; },
+    onDone: function () { setStatus('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
+  });
+  if (window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver });
+  renderRank(); renderChange();
+  if (S.tab === 'matrix') renderMatrix();
+}
+
+function showTab(t) {
+  S.tab = t; put(KEY_TAB, t);
+  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange' };
+  Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== t); });
+  var bs = document.querySelectorAll('.ap-tabs button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
+  if (t === 'matrix') renderMatrix();
+}
+
+// 入力の画面から離れる時：いまの児童を保存し、保存があれば全体を読み直してから進む
+function leaveEntry(then) {
+  if (S.tab !== 'entry' || !window.EntryView) return then();
+  setStatus('保存を待っています<span class="ldots" aria-hidden="true"></span>');
+  EntryView.flush().then(function () { if (S.dirty) reload(then); else { stamp(); then(); } });
+}
+
+function reload(then) {
+  if (S.busy) return;
+  S.busy = true; $('apReload').disabled = true;
+  setStatus('読み込み中<span class="ldots" aria-hidden="true"></span>');
+  call('apiLoad').then(function (d) {
+    S.busy = false; $('apReload').disabled = false;
+    D = d; S.dirty = false;
+    if (D.terms.indexOf(S.term) < 0) S.term = D.terms[D.terms.length - 1] || null;
+    buildTerms(); mountTerm(); stamp();
+    if (then) then();
+  }, function (err) {
+    S.busy = false; $('apReload').disabled = false;
+    setStatus('読み込めませんでした：' + esc(err && err.message ? err.message : err), true);
+  });
+}
+
+function buildTerms() {
+  var sel = $('apTerm'); sel.innerHTML = '';
+  (D.terms || []).forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
+  sel.value = S.term;
+  if (D.sheetUrl) $('apSheet').href = D.sheetUrl;
+}
+
+(function boot() {
+  if (D.error) {
+    document.querySelector('main').innerHTML = '<div class="ap-empty">開けませんでした：' + esc(D.error)
+      + '\n\n確かめること：\n(1) スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行したか\n(2) 「設定」「指名」シートがあるか（メニュー「初期シートを作成／整える」）</div>';
+    $('apReload').disabled = true;
+    setStatus('', false);
+    return;
+  }
+  var terms = D.terms || [];
+  var st = get(KEY_TERM);
+  S.term = terms.indexOf(st) >= 0 ? st : (terms[terms.length - 1] || null);
+  S.sort = get(KEY_SORT) === 'n' ? 'n' : 'rate';
+  var tb = get(KEY_TAB);
+  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change'].indexOf(tb) >= 0 ? tb : 'socio';
+  buildTerms();
+  showTab(S.tab);
+  mountTerm();
+  stamp();
+
+  $('apTerm').addEventListener('change', function (e) {
+    var t = e.target.value;
+    $('apTerm').value = S.term;   // 保存を待つ間は元の学期のまま見せる
+    leaveEntry(function () { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); });
+  });
+  var tabs = document.querySelectorAll('.ap-tabs button');
+  for (var i = 0; i < tabs.length; i++) tabs[i].addEventListener('click', function (e) {
+    var t = e.currentTarget.dataset.tab;
+    if (t === S.tab) return;
+    leaveEntry(function () { showTab(t); });
+  });
+  $('rankSort').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.sort = b.dataset.v; put(KEY_SORT, S.sort); renderRank();
+  });
+  $('apReload').addEventListener('click', function () {
+    if (S.tab === 'entry' && window.EntryView) EntryView.flush().then(function () { reload(); }); else reload();
+  });
+  var rt;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (S.tab === 'matrix') renderMatrix(); }, 150); });
+  window.__app = { state: function () { return S; }, data: function () { return D; } };
+})();
+})();
+</script>
+</body>
+</html>
