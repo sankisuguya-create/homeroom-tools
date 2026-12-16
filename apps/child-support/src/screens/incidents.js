@@ -32,6 +32,23 @@
   function typesHtml(type) { return typesOf(type).map(typeHtml).join('・') || esc(type); }
   function yearOf(fy) { return D().years.filter(function (y) { return y.fy === fy; })[0]; }
   function incOf(id) { return D().incidents.filter(function (x) { return x.id === id; })[0] || (ALLINC || []).filter(function (x) { return x.id === id; })[0]; }
+  // 一覧には要約だけが来る（lite：関係図・報告書の本文が無く、sum に対応の状況・報告・いじめの段階・関係図の児童）。
+  // 札や絞り込みは repOf で読む。本文が要る所（見る・直す・追記・出力）は、開いた時に ensureFull で1件だけ読む
+  function repOf(x) {
+    if (x.report || !x.sum) return x.report || Rp.emptyReport();
+    var e = Rp.emptyReport(); e.status = x.sum.status || 'open'; e.reported = x.sum.reported || ''; e.level = x.sum.level || '';
+    return e;
+  }
+  var FULLING = {};
+  function ensureFull(x) {
+    if (!x || !x.lite) return Promise.resolve(x);
+    var id = x.id;
+    return FULLING[id] || (FULLING[id] = App.pf().incident(id).then(function (f) {
+      delete FULLING[id];
+      [D().incidents, ALLINC || []].forEach(function (l) { l.forEach(function (y, i) { if (y.id === id) l[i] = f; }); });
+      return f;
+    }, function (e) { delete FULLING[id]; throw e; }));
+  }
   function kidName(id) { if (E.isUnknown(id)) return '（不明の児童）'; var s = D().kids[id]; return s ? s.name : id; }
   function today() { var t = new Date(); return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
   // 種別は複数選べる（「いじめ・物損」のように「・」でつないで持つ）
@@ -87,7 +104,8 @@
     enter: function () {
       I.mode = 'view'; I.form = null; I.focus = null; I.draft = null;
       var f = App.st.incFocus; App.st.incFocus = null;
-      if (f && f.edit != null && incOf(f.edit)) editForm(incOf(f.edit));
+      if (f && f.edit != null && incOf(f.edit) && !incOf(f.edit).lite) editForm(incOf(f.edit));
+      else if (f && f.edit != null && incOf(f.edit)) I.sel = f.edit; // 本文を読んでから直す（見る画面で読み、「直す」を押す）
       else if (f && f.sel != null && incOf(f.sel)) I.sel = f.sel;
       else if (f && f.add) newForm(f.kid || null);
       else if (I.sel != null && !incOf(I.sel)) I.sel = null;
@@ -95,7 +113,7 @@
       render();
       // ほかの学年の児童が関わる事案があれば、全校の名簿を読んで名前を出す
       var dd = D();
-      if (!SCHOOL && dd.incidents.some(function (x) { return x.ids.some(function (id) { return !dd.kids[id]; }) || (x.diagram && x.diagram.nodes.some(function (n) { return !E.isUnknown(n.id) && !dd.kids[n.id]; })); }))
+      if (!SCHOOL && dd.incidents.some(function (x) { return x.ids.some(function (id) { return !dd.kids[id]; }) || (x.diagram ? x.diagram.nodes.map(function (n) { return n.id; }) : (x.sum && x.sum.nodes) || []).some(function (n) { return !E.isUnknown(n) && !dd.kids[n]; }); }))
         loadSchool().then(function () { if (App.st.screen === 'incidents') render(); });
       // 書きかけがあれば知らせる（入力中でなければ）
       var grade = App.st.grade;
@@ -189,7 +207,7 @@
     },
     input: function (t) {
       // 事案の検索：カードだけを描き直す（入力欄を作り直すと日本語の変換が切れる）
-      if (t.id === 'iq') { I.q = t.value; refreshCards(); return; }
+      if (t.id === 'iq') { I.q = t.value; refreshCards(); return; } // 記録の本文はサーバーで探す（refreshCards が頼む）
       if (t.id === 'isort') { HOME.sort = t.value; saveHome(); refreshCards(); return; }
       var f = I.form; if (!f) return;
       if (t.dataset.step != null) { toggleStep(+t.dataset.step, t.checked); return; }

@@ -3,7 +3,7 @@
   // 左（事案の一覧）と右（記入補助）は、作る・直す・追記の時だけ出す。一覧は事案の一覧の画面の検索設定（学年・言葉）に合わせる
   function sided() { return I.mode === 'form' || I.mode === 'add2'; }
   function sideList() {
-    var q = (I.q || '').trim(), list = homeList().filter(function (x) { return matchQ(x, q); });
+    var q = (I.q || '').trim(), list = shownOf(homeList(), q);
     return '<div class="ihead"><button class="ifold" id="ilistT" title="事案の一覧を畳む" aria-label="事案の一覧を畳む">' + IC.listClose + '</button></div>' +
       '<div class="note">' + esc(homeNote(homeList(), list, q)) + '</div><div class="icards one" id="icards">' + cardsHtml(list) + '</div>';
   }
@@ -27,7 +27,19 @@
   function paneView() {
     var x = I.sel != null && incOf(I.sel);
     if (!x) return homeHtml();
-    return '<button class="btn ib iback" id="ihome">' + IC.listClose + '事案の一覧へ</button>' + viewHtml(x);
+    var back = '<button class="btn ib iback" id="ihome">' + IC.listClose + '事案の一覧へ</button>';
+    if (x.lite) { loadSel(x); return back + '<h2>' + esc(titleOf(x)) + '</h2><div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>'; }
+    return back + viewHtml(x);
+  }
+  // 選んだ事案の本文を読み、読めたら見る画面を描く（その間に別の事案や一覧へ移っていたら描かない）
+  function loadSel(x) {
+    var id = x.id;
+    ensureFull(x).then(function () {
+      if (App.st.screen === 'incidents' && I.sel === id && I.mode === 'view') rerenderPane();
+    }, function (e) {
+      App.toast('事案を読めませんでした：' + (e && e.message || e));
+      if (App.st.screen === 'incidents' && I.sel === id && I.mode === 'view') { I.sel = null; render(); }
+    });
   }
 
   // ===== 初めの画面：新規作成と検索、その下に事案カード（新しい順） =====
@@ -54,7 +66,7 @@
   }
   // いじめの報告の段階：決めていなければ、様式Ⅱ用の追記があれば様式Ⅱ、なければ様式Ⅰ
   function levelOf(x) {
-    var rp = x.report || Rp.emptyReport();
+    var rp = repOf(x);
     if (rp.level) return rp.level;
     return rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v || {}).length ? 'f2' : 'f1';
   }
@@ -64,7 +76,7 @@
     return gs.sort();
   }
   function tagsHtml(x) {
-    var rp = x.report || Rp.emptyReport(), h = '<div class="itags">';
+    var rp = repOf(x), h = '<div class="itags">';
     var gs = gradesOf(x); if (gs.length) h += '<span class="itg ig">' + gs.join('・') + '年</span>';
     typesOf(x.type).forEach(function (t) {
       if (t === 'いじめ') {
@@ -76,17 +88,36 @@
     h += '<span class="itg ist st-' + st.k + '">' + ST_IC[st.k] + esc(st.label) + '</span>';
     return h + '</div>';
   }
+  // 言葉ごとに、題名・種別・児童名など（手元）か、記録の本文（サーバーで探した結果）のどちらかに含まれていれば合う
   function matchQ(x, q) {
     if (!q) return true;
-    var rp = x.report || Rp.emptyReport(), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName)); // 「報告済み」「未報告」でも探せる
-    ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { txt.push(r.t); }); });
-    var all = txt.join(' ').replace(/[ 　]/g, '');
-    return q.split(/[ 　]+/).filter(Boolean).every(function (w) { return all.indexOf(w) >= 0; });
+    var rp = repOf(x), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName)); // 「報告済み」「未報告」でも探せる
+    ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { txt.push(r.t); }); }); // 本文を読んだ事案は手元でも探す
+    var all = txt.join(' ').replace(/[ 　]/g, ''), bh = BODYQ.q === q && BODYQ.hits && BODYQ.hits[x.id] || [];
+    return q.split(/[ 　]+/).filter(Boolean).every(function (w, i) { return all.indexOf(w) >= 0 || bh.indexOf(i) >= 0; });
   }
+  // 記録の本文での検索：一覧には本文が無いので、サーバーで探す。打ち終えて0.4秒後に1回。同じ言葉はもう一度頼まない
+  var BODYQ = { q: '', hits: null, err: false, t: 0 };
+  function bodySearch(q) {
+    if (BODYQ.q === q) return;
+    clearTimeout(BODYQ.t);
+    BODYQ = { q: q, hits: q ? null : {}, err: false, t: 0 };
+    if (!q) return;
+    BODYQ.t = setTimeout(function () {
+      App.pf().searchIncidents(q).then(function (r) {
+        if (BODYQ.q !== q) return;
+        BODYQ.hits = (r && r.hits) || {}; if (App.st.screen === 'incidents') refreshCards();
+      }, function () {
+        if (BODYQ.q !== q) return;
+        BODYQ.hits = {}; BODYQ.err = true; if (App.st.screen === 'incidents') refreshCards();
+      });
+    }, 400);
+  }
+  function shownOf(list, q) { bodySearch(q); return list.filter(function (x) { return matchQ(x, q); }); }
   function homeHtml() {
     var list = homeList();
     if (homeOthers() && !ALLINC) loadAllInc().then(refreshCards);
-    var q = (I.q || '').trim(), shown = list.filter(function (x) { return matchQ(x, q); });
+    var q = (I.q || '').trim(), shown = shownOf(list, q);
     var dflt = !homeFiltered();
     var h = '<div class="ihome"><button class="big ihb" id="iadd2nd">' + IC.plus + '<b>事案を新規作成</b></button>' +
       '<label class="big ihb ihs">' + SVG('<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>') + '<input id="iq" value="' + esc(I.q || '') + '" placeholder="事案を検索（名前・種別・内容）" autocomplete="off">' +
@@ -103,9 +134,9 @@
   function cardsHtml(list) {
     if (!list.length) return '<div class="empty">事案はありません</div>';
     return list.map(function (x) {
-      var st0 = (x.report || {}).status || 'open';
+      var st0 = repOf(x).status || 'open';
       return '<button class="icard ic-' + st0 + '" data-isel="' + x.id + '"><div class="icm"><span class="d">' + esc(App.span(x)) + '</span><b>' + esc(titleOf(x)) + '</b>' +
-        '<span class="k">' + x.ids.map(function (id) { var r = x.roles && x.roles[id], c = ROLE_CH[r]; return (c ? '<em class="rc r-' + r + '">' + c + '</em>' : '') + esc(kidName(id)); }).join('、') + '</span></div>' + tagsHtml(x) + repBadge(x.report || Rp.emptyReport()) + '</button>';
+        '<span class="k">' + x.ids.map(function (id) { var r = x.roles && x.roles[id], c = ROLE_CH[r]; return (c ? '<em class="rc r-' + r + '">' + c + '</em>' : '') + esc(kidName(id)); }).join('、') + '</span></div>' + tagsHtml(x) + repBadge(repOf(x)) + '</button>';
     }).join('');
   }
   function rowsView(rows) {

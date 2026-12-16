@@ -173,13 +173,21 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     const di = call('apiAddIncident', { url: 'https://docs.google.com/document/d/DG1/edit', title: '関係図', date: '2026-10-03', type: '対人', diagram: dg });
     assert.ok(di.ok, di.err); assert.deepEqual(di.v.ids, ['40000011', '40000012']); assert.equal(di.v.roles['40000012'], 'harm');
     let got = call('apiBoot', 4).v.incidents.find(x => x.id === di.v.id);
-    assert.equal(got.roles['40000011'], 'victim'); assert.equal(got.diagram.edges.length, 1);
+    // 学年を開いた時は要約だけ（関係図・報告書の本文は送らない）。本文は事案を開いた時に1件だけ読む
+    assert.equal(got.lite, 1); assert.equal(got.diagram, undefined); assert.equal(got.report, undefined);
+    assert.deepEqual(got.sum.nodes, ['40000011', '40000012'], '要約に関係図の児童'); assert.equal(got.sum.level, '');
+    const one = id => { const r = call('apiIncident', id); assert.ok(r.ok, r.err); return r.v; };
+    got = one(di.v.id);
+    assert.equal(got.lite, undefined); assert.equal(got.roles['40000011'], 'victim'); assert.equal(got.diagram.edges.length, 1);
+    assert.equal(call('apiIncident', 9999).ok, false, '無い事案は断る');
     assert.equal(call('apiAddIncident', { url: 'https://docs.google.com/document/d/DG2/edit', date: '2026-10-05', dateEnd: '2026-10-01', diagram: dg }).ok, false, '終わりが始まりより前は不可');
     // 事案管理：文書のURLは任意。報告書の記録（発覚・経緯・指導）は行ごとに残る。行の長さに上限は無く、行数と記録全体の長さに上限がある
     const rp = { light: false, found: '本人からの訴え', modes: [true, false, false, false, false, false, false, false, false, true], other: '靴', s1: { hk: [{ d: '2026-10-03', p: '朝休み', t: '訴え' }], kk: [{ d: 'x', p: '昼休み', t: 'k'.repeat(3000) }], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' } };
     const ri = call('apiAddIncident', { url: '', title: '', date: '2026-10-03', type: 'いじめ', diagram: dg, report: rp });
     assert.ok(ri.ok, ri.err);
-    got = call('apiBoot', 4).v.incidents.find(x => x.id === ri.v.id);
+    const sum = call('apiBoot', 4).v.incidents.find(x => x.id === ri.v.id).sum;
+    assert.deepEqual([sum.status, sum.reported, sum.level], ['open', '', 'f1'], '要約：対応の状況・報告・いじめの段階');
+    got = one(ri.v.id);
     assert.equal(got.url, ''); assert.equal(got.report.found, '本人からの訴え'); assert.equal(got.report.s1.hk[0].p, '朝休み');
     assert.equal(got.report.s1.kk[0].d, '', '日付でない値は空にする'); assert.equal(got.report.s1.kk[0].t.length, 3000, '1行の文字数で切らない');
     assert.equal(call('apiAddIncident', { date: '2026-10-03', type: 'いじめ', diagram: dg, report: { s1: { kk: [{ t: 'a'.repeat(46000) }] } } }).ok, false, '記録全体が長すぎる時は断る（セルの上限）');
@@ -187,7 +195,8 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     // 「？」（誰か分からない児童）は関係図にだけ残り、関係する児童・役割には入らない
     const uk = call('apiAddIncident', { date: '2026-10-04', type: 'いじめ', diagram: { nodes: [{ id: '?1', x: 10, y: 10 }, { id: '40000011', x: 200, y: 10 }], edges: [{ f: 'k:?1', t: 'k:40000011' }] } });
     assert.ok(uk.ok, uk.err); assert.deepEqual(uk.v.ids, ['40000011']); assert.equal(uk.v.roles['40000011'], 'victim'); assert.equal(uk.v.roles['?1'], undefined);
-    assert.equal(call('apiBoot', 4).v.incidents.find(x => x.id === uk.v.id).diagram.nodes.length, 2);
+    assert.equal(one(uk.v.id).diagram.nodes.length, 2);
+    assert.deepEqual(call('apiBoot', 4).v.incidents.find(x => x.id === uk.v.id).sum.nodes, ['?1', '40000011'], '「？」も要約の関係図の児童に入る');
     assert.equal(call('apiAddIncident', { date: '2026-10-04', type: 'いじめ', diagram: { nodes: [{ id: '?1', x: 10, y: 10 }], edges: [] } }).ok, false, '「？」だけでは登録できない');
     // 全校の名簿：ほかの学年の児童を関係図に足すため。配慮項目の程度も付く
     const sk = call('apiSchoolKids'); assert.ok(sk.ok, sk.err); assert.equal(sk.v.length, 8); assert.equal(typeof sk.v[0].a, 'object'); assert.equal(sk.v[0].grade, 4);
@@ -201,7 +210,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiExportReport', 'zz', {}).ok, false);
     const up = call('apiUpdateIncident', di.v.id, { url: got.url, title: got.title, date: got.date, dateEnd: '2026-10-20', detail: '=経緯 '.repeat(300), type: got.type, diagram: { nodes: dg.nodes.concat([{ id: '40000013', x: 200, y: 10 }]), edges: [{ f: 'k:40000011', t: 'k:40000012' }, { f: 'k:40000012', t: 'k:40000011' }] } });
     assert.ok(up.ok, up.err);
-    got = call('apiBoot', 4).v.incidents.find(x => x.id === di.v.id);
+    got = one(di.v.id);
     assert.deepEqual(got.ids.slice().sort(), ['40000011', '40000012', '40000013']);
     assert.equal(got.roles['40000011'], 'mutual'); assert.equal(got.roles['40000013'], 'related');
     assert.equal(got.dateEnd, '2026-10-20', '期間の終わり'); assert.ok(got.detail.length > 1000 && got.detail.charAt(0) === "'", '詳細は長くても切らず、式にしない');
@@ -210,6 +219,36 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(call('apiUpdateIncident', got.id, { url: got.url, date: got.date, type: got.type, diagram: got.diagram }, '2000-01-01T00:00:00.000Z').v.conflict, true, 'ほかの先生が先に直していたら上書きしない');
     const up2 = call('apiUpdateIncident', got.id, { url: got.url, date: got.date, dateEnd: got.dateEnd, detail: got.detail, type: got.type, diagram: got.diagram }, got.rev);
     assert.ok(up2.ok && !up2.v.conflict && up2.v.rev, '読んだ版のままなら直せる');
+    { // 事案の本文（関係図・報告書）は、学年を開く時に読まない
+      const sh = ctx.db_().getSheetByName('incidents'), h = sh.data[0], cols = [], orig = sh.getRange.bind(sh);
+      sh.getRange = (r, c, nr = 1, nc = 1) => { if (nr > 1) for (let j = c; j < c + nc; j++) cols.push(h[j - 1]); return orig(r, c, nr, nc); };
+      ctx.forget_(); ctx.readNow_('incidents'); sh.getRange = orig;
+      assert.ok(cols.includes('title') && cols.includes('meta'), '本文でない列は読む');
+      assert.ok(!cols.includes('report') && !cols.includes('diagram'), '本文の列は読まない：' + cols.join(','));
+      assert.ok(ctx.readNow_('incidents', true).rows.some(r => r.report), 'full なら本文も読む');
+    }
+    { // 要約が無い・古い事案（以前の版の画面で書いた・直した）は、学年を開いた時に本文から作り直して書く
+      const sh = ctx.db_().getSheetByName('incidents'), mc = sh.data[0].indexOf('meta'), row = sh.data.find(r => r[0] === ri.v.id);
+      row[mc] = ''; sh.data.find(r => r[0] === di.v.id)[mc] = '{"rev":"old","status":"closed"}'; ctx.dirty_('incidents');
+      const bi = call('apiBoot', 4).v.incidents;
+      assert.equal(bi.find(x => x.id === ri.v.id).sum.level, 'f1'); assert.equal(bi.find(x => x.id === di.v.id).sum.status, '', '版の合わない要約は使わない');
+      assert.match(String(row[mc]), /"level":"f1"/, '作った要約を書いておく');
+    }
+    { // 対応の状況・報告を直すと、要約も変わる
+      const x = one(ri.v.id), r2 = call('apiUpdateIncident', x.id, { url: x.url, date: x.date, type: x.type, diagram: x.diagram, report: Object.assign({}, x.report, { status: 'watch', reported: '2026-10-05', level: 'f2' }) }, x.rev);
+      assert.ok(r2.ok, r2.err);
+      const s2 = call('apiBoot', 4).v.incidents.find(y => y.id === ri.v.id).sum;
+      assert.deepEqual([s2.status, s2.reported, s2.level], ['watch', '2026-10-05', 'f2']);
+    }
+    { // 記録の本文で探す：言葉ごとに、本文に含まれていた事案を返す（題名・児童名は画面で探す）
+      const hs = call('apiSearchIncidents', '訴え　該当なしの言葉 k').v.hits;
+      assert.deepEqual(hs[ri.v.id], [0, 2]); assert.equal(hs[di.v.id], undefined);
+      assert.deepEqual(call('apiSearchIncidents', ' ').v.hits, {});
+    }
+    { // 1件を読む時、行がずれていたら（読んだ後に別の行が消された）表から探し直す
+      ctx.forget_(); const t = ctx.read_('incidents'), r0 = t.rows.find(r => +r.inc_id === ri.v.id);
+      assert.equal(+ctx.rowFull_(t, Object.assign({}, r0, { _r: r0._r === 2 ? 3 : 2 })).inc_id, ri.v.id);
+    }
 
     // 特別支援学級の印：有無だけ
     assert.ok(call('apiSetAttr', FY, 4, '40000012', 'sp', 1).ok);
@@ -745,7 +784,7 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       assert.equal(JSON.stringify(b.incidents), JSON.stringify(all), '絞ってから読み解いても同じ中身');
       assert.ok(['load', 'kids', 'inc', 'rest'].every(k => raw.ph[k] >= 0), '内訳を返す：' + JSON.stringify(raw.ph));
       ctx.forget_(); const light = ctx.incidents_(null, true);
-      assert.equal(light.length, ctx.incidents_().length); assert.ok(light.every(x => x.diagram === null && x.report === null), '数えるだけの所は読み解かない'); }
+      assert.equal(light.length, ctx.incidents_().length); assert.ok(light.every(x => x.diagram === undefined && x.report === undefined && !x.sum), '数えるだけの所は要約も作らない'); }
     { // 処理の時間：8つの置き場に散らして書き、見る時に足し合わせる
       const p = call('apiPerf').v; assert.ok(p.apiBoot && p.apiBoot[0] >= 3, '学年を開いた数を数える'); assert.ok(p._since); }
   });

@@ -1197,7 +1197,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_89b1d09daabf';
+var SERVER_BUILD = 'BUILD_e92ac8057f44';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1422,7 +1422,7 @@ var TABLES_ = [
   { name: 'decisions', head: ['fy', 'grade', 'plan', 'by', 'at', 'undone', 'names'] }, // names：A組から順の組の番号（例 2,1,3）。空＝仮（A組＝1組…）
   { name: 'pairs_carry', head: ['fy', 'type', 'a', 'b', 'memo', 'tags', 'incs', 'since', 'lv'] },
   // diagram：関係図（児童IDとグループの記号だけ。氏名は入れない）。role：関係図から決めた役割（harm・victim・mutual・related）
-  { name: 'incidents', head: ['inc_id', 'date', 'type', 'url', 'file_id', 'title', 'by', 'at', 'deleted', 'diagram', 'date_end', 'detail', 'report', 'photos', 'links'] }, // photos：添付した写真（所有者のドライブのファイルIDの並び）。links：動画・音声などのリンク
+  { name: 'incidents', head: ['inc_id', 'date', 'type', 'url', 'file_id', 'title', 'by', 'at', 'deleted', 'diagram', 'date_end', 'detail', 'report', 'photos', 'links', 'meta'] }, // photos：添付した写真（所有者のドライブのファイルIDの並び）。links：動画・音声などのリンク
   { name: 'incident_kids', head: ['inc_id', 'id8', 'role'] },
   { name: 'log', head: ['at', 'by', 'action', 'n'] },
   // 新年度の転入生：クラス分けに加え、決定で来年度の名簿に入れる。grade は今年度の学年（その学年のクラス分けに入る）
@@ -1623,10 +1623,13 @@ function read_(name) {
 }
 // 管理者がスプレッドシートを直接書き換えた時に、スクリプトエディタから実行する（覚えを全部捨てる）
 function forgetCache() { editorOnly_(); dirty_(); return 'ok'; }
-function readNow_(name) {
+// 事案の表は、関係図と報告書の列（本文）を読まない。本文は大きく、件数とともに増える（覚えに入らなくなり、学年を開くたびに表から読むことになる）。
+// 本文が要る所（事案を1件開く・本文の検索・消す時の掃除）だけ full で読む。見出しは全部の列のまま（列の位置で書き戻すため）
+var BODY_COLS_ = { incidents: { diagram: 1, report: 1 } };
+function readNow_(name, full) {
   var sh = db_().getSheetByName(name);
   if (!sh) return { name: name, sh: null, head: [], rows: [] };
-  var v = sh.getDataRange().getValues();
+  var v = !full && BODY_COLS_[name] ? liteValues_(sh, BODY_COLS_[name]) : sh.getDataRange().getValues();
   if (!v.length) return { name: name, sh: sh, head: [], rows: [] };
   var head = logicHead_(name, v[0].map(String)), rows = []; // 配慮項目の表は、項目名の見出しを中のキー（k1 など）に読み替える
   for (var r = 1; r < v.length; r++) {
@@ -1635,6 +1638,21 @@ function readNow_(name) {
     rows.push(o);
   }
   return { name: name, sh: sh, head: head, rows: rows };
+}
+// 本文の列を除いて読む：見出しを読み、本文でない列の続きごとに読む（本文の列の欄は空のまま）
+function liteValues_(sh, skip) {
+  var nr = sh.getLastRow(), nc = sh.getLastColumn();
+  if (!nr || !nc) return [];
+  var head = sh.getRange(1, 1, 1, nc).getValues()[0].map(String), v = [];
+  for (var r = 0; r < nr; r++) v.push(r ? new Array(nc) : head.slice()); // 見出しは本文の列も残す
+  for (var c = 0; c < nc;) {
+    if (skip[head[c]]) { c++; continue; }
+    var c1 = c; while (c1 < nc && !skip[head[c1]]) c1++;
+    var part = sh.getRange(1, c + 1, nr, c1 - c).getValues();
+    for (var r2 = 0; r2 < nr; r2++) for (var k = c; k < c1; k++) v[r2][k] = part[r2][k - c];
+    c = c1;
+  }
+  return v;
 }
 // 項目を足した時、既存のシートの見出しに無い列を右端に足す（古いシートでも書けるように）
 function ensureCols_(name, head) {
@@ -2280,24 +2298,110 @@ var apiPhoto_ = api_('apiPhoto', function (fid) {
 });
 // 事案の版：最後に直した時刻。直す時に読んだ時の版と比べ、ほかの先生が先に直していたら上書きしない
 function revOf_(at) { return at instanceof Date ? at.toISOString() : String(at || ''); }
-// idset：その児童が関わる事案だけを返す（関係図・報告書を読み解く前に絞る。全校の分を毎回読み解くと、学年を開くたびに数秒かかっていた）。
-// light：児童と日付だけ使う所（数える・消す候補）は、関係図・報告書を読み解かない
+// 事案の一覧に送るのは要約だけ（関係図・報告書の本文は送らない。lite: 1）。本文は事案を開いた時に apiIncident で1件だけ読む。
+// 一覧の札に要る値（対応の状況・報告した日・いじめの段階・関係図の児童）は、保存の時に meta の列に書いておく。
+// idset：その児童が関わる事案だけを返す。light：児童と日付だけ使う所（数える・消す候補）は、要約も作らない
 function incidents_(idset, light) {
+  var km = incKids_(), kids = km.kids;
+  var rows = read_('incidents').rows.filter(function (r) {
+    return !r.deleted && r.inc_id !== '' && (!idset || (kids[r.inc_id] || []).some(function (id) { return idset[id]; }));
+  });
+  var metas = {}, stale = false;
+  if (!light) rows.forEach(function (r) { var m = metaRow_(r); if (m) metas[r.inc_id] = m; else stale = true; });
+  if (stale) { var fixed = fixMeta_(); rows.forEach(function (r) { if (!metas[r.inc_id]) metas[r.inc_id] = fixed[r.inc_id] || incMetaOf_(null, null, r.at); }); }
+  return rows.map(function (r) { return incObj_(r, km, light ? null : metas[r.inc_id]); });
+}
+function incKids_() {
   var kids = {}, roles = {};
   read_('incident_kids').rows.forEach(function (r) {
     (kids[r.inc_id] = kids[r.inc_id] || []).push(String(r.id8));
     if (r.role) (roles[r.inc_id] = roles[r.inc_id] || {})[String(r.id8)] = String(r.role);
   });
-  return read_('incidents').rows.filter(function (r) {
-    return !r.deleted && r.inc_id !== '' && (!idset || (kids[r.inc_id] || []).some(function (id) { return idset[id]; }));
-  }).map(function (r) {
-    var dg = null;
-    if (r.diagram && !light) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
-    var rp = null;
-    if (r.report && !light) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
-    return { id: +r.inc_id, rev: revOf_(r.at), by: String(r.by || ''), date: isoDate_(r.date), dateEnd: r.date_end ? isoDate_(r.date_end) : '', detail: String(r.detail || ''), type: String(r.type), title: String(r.title), url: String(r.url), ids: kids[r.inc_id] || [], roles: roles[r.inc_id] || {}, diagram: dg, report: rp, photos: jsonList_(r.photos), links: jsonList_(r.links) };
-  });
+  return { kids: kids, roles: roles };
 }
+// meta：要約。full：本文の列も読んだ行（関係図・報告書を読み解いて付ける）
+function incObj_(r, km, meta, full) {
+  var o = { id: +r.inc_id, rev: revOf_(r.at), by: String(r.by || ''), date: isoDate_(r.date), dateEnd: r.date_end ? isoDate_(r.date_end) : '', detail: String(r.detail || ''), type: String(r.type), title: String(r.title), url: String(r.url), ids: km.kids[r.inc_id] || [], roles: km.roles[r.inc_id] || {}, photos: jsonList_(r.photos), links: jsonList_(r.links) };
+  if (full) {
+    var dg = null, rp = null;
+    if (r.diagram) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
+    if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
+    o.diagram = dg; o.report = rp;
+  } else if (meta) { o.lite = 1; o.sum = { status: meta.status, reported: meta.reported, level: meta.level, nodes: meta.nodes }; }
+  return o;
+}
+// 要約を作る。rev：作った時の事案の版（ほかの版の画面が meta を書かずに直したら、版が合わないので作り直す）
+function incMetaOf_(rp, dg, at) {
+  var lv = rp ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v || {}).length ? 'f2' : 'f1') : '';
+  return { rev: revOf_(at), status: rp ? rp.status : '', reported: rp ? rp.reported : '', level: lv, nodes: dg && dg.nodes ? dg.nodes.map(function (n) { return String(n.id); }) : [] };
+}
+function incMetaRow_(r) {
+  var rp = null, dg = null;
+  if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
+  if (r.diagram) { try { dg = JSON.parse(String(r.diagram)); } catch (e) { dg = null; } }
+  return incMetaOf_(rp, dg, r.at);
+}
+function metaRow_(r) {
+  var m; try { m = r.meta ? JSON.parse(String(r.meta)) : null; } catch (e) { m = null; }
+  return m && m.rev === revOf_(r.at) ? m : null;
+}
+// 要約が無い・古い行の要約を、本文を読んで作り直し、meta の列に書く（この版を初めて貼った時に1回。以前の版の画面で直した事案もここで直る）。
+// 鍵がすぐ取れなければ書かずに作って返す（次に開いた人が書く）
+function fixMeta_() {
+  var calc = function (write) {
+    if (write) ensureCols_('incidents', TABLES_[3].head);
+    var t = readNow_('incidents', true), col = t.head.indexOf('meta'), out = {}, vals = [], ch = false;
+    t.rows.forEach(function (r) {
+      var cur = String(r.meta || '');
+      if (!r.deleted && r.inc_id !== '') {
+        var m = metaRow_(r) || incMetaRow_(r), js = JSON.stringify(m);
+        out[r.inc_id] = m;
+        if (js !== cur) { cur = js; ch = true; }
+      }
+      vals.push([cur]);
+    });
+    if (write && ch && col >= 0 && vals.length) { t.sh.getRange(2, col + 1, vals.length, 1).setValues(vals); dirty_('incidents'); }
+    return out;
+  };
+  if (LOCKED_) return calc(true);
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return calc(false);
+  forget_(); LOCKED_ = true;
+  var ok = false, names = [];
+  try { var r = calc(true); ok = true; return r; }
+  finally { LOCKED_ = false; try { names = publish_(); } finally { lock.releaseLock(); } if (ok) rewarm_(names); }
+}
+// 本文の列も含めて1行を読む。読んだ後に別の行が消されて行がずれていたら、表から探し直す
+function rowFull_(t, r) {
+  var v = t.sh.getRange(r._r, 1, 1, t.head.length).getValues()[0], o = { _r: r._r };
+  t.head.forEach(function (h, c) { o[h] = v[c]; });
+  if (+o.inc_id === +r.inc_id && !o.deleted) return o;
+  return readNow_(t.name, true).rows.filter(function (x) { return +x.inc_id === +r.inc_id && !x.deleted; })[0] || null;
+}
+// 事案を1件、本文（関係図・報告書）まで読む（事案を開いた時）
+var apiIncident_ = api_('apiIncident', function (id) {
+  want_(['incidents', 'incident_kids']);
+  requireTeacher_(); id = +id;
+  var t = read_('incidents'), r = t.rows.filter(function (x) { return +x.inc_id === id && !x.deleted; })[0], full = r && rowFull_(t, r);
+  if (!full) throw userError_('事案が見つかりません（ほかの先生が消したかもしれません）');
+  return incObj_(full, incKids_(), null, true);
+});
+// 記録の本文（発覚・経緯・指導）で探す。言葉ごとに、本文に含まれていた事案を返す（題名・児童名などは画面で探し、言葉ごとに合わせる）
+var apiSearchIncidents_ = api_('apiSearchIncidents', function (q) {
+  requireTeacher_();
+  var ws = String(q || '').split(/[ 　]+/).filter(Boolean).slice(0, 10), hits = {};
+  if (!ws.length) return { hits: hits };
+  readNow_('incidents', true).rows.forEach(function (r) {
+    if (r.deleted || r.inc_id === '' || !r.report) return;
+    var rp; try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { return; }
+    var txt = [];
+    ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (x) { txt.push(x.t); }); });
+    var all = txt.join(' ').replace(/[ 　]/g, ''), m = [];
+    ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+    if (m.length) hits[+r.inc_id] = m;
+  });
+  return { hits: hits };
+});
 // 事案の入力を確かめる：関係図があれば、関係する児童と役割は関係図から決める
 function incidentInput_(x) {
   if (!x) throw userError_('事案が読めません');
@@ -2486,6 +2590,7 @@ var apiAddIncident_ = api_('apiAddIncident', function (x) {
     var t = read_('incidents'), next = 1;
     t.rows.forEach(function (r) { if (+r.inc_id >= next) next = +r.inc_id + 1; });
     var inc = { links: v.links.length ? JSON.stringify(v.links) : '', inc_id: next, date: v.date, date_end: v.dateEnd, detail: v.detail, type: v.type, url: v.url, file_id: fileIdOf_(v.url), title: title, by: by, at: new Date(), deleted: '', diagram: v.json, report: v.rjson };
+    inc.meta = JSON.stringify(incMetaOf_(v.report ? Report.norm(v.report) : null, v.diagram, inc.at));
     append_('incidents', TABLES_[3].head, [inc]);
     append_('incident_kids', TABLES_[4].head, v.ids.map(function (id) { return { inc_id: next, id8: id, role: v.roles[id] || '' }; }));
     log_(by, 'addIncident', v.ids.length);
@@ -2506,7 +2611,7 @@ var apiUpdateIncident_ = api_('apiUpdateIncident', function (id, x, baseRev) {
     if (baseRev && revOf_(row.at) !== String(baseRev)) return { conflict: true, by: String(row.by || '') };
     var now = new Date();
     writeCell_(t, row, 'by', by); writeCell_(t, row, 'at', now);
-    [['links', v.links.length ? JSON.stringify(v.links) : ''], ['date', v.date], ['date_end', v.dateEnd], ['detail', v.detail], ['type', v.type], ['url', v.url], ['file_id', fileIdOf_(v.url)], ['title', title], ['diagram', v.json], ['report', v.rjson]].forEach(function (c) { writeCell_(t, row, c[0], c[1]); });
+    [['links', v.links.length ? JSON.stringify(v.links) : ''], ['date', v.date], ['date_end', v.dateEnd], ['detail', v.detail], ['type', v.type], ['url', v.url], ['file_id', fileIdOf_(v.url)], ['title', title], ['diagram', v.json], ['report', v.rjson], ['meta', JSON.stringify(incMetaOf_(v.report ? Report.norm(v.report) : null, v.diagram, now))]].forEach(function (c) { writeCell_(t, row, c[0], c[1]); });
     removeRows_('incident_kids', function (r) { return +r.inc_id === id; });
     append_('incident_kids', TABLES_[4].head, v.ids.map(function (k) { return { inc_id: id, id8: k, role: v.roles[k] || '' }; }));
     log_(by, 'updateIncident', v.ids.length);
@@ -2829,6 +2934,7 @@ function warm_() {
   [FY, FY + 1].forEach(function (fy) { CONFIG.GRADES.forEach(function (g) { memos.push('set:ncls_' + fy + '_' + g); }); });
   (st.teachers || []).concat([{ email: ownerEmail_() }]).forEach(function (t) { var e = String(t.email || '').trim().toLowerCase(); if (e) memos.push('set:view_' + e); });
   var put = load_(tabs, memos, true) || {}, kb = 0, lim = TCACHE_CHUNK_ * TCACHE_MAX_;
+  try { incidents_(null); } catch (e) { /* 要約は学年を開いた時にも作る */ } // 要約の無い事案があれば、ここで作って書いておく（朝一番に開く人が待たないように）
   Object.keys(put).forEach(function (k) { kb += put[k].length; });
   var big = Object.keys(SIZES_).sort(function (a, b) { return SIZES_[b] - SIZES_[a]; }).slice(0, 5).map(function (n) { return { name: n, kchars: Math.round(SIZES_[n] / 1000), over: SIZES_[n] > lim }; });
   return { tables: tabs.length, values: memos.length, kchars: Math.round(kb / 1000), ms: Date.now() - t0, big: big, limit: Math.round(lim / 1000) };
@@ -3085,7 +3191,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
     removeRows_('left', function (r) { return set[String(r.id8)]; });
     var left = {};
     read_('incident_kids').rows.forEach(function (r) { left[r.inc_id] = 1; });
-    var t = read_('incidents');
+    var t = readNow_('incidents', true), touched = []; // 関係図・報告書の本文も直すので、本文の列まで読む
     t.rows.forEach(function (r) {
       if (!r.deleted && r.inc_id !== '' && !left[r.inc_id]) { writeCell_(t, r, 'title', ''); writeCell_(t, r, 'url', ''); if (t.head.indexOf('detail') >= 0) writeCell_(t, r, 'detail', ''); if (t.head.indexOf('report') >= 0) writeCell_(t, r, 'report', ''); writeCell_(t, r, 'deleted', new Date().toISOString()); }
       // 関係図からも消した児童を外す（残った児童の関係図は、その児童のいない形で残す）
@@ -3093,7 +3199,8 @@ var apiPurge_ = api_('apiPurge', function (ids) {
         var dg; try { dg = JSON.parse(String(r.diagram)); } catch (e) { dg = null; }
         if (dg && (dg.nodes || []).some(function (nd) { return set[String(nd.id)]; })) {
           dg.nodes = dg.nodes.filter(function (nd) { return !set[String(nd.id)]; });
-          writeCell_(t, r, 'diagram', left[r.inc_id] ? JSON.stringify(Engine.normDiagram(dg)) : '');
+          writeCell_(t, r, 'diagram', r.diagram = left[r.inc_id] ? JSON.stringify(Engine.normDiagram(dg)) : '');
+          touched.push(r);
         }
       }
       // 残った事案の、被害児童ごとの欄（様式Ⅱ）から消した児童の分を外す
@@ -3101,10 +3208,13 @@ var apiPurge_ = api_('apiPurge', function (ids) {
         var rp; try { rp = JSON.parse(String(r.report)); } catch (e) { rp = null; }
         if (rp && rp.s2v && Object.keys(rp.s2v).some(function (id) { return set[id]; })) {
           Object.keys(rp.s2v).forEach(function (id) { if (set[id]) delete rp.s2v[id]; });
-          writeCell_(t, r, 'report', JSON.stringify(rp));
+          writeCell_(t, r, 'report', r.report = JSON.stringify(rp));
+          touched.push(r);
         }
       }
     });
+    // 関係図・報告書を直した事案は、一覧の要約も作り直す（ゴミ箱の事案は要約を使わない）
+    if (t.head.indexOf('meta') >= 0) touched.forEach(function (r) { if (left[r.inc_id] && !r.deleted) writeCell_(t, r, 'meta', JSON.stringify(incMetaRow_(r))); });
     // 設定に入っている児童の値：案の割り当て、クラス分けテストの点数、事案の書きかけ（消した児童が入っていれば書きかけごと捨てる）
     read_('settings').rows.forEach(function (r) {
       var key = String(r.key), v; try { v = JSON.parse(r.json); } catch (e) { return; } // 読めない行は飛ばす（ほかの行の掃除は続ける）
@@ -3167,6 +3277,8 @@ function apiExportReport() { return apiExportReport_.apply(null, arguments); }
 function apiSaveDraft() { return apiSaveDraft_.apply(null, arguments); }
 function apiLoadDraft() { return apiLoadDraft_.apply(null, arguments); }
 function apiAllIncidents() { return apiAllIncidents_.apply(null, arguments); }
+function apiIncident() { return apiIncident_.apply(null, arguments); }
+function apiSearchIncidents() { return apiSearchIncidents_.apply(null, arguments); }
 function apiSchoolKids() { return apiSchoolKids_.apply(null, arguments); }
 function apiSchoolIncidents() { return apiSchoolIncidents_.apply(null, arguments); }
 function apiDecide() { return apiDecide_.apply(null, arguments); }

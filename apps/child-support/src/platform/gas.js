@@ -133,6 +133,8 @@
     schoolKids: function () { return call('apiSchoolKids'); },
     setScores: function (fy, grade, v) { return call('apiSetScores', fy, grade, v); },
     allIncidents: function () { return call('apiAllIncidents').then(function (l) { l.forEach(keepRev); return l; }); },
+    incident: function (id) { return call('apiIncident', id).then(keepRev); }, // 事案を1件、関係図・報告書の本文まで（一覧には要約だけが来る）
+    searchIncidents: function (q) { return call('apiSearchIncidents', q); }, // 記録の本文で探す（言葉ごとに、含まれていた事案）
     schoolIncidents: function () { return call('apiSchoolIncidents'); },
     decide: function (grade, plan) { return call('apiDecide', grade, plan); },
     addTransfer: function (grade, x) { return call('apiAddTransfer', grade, x); },

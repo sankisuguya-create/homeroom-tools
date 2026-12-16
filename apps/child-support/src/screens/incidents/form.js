@@ -217,7 +217,11 @@
     HIST = []; // 前の記入の「戻す」を、書きかけに当てない
     var dr = I.draft && I.draft.draft; if (!dr) return;
     var f = dr.form;
-    if (dr.mode === 'add2') { var x = incOf(f.edit); if (!x) { dropDraft(); return; } I.form = { edit: x.id, rep: Rp.norm(f.rep), x: x }; ensureV(x); I.mode = 'add2'; I.sel = x.id; }
+    if (dr.mode === 'add2') {
+      var x = incOf(f.edit); if (!x) { dropDraft(); return; }
+      // 追記の保存は関係図を元の事案から取るので、本文を読んでから続きを開く
+      if (x.lite) { ensureFull(x).then(function () { if (App.st.screen === 'incidents' && I.draft && I.draft.draft === dr) { restoreDraft(); render(); } }, function (e) { App.toast('事案を読めませんでした：' + (e && e.message || e)); }); return; }
+      I.form = { edit: x.id, rep: Rp.norm(f.rep), x: x }; ensureV(x); I.mode = 'add2'; I.sel = x.id; }
     else { I.form = { edit: f.edit, dg: App.Diagram.state(f.dg), type: f.type || '', url: f.url || '', title: f.title || '', detail: f.detail || '', rep: Rp.norm(f.rep) }; I.mode = 'form'; if (f.edit != null) I.sel = f.edit; }
     ['hk', 'kk', 'sd'].forEach(function (k) { if (I.mode === 'form' && !I.form.rep.s1[k].length) I.form.rep.s1[k].push({ d: today(), p: '', t: '' }); });
     ['sd', 'vi', 'ha'].forEach(function (k) { if (I.mode === 'add2' && !I.form.rep.s2[k].length) I.form.rep.s2[k].push({ d: today(), p: '', t: '' }); });
@@ -319,6 +323,7 @@
     return { date: ds[0], dateEnd: ds[ds.length - 1] === ds[0] ? '' : ds[ds.length - 1] };
   }
   function body(x, f) {
+    if (x && x.lite && !f.dg) throw new Error('事案の本文を読んでから保存してください'); // 要約だけでは関係図・報告書が空になる
     var dg = f.dg ? f.dg.d : x.diagram, sp = f.dg ? spanOf(f.rep, x.date) : { date: x.date, dateEnd: x.dateEnd || '' };
     return { url: f.url != null ? f.url : x.url, links: f.links != null ? f.links : (x.links || []), title: f.title != null ? f.title : x.title, date: sp.date, dateEnd: sp.dateEnd, detail: f.detail != null ? f.detail : x.detail || '',
       type: f.type || x.type, ids: dg ? dg.nodes.map(function (n) { return n.id; }) : x.ids, diagram: f.dg && onlyDamage(f.type) ? null : dg, report: f.rep };
@@ -350,6 +355,7 @@
   function saved(inc, msg) {
     var list = D().incidents, i = list.map(function (y) { return y.id; }).indexOf(inc.id);
     if (i >= 0) list[i] = inc; else list.push(inc);
+    BODYQ.q = null; // 記録を書き換えたので、本文の検索をやり直す
     I.sel = inc.id; I.mode = 'view'; I.form = null; I.focus = null; render(); App.toast(msg);
   }
 
