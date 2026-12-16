@@ -33,7 +33,15 @@
   .sg button.chip{min-width:calc(var(--target)*1.5); border-radius:999px; font-size:12px;
     border:2px solid transparent; color:var(--panel); font-weight:700;}
   .sg .chip.off{opacity:.35;}
-  .sg .legend{display:flex; gap:calc(var(--unit)*.5) calc(var(--unit)*2); font-size:12px; color:var(--sub); flex-wrap:wrap; line-height:1.5;}
+  .sg .legend{display:flex; align-items:center; gap:calc(var(--unit)*.5) calc(var(--unit)*2); font-size:13px; color:var(--sub); flex-wrap:wrap; line-height:1.5;}
+  /* 凡例は「？」に畳む（アプリでは共通の「？」の処理、シートのダイアログではここの処理で開く） */
+  .sg .q{width:var(--target); height:var(--target); flex:none; border:0; background:none; padding:0; cursor:pointer; display:inline-grid; place-items:center; font-size:0;}
+  .sg .q::before{content:'？'; width:calc(var(--unit)*3); height:calc(var(--unit)*3); border-radius:50%; border:1.5px solid var(--sub); color:var(--sub);
+    font-size:13px; font-weight:700; line-height:21px; text-align:center; box-sizing:border-box;}
+  .sg .q[aria-expanded=true]::before{background:var(--ink); border-color:var(--ink); color:var(--panel);}
+  #qPop{position:fixed; z-index:50; max-width:420px; background:#fff; color:#1B1F2A; border:1px solid #E2E6EC; border-radius:12px;
+    box-shadow:0 8px 24px rgba(27,31,42,.16); padding:12px 16px; font-size:14px; line-height:1.7; white-space:pre-wrap;}
+  #qPop[hidden]{display:none;}
   .sg svg{display:block; width:100%; height:100%; background:var(--panel);
     border:1px solid var(--line); border-radius:12px;}
   @media (max-width:1000px){ .sg svg{height:auto;} }
@@ -432,9 +440,8 @@ function renderNodes(layer, ctx) {
 }
 
 /* ---------- 凡例 ---------- */
-function sp(text, color) {
-  return '<span' + (color ? ' style="color:' + color + '"' : '') + '>' + text + '</span>';
-}
+// 凡例の1行（「？」の中で、色の付いた印と文で出す）
+function sp(text) { return '・' + text + '\n'; }
 
 function renderLegend() {
   var el = document.getElementById('legend'), html;
@@ -469,8 +476,29 @@ function renderLegend() {
         state.selected.length === 1 ? cliqueColor(state.selected[0]) : COLOR.ink);
     }
   }
-  el.innerHTML = html;
+  // 常に出すのは「？」と、絞り込みの状態（どのグループを表示中か）だけ
+  var on = hasSelection() && state.scope !== 'child'
+    ? state.selected.slice().sort(function (x, y) { return x - y; }).map(function (i) { return 'G' + i; }).join('・') + ' のみ表示中' : '';
+  el.innerHTML = '<button type="button" class="q" data-tier="small" aria-label="関係図の見方">？</button>' + (on ? '<span>' + on + '</span>' : '');
+  el.firstChild.setAttribute('data-tip', html.replace(/\n$/, ''));
 }
+// シートのダイアログ（アプリの外）でも「？」を開けるようにする。アプリは自分の処理を持つ（#qPop がある）
+document.addEventListener('DOMContentLoaded', function () {
+  if (document.getElementById('qPop')) return;
+  var pop = document.createElement('div'); pop.id = 'qPop'; pop.hidden = true; pop.setAttribute('role', 'tooltip'); document.body.appendChild(pop);
+  var open = null;
+  var close = function () { if (open) open.setAttribute('aria-expanded', 'false'); open = null; pop.hidden = true; };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.q') : null;
+    if (!b) { if (open && !pop.contains(e.target)) close(); return; }
+    if (b === open) { close(); return; }
+    close(); open = b; b.setAttribute('aria-expanded', 'true'); pop.textContent = b.getAttribute('data-tip'); pop.hidden = false;
+    var r = b.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+    pop.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+});
 
 /* ---------- 下部パネル ---------- */
 function panelChild() {

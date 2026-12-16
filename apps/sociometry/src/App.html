@@ -41,10 +41,15 @@
   .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
-  .ap-scroll{min-height:0; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
+  .ap-scroll{min-height:0; overflow:auto; width:fit-content; max-width:100%; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
 
   /* 表（地位・変容） */
-  .ap-tbl{border-collapse:separate; border-spacing:0; width:100%; font-size:15px;}
+  .ap-tbl{border-collapse:separate; border-spacing:0; width:auto; font-size:15px;}
+  /* 表：列は中身の幅に詰める（横に引き伸ばすと、名前と値の間で目が長く動く）。
+     指した行（マウス）と押した行（タッチ）は、地の色の上に薄く重ねて示す（被指名ゼロ・未回答の色は残す） */
+  .ap-tbl tbody tr:hover td, .an-tbl tbody tr:hover td{background-image:linear-gradient(rgba(31,122,140,.10),rgba(31,122,140,.10));}
+  .ap-tbl tbody tr.on td, .an-tbl tbody tr.on td{background-image:linear-gradient(rgba(31,122,140,.20),rgba(31,122,140,.20));}
+  .ap-tbl tbody tr, .an-tbl tbody tr{cursor:default;}
   .ap-tbl th{position:sticky; top:0; z-index:1; background:var(--head); color:var(--ink); font-weight:700; border-bottom:1px solid var(--line); text-align:left;
     padding:var(--unit) calc(var(--unit)*1.5); white-space:nowrap;}
   .ap-tbl td{padding:calc(var(--unit)*.5) calc(var(--unit)*1.5); border-top:1px solid var(--line); white-space:nowrap;}
@@ -484,6 +489,14 @@ function buildTerms() {
   $('apNarrow').addEventListener('click', function () { setWide(false); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (qOpen) qClose(); else if (document.body.classList.contains('wide')) setWide(false); });
   if (get('socio.app.wide') === '1') setWide(true);
+  // 表の行を押すと印を付ける（タッチでは「指した行」が無いので、読んでいる行を自分で示せるように）。もう一度押すと外す
+  document.addEventListener('click', function (e) {
+    var tr = e.target.closest ? e.target.closest('.ap-tbl tbody tr, .an-tbl tbody tr') : null;
+    if (!tr || e.target.closest('button, a, select')) return;
+    var was = tr.classList.contains('on'), old = tr.parentNode.querySelectorAll('tr.on');
+    for (var i = 0; i < old.length; i++) old[i].classList.remove('on');
+    if (!was) tr.classList.add('on');
+  });
   var mx = $('mxBox');
   mx.addEventListener('click', function (e) { var t = mxTarget(e.target); if (t) mxPick(t.r, t.c); });
   var rt;
