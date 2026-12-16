@@ -122,6 +122,8 @@ var DATA = (function () {
   try { d = JSON.parse(document.getElementById('socio-data').textContent || '{}'); }
   catch (e) { d = {}; }
   return {
+    ver:     d.ver,
+    R:       (d.R == null ? (d.nodes || []).length : d.R),
     term:    d.term    || '',
     nodes:   d.nodes   || [],
     edges:   d.edges   || [],
@@ -132,6 +134,8 @@ var DATA = (function () {
     bridges: d.bridges || []
   };
 })();
+
+var WANT = 2;   // Code.gs の SOCIO_VER と同じ値
 
 var nodeByN = {};
 DATA.nodes.forEach(function (n) { nodeByN[n.n] = n; });
@@ -154,6 +158,7 @@ function anonReady() {
 }
 function cliquesOf(n) { var nd = nodeByN[n]; return (nd && nd.cliques) ? nd.cliques : []; }
 function lab(n) { var nm = nameOf(n); return nm ? (n + ' ' + nm) : String(n); }
+function isNon(n) { var nd = nodeByN[n]; return !!(nd && nd.nonresp); }
 function labList(a) { return (a && a.length) ? a.map(lab).join('、') : 'なし'; }
 function cliqueColor(id) { return COLOR.palette[(id - 1) % COLOR.palette.length]; }
 function inClique(n, id) { return cliquesOf(n).indexOf(id) >= 0; }
@@ -290,6 +295,7 @@ function renderEdgesClass(layer) {
         stroke:COLOR.oneway,
         width: linked ? 1.6 : 1,
         opacity: linked ? OPACITY.edgeLinked : OPACITY.edgeOneway,
+        dash: e.unknown ? '2 4' : null,   // 相手が未回答＝相互か分からない
         marker:'arrowGrey'
       });
     }
@@ -304,8 +310,8 @@ function renderEdgesChild(layer) {
     if (!pa || !pb) return;
     if (e.mutual) {
       drawLine(layer, pa, pb, { stroke:COLOR.mutual, width:2.6, opacity:0.9 });
-    } else if (e.a === t) {          // 指名（本人→他）
-      drawLine(layer, pa, pb, { stroke:COLOR.out, width:2, opacity:0.85, marker:'arrowOut' });
+    } else if (e.a === t) {          // 指名（本人→他）。相手が未回答なら点線
+      drawLine(layer, pa, pb, { stroke:COLOR.out, width:2, opacity:0.85, dash: e.unknown ? '2 4' : null, marker:'arrowOut' });
     } else {                          // 被指名（他→本人）
       drawLine(layer, pa, pb, { stroke:COLOR.into, width:2, opacity:0.85, dash:'5 3', marker:'arrowIn' });
     }
@@ -398,14 +404,15 @@ function renderNodes(layer, ctx) {
     c.setAttribute('class', 'node');
     c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); c.setAttribute('r', r);
     c.setAttribute('fill', nd.isolate ? COLOR.isolate : COLOR.mutual); // 色は被指名ゼロの識別のみ
-    c.setAttribute('stroke', focused ? COLOR.ink : COLOR.white);
-    c.setAttribute('stroke-width', focused ? '3.5' : '1.5');
+    c.setAttribute('stroke', focused ? COLOR.ink : (nd.nonresp ? COLOR.ink : COLOR.white));
+    c.setAttribute('stroke-width', focused ? '3.5' : (nd.nonresp ? '2' : '1.5'));
+    if (nd.nonresp && !focused) c.setAttribute('stroke-dasharray', '3 2');   // 点線の縁＝未回答
     c.addEventListener('click', function () {
       if (state.scope === 'class') UI.setScope('child');
       UI.pickChild(nd.n);
     });
     var tip = document.createElementNS(SVG_NS, 'title');
-    tip.textContent = lab(nd.n) + '（被指名 ' + nd.in + '・相互 ' + nd.mutual
+    tip.textContent = lab(nd.n) + '（被指名 ' + nd.in + '・相互 ' + (nd.nonresp ? '不明（未回答）' : nd.mutual)
       + (cliquesOf(nd.n).length ? '・G' + cliquesOf(nd.n).join(',G') : '') + '）';
     c.appendChild(tip);
     g.appendChild(c);
@@ -431,11 +438,16 @@ function renderLegend() {
     html = sp('— 双方向', COLOR.mutual)
          + sp('→ 指名（本人→他）', COLOR.out)
          + sp('┄→ 被指名（他→本人）', COLOR.into)
-         + sp('丸の縁の小円＝本人の所属グループ');
+         + sp('丸の縁の小円＝本人の所属グループ')
+         + (DATA.nodes.some(function (n) { return n.nonresp; }) ? sp('点線の矢印＝相手が未回答（相互か不明）') : '');
   } else {
     html = sp('外側の文字＝名字／丸の中＝出席番号')
          + sp('ノード径＝被指名数')
          + sp('● 丸が橙＝被指名ゼロ', COLOR.isolate);
+    if (DATA.nodes.some(function (n) { return n.nonresp; })) {
+      html += sp('点線の縁の丸＝未回答（指名のデータなし）');
+      if (state.view === 'all') html += sp('点線の矢印＝相手が未回答（相互か不明）');
+    }
 
     if (state.view === 'mutual') {
       html += sp('— 全相互（色分け・バッジなし）', COLOR.mutual);
@@ -464,9 +476,15 @@ function panelChild() {
     else if (!e.mutual && e.b === t) into.push(e.a);
   });
   var ids = cliquesOf(t);
+  if (isNon(t)) {
+    return '【' + lab(t) + '】  未回答（調査を受けていないので、指名と相互は分からない）\n'
+      + '被指名 他→本人（' + into.length + '）: ' + labList(into.sort(asc)) + '  ← この子を選んだ側';
+  }
+  var unk = out.filter(isNon);
   return '【' + lab(t) + '】  所属グループ: ' + (ids.length ? ('G' + ids.join('・G')) : 'なし') + '\n'
     + '双方向（' + mutual.length + '）: ' + labList(mutual.sort(asc)) + '\n'
-    + '指名 本人→他（' + out.length + '）: ' + labList(out.sort(asc)) + '  ← 片思いを含む\n'
+    + '指名 本人→他（' + out.length + '）: ' + labList(out.sort(asc)) + '  ← 片思いを含む'
+    + (unk.length ? '（うち未回答の相手 ' + labList(unk.sort(asc)) + '：相互か不明）' : '') + '\n'
     + '被指名 他→本人（' + into.length + '）: ' + labList(into.sort(asc)) + '  ← この子を選んだ側';
 }
 
@@ -494,6 +512,8 @@ function panelClass() {
   var none = DATA.nodes.filter(function (n) { return n.mutual === 0; })
                        .map(function (n) { return n.n; }).sort(asc);
   s += '■ 相互なし（選び返し合う相手がいない）\n  ' + labList(none) + '\n';
+  var non = DATA.nodes.filter(function (n) { return n.nonresp; }).map(function (n) { return n.n; }).sort(asc);
+  if (non.length) s += '■ 未回答（指名のデータなし。相互の有無は不明で、上の分類には入らない）\n  ' + labList(non) + '\n';
 
   s += '橋渡し（グループ間の一方向指名）: '
      + (DATA.bridges.length
@@ -512,7 +532,9 @@ function renderPanel() {
 function renderStat() {
   var iso = DATA.nodes.filter(function (n) { return n.isolate; }).map(function (n) { return n.n; });
   document.getElementById('stat').textContent =
-    DATA.term + '／在籍' + DATA.nodes.length + '・グループ' + DATA.cliques.length
+    DATA.term + '／在籍' + DATA.nodes.length
+    + (DATA.R < DATA.nodes.length ? '（未回答' + (DATA.nodes.length - DATA.R) + '）' : '')
+    + '・グループ' + DATA.cliques.length
     + '・被指名ゼロ ' + labList(iso);
 }
 
@@ -522,18 +544,22 @@ function renderStat() {
    -------------------------------------------------------------------- */
 function buildExportText() {
   var L = function (n) { return anonOf(n) || '??'; };
-  var N = DATA.nodes.length;
-  var denom = Math.max(1, N - 1);
+  var N = DATA.nodes.length, R = DATA.R;
   var mutualEdges = DATA.edges.filter(function (e) { return e.mutual; });
-  var onewayEdges = DATA.edges.filter(function (e) { return !e.mutual; });
-  var total = mutualEdges.length * 2 + onewayEdges.length; // 有向の指名総数
+  var onewayEdges = DATA.edges.filter(function (e) { return !e.mutual && !e.unknown; });
+  var unknownEdges = DATA.edges.filter(function (e) { return e.unknown; });
+  var total = mutualEdges.length * 2 + onewayEdges.length + unknownEdges.length; // 有向の指名総数
+  var rateOf = function (nd) {
+    if (nd.rate != null) return nd.rate;
+    return nd.in / Math.max(1, R - (nd.nonresp ? 0 : 1));
+  };
   var out = [];
 
   out.push('# 学級ソシオメトリ 匿名エクスポート');
   out.push('収集: 肯定指名のみ（「クラスの仲が良いともだち」）／自由選択法（無制限）／記名');
-  out.push('学期: ' + DATA.term + ' ／ 在籍: ' + N
-    + ' ／ 指名総数: ' + total + ' ／ 平均指名数: ' + (N ? (total / N).toFixed(1) : '0'));
-  out.push('注: 選択率 = 被指名数 ÷ (在籍-1)。自由選択法のため学期比較は選択率で行う。');
+  out.push('学期: ' + DATA.term + ' ／ 在籍: ' + N + ' ／ 回答: ' + R
+    + ' ／ 指名総数: ' + total + ' ／ 平均指名数(回答者あたり): ' + (R ? (total / R).toFixed(1) : '0'));
+  out.push('注: 選択率 = 被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍-1）。自由選択法のため学期比較は選択率で行う。');
   out.push('');
 
   out.push('## 児童  ラベル, 被指名, 選択率%, 相互数, 指名数, 所属グループ');
@@ -541,8 +567,8 @@ function buildExportText() {
     .sort(function (a, b) { return b.in - a.in || (L(a.n) < L(b.n) ? -1 : 1); })
     .forEach(function (nd) {
       var gs = cliquesOf(nd.n).map(function (i) { return 'G' + i; }).join('+') || '-';
-      out.push([L(nd.n), nd.in, (nd.in / denom * 100).toFixed(1), nd.mutual,
-                (nd.out == null ? '-' : nd.out), gs].join(', '));
+      out.push([L(nd.n), nd.in, (rateOf(nd) * 100).toFixed(1),
+                (nd.nonresp ? '?' : nd.mutual), (nd.nonresp ? '未回答' : (nd.out == null ? '-' : nd.out)), gs].join(', '));
     });
   out.push('');
 
@@ -553,6 +579,12 @@ function buildExportText() {
   out.push('## 一方向（指名者>被指名者）' + onewayEdges.length + '件');
   out.push(onewayEdges.map(function (e) { return L(e.a) + '>' + L(e.b); }).join(' ') || 'なし');
   out.push('');
+
+  if (unknownEdges.length) {
+    out.push('## 未回答者への指名（指名者>被指名者・相手が未回答のため相互か不明）' + unknownEdges.length + '件');
+    out.push(unknownEdges.map(function (e) { return L(e.a) + '>' + L(e.b); }).join(' '));
+    out.push('');
+  }
 
   out.push('## グループ（極大クリーク・3名以上・全ペアが相互／重複あり）');
   out.push('注: 全ペアが相互なので内部に中心はない。メンバーは構造上すべて等価。');
@@ -579,6 +611,13 @@ function buildExportText() {
   out.push(DATA.nodes.filter(function (n) { return n.mutual === 0; })
     .map(function (n) { return L(n.n); }).join(' ') || 'なし');
   out.push('');
+
+  var nonList = DATA.nodes.filter(function (n) { return n.nonresp; });
+  if (nonList.length) {
+    out.push('## 未回答（調査を受けていない。指名・相互のデータなし。被指名は有効）');
+    out.push(nonList.map(function (n) { return L(n.n); }).join(' '));
+    out.push('');
+  }
 
   out.push('## 被指名ゼロ');
   out.push(DATA.nodes.filter(function (n) { return n.isolate; })
@@ -735,6 +774,11 @@ function buildChildSelect() {
       return;
     }
     render();
+    if (DATA.ver !== WANT) {
+      document.getElementById('panel').textContent =
+        '⚠ Code.gs と Sociogram の版が違います（Code.gs ' + DATA.ver + '／Sociogram ' + WANT + '）。'
+        + '4つのファイルを同じ版で貼り直してください。\n\n' + document.getElementById('panel').textContent;
+    }
   } catch (err) {
     document.getElementById('panel').textContent =
       '描画エラー: ' + (err && err.message ? err.message : err)

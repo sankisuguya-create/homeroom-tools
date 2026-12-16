@@ -1,0 +1,181 @@
+// 計算とサーバーのテスト。 node --test apps/sociometry/tests/core.test.mjs
+// 環境変数 SOCIO_CODE に別の Code.gs を渡すと、そのファイルで走る（改修前の版で失敗することを確かめる用）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadCode, read, stripComments } from './gas-env.mjs';
+
+const FILE = process.env.SOCIO_CODE || null;
+const j = (x) => JSON.parse(JSON.stringify(x));   // vm の別の世界の配列を比べられる形に
+const term = (maxNum, extra = {}) => ({ name: '3学期', maxNum, absent: [], nonresp: [], ...extra });
+
+for (const strip of [false, true]) {
+  const tag = strip ? '（コメントを消した形）' : '';
+  const G = loadCode({ strip, file: FILE });
+  const row = (m, n) => m.rows.find(r => r.n === n);
+
+  test('同じ指名が2行あっても1回に数える' + tag, () => {
+    const m = G.computeMetrics_(term(3), [[1, 2], [1, 2], [2, 1], [3, 2]]);
+    assert.equal(row(m, 2).in, 2);
+    assert.equal(row(m, 1).out, 1);
+    assert.equal(m.edges.length, 3);
+    assert.equal(m.dupCount, 1);
+    assert.equal(row(m, 2).rate, 1);   // 2人のうち2人が挙げた
+  });
+
+  test('未回答の児童：指名と相互は不明、選択率の分母は回答者' + tag, () => {
+    // 1↔2 相互、3→5（5は未回答）、4→1、4→3
+    const m = G.computeMetrics_(term(5, { nonresp: [5] }), [[1, 2], [2, 1], [3, 5], [4, 1], [4, 3]]);
+    assert.equal(m.R, 4);
+    assert.deepEqual(j(m.nonresp), [5]);
+    assert.equal(row(m, 5).out, null);
+    assert.equal(row(m, 5).mutual, null);
+    assert.equal(row(m, 5).rate, 1 / 4);          // 挙げることができたのは回答者4人
+    assert.equal(row(m, 1).rate, 2 / 3);          // 自分以外の回答者3人のうち2人
+    assert.equal(row(m, 3).toNonresp, 1);
+    assert.equal(G.statusOf_(row(m, 3)), '相互なし（未回答者を指名）');
+    assert.equal(G.statusOf_(row(m, 5)), '未回答（相互は不明）');
+    assert.equal(G.statusOf_(row(m, 4)), '被指名ゼロ');   // 被指名ゼロを優先して出す
+    assert.equal(G.statusOf_({ isolate: false, nonresp: false, mutual: 0, toNonresp: 0 }), '相互なし');
+    const es = j(G.edgeListOf_(m));
+    assert.deepEqual(es.find(e => e.a === 3 && e.b === 5), { a: 3, b: 5, mutual: false, unknown: true });
+    assert.deepEqual(es.find(e => e.a === 4 && e.b === 1), { a: 4, b: 1, mutual: false });
+  });
+
+  test('未回答がいなければ選択率は 在籍−1 が分母（1・2学期の値が変わらない）' + tag, () => {
+    const m = G.computeMetrics_(term(5), [[1, 2], [3, 2], [4, 2]]);
+    assert.equal(row(m, 2).rate, 3 / 4);
+  });
+
+  test('未回答と書かれていても指名の行があれば回答したとみなす' + tag, () => {
+    const m = G.computeMetrics_(term(3, { nonresp: [1, 3] }), [[1, 2]], { 1: true });
+    assert.deepEqual(j(m.nonresp), [3]);
+    assert.deepEqual(j(m.nonrespIgnored), [1]);
+  });
+
+  test('指名の行が無い児童を知らせる（0人の行がある児童は知らせない）' + tag, () => {
+    const m = G.computeMetrics_(term(4, { nonresp: [4] }), [[1, 2]], { 1: true, 3: true });
+    assert.deepEqual(j(m.noInput), [2]);
+  });
+
+  test('相互の増減：片方が未回答のペアは判定できないに分ける' + tag, () => {
+    const prev = G.computeMetrics_(term(4), [[1, 2], [2, 1], [3, 4], [4, 3]]);
+    const last = G.computeMetrics_(term(4, { nonresp: [4] }), [[1, 2], [2, 1], [1, 3], [3, 1], [3, 4]]);
+    const c = j(G.compareMutual_(prev, last));
+    assert.deepEqual(c, { gained: ['1-3'], lost: [], unknown: ['3-4'] });
+  });
+
+  test('クリーク分析は未回答の児童を分類に入れない' + tag, () => {
+    const m = G.computeMetrics_(term(5, { nonresp: [5] }), [[1, 2], [2, 1], [1, 3], [3, 1], [2, 3], [3, 2], [4, 5]]);
+    const r = j(G.analyzeCliques_(m, G.edgeListOf_(m)));
+    assert.deepEqual(r.cliques, [{ id: 1, members: [1, 2, 3], size: 3 }]);
+    assert.deepEqual(r.chained, []);
+    assert.deepEqual(r.pairs, []);
+  });
+
+  test('指名シートの行の読み取り：C列が空の行は回答済み（0人）' + tag, () => {
+    const g = j(G.groupNominationRows_([['3学期', 1, 2], ['3学期', 3, ''], ['', 4, 5], ['3学期', 2, 2], ['2学期', 1, 3]]));
+    assert.deepEqual(g.edges, { '3学期': [[1, 2]], '2学期': [[1, 3]] });
+    assert.deepEqual(g.answered, { '3学期': { 1: true, 3: true, 2: true }, '2学期': { 1: true } });
+  });
+
+  test('1人分の行の差し替え：ほかの行は値も順番も変えない' + tag, () => {
+    const vals = [['2学期', 1, 4], ['3学期', 1, 2], ['3学期', 1, 3], ['3学期', 2, 1], ['2学期', 2, 3], ['', '', '']];
+    assert.deepEqual(j(G.replaceNominatorRows_(vals, '3学期', 1, 'named', [5, 3, 3, 1])),
+      [['2学期', 1, 4], ['3学期', 1, 3], ['3学期', 1, 5], ['3学期', 2, 1], ['2学期', 2, 3]]);   // 本人と重複は除く
+    assert.deepEqual(j(G.replaceNominatorRows_(vals, '3学期', 1, 'none', [])),
+      [['2学期', 1, 4], ['3学期', 1, ''], ['3学期', 2, 1], ['2学期', 2, 3]]);
+    assert.deepEqual(j(G.replaceNominatorRows_(vals, '3学期', 1, 'absent', [])),
+      [['2学期', 1, 4], ['3学期', 2, 1], ['2学期', 2, 3]]);
+    // 新しい児童はその学期の最後の行の後へ
+    assert.deepEqual(j(G.replaceNominatorRows_(vals, '3学期', 9, 'named', [1])),
+      [['2学期', 1, 4], ['3学期', 1, 2], ['3学期', 1, 3], ['3学期', 2, 1], ['3学期', 9, 1], ['2学期', 2, 3]]);
+    // 学期の行が無ければ末尾へ
+    assert.deepEqual(j(G.replaceNominatorRows_([['2学期', 1, 4]], '3学期', 2, 'named', [1])),
+      [['2学期', 1, 4], ['3学期', 2, 1]]);
+  });
+
+  test('未回答番号の出し入れ' + tag, () => {
+    assert.deepEqual(j(G.setNonresp_([7, 3], 5, true)), [3, 5, 7]);
+    assert.deepEqual(j(G.setNonresp_([3, 5, 7], 5, false)), [3, 7]);
+    assert.deepEqual(j(G.parseNums_('3、5，7 9')), [3, 5, 7, 9]);
+  });
+
+  test('JSON をテンプレートに埋めても script が閉じない' + tag, () => {
+    assert.ok(!/<\/script/i.test(G.jsonForHtml_({ name: '</script><b>' })));
+    assert.equal(JSON.parse(G.jsonForHtml_({ name: '</script>' })).name, '</script>');
+  });
+}
+
+/* ---------- 模擬のスプレッドシートで、保存と読み取りの往復 ---------- */
+const BOOK = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号'], ['2学期', 5, ''], ['3学期', 5, '4']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名'], [1, '佐藤 健太', '', 'QX'], [2, '鈴木 美咲', '', 'MB'], [3, '高橋 翔', '', 'TT'], [5, '伊藤 結衣', '', 'KR']],
+  '指名': [['学期', 'A', 'B'], ['2学期', 1, 2], ['2学期', 2, 1], ['3学期', 2, 1], ['2学期', 3, 1]],
+});
+
+test('saveNomination：名前・0人・欠席・未入力に戻す', () => {
+  const G = loadCode({ strip: true, sheets: BOOK(), file: FILE });
+  const edge = G.__book['指名'], conf = G.__book['設定'];
+  G.saveNomination('3学期', 1, 'named', [2, 3]);
+  assert.deepEqual(edge.getRange(2, 1, edge.getLastRow() - 1, 3).getValues(),
+    [['2学期', 1, 2], ['2学期', 2, 1], ['3学期', 2, 1], ['3学期', 1, 2], ['3学期', 1, 3], ['2学期', 3, 1]]);
+  G.saveNomination('3学期', 3, 'absent', []);
+  assert.equal(conf.getRange(3, 4).getValue(), '3');
+  assert.equal(String(conf.getRange(1, 4).getValue()).startsWith('未回答番号'), true);   // 見出しを足す
+  G.saveNomination('3学期', 3, 'none', []);
+  assert.equal(conf.getRange(3, 4).getValue(), '');                                     // 欠席を取り消す
+  G.saveNomination('3学期', 1, 'named', []);   // 誰も選ばずに保存＝未入力に戻す
+  assert.deepEqual(edge.getRange(2, 1, edge.getLastRow() - 1, 3).getValues(),
+    [['2学期', 1, 2], ['2学期', 2, 1], ['3学期', 2, 1], ['3学期', 3, ''], ['2学期', 3, 1]]);
+  assert.equal(edge.getRange(7, 1).getValue(), '');   // 短くなった分の行を消す
+  assert.throws(() => G.saveNomination('3学期', 4, 'named', [1]), /在籍にいません/);   // 除外番号
+  assert.throws(() => G.saveNomination('3学期', 1, 'x', []), /不正/);
+  assert.throws(() => G.saveNomination('4学期', 1, 'none', []), /学期「4学期」/);
+});
+
+test('entryPayload_：入力画面に渡す材料', () => {
+  const G = loadCode({ strip: true, sheets: BOOK(), file: FILE });
+  G.saveNomination('3学期', 3, 'none', []);
+  G.saveNomination('3学期', 5, 'absent', []);
+  const p = j(G.entryPayload_('3学期'));
+  assert.equal(p.ver, 2);
+  assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
+  assert.equal(p.kids[0].name, '佐藤 健太');
+  assert.deepEqual(p.rows, { 2: [1] });
+  assert.deepEqual(p.answered, { 2: true, 3: true });
+  assert.deepEqual(p.nonresp, [5]);
+});
+
+test('loadMetrics_ は 0人の行を回答済みとして扱う', () => {
+  const G = loadCode({ strip: true, sheets: BOOK(), file: FILE });
+  G.saveNomination('3学期', 3, 'none', []);
+  G.saveNomination('3学期', 5, 'absent', []);
+  const { m } = G.loadMetrics_('3学期');
+  assert.deepEqual(j(m.noInput), [1]);
+  assert.deepEqual(j(m.nonresp), [5]);
+  assert.match(G.dataWarnings_(m, G.readRoster_()), /指名の行が無い：1 佐藤 健太/);
+});
+
+/* ---------- 画面が呼ぶ関数が、宣言された大域の関数か（principles/gas-javascript-notes.md §9） ---------- */
+test('画面が呼ぶサーバーの関数は、すべて function 名前( で宣言されている', () => {
+  const code = FILE ? null : read('Code.gs');
+  if (!code) return;
+  const names = new Set();
+  const side = read('Sidebar.html');
+  for (const m of side.matchAll(/run\('(\w+)'/g)) names.add(m[1]);
+  for (const m of side.matchAll(/\}\)\.(\w+)\(\);/g)) names.add(m[1]);
+  for (const m of read('Entry.html').matchAll(/call\('(\w+)'/g)) names.add(m[1]);
+  assert.ok(names.has('getPanelInfo') && names.has('saveNomination') && names.has('showEntry'), [...names].join(','));
+  for (const n of names) {
+    assert.ok(!n.endsWith('_'), n + ' は _ で終わるので画面から呼べない');
+    assert.ok(new RegExp('^function ' + n + '\\(', 'm').test(stripComments(code)), n + ' が宣言されていない');
+  }
+});
+
+test('版番号が4つのファイルで一致している', () => {
+  if (FILE) return;
+  const v = /const SOCIO_VER = (\d+);/.exec(read('Code.gs'))[1];
+  for (const f of ['Sidebar.html', 'Sociogram.html', 'Entry.html']) {
+    assert.equal(/var WANT = (\d+);/.exec(read(f))?.[1], v, f);
+  }
+});

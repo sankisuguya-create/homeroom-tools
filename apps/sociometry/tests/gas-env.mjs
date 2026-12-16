@@ -1,0 +1,64 @@
+// Code.gs を Node の vm で読む。サーバーが見る形に近づけるため、コメントを消した形でも読める（principles/gas-javascript-notes.md §2）
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+export const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
+export const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+export const stripComments = (h) => h.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+
+/* ---------- 模擬のスプレッドシート ---------- */
+const chain = new Proxy({}, { get: () => () => chain });   // setFontWeight などの書式は何もしない
+
+function a1(ref) {
+  const m = /^([A-Z]+)(\d+)$/.exec(ref);
+  if (!m) throw new Error('模擬は1セルの A1 表記だけ: ' + ref);
+  let c = 0; for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64);
+  return [parseInt(m[2], 10), c];
+}
+
+export class FakeSheet {
+  constructor(name, rows = []) { this.name = name; this.g = rows.map(r => r.slice()); }
+  cell(r, c) { return (this.g[r - 1] || [])[c - 1] ?? ''; }
+  put(r, c, v) { while (this.g.length < r) this.g.push([]); const row = this.g[r - 1]; while (row.length < c) row.push(''); row[c - 1] = v; }
+  getLastRow() {
+    for (let i = this.g.length; i > 0; i--) if (this.g[i - 1].some(v => v !== '' && v != null)) return i;
+    return 0;
+  }
+  getLastColumn() { return Math.max(0, ...this.g.map(r => { for (let i = r.length; i > 0; i--) if (r[i - 1] !== '' && r[i - 1] != null) return i; return 0; })); }
+  getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  getRange(r, c, nr = 1, nc = 1) {
+    if (typeof r === 'string') [r, c] = a1(r);
+    const sh = this;
+    let px;
+    const rg = {
+      getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => sh.cell(r + i, c + j))),
+      getValue: () => sh.cell(r, c),
+      setValues: (v) => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('setValues の大きさが合わない'); v.forEach((row, i) => row.forEach((x, j) => sh.put(r + i, c + j, x))); return px; },
+      setValue: (x) => { sh.put(r, c, x); return px; },
+      clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.put(r + i, c + j, ''); return px; },
+    };
+    px = new Proxy(rg, { get: (t, k) => (k in t ? t[k] : () => px) });
+    return px;
+  }
+  setColumnWidth() {} setColumnWidths() {}
+}
+
+export function loadCode({ strip = false, sheets = {}, file = null } = {}) {
+  let code = file ? fs.readFileSync(file, 'utf8') : read('Code.gs');
+  if (strip) code = stripComments(code);
+  const book = {};
+  Object.entries(sheets).forEach(([n, rows]) => { book[n] = new FakeSheet(n, rows); });
+  const ss = { getSheetByName: (n) => book[n] || null, setActiveSheet() {} };
+  const ctx = {
+    console,
+    SpreadsheetApp: { getActive: () => ss, flush() {}, newDataValidation: () => chain, getUi: () => chain },
+    LockService: { getDocumentLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    HtmlService: chain,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+  ctx.__book = book;
+  return ctx;
+}

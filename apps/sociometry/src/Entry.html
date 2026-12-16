@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta name="ui-layout" content="target=50; unit=8; reader=teacher">
+<style>
+  :root{
+    --target:50px; --unit:8px;
+    --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
+    --teal:#1F7A8C; --teal-press:#17606E; --amber:#B45309; --hit:#DCEBEE;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0; height:100%;}
+  body{font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;
+    color:var(--ink); background:var(--ground); font-size:14px;
+    padding:calc(var(--unit)*2); display:grid; grid-template-rows:auto 1fr auto; gap:calc(var(--unit)*2);}
+
+  /* 上の段・名前・下の段を同じ7列に載せ、左端の揃え線を名前の列と共有する */
+  .et-head,.et-grid,.et-foot{grid-template-columns:repeat(7,1fr); column-gap:var(--unit);}
+  .et-head{display:grid; align-items:center;}
+  .et-sel{grid-column:span 2;}
+  .et-seg{grid-column:span 3;}
+  .et-prog{grid-column:span 2;}
+  .et-sel{height:var(--target); width:100%; font-size:16px; font-weight:700; color:var(--ink);
+    border:1px solid var(--line); border-radius:8px; padding:0 var(--unit); background:var(--panel);}
+  /* 区切りの3つも名前の列と同じ幅・同じ間隔（揃え線を増やさない） */
+  .et-seg{display:grid; grid-template-columns:repeat(3,1fr); column-gap:var(--unit);}
+  .et-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    font-size:14px; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:background-color .1s;}
+  .et-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .et-prog{font-size:13px; color:var(--sub); text-align:right; line-height:1.5;}
+  .et-prog b{color:var(--ink);}
+
+  .et-grid{display:grid; row-gap:var(--unit); align-content:start; overflow:auto;}
+  .et-kid{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    display:flex; align-items:center; gap:var(--unit); padding:0 var(--unit);
+    font:inherit; color:var(--ink); cursor:pointer; text-align:left; overflow:hidden;
+    transition:transform .1s;}   /* 塗りは即時に替える（文字色だけ先に白くなり読めない瞬間を作らない） */
+  .et-kid .no{font-size:12px; color:var(--sub); min-width:1.8em; flex:none;}
+  .et-kid .nm{line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-all;}
+  .et-kid[aria-pressed=true]{background:var(--teal); border-color:var(--teal); color:var(--panel);}
+  .et-kid[aria-pressed=true] .no{color:var(--panel);}
+  .et-kid[aria-pressed=true] .no::before{content:'✓';}
+  .et-kid:active{transform:scale(.97);}
+  .et-kid.is-self{border-style:dashed; background:transparent; color:var(--sub); cursor:default;}
+  .et-kid.is-self:active{transform:none;}
+
+  .et-foot{display:grid; align-items:center;}
+  .et-msg{grid-column:span 4;}
+  .et-main{grid-column:span 2;}
+  .et-btn{height:var(--target); border-radius:8px; font:inherit; font-weight:700; cursor:pointer;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); transition:transform .1s, background-color .1s;}
+  .et-btn:active{transform:scale(.97);}
+  .et-main{background:var(--teal); border-color:var(--teal); color:var(--panel); font-size:16px;}
+  .et-main:active{background:var(--teal-press);}
+  .et-btn:disabled{opacity:.45; cursor:default; transform:none;}
+  .et-msg{font-size:13px; color:var(--sub); line-height:1.5; white-space:pre-wrap;}
+  .et-msg.warn{color:var(--amber);}
+
+  .ldots{display:inline-block;width:1.6em;text-align:left}
+  .ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
+  @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  @media (prefers-reduced-motion:reduce){*{transition-duration:0s!important;animation-duration:0s!important}.ldots::after{animation:none;content:'...'}}
+</style>
+</head>
+<body>
+  <div class="et-head">
+    <select id="who" class="et-sel" data-flow="1" aria-label="入力する児童"></select>
+    <div id="seg" class="et-seg" role="radiogroup" aria-label="この児童の回答">
+      <button type="button" role="radio" data-v="named">名前を選ぶ</button>
+      <button type="button" role="radio" data-v="none">0人</button>
+      <button type="button" role="radio" data-v="absent">欠席（未回答）</button>
+    </div>
+    <div id="prog" class="et-prog"></div>
+  </div>
+
+  <div id="grid" class="et-grid" data-group="kids"></div>
+
+  <div class="et-foot">
+    <button type="button" id="prev" class="et-btn" data-tier="std">◀ 前の児童</button>
+    <div id="msg" class="et-msg" aria-live="polite"></div>
+    <button type="button" id="next" class="et-btn et-main" data-tier="main" data-flow="3">保存して次へ ▶</button>
+  </div>
+
+<script id="entry-data" type="application/json"><?!= payload ?></script>
+<script>
+/* 指名の入力（教師の画面）。
+   紙を出席番号順に重ね、上から1枚ずつ：名前を押す → 「保存して次へ」。
+   状態：named（名前を選ぶ）／none（回答したが0人）／absent（欠席＝未回答）／empty（未入力）
+   保存は1人ずつ。押した瞬間に画面を進め、保存は後ろで順に送る（失敗したらその児童を元に戻して知らせる）。 */
+(function () {
+'use strict';
+var WANT = 2;   // Code.gs の SOCIO_VER と同じ値
+
+var P;
+try { P = JSON.parse(document.getElementById('entry-data').textContent || '{}'); } catch (e) { P = {}; }
+var kids = (P.kids || []).slice().sort(function (a, b) { return a.n - b.n; });
+var byN = {}; kids.forEach(function (k) { byN[k.n] = k; });
+var blocked = (P.ver !== WANT);
+
+/* 保存済みの状態（サーバーに書いた／書いている途中の値）と、いま画面で直している下書き */
+var saved = {};
+kids.forEach(function (k) {
+  var list = ((P.rows || {})[k.n] || []).slice();
+  var status = (P.nonresp || []).indexOf(k.n) >= 0 ? 'absent'
+             : list.length ? 'named'
+             : (P.answered || {})[k.n] ? 'none' : 'empty';
+  saved[k.n] = { status: status, list: list };
+});
+var cur = null, draft = null;
+var pending = 0, failed = {}, queue = Promise.resolve();
+
+function lab(n) { var k = byN[n]; return k && k.name ? (n + ' ' + k.name) : (n + '番'); }
+function clone(s) { return { status: s.status, list: s.list.slice() }; }
+function same(a, b) { return a.status === b.status && a.list.slice().sort().join(',') === b.list.slice().sort().join(','); }
+function norm(s) {   // 名前を選ぶのに誰も選んでいない＝未入力
+  if (s.status === 'named' && !s.list.length) return { status: 'empty', list: [] };
+  if (s.status === 'empty' && s.list.length) return { status: 'named', list: s.list.slice() };
+  return s;
+}
+function mark(s) { return s.status === 'named' ? '✓' : s.status === 'none' ? '0' : s.status === 'absent' ? '欠' : '・'; }
+function idx(n) { for (var i = 0; i < kids.length; i++) if (kids[i].n === n) return i; return -1; }
+
+/* ---------- 描画 ---------- */
+function renderWho() {
+  var sel = document.getElementById('who');
+  sel.innerHTML = '';
+  kids.forEach(function (k) {
+    var s = (k.n === cur) ? norm(draft) : saved[k.n];
+    var o = document.createElement('option');
+    o.value = k.n;
+    o.textContent = mark(s) + ' ' + lab(k.n) + (failed[k.n] ? '（保存できず）' : '');
+    sel.appendChild(o);
+  });
+  sel.value = cur;
+}
+
+function renderSeg() {
+  var v = (draft.status === 'empty') ? 'named' : draft.status;
+  var bs = document.querySelectorAll('#seg button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === v ? 'true' : 'false');
+}
+
+function buildGrid() {
+  var g = document.getElementById('grid');
+  g.innerHTML = '';
+  kids.forEach(function (k) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'et-kid'; b.dataset.n = k.n; b.dataset.flow = '2';
+    b.innerHTML = '<span class="no"></span><span class="nm"></span>';
+    b.querySelector('.nm').textContent = k.name || (k.n + '番');
+    b.addEventListener('click', function () { toggle(k.n); });
+    g.appendChild(b);
+  });
+}
+
+function renderGrid() {
+  var bs = document.querySelectorAll('#grid .et-kid');
+  for (var i = 0; i < bs.length; i++) {
+    var n = parseInt(bs[i].dataset.n, 10);
+    var self = (n === cur);
+    var on = !self && draft.list.indexOf(n) >= 0;
+    bs[i].classList.toggle('is-self', self);
+    bs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    bs[i].disabled = self || blocked;
+    bs[i].querySelector('.no').textContent = on ? '' : String(n);
+    if (self) bs[i].querySelector('.nm').textContent = '本人';
+    else bs[i].querySelector('.nm').textContent = byN[n].name || (n + '番');
+  }
+}
+
+function renderProg() {
+  var c = { named: 0, none: 0, absent: 0, empty: 0 };
+  kids.forEach(function (k) { c[(k.n === cur ? norm(draft) : saved[k.n]).status]++; });
+  var done = c.named + c.none + c.absent;
+  document.getElementById('prog').innerHTML =
+    '入力済 <b>' + done + '／' + kids.length + '</b>（欠席 ' + c.absent + '・0人 ' + c.none + '）<br>'
+    + 'この児童の選択 <b>' + draft.list.length + '</b>名';
+}
+
+function renderFoot() {
+  var i = idx(cur);
+  document.getElementById('prev').disabled = (i <= 0) || blocked;
+  var nx = document.getElementById('next');
+  nx.disabled = blocked;
+  nx.textContent = (i === kids.length - 1) ? '保存して閉じる' : '保存して次へ ▶';
+}
+
+function render() { renderWho(); renderSeg(); renderGrid(); renderProg(); renderFoot(); }
+
+function setMsg(html, warn) {
+  var m = document.getElementById('msg');
+  m.className = 'et-msg' + (warn ? ' warn' : '');
+  m.innerHTML = html;
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function showQueue() {
+  var bad = Object.keys(failed).map(Number);
+  if (bad.length) {
+    setMsg('保存できなかった児童：' + esc(bad.map(lab).join('、')) + '\n上の一覧で選び直して、もう一度「保存」してください。', true);
+  } else if (pending) {
+    setMsg('保存中<span class="ldots" aria-hidden="true"></span>（' + pending + '人分）');
+  }
+}
+
+/* ---------- 操作 ---------- */
+function toggle(n) {
+  if (blocked || n === cur) return;
+  var i = draft.list.indexOf(n);
+  if (i >= 0) draft.list.splice(i, 1); else draft.list.push(n);
+  draft.status = draft.list.length ? 'named' : 'empty';
+  renderSeg(); renderGrid(); renderProg(); renderWho();
+}
+
+function setStatus(v) {
+  if (blocked) return;
+  if (v === 'named') { draft.status = draft.list.length ? 'named' : 'empty'; }
+  else { draft.status = v; draft.list = []; }
+  render();
+}
+
+function call(name, args) {
+  return new Promise(function (res, rej) {
+    if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません（画面の版 ' + WANT + '）。4つのファイルを同じ版で貼り直してください。'));
+    r[name].apply(r, args);
+  });
+}
+
+// いまの児童の下書きを保存に回す。変わっていなければ何もしない
+function commit() {
+  var a = cur, next = norm(draft), prev = saved[a];
+  if (same(next, prev) && !failed[a]) return;
+  saved[a] = clone(next);           // 先に画面へ反映する
+  delete failed[a];
+  pending++;
+  var status = next.status === 'empty' ? 'clear' : next.status;
+  var list = next.list.slice().sort(function (x, y) { return x - y; });
+  queue = queue.then(function () {
+    return call('saveNomination', [P.term, a, status, list]).then(function () {
+      pending--;
+      if (!pending && !Object.keys(failed).length) setMsg(esc(lab(a)) + ' まで保存しました。');
+      else showQueue();
+    }, function (err) {
+      pending--;
+      failed[a] = (err && err.message) ? err.message : String(err);
+      saved[a] = prev;                // 失敗したら元に戻す
+      if (a === cur) draft = clone(prev);
+      render();
+      setMsg('保存できませんでした（' + esc(lab(a)) + '）：' + esc(failed[a]) + '\n上の一覧で選び直して、もう一度「保存」してください。', true);
+    });
+  });
+  showQueue();
+}
+
+function go(n) {
+  cur = n; draft = clone(saved[n]);
+  render();
+}
+
+function next() {
+  if (blocked) return;
+  commit();
+  var i = idx(cur);
+  if (i === kids.length - 1) {
+    setMsg('保存中<span class="ldots" aria-hidden="true"></span>（終わったら閉じます）');
+    queue.then(function () {
+      if (!Object.keys(failed).length && window.google && google.script && google.script.host) google.script.host.close();
+    });
+    renderWho(); renderProg();
+    return;
+  }
+  go(kids[i + 1].n);
+}
+
+function prev() {
+  if (blocked) return;
+  var i = idx(cur);
+  if (i <= 0) return;
+  commit();
+  go(kids[i - 1].n);
+}
+
+/* ---------- 起動 ---------- */
+(function boot() {
+  if (!kids.length) { setMsg('在籍の児童がいません。「設定」の最大出席番号・除外番号を確かめてください。', true); return; }
+  buildGrid();
+  var first = kids.filter(function (k) { return saved[k.n].status === 'empty'; })[0] || kids[0];
+  go(first.n);
+
+  document.getElementById('who').addEventListener('change', function (e) { commit(); go(parseInt(e.target.value, 10)); });
+  var bs = document.querySelectorAll('#seg button');
+  for (var i = 0; i < bs.length; i++) bs[i].addEventListener('click', function (e) { setStatus(e.currentTarget.dataset.v); });
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.tagName !== 'SELECT') { e.preventDefault(); next(); }
+  });
+
+  if (blocked) {
+    setMsg('Code.gs と入力画面の版が違うので保存できません（Code.gs ' + esc(P.ver) + '／入力画面 ' + WANT + '）。\n'
+      + 'Code.gs・Sidebar・Sociogram・Entry の4つを同じ版で貼り直してください。', true);
+  } else {
+    var done = kids.filter(function (k) { return saved[k.n].status !== 'empty'; }).length;
+    setMsg(done ? ('入力済の ' + done + '人 はそのまま残っています。未入力の最初の児童から始めます。')
+                : '紙を出席番号順に重ね、名前を押して「保存して次へ」（Enter でも進む）。');
+  }
+  window.__entry = { state: function () { return { cur: cur, draft: draft, saved: saved, pending: pending, failed: failed }; }, queue: function () { return queue; } };
+})();
+})();
+</script>
+</body>
+</html>
