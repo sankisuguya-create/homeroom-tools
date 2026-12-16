@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="ui-layout" content="target=50; unit=8; reader=teacher">
 <style>
-  /* ウェブアプリの枠（教師の画面）。入力・関係図は部品（EntryView・SocioView）を差し込み、地位・行列・変容はここで描く */
+  /* ウェブアプリの枠（教師の画面）。入力・関係図は部品（EntryView・SocioView）を差し込み、順位・行列・推移はここで描く */
   :root{
     --target:50px; --unit:8px;
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
@@ -43,7 +43,7 @@
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
   .ap-scroll{min-height:0; overflow:auto; width:fit-content; max-width:100%; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
 
-  /* 表（地位・変容） */
+  /* 表（順位・推移） */
   .ap-tbl{border-collapse:separate; border-spacing:0; width:auto; font-size:15px;}
   /* 表：列は中身の幅に詰める（横に引き伸ばすと、名前と値の間で目が長く動く）。
      指した行（マウス）と押した行（タッチ）は、地の色の上に薄く重ねて示す（被指名ゼロ・未回答の色は残す） */
@@ -80,7 +80,7 @@
   .ap-info{margin:0; min-height:calc(var(--unit)*3); font-size:14px; font-weight:700; line-height:calc(var(--unit)*3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .ap-info .sub{font-weight:400; color:var(--sub);}
 
-  /* 学期変容 */
+  /* 推移 */
   .ap-chg{height:100%; display:grid; grid-template-columns:minmax(320px,38%) minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:calc(var(--unit)*2); padding:calc(var(--unit)*2);}
   .ap-chg-l{min-height:0; overflow:auto; display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
   .ap-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:calc(var(--unit)*1.5) calc(var(--unit)*2);}
@@ -122,9 +122,9 @@
     <div class="ap-tabs" role="tablist" aria-label="画面">
       <button type="button" role="tab" data-tab="entry"  aria-controls="vEntry">入力</button>
       <button type="button" role="tab" data-tab="socio"  aria-controls="vSocio">関係図</button>
-      <button type="button" role="tab" data-tab="rank"   aria-controls="vRank">地位</button>
+      <button type="button" role="tab" data-tab="rank"   aria-controls="vRank">順位</button>
       <button type="button" role="tab" data-tab="matrix" aria-controls="vMatrix">行列</button>
-      <button type="button" role="tab" data-tab="change" aria-controls="vChange">変容</button>
+      <button type="button" role="tab" data-tab="change" aria-controls="vChange">推移</button>
       <button type="button" role="tab" data-tab="more"   aria-controls="vMore">分析</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
@@ -141,10 +141,10 @@
         <div>
           <div class="ap-tools">
             <div id="rankSort" class="ap-seg" role="radiogroup" aria-label="並び順">
-              <button type="button" role="radio" data-v="rate">選択率の順</button>
+              <button type="button" role="radio" data-v="rate">被指名率の順</button>
               <button type="button" role="radio" data-v="n">番号の順</button>
             </div>
-            <button type="button" class="q" data-tier="small" aria-label="地位の説明" data-tip="選択率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。&#10;橙の行＝被指名ゼロ。灰色の行＝未回答（指名と相互は分からない）。">？</button>
+            <button type="button" class="q" data-tier="small" aria-label="順位の説明" data-tip="被指名率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。&#10;橙の行＝被指名ゼロ。灰色の行＝未回答（指名と相互は分からない）。">？</button>
           </div>
           <p id="rankWarn" class="ap-warn"></p>
         </div>
@@ -202,7 +202,7 @@ function call(name, args) {
   });
 }
 
-/* ---------- 地位ランキング ---------- */
+/* ---------- 順位 ---------- */
 function renderRank() {
   var p = per();
   var seg = $('rankSort').querySelectorAll('button');
@@ -211,7 +211,7 @@ function renderRank() {
   if (!p || !p.ranking.length) { $('rankBox').innerHTML = '<div class="ap-empty">在籍の児童がいません。「設定」の最大出席番号・除外番号を確かめてください。</div>'; return; }
   var rows = p.ranking.slice();
   if (S.sort === 'n') rows.sort(function (a, b) { return a.n - b.n; });
-  var h = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th><th class="num">被指名</th><th>選択率</th>'
+  var h = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th><th class="num">被指名</th><th>被指名率</th>'
         + '<th class="num">相互</th><th class="num">指名</th><th>状態</th></tr></thead><tbody>';
   rows.forEach(function (r) {
     var cls = r.isolate ? 'iso' : (r.nonresp ? 'non' : '');
@@ -305,7 +305,7 @@ function mxTarget(el) {
   return { r: MX.nodes[ri].n, c: MX.nodes[ci].n };
 }
 
-/* ---------- 学期変容 ---------- */
+/* ---------- 推移 ---------- */
 function spark(vals, max) {
   var W = 96, H = 20, n = vals.length, pts = [];   // 高さを詰めて、表に見える行を増やす
   vals.forEach(function (v, i) {
@@ -322,23 +322,23 @@ function spark(vals, max) {
 
 function renderChange() {
   var box = $('chgBox'), c = D.change;
-  if (!c) { box.innerHTML = '<div class="ap-empty">学期変容には「設定」に2学期以上が必要です。</div>'; return; }
+  if (!c) { box.innerHTML = '<div class="ap-empty">推移には「設定」に2学期以上が必要です。</div>'; return; }
   var nm = {}; c.rates.forEach(function (r) { nm[r.n] = r.name; });
   var lab = function (n) { return n + (nm[n] ? ' ' + nm[n] : ''); };
   var list = function (a) { return a.length ? esc(a.map(lab).join('、')) : 'なし'; };
   var strs = function (a) { return a.length ? a.map(esc).join('<br>') : 'なし'; };   // 相互のペアは1行に1組
   var reason = {};
-  c.newlyIso.forEach(function (n) { reason[n] = '新たに孤立'; });
-  c.recovered.forEach(function (n) { reason[n] = '孤立から回復'; });
+  c.newlyIso.forEach(function (n) { reason[n] = '被指名ゼロになった'; });
+  c.recovered.forEach(function (n) { reason[n] = '被指名ゼロから抜けた'; });
   c.persistIso.forEach(function (n) { reason[n] = '全学期で被指名ゼロ'; });
   c.watch.forEach(function (n) { if (!reason[n]) reason[n] = '変動が大きい'; });
 
-  var L = '<div class="ap-card"><h3>指名総量</h3><table class="ap-tbl"><thead><tr><th>学期</th><th class="num">回答者</th><th class="num">総指名</th><th class="num">平均</th></tr></thead><tbody>';
+  var L = '<div class="ap-card"><h3>指名の総数</h3><table class="ap-tbl"><thead><tr><th>学期</th><th class="num">回答者</th><th class="num">総指名</th><th class="num">平均</th></tr></thead><tbody>';
   c.totals.forEach(function (t) { L += '<tr><td>' + esc(t.name) + '</td><td class="num">' + t.R + '／' + t.N + '</td><td class="num">' + t.total + '</td><td class="num">' + t.mean + '</td></tr>'; });
   L += '</tbody></table>' + (c.meanWarn ? '<p class="ap-warn">⚠ 平均指名数が学期間で3割以上ぶれています。個々の推移は割り引いて読む。</p>' : '') + '</div>';
   L += '<div class="ap-card"><h3>直近2学期の変化（' + esc(c.prevName) + '→' + esc(c.lastName) + '）</h3><dl>'
-     + '<dt>新たに孤立</dt><dd class="' + (c.newlyIso.length ? 'warn' : '') + '">' + list(c.newlyIso) + '</dd>'
-     + '<dt>孤立から回復</dt><dd>' + list(c.recovered) + '</dd>'
+     + '<dt>被指名ゼロになった</dt><dd class="' + (c.newlyIso.length ? 'warn' : '') + '">' + list(c.newlyIso) + '</dd>'
+     + '<dt>被指名ゼロから抜けた</dt><dd>' + list(c.recovered) + '</dd>'
      + '<dt>全学期で被指名ゼロ</dt><dd class="' + (c.persistIso.length ? 'warn' : '') + '">' + list(c.persistIso) + '</dd>'
      + '<dt>新しい相互</dt><dd>' + strs(c.gained) + '</dd>'
      + '<dt>消えた相互</dt><dd>' + strs(c.lost) + '</dd>'
@@ -361,7 +361,7 @@ function renderChange() {
   });
   R += '</tbody></table>';
   box.innerHTML = '<div class="ap-chg"><div class="ap-chg-l">' + L + '</div>'
-    + '<div class="ap-pad" style="padding:0"><div class="ap-tools" style="gap:0"><b style="font-size:15px">選択率の推移</b><button type="button" class="q" data-tier="small" aria-label="推移の説明" data-tip="推移の線は全員同じ目盛り。行の左の太い印と右の文字＝注目の児童。&#10;判定できない相互＝どちらかの学期で片方が未回答。">？</button></div><div class="ap-scroll">' + R + '</div></div></div>';
+    + '<div class="ap-pad" style="padding:0"><div class="ap-tools" style="gap:0"><b style="font-size:15px">被指名率の推移</b><button type="button" class="q" data-tier="small" aria-label="推移の説明" data-tip="推移の線は全員同じ目盛り。行の左の太い印と右の文字＝注目の児童。&#10;判定できない相互＝どちらかの学期で片方が未回答。">？</button></div><div class="ap-scroll">' + R + '</div></div></div>';
 }
 
 /* ---------- 学期・タブ ---------- */

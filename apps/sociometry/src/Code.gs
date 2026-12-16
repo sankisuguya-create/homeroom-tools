@@ -3,8 +3,8 @@
  * データ層＝スプレッドシート、表示面＝スプレッドシート。サイドバーは操作盤のみ。
  *
  * 収集設計の前提：肯定指名のみ／自由選択法（無制限）／記名／紙に自由記述。
- * → 学期比較は「選択率（被指名数 ÷ 自分以外の回答者数）」で行う。
- *   生の被指名数は指名総量に依存し学期間で直接比較できない。
+ * → 学期比較は「被指名率（被指名数 ÷ 自分以外の回答者数）」で行う。
+ *   生の被指名数は指名の総数に依存し学期間で直接比較できない。
  *   未回答（調査日の欠席など）がいなければ、分母は 在籍−1 と同じ。
  *
  * 構造：
@@ -268,7 +268,7 @@ function computeMetrics_(termObj, rawEdges, answered) {
   for (let n = 1; n <= termObj.maxNum; n++) if (termObj.absent.indexOf(n) === -1) present.push(n);
   const setP = {}; present.forEach(n => setP[n] = true);
 
-  // 同じ指名が2行あっても1回に数える（手入力の重複で被指名数・選択率がふくらまないように）
+  // 同じ指名が2行あっても1回に数える（手入力の重複で被指名数・被指名率がふくらまないように）
   const edgeSet = {}, edges = [];
   let dupCount = 0;
   (rawEdges || []).forEach(([a, b]) => {
@@ -297,7 +297,7 @@ function computeMetrics_(termObj, rawEdges, answered) {
       if (edgeSet[a + '>' + b] && edgeSet[b + '>' + a]) { mutual[a]++; mutual[b]++; }
     }
 
-  // 選択率の分母＝その児童を挙げることができた人数（自分以外の回答者）
+  // 被指名率の分母＝その児童を挙げることができた人数（自分以外の回答者）
   const N = present.length, R = N - nonresp.length;
   const rows = present.map(n => {
     const denom = Math.max(1, R - (isNon[n] ? 0 : 1));
@@ -312,13 +312,13 @@ function computeMetrics_(termObj, rawEdges, answered) {
   return { present, edges, edgeSet, rows, N, R, nonresp, nonrespSet: isNon, nonrespIgnored, noInput, dupCount };
 }
 
-// 状態の語（地位ランキングの「状態」列）
+// 状態の語（順位の「状態」列）
 function statusOf_(r) {
   if (r.isolate && r.nonresp) return '被指名ゼロ・未回答';
   if (r.isolate) return '被指名ゼロ';
   if (r.nonresp) return '未回答（相互は不明）';
-  if (r.mutual === 0 && r.toNonresp > 0) return '相互なし（未回答者を指名）';
-  if (r.mutual === 0) return '相互なし';
+  if (r.mutual === 0 && r.toNonresp > 0) return '相互ゼロ（未回答者を指名）';
+  if (r.mutual === 0) return '相互ゼロ';
   return '相互あり';
 }
 
@@ -590,7 +590,7 @@ function dataWarnings_(m, roster) {
   return w.length ? '\n⚠ ' + w.join('\n⚠ ') : '';
 }
 
-// 地位ランキングの行（選択率の高い順）
+// 順位の行（被指名率の高い順）
 function rankingRows_(m, roster) {
   return m.rows.slice().sort((a, b) => b.rate - a.rate || b.in - a.in || a.n - b.n).map(r => ({
     n: r.n, name: nameOf_(roster, r.n), in: r.in, rate: r.rate,
@@ -598,14 +598,14 @@ function rankingRows_(m, roster) {
   }));
 }
 
-// ① 地位ランキング
+// ① 順位
 function buildRanking(term) {
   const { m } = loadMetrics_(term);
   const roster = readRoster_();
 
-  const name = sanitizeSheetName_('地位_' + term);
+  const name = sanitizeSheetName_('順位_' + term);
   const sh = getOrCreateSheet_(name);
-  const header = ['番号', '氏名', '被指名', '選択率', '相互', '指名', '状態'];
+  const header = ['番号', '氏名', '被指名', '被指名率', '相互', '指名', '状態'];
   const rows = rankingRows_(m, roster);
   const data = rows.map(r => [
     r.n, r.name, r.in, r.rate,
@@ -615,13 +615,13 @@ function buildRanking(term) {
   sh.getRange(1, 1, 1, header.length).setValues([header])
     .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
   sh.getRange(2, 1, data.length, header.length).setValues(data);
-  sh.getRange(2, 4, data.length, 1).setNumberFormat('0%'); // 選択率
+  sh.getRange(2, 4, data.length, 1).setNumberFormat('0%'); // 被指名率
   const bg = rows.map(r => Array(header.length).fill(r.isolate ? CLR.isolate : (r.nonresp ? CLR.nonresp : null)));
   sh.getRange(2, 1, data.length, header.length).setBackgrounds(bg);
   sh.setFrozenRows(1);
   sh.autoResizeColumns(1, header.length);
   let note = data.length + 3;
-  sh.getRange(note, 1).setValue('選択率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期比較はこの列で。'
+  sh.getRange(note, 1).setValue('被指名率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期比較はこの列で。'
     + (m.nonresp.length ? '　灰色の行＝未回答（調査を受けていないので、指名と相互は分からない）。' : ''))
     .setFontColor(CLR.warn);
 
@@ -629,7 +629,7 @@ function buildRanking(term) {
   ss_().setActiveSheet(sh);
   return name + ' を更新。被指名ゼロ：' + labelList_(roster, iso)
     + (m.nonresp.length ? '\n未回答：' + labelList_(roster, m.nonresp) : '')
-    + '（選択率＝級友の何割が挙げたか。学期比較はこの列で）'
+    + '（被指名率＝級友の何割が挙げたか。学期比較はこの列で）'
     + dataWarnings_(m, roster);
 }
 
@@ -687,7 +687,7 @@ function buildMatrix(term) {
   return name + ' を更新（●相互／○一方向／△相手が未回答／空列＝被指名ゼロ）' + dataWarnings_(m, roster);
 }
 
-// ③ 学期変容：計算（シートとアプリの両方がこれを使う）
+// ③ 推移：計算（シートとアプリの両方がこれを使う）
 function changeData_(terms, nom, roster) {
   if (terms.length < 2) return null;
   const per = terms.map(t => ({ t, m: computeMetrics_(t, nom.edges[t.name] || [], nom.answered[t.name] || {}) }));
@@ -711,7 +711,7 @@ function changeData_(terms, nom, roster) {
   const pairLabel = (k) => { const ab = k.split('-'); return labelOf_(roster, +ab[0]) + ' ↔ ' + labelOf_(roster, +ab[1]); };
   const cmp = compareMutual_(prev.m, last.m);
 
-  // 注目児童（新規孤立＋回復＋継続孤立）、無ければ変動上位
+  // 注目児童（被指名ゼロになった＋回復＋被指名ゼロが続く）、無ければ変動上位
   let watch = [];
   [newlyIso, recovered, persistIso].forEach(a => a.forEach(n => { if (watch.indexOf(n) < 0) watch.push(n); }));
   if (watch.length === 0) {
@@ -733,17 +733,17 @@ function changeData_(terms, nom, roster) {
   };
 }
 
-// ③ 学期変容：シートに書く
+// ③ 推移：シートに書く
 function buildChange() {
   const terms = readConfig_();
-  if (terms.length < 2) throw new Error('学期変容には「設定」に2学期以上が必要です。');
+  if (terms.length < 2) throw new Error('推移には「設定」に2学期以上が必要です。');
   const roster = readRoster_();
   const c = changeData_(terms, readNominations_(), roster);
 
-  const sh = getOrCreateSheet_('変容');
+  const sh = getOrCreateSheet_('推移');
   let row = 1;
 
-  sh.getRange(row, 1).setValue('■ 指名総量（自由選択法：総量がぶれると選択率の変化に指名の仕方が混入）')
+  sh.getRange(row, 1).setValue('■ 指名の総数（自由選択法：総量がぶれると被指名率の変化に指名の仕方が混入）')
     .setFontWeight('bold').setFontColor(CLR.head); row++;
   sh.getRange(row, 1, 1, 4).setValues([['学期', '回答者数', '総指名数', '平均指名数']])
     .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx); row++;
@@ -754,7 +754,7 @@ function buildChange() {
   }
   row++;
 
-  sh.getRange(row, 1).setValue('■ 選択率の推移（％）').setFontWeight('bold').setFontColor(CLR.head); row++;
+  sh.getRange(row, 1).setValue('■ 被指名率の推移（％）').setFontWeight('bold').setFontColor(CLR.head); row++;
   const tblTop = row;
   const head = ['番号', '氏名'].concat(c.terms);
   sh.getRange(row, 1, 1, head.length).setValues([head])
@@ -769,8 +769,8 @@ function buildChange() {
   const blockS = (label, arr, clr) => { sh.getRange(row, 1).setValue(label + '：' + (arr.length ? arr.join('、') : 'なし')).setFontColor(clr); row++; };
   sh.getRange(row, 1).setValue('■ 直近2学期の変化（' + c.prevName + '→' + c.lastName + '）')
     .setFontWeight('bold').setFontColor(CLR.head); row++;
-  blockN('新たに孤立（被指名ゼロ化）', c.newlyIso, CLR.warn);
-  blockN('孤立から回復', c.recovered, CLR.mutual);
+  blockN('被指名ゼロになった', c.newlyIso, CLR.warn);
+  blockN('被指名ゼロから抜けた', c.recovered, CLR.mutual);
   blockN('全学期で被指名ゼロ', c.persistIso, CLR.warn);
   blockS('新しく生まれた相互関係', c.gained, CLR.mutual);
   blockS('消えた相互関係', c.lost, CLR.warn);
@@ -788,7 +788,7 @@ function buildChange() {
       .addRange(sh.getRange(cTop, cLeft, chartData.length + 1, chartHead.length))
       .setNumHeaders(1)
       .setPosition(tblBottom + 4, head.length + 2, 0, 0)
-      .setOption('title', '注目児童の選択率推移（％）')
+      .setOption('title', '注目児童の被指名率の推移（％）')
       .setOption('legend', { position: 'right' })
       .setOption('height', 320).setOption('width', 480).build();
     sh.insertChart(chart);
@@ -796,7 +796,7 @@ function buildChange() {
 
   sh.autoResizeColumns(1, head.length);
   ss_().setActiveSheet(sh);
-  return '変容 を更新（新規孤立：' + labelList_(roster, c.newlyIso) + '）'
+  return '推移 を更新（被指名ゼロになった：' + labelList_(roster, c.newlyIso) + '）'
     + (c.warnings.length ? '\n⚠ ' + c.warnings.join('\n⚠ ') : '');
 }
 

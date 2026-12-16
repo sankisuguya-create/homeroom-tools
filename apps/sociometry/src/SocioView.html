@@ -529,7 +529,7 @@ function panelClass() {
   });
 
   if (DATA.multi.length) {
-    s += '■ 複数グループに所属（結節点・バッジが複数）\n';
+    s += '■ 複数グループ（バッジが複数）\n';
     DATA.multi.forEach(function (m) { s += '  ' + lab(m.n) + ' → G' + m.cliques.join('・G') + '\n'; });
   }
 
@@ -539,20 +539,20 @@ function panelClass() {
     s += '  ' + lab(p.members[0]) + ' ↔ ' + lab(p.members[1]) + '\n';
   });
 
-  s += '■ 相互あり・グループ外（鎖状につながるが密でない）\n  '
+  s += '■ グループ外の相互\n  '
      + labList(DATA.chained.slice().sort(asc)) + '\n';
 
   var none = DATA.nodes.filter(function (n) { return n.mutual === 0; })
                        .map(function (n) { return n.n; }).sort(asc);
-  s += '■ 相互なし（選び返し合う相手がいない）\n  ' + labList(none) + '\n';
+  s += '■ 相互ゼロ（選び返し合う相手がいない）\n  ' + labList(none) + '\n';
   var non = DATA.nodes.filter(function (n) { return n.nonresp; }).map(function (n) { return n.n; }).sort(asc);
   if (non.length) s += '■ 未回答（指名のデータなし。相互の有無は不明で、上の分類には入らない）\n  ' + labList(non) + '\n';
 
-  s += '橋渡し（グループ間の一方向指名）: '
+  s += '別グループへの一方向: '
      + (DATA.bridges.length
         ? DATA.bridges.map(function (b) { return lab(b.a) + '→' + lab(b.b); }).join('、')
         : 'なし')
-     + '\n  ※橋渡しは対等な関係ではない。線の多さ＝関係の強さではない。';
+     + '\n  ※別グループへの一方向は対等な関係ではない。線の多さ＝関係の強さではない。';
   return s;
 }
 
@@ -592,10 +592,10 @@ function buildExportText() {
   out.push('収集: 肯定指名のみ（「クラスの仲が良いともだち」）／自由選択法（無制限）／記名');
   out.push('学期: ' + DATA.term + ' ／ 在籍: ' + N + ' ／ 回答: ' + R
     + ' ／ 指名総数: ' + total + ' ／ 平均指名数(回答者あたり): ' + (R ? (total / R).toFixed(1) : '0'));
-  out.push('注: 選択率 = 被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍-1）。自由選択法のため学期比較は選択率で行う。');
+  out.push('注: 被指名率 = 被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍-1）。自由選択法のため学期比較は被指名率で行う。');
   out.push('');
 
-  out.push('## 児童  ラベル, 被指名, 選択率%, 相互数, 指名数, 所属グループ');
+  out.push('## 児童  ラベル, 被指名, 被指名率%, 相互数, 指名数, 所属グループ');
   DATA.nodes.slice()
     .sort(function (a, b) { return b.in - a.in || (L(a.n) < L(b.n) ? -1 : 1); })
     .forEach(function (nd) {
@@ -626,7 +626,7 @@ function buildExportText() {
     out.push('G' + c.id + ' (' + c.size + '名): ' + c.members.map(L).join(' '));
   });
   if (DATA.multi.length) {
-    out.push('複数所属（結節点）: ' + DATA.multi.map(function (m) {
+    out.push('複数グループ: ' + DATA.multi.map(function (m) {
       return L(m.n) + '→G' + m.cliques.join('+G'); }).join(' '));
   }
   out.push('');
@@ -636,11 +636,11 @@ function buildExportText() {
     return L(p.members[0]) + '-' + L(p.members[1]); }).join(' ') || 'なし');
   out.push('');
 
-  out.push('## 相互あり・グループ外（鎖状）');
+  out.push('## グループ外の相互');
   out.push(DATA.chained.map(L).join(' ') || 'なし');
   out.push('');
 
-  out.push('## 相互なし');
+  out.push('## 相互ゼロ');
   out.push(DATA.nodes.filter(function (n) { return n.mutual === 0; })
     .map(function (n) { return L(n.n); }).join(' ') || 'なし');
   out.push('');

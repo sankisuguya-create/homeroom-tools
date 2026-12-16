@@ -32,7 +32,7 @@
 </head>
 <body>
   <h1>ソシオメトリ分析</h1>
-  <p class="note">「設定」「指名」シートを読み、結果を各シートに書き出す。指標は選択率（被指名数÷自分以外の回答者数。未回答がいなければ在籍−1）が基準。</p>
+  <p class="note">「設定」「指名」シートを読み、結果を各シートに書き出す。指標は被指名率（被指名数÷自分以外の回答者数。未回答がいなければ在籍−1）が基準。</p>
 
   <p class="note" id="appLink"></p>
 
@@ -41,13 +41,13 @@
 
   <button class="dark" onclick="run('showEntry', true)">指名を入力（紙を見て名前を押す）</button>
   <div class="sec"></div>
-  <button class="primary" onclick="run('buildRanking', true)">地位ランキングを更新</button>
+  <button class="primary" onclick="run('buildRanking', true)">順位を更新</button>
   <button class="primary" onclick="run('buildMatrix', true)">関係行列を更新</button>
   <button class="dark" onclick="run('showSociogram', true)">関係図（ソシオグラム）を表示</button>
 
   <div class="sec"></div>
   <label>全学期を横断（設定に2学期以上）</label>
-  <button class="dark" onclick="run('buildChange', false)">学期変容を更新</button>
+  <button class="dark" onclick="run('buildChange', false)">推移を更新</button>
 
   <div class="sec"></div>
   <button class="ghost" onclick="reload()">学期リストを再読込</button>
@@ -75,7 +75,7 @@
       var al=document.getElementById('appLink');
       if(info && info.appUrl){
         al.innerHTML=''; var a=document.createElement('a'); a.href=info.appUrl; a.target='_blank'; a.rel='noopener';
-        a.textContent='アプリで開く（入力・関係図・地位・行列・変容）'; al.appendChild(a);
+        a.textContent='アプリで開く（入力・関係図・順位・行列・推移・分析）'; al.appendChild(a);
       } else { al.textContent='アプリはまだ公開されていません（README「アプリとして開く」）。'; }
       var sel=document.getElementById('term');
       sel.innerHTML='';

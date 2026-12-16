@@ -103,7 +103,7 @@ function name(n) { for (var i = D.terms.length - 1; i >= 0; i--) { var t = T(D.t
 function lab(n) { var nm = name(n); return n + (nm ? ' ' + nm : ''); }
 function labs(a) { return a.length ? esc(a.map(lab).join('、')) : 'なし'; }
 function prevTerm(term) { var i = D.terms.indexOf(term); return i > 0 ? D.terms[i - 1] : null; }
-// 返報率：挙げた相手のうち、挙げ返してくれた割合（指名0・未回答は分からない）
+// 相互率：挙げた相手のうち、挙げ返してくれた割合（指名0・未回答は分からない）
 function recip(t, n) { var nd = t.by[n]; if (!nd || nd.nonresp || !nd.out) return null; return nd.mutual / nd.out; }
 
 /* ---------- 枠 ---------- */
@@ -134,7 +134,7 @@ function viewChild() {
   tools.innerHTML = '<button type="button" class="an-btn" id="anPrev" aria-label="前の児童">◀</button>'
     + '<select id="anKid" class="an-sel" aria-label="児童">' + list.map(function (n) { return '<option value="' + n + '"' + (n === S.child ? ' selected' : '') + '>' + esc(lab(n)) + '</option>'; }).join('') + '</select>'
     + '<button type="button" class="an-btn" id="anNext" aria-label="次の児童">▶</button>'
-    + qb('返報率＝挙げた相手のうち、挙げ返してくれた割合。\nグループ＝3人以上の全員が相互の輪（関係図の G と同じ番号）。\n名前の後ろの「新」＝前の学期には無かった関係、「続」＝前の学期から続いている関係。', '児童の画面の説明');
+    + qb('相互率＝挙げた相手のうち、挙げ返してくれた割合。\nグループ＝3人以上の全員が相互の輪（関係図の G と同じ番号）。\n名前の後ろの「新」＝前の学期には無かった関係、「続」＝前の学期から続いている関係。', '児童の画面の説明');
   var go = function (n) { S.child = n; save(); render(); };
   $('anKid').onchange = function (e) { go(parseInt(e.target.value, 10)); };
   var i = list.indexOf(S.child);
@@ -143,8 +143,8 @@ function viewChild() {
   $('anNext').onclick = function () { if (i < list.length - 1) go(list[i + 1]); };
 
   var n = S.child;
-  var h = '<div class="an-card"><table class="an-tbl"><thead><tr><th>学期</th><th class="num">被指名</th><th class="num">選択率</th><th class="num">指名</th><th class="num">相互</th>'
-        + '<th class="num">返報率</th><th>グループ</th><th>状態</th></tr></thead><tbody>';
+  var h = '<div class="an-card"><table class="an-tbl"><thead><tr><th>学期</th><th class="num">被指名</th><th class="num">被指名率</th><th class="num">指名</th><th class="num">相互</th>'
+        + '<th class="num">相互率</th><th>グループ</th><th>状態</th></tr></thead><tbody>';
   D.terms.forEach(function (tm) {
     var t = T(tm), nd = t && t.by[n];
     if (!nd) { h += '<tr><td>' + esc(tm) + '</td><td colspan="7" class="an-note">在籍していない</td></tr>'; return; }
@@ -210,13 +210,13 @@ function egoCard(box, tm, n) {
   box.insertAdjacentHTML('beforeend', h + '</dl>');
 }
 
-/* ---------- 散布図：選択率 × 指名数（または返報率） ---------- */
+/* ---------- 散布図：被指名率 × 指名数（または相互率） ---------- */
 function viewPlot() {
   var tm = term(), t = T(tm), pv = prevTerm(tm), p = pv ? T(pv) : null;
   $('anTools').innerHTML = '<span class="an-note">縦の軸</span><div id="anY" class="an-seg" role="radiogroup" aria-label="縦の軸">'
-    + '<button type="button" role="radio" data-v="out">指名数</button><button type="button" role="radio" data-v="recip">返報率</button></div>'
+    + '<button type="button" role="radio" data-v="out">指名数</button><button type="button" role="radio" data-v="recip">相互率</button></div>'
     + (p ? '<button type="button" id="anTrail" class="an-sw" data-tier="std" role="switch" aria-checked="' + S.trail + '"><i></i>' + esc(pv) + 'からの動き（全員）</button>' : '')
-    + qb('点線＝中央値。橙の点＝被指名ゼロ。\n指名数は「何人書いてもよい」調査なので、書き方の癖が混ざる。返報率（挙げた相手から挙げ返された割合）で見ると癖が減る。\n点を押すと値と前の学期の位置（白い点）を出す。', '散布図の説明');
+    + qb('点線＝中央値。橙の点＝被指名ゼロ。\n指名数は「何人書いてもよい」調査なので、書き方の癖が混ざる。相互率（挙げた相手から挙げ返された割合）で見ると癖が減る。\n点を押すと値と前の学期の位置（白い点）を出す。', '散布図の説明');
   var ys = $('anY').querySelectorAll('button');
   for (var i = 0; i < ys.length; i++) { ys[i].setAttribute('aria-checked', ys[i].dataset.v === S.y ? 'true' : 'false'); ys[i].onclick = function (e) { S.y = e.currentTarget.dataset.v; save(); render(); }; }
   if ($('anTrail')) $('anTrail').onclick = function () { S.trail = !S.trail; save(); render(); };
@@ -250,9 +250,9 @@ function viewPlot() {
     add('line', { x1: m.l, y1: Y(yy), x2: W - m.r, y2: Y(yy), stroke: C.line });
     add('text', { x: m.l - 8, y: Y(yy) + 4, 'text-anchor': 'end', 'font-size': 11, fill: C.sub }, S.y === 'out' ? yy + '人' : Math.round(yy * 100) + '%');
   }
-  add('text', { x: (m.l + W - m.r) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: C.ink }, '選択率（挙げられやすさ）→');
+  add('text', { x: (m.l + W - m.r) / 2, y: H - 8, 'text-anchor': 'middle', 'font-size': 12, fill: C.ink }, '被指名率（挙げられやすさ）→');
   add('text', { x: 14, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', 'font-size': 12, fill: C.ink, transform: 'rotate(-90 14 ' + (m.t + H - m.b) / 2 + ')' },
-      S.y === 'out' ? '指名数（挙げた人数）→' : '返報率（挙げた相手から返された割合）→');
+      S.y === 'out' ? '指名数（挙げた人数）→' : '相互率（挙げた相手から返された割合）→');
   // 中央値の線と4つの区画の名前
   add('line', { x1: X(mx), y1: m.t, x2: X(mx), y2: H - m.b, stroke: C.sub, 'stroke-dasharray': '4 4' });
   add('line', { x1: m.l, y1: Y(my), x2: W - m.r, y2: Y(my), stroke: C.sub, 'stroke-dasharray': '4 4' });
@@ -284,7 +284,7 @@ function viewPlot() {
   var info = $('anPtInfo');
   if (S.pt != null && t.by[S.pt] && pts.some(function (q) { return q.n === S.pt; })) {
     var nd = t.by[S.pt];
-    info.innerHTML = esc(lab(S.pt)) + '<span class="sub">' + (p && !S.trail && p.by[S.pt] ? '（白い点＝' + esc(pv) + '）' : '') + '選択率 ' + pct(nd.rate) + '・指名 ' + nd.out + '人・相互 ' + nd.mutual + '人・返報率 ' + pct(recip(t, S.pt)) + '</span>'
+    info.innerHTML = esc(lab(S.pt)) + '<span class="sub">' + (p && !S.trail && p.by[S.pt] ? '（白い点＝' + esc(pv) + '）' : '') + '被指名率 ' + pct(nd.rate) + '・指名 ' + nd.out + '人・相互 ' + nd.mutual + '人・相互率 ' + pct(recip(t, S.pt)) + '</span>'
       + '<button type="button" class="an-btn" id="anToChild">この児童を見る</button>';
     $('anToChild').onclick = function () { S.child = S.pt; setSub('child'); };
   } else info.innerHTML = '<span class="sub">点を押すと、ここに値を出す</span>';
@@ -326,14 +326,14 @@ function viewClass() {
   var defs = [
     ['size', '回答者／在籍', ''],
     ['total', '指名の総数', ''],
-    ['mean', '平均指名数', '回答者1人あたり。学期で3割以上ぶれたら、選択率の比較は割り引く'],
+    ['mean', '平均指名数', '回答者1人あたり。学期で3割以上ぶれたら、被指名率の比較は割り引く'],
     ['density', '密度', 'あり得る指名（回答者×(在籍−1)）のうち、書かれた割合'],
     ['recip', '相互率', '指名のうち、相手からも挙げられている割合（相手が未回答の指名は除く）'],
     ['iso', '被指名ゼロ', '人数'],
     ['noMu', '相互ゼロ', '回答者のうち、相互の相手がいない人数'],
     ['groups', 'グループ', '3人以上の全員が相互の輪の数'],
     ['gini', '被指名の偏り', 'ジニ係数。0＝全員同じ数、1に近いほど一部に集中'],
-    ['top3', '上位3人の割合', '指名のうち、最も挙げられた3人が受けた割合'],
+    ['top3', '上位3人への集中', '指名のうち、最も挙げられた3人が受けた割合'],
   ];
   var fmt = function (k, v) { return v == null ? '－' : (k === 'density' || k === 'recip' || k === 'top3') ? pct(v) : k === 'gini' ? r2(v) : v; };
   var k = D.terms.length;
@@ -368,7 +368,7 @@ function viewClass() {
 }
 
 /* ---------- つながり：候補・橋渡し・続いた関係 ---------- */
-// 媒介中心性（Brandes 法・向きを問わないつながり）。0〜1 に正規化
+// 橋渡し度（Brandes 法・向きを問わないつながり）。0〜1 に正規化
 function betweenness(t) {
   var V = t.nodes.map(function (n) { return n.n; }), adj = {}, cb = {};
   V.forEach(function (v) { adj[v] = {}; cb[v] = 0; });
@@ -409,8 +409,8 @@ function viewLink() {
 
   var cb = betweenness(t), top = t.nodes.map(function (n) { return { n: n.n, v: cb[n.n] }; }).filter(function (x) { return x.v > 0.05; })
     .sort(function (a, b) { return b.v - a.v; }).slice(0, 6);
-  var R1 = '<div class="an-card"><h3>橋渡し役' + qb('グループとグループの間にいる児童。媒介中心性＝ほかの2人を最短でつなぐ道のうち、その児童を通る割合（向きは問わない。0.05を超える児童だけ）。この児童が休む・転出すると、学級のつながりが分かれやすい。', '橋渡し役の説明') + '</h3>'
-    + (top.length ? '<table class="an-tbl"><thead><tr><th>児童</th><th class="num">媒介中心性</th><th>グループ</th></tr></thead><tbody>'
+  var R1 = '<div class="an-card"><h3>橋渡し役' + qb('グループとグループの間にいる児童。橋渡し度＝ほかの2人を最短でつなぐ道のうち、その児童を通る割合（向きは問わない。0.05を超える児童だけ）。この児童が休む・転出すると、学級のつながりが分かれやすい。', '橋渡し役の説明') + '</h3>'
+    + (top.length ? '<table class="an-tbl"><thead><tr><th>児童</th><th class="num">橋渡し度</th><th>グループ</th></tr></thead><tbody>'
       + top.map(function (x) { var nd = t.by[x.n]; return '<tr><td>' + esc(lab(x.n)) + '</td><td class="num">' + r2(x.v) + '</td><td>' + (nd.cliques.length ? 'G' + nd.cliques.join('・G') : '') + '</td></tr>'; }).join('')
       + '</tbody></table>' : '<p class="an-note">目立つ児童はいません。</p>') + '</div>';
 

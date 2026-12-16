@@ -22,7 +22,7 @@ for (const strip of [false, true]) {
     assert.equal(row(m, 2).rate, 1);   // 2人のうち2人が挙げた
   });
 
-  test('未回答の児童：指名と相互は不明、選択率の分母は回答者' + tag, () => {
+  test('未回答の児童：指名と相互は不明、被指名率の分母は回答者' + tag, () => {
     // 1↔2 相互、3→5（5は未回答）、4→1、4→3
     const m = G.computeMetrics_(term(5, { nonresp: [5] }), [[1, 2], [2, 1], [3, 5], [4, 1], [4, 3]]);
     assert.equal(m.R, 4);
@@ -32,16 +32,16 @@ for (const strip of [false, true]) {
     assert.equal(row(m, 5).rate, 1 / 4);          // 挙げることができたのは回答者4人
     assert.equal(row(m, 1).rate, 2 / 3);          // 自分以外の回答者3人のうち2人
     assert.equal(row(m, 3).toNonresp, 1);
-    assert.equal(G.statusOf_(row(m, 3)), '相互なし（未回答者を指名）');
+    assert.equal(G.statusOf_(row(m, 3)), '相互ゼロ（未回答者を指名）');
     assert.equal(G.statusOf_(row(m, 5)), '未回答（相互は不明）');
     assert.equal(G.statusOf_(row(m, 4)), '被指名ゼロ');   // 被指名ゼロを優先して出す
-    assert.equal(G.statusOf_({ isolate: false, nonresp: false, mutual: 0, toNonresp: 0 }), '相互なし');
+    assert.equal(G.statusOf_({ isolate: false, nonresp: false, mutual: 0, toNonresp: 0 }), '相互ゼロ');
     const es = j(G.edgeListOf_(m));
     assert.deepEqual(es.find(e => e.a === 3 && e.b === 5), { a: 3, b: 5, mutual: false, unknown: true });
     assert.deepEqual(es.find(e => e.a === 4 && e.b === 1), { a: 4, b: 1, mutual: false });
   });
 
-  test('未回答がいなければ選択率は 在籍−1 が分母（1・2学期の値が変わらない）' + tag, () => {
+  test('未回答がいなければ被指名率は 在籍−1 が分母（1・2学期の値が変わらない）' + tag, () => {
     const m = G.computeMetrics_(term(5), [[1, 2], [3, 2], [4, 2]]);
     assert.equal(row(m, 2).rate, 3 / 4);
   });
@@ -201,12 +201,12 @@ test('appData_：全学期の結果を1回で組み立てる', () => {
   assert.equal(d.ver, 4);
   assert.deepEqual(d.terms, ['2学期', '3学期']);
   assert.equal(d.per['3学期'].R, 3);
-  assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（選択率100%）
+  assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（被指名率100%）
   assert.equal(d.per['3学期'].ranking.find(r => r.n === 4).status, '未回答（相互は不明）');
   assert.equal(d.per['3学期'].socio.edges.find(e => e.a === 3 && e.b === 4).unknown, true);
   assert.equal(d.per['3学期'].entry.kids.length, 4);
   assert.equal(d.sheetUrl, 'https://docs.google.com/spreadsheets/d/SSID');
-  // 学期変容：3-4 の相互は、3学期に4番が未回答なので「判定できない」
+  // 推移：3-4 の相互は、3学期に4番が未回答なので「判定できない」
   assert.deepEqual(d.change.unknown, ['3 高橋 翔 ↔ 4 伊藤 結衣']);
   assert.deepEqual(d.change.lost, []);
   assert.equal(d.change.totals[1].mean, 1.7);                         // 指名5件 ÷ 回答者3人
