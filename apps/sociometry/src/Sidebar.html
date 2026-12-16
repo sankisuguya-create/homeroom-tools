@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<style>
+  :root{
+    --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC;
+    --teal:#1F7A8C; --amber:#B45309; --ground:#F6F7F9;
+  }
+  body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;
+    color:var(--ink); margin:0; padding:14px; background:var(--ground); font-size:13px;}
+  h1{font-size:14px; margin:0 0 4px;}
+  p.note{font-size:11px; color:var(--sub); margin:0 0 12px; line-height:1.5;}
+  label{font-size:11px; color:var(--sub); display:block; margin-bottom:4px;}
+  select{width:100%; padding:6px; border:1px solid var(--line); border-radius:8px;
+    font-size:13px; background:#fff; margin-bottom:12px;}
+  button{width:100%; padding:9px; border:none; border-radius:8px; font-size:13px;
+    cursor:pointer; margin-bottom:8px; font-weight:600;}
+  .primary{background:var(--teal); color:#fff;}
+  .dark{background:var(--ink); color:#fff;}
+  .ghost{background:#fff; color:var(--sub); border:1px solid var(--line); font-weight:500;}
+  button:disabled{opacity:.5; cursor:default;}
+  .sec{border-top:1px solid var(--line); margin:14px 0 10px; padding-top:12px;}
+  #status{font-size:11px; color:var(--ink); background:#fff; border:1px solid var(--line);
+    border-radius:8px; padding:8px; margin-top:10px; min-height:32px; line-height:1.5; white-space:pre-wrap;}
+  .warn{color:var(--amber);}
+  .ldots{display:inline-block;width:1.6em;text-align:left}
+  .ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
+  @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  @media (prefers-reduced-motion:reduce){.ldots::after{animation:none;content:'...'}}
+</style>
+</head>
+<body>
+  <h1>ソシオメトリ分析</h1>
+  <p class="note">「設定」「指名」シートを読み、結果を各シートに書き出す。指標は被指名率（被指名数÷自分以外の回答者数。未回答がいなければ在籍−1）が基準。</p>
+
+  <p class="note" id="appLink"></p>
+
+  <label>学期を選択</label>
+  <select id="term"></select>
+
+  <button class="dark" onclick="run('showEntry', true)">指名を入力（紙を見て名前を押す）</button>
+  <div class="sec"></div>
+  <button class="primary" onclick="run('buildRanking', true)">順位を更新</button>
+  <button class="primary" onclick="run('buildMatrix', true)">関係行列を更新</button>
+  <button class="dark" onclick="run('showSociogram', true)">関係図（ソシオグラム）を表示</button>
+
+  <div class="sec"></div>
+  <label>全学期を横断（設定に2学期以上）</label>
+  <button class="dark" onclick="run('buildChange', false)">推移を更新</button>
+
+  <div class="sec"></div>
+  <button class="ghost" onclick="reload()">学期リストを再読込</button>
+
+  <div id="status">シートを整えたら「操作パネル」から実行してください。</div>
+
+<script>document.documentElement.lang = 'ja';</script>
+<script>
+  var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
+  function setStatus(msg, warn){
+    var el=document.getElementById('status');
+    el.textContent=msg; el.className = warn ? 'warn' : '';
+  }
+  function setBusy(){
+    var el=document.getElementById('status');
+    el.className=''; el.innerHTML='処理中<span class="ldots" aria-hidden="true"></span>';
+  }
+  function reload(){
+    google.script.run.withSuccessHandler(function(info){
+      if(!info || info.ver !== WANT){
+        setStatus('Code.gs と Sidebar の版が違います（Code.gs '+(info&&info.ver)+'／Sidebar '+WANT+'）。\n'
+          +'src の8つのファイルを同じ版で貼り直してください。', true);
+      }
+      var terms = info ? info.terms : [];
+      var al=document.getElementById('appLink');
+      if(info && info.appUrl){
+        al.innerHTML=''; var a=document.createElement('a'); a.href=info.appUrl; a.target='_blank'; a.rel='noopener';
+        a.textContent='アプリで開く（入力・関係図・順位・行列・推移・分析）'; al.appendChild(a);
+      } else { al.textContent='アプリはまだ公開されていません（README「アプリとして開く」）。'; }
+      var sel=document.getElementById('term');
+      sel.innerHTML='';
+      (terms||[]).forEach(function(t){
+        var o=document.createElement('option'); o.value=t; o.textContent=t; sel.appendChild(o);
+      });
+      if(!terms || !terms.length) setStatus('「設定」シートに学期がありません。メニュー→初期シートを作成。', true);
+    }).withFailureHandler(function(e){
+      setStatus(/getPanelInfo/.test(e.message) ? 'Code.gs が古い版です。src の8つのファイルを同じ版で貼り直してください。' : e.message, true);
+    }).getPanelInfo();
+  }
+  function run(fn, needTerm){
+    var btns=document.querySelectorAll('button'); btns.forEach(function(b){b.disabled=true;});
+    setBusy();
+    var handler=google.script.run
+      .withSuccessHandler(function(msg){ setStatus(msg,false); btns.forEach(function(b){b.disabled=false;}); })
+      .withFailureHandler(function(e){ setStatus(e.message,true); btns.forEach(function(b){b.disabled=false;}); });
+    if(typeof handler[fn] !== 'function'){
+      setStatus('サーバーに「'+fn+'」がありません（Sidebar 版 '+WANT+'）。src の8つのファイルを同じ版で貼り直してください。', true);
+      btns.forEach(function(b){b.disabled=false;}); return;
+    }
+    if(needTerm){
+      var term=document.getElementById('term').value;
+      if(!term){ setStatus('学期を選択してください。', true); btns.forEach(function(b){b.disabled=false;}); return; }
+      handler[fn](term);
+    } else {
+      handler[fn]();
+    }
+  }
+  reload();
+</script>
+</body>
+</html>

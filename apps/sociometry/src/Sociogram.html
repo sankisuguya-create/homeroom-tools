@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta name="ui-layout" content="target=50; unit=8; reader=teacher">
+<style>html,body{margin:0; background:#F6F7F9;}</style>
+</head>
+<body>
+<?!= include_('SocioView') ?>
+<script id="socio-data" type="application/json"><?!= payload ?></script>
+<script>document.documentElement.lang = 'ja';</script>
+<script>
+(function () {
+  var d;
+  try { d = JSON.parse(document.getElementById('socio-data').textContent || '{}'); } catch (e) { d = {}; }
+  SocioGramView.mount(d);
+})();
+</script>
+</body>
+</html>

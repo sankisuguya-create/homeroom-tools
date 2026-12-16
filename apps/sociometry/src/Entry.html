@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta name="ui-layout" content="target=50; unit=8; reader=teacher">
+<style>html,body{margin:0; height:100%; background:#F6F7F9;}</style>
+</head>
+<body>
+<?!= include_('EntryView') ?>
+<script id="entry-data" type="application/json"><?!= payload ?></script>
+<script>document.documentElement.lang = 'ja';</script>
+<script>
+(function () {
+  var p;
+  try { p = JSON.parse(document.getElementById('entry-data').textContent || '{}'); } catch (e) { p = {}; }
+  EntryView.mount(p, {
+    doneText: '（終わったら閉じます）',
+    onDone: function () { if (window.google && google.script && google.script.host) google.script.host.close(); }
+  });
+})();
+</script>
+</body>
+</html>

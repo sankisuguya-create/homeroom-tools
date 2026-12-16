@@ -1,0 +1,952 @@
+/*************************************************************
+ * 学級ソシオメトリ分析 — Google Apps Script（シート連動）
+ * データ層＝スプレッドシート、表示面＝スプレッドシート。サイドバーは操作盤のみ。
+ *
+ * 収集設計の前提：肯定指名のみ／自由選択法（無制限）／記名／紙に自由記述。
+ * → 学期比較は「被指名率（被指名数 ÷ 自分以外の回答者数）」で行う。
+ *   生の被指名数は指名の総数に依存し学期間で直接比較できない。
+ *   未回答（調査日の欠席など）がいなければ、分母は 在籍−1 と同じ。
+ *
+ * 構造：
+ *   データ層   readConfig_ / readNominations_ / readRoster_
+ *   計算層(純) computeMetrics_ / edgeListOf_ / mutualPairKeys_ / compareMutual_ /
+ *              analyzeCliques_ / replaceNominatorRows_ / setNonresp_
+ *   出力層     buildRanking / buildMatrix / buildChange / showSociogram
+ *   入力       showEntry / saveNomination（先生用の入力画面）
+ *************************************************************/
+
+const SOCIO_VER = 4;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
+
+const CLR = {
+  mutual:'#1F7A8C', oneway:'#DCEBEE', diag:'#E2E6EC',
+  isolate:'#FBE7D2', head:'#1B1F2A', headTx:'#FFFFFF', warn:'#B45309', nonresp:'#F1F3F5', sub:'#5B6472',
+};
+const SHEET_EDGE = '指名';
+const SHEET_CONF = '設定';
+const SHEET_ROSTER = '名簿';
+const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けていない／カンマ区切り）';
+
+const PROP_SS = 'SOCIO_SS_ID';
+
+// 分析するスプレッドシート。シートから開いた時はそのシート、ウェブアプリから開いた時は覚えておいた ID のシート。
+// 1回の実行（doGet・google.script.run の1回）の間は同じものを使う。openById は1回ごとに通信があり、
+// 読み込み1回で4回、保存1回で3回開き直していた
+let SS_CACHE_ = null;
+function ss_() {
+  if (SS_CACHE_) return SS_CACHE_;
+  const a = SpreadsheetApp.getActive();
+  if (a) return (SS_CACHE_ = a);
+  const id = PropertiesService.getScriptProperties().getProperty(PROP_SS);
+  if (!id) throw new Error('スプレッドシートがまだ登録されていません。スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行してください。');
+  return (SS_CACHE_ = SpreadsheetApp.openById(id));
+}
+// シートから開いた時に、そのシートの ID を覚える（ウェブアプリが同じシートを読むため）
+function rememberSs_() {
+  try {
+    const a = SpreadsheetApp.getActive();
+    if (!a) return;
+    const props = PropertiesService.getScriptProperties();
+    if (props.getProperty(PROP_SS) !== a.getId()) props.setProperty(PROP_SS, a.getId());
+  } catch (e) { /* 単純なトリガーで使えない時は、操作パネルを開いた時に覚える */ }
+}
+
+/* ========== メニュー / UI ========== */
+function onOpen() {
+  rememberSs_();
+  SpreadsheetApp.getUi()
+    .createMenu('ソシオメトリ分析')
+    .addItem('操作パネルを開く', 'showSidebar')
+    .addItem('アプリのURLを表示', 'showAppUrl')
+    .addSeparator()
+    .addItem('初期シートを作成／整える', 'setupSheets')
+    .addSeparator()
+    .addItem('匿名ラベルを生成／再生成（分析用）', 'generateAnonLabels')
+    .addToUi();
+}
+
+function showSidebar() {
+  rememberSs_();
+  const html = HtmlService.createHtmlOutputFromFile('Sidebar').setTitle('ソシオメトリ分析');
+  SpreadsheetApp.getUi().showSidebar(html);
+}
+
+function setupSheets() {
+  rememberSs_();
+  const ss = ss_();
+
+  let conf = ss.getSheetByName(SHEET_CONF) || ss.insertSheet(SHEET_CONF);
+  if (conf.getLastRow() === 0) {
+    conf.getRange(1, 1, 1, 3).setValues([['学期', '最大出席番号', '除外番号（欠番・転出／カンマ区切り）']])
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    conf.getRange(2, 1, 2, 3).setValues([['1学期', 32, ''], ['2学期', 32, '']]);
+    conf.setColumnWidths(1, 3, 160);
+  }
+
+  let roster = ss.getSheetByName(SHEET_ROSTER) || ss.insertSheet(SHEET_ROSTER);
+  if (roster.getLastRow() === 0) {
+    roster.getRange(1, 1, 1, 4)
+      .setValues([['出席番号', '氏名', '表示名（任意・図用）', '匿名ラベル（分析用）']])
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    roster.setColumnWidth(1, 100); roster.setColumnWidth(2, 160);
+    roster.setColumnWidth(3, 160); roster.setColumnWidth(4, 150);
+    roster.getRange('F1').setValue(
+      '氏名は表示専用。分析の正本は出席番号のまま。この列を空にすれば全出力が番号表示に戻る（持ち出し時の匿名化）。\n'
+      + '表示名：関係図の丸に出す短い名。空欄なら自動（氏名に空白があれば空白前、無ければ先頭3文字）。\n'
+      + '4文字以上の姓や同姓が複数いる場合はここに手入力する。\n'
+      + '匿名ラベル：メニューから生成する。関係図の「分析用」テキスト出力で氏名と出席番号の代わりに使う。\n'
+      + '再生成すると過去のスクリーンショットとの対応が切れる。')
+      .setFontColor(CLR.warn).setWrap(true);
+    roster.setColumnWidth(6, 380);
+  }
+  if (String(roster.getRange(1, 5).getValue()).trim() === '') {
+    roster.getRange(1, 5).setValue('性別（男・女／任意）').setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+  }
+
+  let edge = ss.getSheetByName(SHEET_EDGE) || ss.insertSheet(SHEET_EDGE);
+  if (edge.getLastRow() === 0) {
+    edge.getRange(1, 1, 1, 3).setValues([['学期', '指名する番号(A)', '指名される番号(B)']])
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    edge.setColumnWidths(1, 3, 150);
+    edge.getRange('G1').setValue('入力: A→B は「AがBを仲の良い友だちと挙げた」。1件1行。自由選択なので一人の行数はバラつく。')
+      .setFontColor(CLR.warn);
+  }
+  ensureHeaders_();
+  applyNameFormulas_();
+  applyLookupFormula_();
+  applyTermValidation_();
+  ss.setActiveSheet(edge);
+  SpreadsheetApp.getUi().alert(
+    '「名簿」に出席番号と氏名を、「設定」に学期と最大番号を入力してください。\n'
+    + '指名は、操作パネルの「指名を入力」から名前を押して入れられます（「指名」シートに直接書いてもよい）。\n'
+    + '指名シートのD・E列に氏名が自動表示されます（入力ミスの確認用）。');
+}
+
+// 既に使っているシートにも、後から足した見出し・注記を置く（空の時だけ書く）
+function ensureHeaders_() {
+  const ss = ss_();
+  const conf = ss.getSheetByName(SHEET_CONF);
+  if (conf && String(conf.getRange(1, 4).getValue()).trim() === '') {
+    conf.getRange(1, 4).setValue(CONF_NONRESP_HEAD)
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    conf.setColumnWidth(4, 260);
+  }
+  const edge = ss.getSheetByName(SHEET_EDGE);
+  if (edge && String(edge.getRange('G2').getValue()).trim() === '') {
+    edge.getRange('G2').setValue('C列が空の行＝その児童は回答したが誰も書いていない（入力画面の「0人」）。欠席した児童は行を作らず「設定」の未回答番号に書く。')
+      .setFontColor(CLR.warn);
+  }
+}
+
+// 指名シートのD・E列に、番号→氏名の自動表示を1本の数式で置く
+function applyNameFormulas_() {
+  const ss = ss_();
+  const edge = ss.getSheetByName(SHEET_EDGE);
+  if (!edge) return;
+  edge.getRange('D1').setFormula(
+    '={"指名者 氏名";ARRAYFORMULA(IF(B2:B="","",IFERROR(VLOOKUP(B2:B,' + SHEET_ROSTER + '!A:B,2,FALSE),"⚠未登録")))}');
+  edge.getRange('E1').setFormula(
+    '={"被指名者 氏名";ARRAYFORMULA(IF(C2:C="","",IFERROR(VLOOKUP(C2:C,' + SHEET_ROSTER + '!A:B,2,FALSE),"⚠未登録")))}');
+  edge.getRange('D1:E1').setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+  edge.setColumnWidth(4, 140); edge.setColumnWidth(5, 140);
+}
+
+function applyTermValidation_() {
+  const ss = ss_();
+  const edge = ss.getSheetByName(SHEET_EDGE), conf = ss.getSheetByName(SHEET_CONF);
+  if (!edge || !conf) return;
+  const rule = SpreadsheetApp.newDataValidation()
+    .requireValueInRange(conf.getRange('A2:A100'), true).setAllowInvalid(true).build();
+  edge.getRange('A2:A1000').setDataValidation(rule);
+}
+
+/* ========== データ層 ========== */
+function parseNums_(v) {
+  return String(v == null ? '' : v).split(/[,\s、，]+/).map(x => parseInt(x, 10)).filter(x => x > 0);
+}
+
+function readConfig_() {
+  const sh = ss_().getSheetByName(SHEET_CONF);
+  if (!sh) throw new Error('「設定」シートがありません。メニューから初期シートを作成してください。');
+  const vals = sh.getDataRange().getValues();
+  const terms = [];
+  for (let i = 1; i < vals.length; i++) {
+    const name = String(vals[i][0]).trim();
+    if (!name) continue;
+    const maxNum = parseInt(vals[i][1], 10) || 0;
+    const absent = parseNums_(vals[i][2]);
+    const nonresp = parseNums_(vals[i][3]);
+    terms.push({ name, maxNum, absent, nonresp, row: i + 1 });
+  }
+  return terms;
+}
+
+// 指名シートを1回だけ読み、学期名ごとに束ねる。
+//   edges[学期]    = [[a,b],...]（C列が空の行は含めない）
+//   answered[学期] = {a:true}（その学期に行のある指名者。C列が空の「0人」の行を含む）
+function readNominations_() {
+  const sh = ss_().getSheetByName(SHEET_EDGE);
+  if (!sh) throw new Error('「指名」シートがありません。');
+  return groupNominationRows_(sh.getDataRange().getValues().slice(1));
+}
+
+function groupNominationRows_(rows) {
+  const edges = {}, answered = {};
+  rows.forEach(r => {
+    const term = String(r[0]).trim();
+    if (!term) return;
+    const a = parseInt(r[1], 10), b = parseInt(r[2], 10);
+    if (!(a > 0)) return;
+    (answered[term] = answered[term] || {})[a] = true;
+    if (b > 0 && a !== b) (edges[term] = edges[term] || []).push([a, b]);
+  });
+  return { edges, answered };
+}
+
+function readEdgesByTerm_() { return readNominations_().edges; }
+
+// 名簿：{出席番号: {name, short, anon}}。シートが無い／空でも動く（その場合は番号のみ表示）
+function readRoster_() {
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  const map = {};
+  if (!sh || sh.getLastRow() < 2) return map;
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
+  vals.forEach(r => {
+    const n = parseInt(r[0], 10);
+    const nm = String(r[1] || '').trim();
+    const ov = String(r[2] || '').trim();   // 表示名の手動指定
+    const an = String(r[3] || '').trim();   // 匿名ラベル
+    const sex = sexOf_(r[4]);               // 性別（任意。分析の「学級」で男女間の指名を数える）
+    if (n > 0 && nm) map[n] = { name: nm, short: ov || shortenName_(nm), anon: an, sex };
+  });
+  return map;
+}
+
+// 姓の推定：空白があれば空白前、無ければ先頭3文字
+// 名簿のE列：男／女（M・F、男子・女子も可）。それ以外・空欄は''
+function sexOf_(v) {
+  const t = String(v == null ? '' : v).trim().toUpperCase();
+  if (/^(男|男子|M|MALE)$/.test(t)) return 'M';
+  if (/^(女|女子|F|FEMALE)$/.test(t)) return 'F';
+  return '';
+}
+function shortenName_(full) {
+  const parts = String(full).split(/[\s　]+/).filter(String);
+  const head = parts.length > 1 ? parts[0] : String(full);
+  return head.slice(0, 3);
+}
+
+function nameOf_(roster, n) { return roster[n] ? roster[n].name : ''; }
+function shortOf_(roster, n) { return roster[n] ? roster[n].short : ''; }
+function anonOf_(roster, n)  { return roster[n] ? (roster[n].anon || '') : ''; }
+// 「3 田中太郎」形式。氏名未登録なら番号のみ
+function labelOf_(roster, n) { return roster[n] ? (n + ' ' + roster[n].name) : String(n); }
+function labelList_(roster, arr) {
+  return arr.length ? arr.map(n => labelOf_(roster, n)).join('、') : 'なし';
+}
+
+function findTerm_(terms, name) {
+  const t = terms.filter(x => x.name === name)[0];
+  if (!t) throw new Error('設定に学期「' + name + '」がありません。');
+  return t;
+}
+
+function sanitizeSheetName_(s) {
+  return String(s).replace(/[:\\\/?*\[\]]/g, '_').slice(0, 90);
+}
+
+// テンプレートの <script type="application/json"> に埋める JSON。名前に "</script" 等が入っても閉じないように < を逃がす
+function jsonForHtml_(obj) {
+  return JSON.stringify(obj).replace(/</g, '\\u003c');
+}
+
+/* ========== 計算層（純関数：I/Oを持たない） ========== */
+// termObj  : {maxNum, absent:[], nonresp:[]}
+// rawEdges : [[a,b],...]（重複を含んでよい。1回に数える）
+// answered : {a:true}（任意。指名の行がある児童。無ければ指名した児童で代用）
+function computeMetrics_(termObj, rawEdges, answered) {
+  const present = [];
+  for (let n = 1; n <= termObj.maxNum; n++) if (termObj.absent.indexOf(n) === -1) present.push(n);
+  const setP = {}; present.forEach(n => setP[n] = true);
+
+  // 同じ指名が2行あっても1回に数える（手入力の重複で被指名数・被指名率がふくらまないように）
+  const edgeSet = {}, edges = [];
+  let dupCount = 0;
+  (rawEdges || []).forEach(([a, b]) => {
+    if (!setP[a] || !setP[b] || a === b) return;
+    const k = a + '>' + b;
+    if (edgeSet[k]) { dupCount++; return; }
+    edgeSet[k] = true; edges.push([a, b]);
+  });
+
+  // 未回答：調査を受けていない児童。指名のデータが無いので、相互の有無が分からない。
+  // 未回答と書かれていても指名の行がある児童は、回答したとみなす（食い違いとして知らせる）
+  const hasOut = {}; edges.forEach(([a]) => hasOut[a] = true);
+  const marked = (termObj.nonresp || []).filter(n => setP[n]);
+  const nonrespIgnored = marked.filter(n => hasOut[n] || (answered && answered[n]));
+  const nonresp = marked.filter(n => nonrespIgnored.indexOf(n) === -1);
+  const isNon = {}; nonresp.forEach(n => isNon[n] = true);
+  const ans = answered || hasOut;
+  const noInput = present.filter(n => !isNon[n] && !ans[n] && !hasOut[n]);
+
+  const inDeg = {}, outDeg = {}, mutual = {}, toNon = {};
+  present.forEach(n => { inDeg[n] = 0; outDeg[n] = 0; mutual[n] = 0; toNon[n] = 0; });
+  edges.forEach(([a, b]) => { outDeg[a]++; inDeg[b]++; if (isNon[b]) toNon[a]++; });
+  for (let i = 0; i < present.length; i++)
+    for (let j = i + 1; j < present.length; j++) {
+      const a = present[i], b = present[j];
+      if (edgeSet[a + '>' + b] && edgeSet[b + '>' + a]) { mutual[a]++; mutual[b]++; }
+    }
+
+  // 被指名率の分母＝その児童を挙げることができた人数（自分以外の回答者）
+  const N = present.length, R = N - nonresp.length;
+  const rows = present.map(n => {
+    const denom = Math.max(1, R - (isNon[n] ? 0 : 1));
+    return {
+      n, in: inDeg[n],
+      out: isNon[n] ? null : outDeg[n],
+      mutual: isNon[n] ? null : mutual[n],
+      rate: inDeg[n] / denom, isolate: inDeg[n] === 0,
+      nonresp: !!isNon[n], toNonresp: toNon[n],
+    };
+  });
+  return { present, edges, edgeSet, rows, N, R, nonresp, nonrespSet: isNon, nonrespIgnored, noInput, dupCount };
+}
+
+// 状態の語（順位の「状態」列）
+function statusOf_(r) {
+  if (r.isolate && r.nonresp) return '被指名ゼロ・未回答';
+  if (r.isolate) return '被指名ゼロ';
+  if (r.nonresp) return '未回答（相互は不明）';
+  if (r.mutual === 0 && r.toNonresp > 0) return '相互ゼロ（未回答者を指名）';
+  if (r.mutual === 0) return '相互ゼロ';
+  return '相互あり';
+}
+
+// 有向辺リスト（相互は a<b で1本、一方向はそのまま）。
+// 一方向のうち、相手が未回答のものは unknown（相互かどうか分からない）
+function edgeListOf_(m) {
+  const es = m.edgeSet, P = m.present, non = m.nonrespSet || {}, edges = [];
+  for (let i = 0; i < P.length; i++)
+    for (let j = 0; j < P.length; j++) {
+      const a = P[i], b = P[j];
+      if (a === b || !es[a + '>' + b]) continue;
+      if (es[b + '>' + a]) { if (a < b) edges.push({ a, b, mutual: true }); }
+      else edges.push(non[b] ? { a, b, mutual: false, unknown: true } : { a, b, mutual: false });
+    }
+  return edges;
+}
+
+// 相互ペアの正準キー集合（"a-b", a<b）
+function mutualPairKeys_(m) {
+  const s = {};
+  edgeListOf_(m).forEach(e => { if (e.mutual) s[e.a + '-' + e.b] = true; });
+  return s;
+}
+
+// 2学期の相互関係の増減。どちらかの学期で片方が未回答のペアは、増えたか消えたか判定できないので分ける
+function compareMutual_(prevM, lastM) {
+  const mp = mutualPairKeys_(prevM), ml = mutualPairKeys_(lastM);
+  const unk = (k) => {
+    const ab = k.split('-').map(Number);
+    return ab.some(n => (prevM.nonrespSet || {})[n] || (lastM.nonrespSet || {})[n]);
+  };
+  const gained = [], lost = [], unknown = [];
+  Object.keys(ml).forEach(k => { if (!mp[k]) (unk(k) ? unknown : gained).push(k); });
+  Object.keys(mp).forEach(k => { if (!ml[k]) (unk(k) ? unknown : lost).push(k); });
+  return { gained, lost, unknown };
+}
+
+// 極大クリークの列挙（Bron-Kerbosch・ピボットあり）
+function findMaximalCliques_(nodes, adj, minSize) {
+  const out = [];
+  function bk(R, P, X) {
+    if (P.length === 0 && X.length === 0) {
+      if (R.length >= minSize) out.push(R.slice().sort((a, b) => a - b));
+      return;
+    }
+    // ピボット：P∪X のうち P との隣接が最多の頂点
+    const PX = P.concat(X);
+    let pivot = PX[0], best = -1;
+    PX.forEach(u => {
+      let c = 0; P.forEach(v => { if (adj[u] && adj[u][v]) c++; });
+      if (c > best) { best = c; pivot = u; }
+    });
+    const cand = P.filter(v => !(adj[pivot] && adj[pivot][v]));
+    let Pc = P.slice(), Xc = X.slice();
+    cand.forEach(v => {
+      const nv = adj[v] || {};
+      bk(R.concat([v]), Pc.filter(w => nv[w]), Xc.filter(w => nv[w]));
+      Pc = Pc.filter(w => w !== v);
+      Xc = Xc.concat([v]);
+    });
+  }
+  bk([], nodes.slice(), []);
+  return out;
+}
+
+// クリーク分析：相互辺のみで構成される極大クリーク（3名以上・全ペアが相互）。
+// クリークは重複しうる（同一児童が複数に属する＝結節点）。
+// クリークを成さない相互関係も情報を落とさず分類する：
+//   pairs   … 互いが唯一の相互相手である2名
+//   chained … 相互はあるがクリークにもペアにも入らない（鎖状）
+// 未回答の児童は相互を持たない（分からない）ので、どこにも入らない。
+function analyzeCliques_(m, edges) {
+  const P = m.present;
+  const adj = {}; P.forEach(n => adj[n] = {});
+  edges.forEach(e => { if (e.mutual) { adj[e.a][e.b] = true; adj[e.b][e.a] = true; } });
+
+  // 極大クリーク（3名以上）。大きい順→先頭番号順にID付与
+  const raw = findMaximalCliques_(P, adj, 3)
+    .sort((a, b) => b.length - a.length || a[0] - b[0]);
+  const mutualByN = {}; m.rows.forEach(r => mutualByN[r.n] = r.mutual);
+
+  // 児童 → 所属クリークIDの配列
+  const idsOf = {}; P.forEach(n => idsOf[n] = []);
+  // 中心となるメンバーは定義しない：クリークは全ペアが相互なので内部では全員が等価。
+  // 集団外への繋がりは multi（複数所属）と bridges（グループ間の一方向）で別途表す。
+  const cliques = raw.map((members, i) => {
+    const id = i + 1;
+    members.forEach(n => idsOf[n].push(id));
+    return { id, members, size: members.length };
+  });
+
+  const belongs = (n) => idsOf[n].length > 0;
+  const sharesClique = (a, b) => idsOf[a].some(id => idsOf[b].indexOf(id) >= 0);
+
+  // 結節点：複数のクリークに所属する児童
+  const multi = P.filter(n => idsOf[n].length >= 2)
+    .map(n => ({ n, cliques: idsOf[n].slice() }));
+
+  // 2名ペア：どちらもクリークに属さず、互いが唯一の相互相手
+  const pairs = [];
+  edges.forEach(e => {
+    if (!e.mutual) return;
+    if (belongs(e.a) || belongs(e.b)) return;
+    if (mutualByN[e.a] === 1 && mutualByN[e.b] === 1) pairs.push({ members: [e.a, e.b] });
+  });
+  const inPair = {}; pairs.forEach(p => { inPair[p.members[0]] = true; inPair[p.members[1]] = true; });
+
+  // 相互はあるがクリークにもペアにも入らない（鎖状）
+  const chained = P.filter(n => !belongs(n) && !inPair[n] && mutualByN[n] > 0);
+
+  // 橋渡し：双方がクリークに属し、かつ共有クリークが無い者どうしの一方向指名。
+  // 主クリークでの比較は、重複所属時に「同じクリークにいるのに橋渡し」と誤判定するため使わない。
+  const bridges = [];
+  edges.forEach(e => {
+    if (e.mutual) return;
+    if (belongs(e.a) && belongs(e.b) && !sharesClique(e.a, e.b)) bridges.push({ a: e.a, b: e.b });
+  });
+
+  return { cliques, pairs, multi, chained, bridges, idsOf };
+}
+
+// 指名シートの A〜C 列（見出しを除く行）から、ある学期のある児童の行を差し替えた新しい行を返す。
+//   status 'named'  : list の各番号を1行ずつ（番号順）
+//   status 'none'   : 回答したが誰も書いていない → C列が空の1行
+//   status 'absent' : 欠席（未回答）→ 行を作らない（未回答番号は setNonresp_ で設定へ）
+//   status 'clear'  : 未入力に戻す → 行を作らない
+// 差し替えた行は、元の行のあった位置（無ければその学期の最後の行の後、学期の行も無ければ末尾）に置く。
+// ほかの行は、値も順番も変えない。
+function replaceNominatorRows_(vals, term, a, status, list) {
+  const t = String(term).trim();
+  const isTarget = (r) => String(r[0]).trim() === t && parseInt(r[1], 10) === a;
+  let at = -1, lastOfTerm = -1;
+  const kept = [];
+  vals.forEach(r => {
+    if (isTarget(r)) { if (at < 0) at = kept.length; return; }
+    kept.push(r);
+    if (String(r[0]).trim() === t) lastOfTerm = kept.length;
+  });
+  // 末尾の空行は詰める（書き戻す範囲を最小にする）
+  while (kept.length && kept[kept.length - 1].every(c => String(c).trim() === '')) kept.pop();
+  if (at < 0) at = lastOfTerm >= 0 ? lastOfTerm : kept.length;
+  if (at > kept.length) at = kept.length;
+
+  let add = [];
+  if (status === 'named') {
+    const uniq = {};
+    (list || []).map(x => parseInt(x, 10)).filter(b => b > 0 && b !== a)
+      .forEach(b => uniq[b] = true);
+    add = Object.keys(uniq).map(Number).sort((x, y) => x - y).map(b => [term, a, b]);
+  } else if (status === 'none') {
+    add = [[term, a, '']];
+  }
+  return kept.slice(0, at).concat(add, kept.slice(at));
+}
+
+// 未回答番号の一覧に a を入れる／外す（番号順）
+function setNonresp_(cur, a, on) {
+  const s = {}; (cur || []).forEach(n => s[n] = true);
+  if (on) s[a] = true; else delete s[a];
+  return Object.keys(s).map(Number).sort((x, y) => x - y);
+}
+
+/* ========== 匿名ラベル（分析用） ==========
+ * 出席番号 → 2文字ラベルのランダム置換。氏名と出席番号を伏せてデータを外部提示するために使う。
+ * ・I と O は 1・0 との誤読を避けるため使わない（24文字＝576通り）
+ * ・連番風（AA・AB・AC…）にはしない。図上で隣接番号だと誤読させないため
+ * ・名簿に保存するので学期をまたいで不変。私（分析側）の指摘を児童に戻せる
+ */
+const ANON_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I, O を除外
+
+function generateAnonLabels() {
+  const ui = SpreadsheetApp.getUi();
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  if (!sh) { ui.alert('「名簿」シートがありません。メニューから初期シートを作成してください。'); return; }
+
+  const last = sh.getLastRow();
+  if (last < 2) { ui.alert('「名簿」に児童が登録されていません。'); return; }
+
+  // ヘッダが3列のままなら4列目を追加
+  if (String(sh.getRange(1, 4).getValue()).trim() === '') {
+    sh.getRange(1, 4).setValue('匿名ラベル（分析用）')
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    sh.setColumnWidth(4, 150);
+  }
+
+  const rows = sh.getRange(2, 1, last - 1, 4).getValues();
+  const targets = [];   // 氏名のある行のみ
+  rows.forEach((r, i) => {
+    if (parseInt(r[0], 10) > 0 && String(r[1] || '').trim()) targets.push(i);
+  });
+  if (!targets.length) { ui.alert('氏名の入った行がありません。'); return; }
+
+  const already = targets.filter(i => String(rows[i][3] || '').trim()).length;
+  if (already) {
+    const res = ui.alert('匿名ラベルの再生成',
+      already + '名分の匿名ラベルが既にあります。\n再生成すると対応が変わり、'
+      + '過去に出力したスクリーンショットとの突合ができなくなります。続けますか？',
+      ui.ButtonSet.YES_NO);
+    if (res !== ui.Button.YES) return;
+  }
+
+  // 2文字コードのプールを作り、Fisher-Yates で並べ替えて先頭から配る
+  const pool = [];
+  for (let i = 0; i < ANON_ALPHA.length; i++) {
+    for (let j = 0; j < ANON_ALPHA.length; j++) pool.push(ANON_ALPHA[i] + ANON_ALPHA[j]);
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    const t = pool[i]; pool[i] = pool[k]; pool[k] = t;
+  }
+  if (targets.length > pool.length) { ui.alert('人数が多すぎます（上限 ' + pool.length + '名）。'); return; }
+
+  const out = rows.map(r => [r[3]]);            // 既存値を保持（氏名なし行はそのまま）
+  targets.forEach((rowIdx, k) => { out[rowIdx] = [pool[k]]; });
+  sh.getRange(2, 4, out.length, 1).setValues(out);
+
+  applyLookupFormula_();   // ラベル順の逆引き表を用意する
+
+  ss_().setActiveSheet(sh);
+  ui.alert('匿名ラベルを生成しました（' + targets.length + '名）。\n\n'
+    + '・関係図の「分析用」を押すと匿名化テキストが出力されます。\n'
+    + '・名簿のH〜J列に「ラベル順の逆引き表」を置きました。\n'
+    + '　分析結果のラベルから児童を引くのに使えます。');
+}
+
+/* 名簿の右側に「ラベル順の逆引き表」を数式で置く。
+   私（分析側）がラベルで指摘した児童を、担任が即座に引けるようにするため。 */
+function applyLookupFormula_() {
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  if (!sh) return;
+  sh.getRange('H1:J1').setValues([['ラベル', '出席番号', '氏名']])
+    .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+  sh.getRange('H2').setFormula(
+    '=IFERROR(SORT(FILTER({D2:D,A2:A,B2:B},D2:D<>""),1,TRUE),"")');
+  sh.setColumnWidth(8, 90); sh.setColumnWidth(9, 90); sh.setColumnWidth(10, 160);
+  sh.getRange('H1').setNote('分析結果のラベルから児童を引くための表。自動更新される。');
+}
+
+/* ========== 出力層 ========== */
+function getOrCreateSheet_(name) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  sh.clear();
+  sh.getCharts().forEach(c => sh.removeChart(c));
+  return sh;
+}
+
+// 単一学期の指標を読み込む（buildChangeは全学期を1回読みするため使わない）
+function loadMetrics_(term) {
+  const t = findTerm_(readConfig_(), term);
+  const nom = readNominations_();
+  const m = computeMetrics_(t, nom.edges[t.name] || [], nom.answered[t.name] || {});
+  if (m.N === 0) throw new Error('在籍者が0です。設定の最大番号・除外番号を確認してください。');
+  return { t, m };
+}
+
+// データの食い違い・欠けの知らせ（一覧。操作パネルの結果の文と、アプリの画面に出す）
+function dataWarningList_(m, roster) {
+  const w = [];
+  if (m.dupCount) w.push('同じ指名の行が ' + m.dupCount + ' 件重なっていたので1回に数えた');
+  if (m.nonrespIgnored.length)
+    w.push('未回答番号に書かれているが指名の行がある：' + labelList_(roster, m.nonrespIgnored) + '（回答したとして数えた）');
+  if (m.noInput.length)
+    w.push('指名の行が無い：' + labelList_(roster, m.noInput) + '（欠席なら入力画面の「欠席」か、設定の未回答番号へ）');
+  return w;
+}
+function dataWarnings_(m, roster) {
+  const w = dataWarningList_(m, roster);
+  return w.length ? '\n⚠ ' + w.join('\n⚠ ') : '';
+}
+
+// 順位の行（被指名率の高い順）
+function rankingRows_(m, roster) {
+  return m.rows.slice().sort((a, b) => b.rate - a.rate || b.in - a.in || a.n - b.n).map(r => ({
+    n: r.n, name: nameOf_(roster, r.n), in: r.in, rate: r.rate,
+    mutual: r.mutual, out: r.out, status: statusOf_(r), isolate: r.isolate, nonresp: r.nonresp,
+  }));
+}
+
+// ① 順位
+function buildRanking(term) {
+  const { m } = loadMetrics_(term);
+  const roster = readRoster_();
+
+  const name = sanitizeSheetName_('順位_' + term);
+  const sh = getOrCreateSheet_(name);
+  const header = ['番号', '氏名', '被指名', '被指名率', '相互', '指名', '状態'];
+  const rows = rankingRows_(m, roster);
+  const data = rows.map(r => [
+    r.n, r.name, r.in, r.rate,
+    r.nonresp ? '不明' : r.mutual, r.nonresp ? '未回答' : r.out,
+    r.status,
+  ]);
+  sh.getRange(1, 1, 1, header.length).setValues([header])
+    .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+  sh.getRange(2, 1, data.length, header.length).setValues(data);
+  sh.getRange(2, 4, data.length, 1).setNumberFormat('0%'); // 被指名率
+  const bg = rows.map(r => Array(header.length).fill(r.isolate ? CLR.isolate : (r.nonresp ? CLR.nonresp : null)));
+  sh.getRange(2, 1, data.length, header.length).setBackgrounds(bg);
+  sh.setFrozenRows(1);
+  sh.autoResizeColumns(1, header.length);
+  let note = data.length + 3;
+  sh.getRange(note, 1).setValue('被指名率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期比較はこの列で。'
+    + (m.nonresp.length ? '　灰色の行＝未回答（調査を受けていないので、指名と相互は分からない）。' : ''))
+    .setFontColor(CLR.warn);
+
+  const iso = rows.filter(r => r.isolate).map(r => r.n);
+  ss_().setActiveSheet(sh);
+  return name + ' を更新。被指名ゼロ：' + labelList_(roster, iso)
+    + (m.nonresp.length ? '\n未回答：' + labelList_(roster, m.nonresp) : '')
+    + '（被指名率＝級友の何割が挙げたか。学期比較はこの列で）'
+    + dataWarnings_(m, roster);
+}
+
+// ② 関係行列
+function buildMatrix(term) {
+  const { m } = loadMetrics_(term);
+  const roster = readRoster_();
+
+  const P = m.present, es = m.edgeSet, non = m.nonrespSet;
+  const has = (a, b) => !!es[a + '>' + b];
+  const mut = (a, b) => has(a, b) && has(b, a);
+  const inZero = {}; m.rows.forEach(r => { if (r.isolate) inZero[r.n] = true; });
+
+  const name = sanitizeSheetName_('行列_' + term);
+  const sh = getOrCreateSheet_(name);
+  const size = P.length + 1;
+  const grid = [], bgs = [], fonts = [];
+
+  const h = ['↓指名 / 被指名→'], hb = [CLR.head], hf = [CLR.headTx];
+  P.forEach(c => { h.push(c); hb.push(inZero[c] ? CLR.isolate : CLR.head); hf.push(inZero[c] ? CLR.warn : CLR.headTx); });
+  grid.push(h); bgs.push(hb); fonts.push(hf);
+
+  P.forEach(r => {
+    const row = [labelOf_(roster, r) + (non[r] ? '（未回答）' : '')], b = [CLR.head], f = [CLR.headTx];
+    P.forEach(c => {
+      if (r === c) { row.push(''); b.push(CLR.diag); f.push('#000000'); }
+      else if (non[r]) { row.push('－'); b.push(CLR.nonresp); f.push(CLR.sub); }
+      else if (mut(r, c)) { row.push('●'); b.push(CLR.mutual); f.push('#FFFFFF'); }
+      else if (has(r, c) && non[c]) { row.push('△'); b.push(CLR.oneway); f.push(CLR.mutual); }
+      else if (has(r, c)) { row.push('○'); b.push(CLR.oneway); f.push(CLR.mutual); }
+      else { row.push(''); b.push(null); f.push('#000000'); }
+    });
+    grid.push(row); bgs.push(b); fonts.push(f);
+  });
+
+  sh.getRange(1, 1, size, size).setValues(grid).setBackgrounds(bgs).setFontColors(fonts)
+    .setHorizontalAlignment('center').setFontFamily('monospace');
+  sh.getRange(1, 1, 1, size).setFontWeight('bold');
+  sh.getRange(1, 1, size, 1).setFontWeight('bold');
+  sh.setColumnWidths(1, size, 32);
+  sh.setColumnWidth(1, 200);
+  sh.setFrozenRows(1); sh.setFrozenColumns(1);
+  sh.getRange(size + 2, 1).setValue('● 相互指名　　○ 一方向指名　　△ 指名したが相手が未回答（相互か不明）　　－ 未回答の児童の行　　橙の列見出し＝被指名ゼロ')
+    .setFontColor(CLR.warn);
+
+  // 列番号は幅の都合で数字のまま。対応表を下に置く
+  if (Object.keys(roster).length) {
+    let lr = size + 4;
+    sh.getRange(lr, 1).setValue('列番号の対応').setFontWeight('bold').setFontColor(CLR.head); lr++;
+    const pairs = P.map(n => [n, nameOf_(roster, n)]);
+    sh.getRange(lr, 1, pairs.length, 2).setValues(pairs).setHorizontalAlignment('left');
+  }
+
+  ss_().setActiveSheet(sh);
+  return name + ' を更新（●相互／○一方向／△相手が未回答／空列＝被指名ゼロ）' + dataWarnings_(m, roster);
+}
+
+// ③ 推移：計算（シートとアプリの両方がこれを使う）
+function changeData_(terms, nom, roster) {
+  if (terms.length < 2) return null;
+  const per = terms.map(t => ({ t, m: computeMetrics_(t, nom.edges[t.name] || [], nom.answered[t.name] || {}) }));
+  const numSet = {}; per.forEach(p => p.m.present.forEach(n => numSet[n] = true));
+  const allNums = Object.keys(numSet).map(Number).sort((a, b) => a - b);
+  const rowOf = (p, n) => p.m.rows.filter(x => x.n === n)[0] || null;
+  const rateOf = (p, n) => { const r = rowOf(p, n); return r ? r.rate : null; };
+  const isoOf = (p, n) => { const r = rowOf(p, n); return r ? r.isolate : false; };
+  const inTerm = (p, n) => p.m.present.indexOf(n) >= 0;
+
+  // 平均は回答者1人あたり（未回答の児童を分母に入れると平均が下がって見える）
+  const totals = per.map(p => ({ name: p.t.name, R: p.m.R, N: p.m.N, total: p.m.edges.length,
+    mean: p.m.R ? +(p.m.edges.length / p.m.R).toFixed(1) : 0 }));
+  const means = per.map(p => (p.m.R ? p.m.edges.length / p.m.R : 0));
+  const vmax = Math.max.apply(null, means), vmin = Math.min.apply(null, means);
+
+  const last = per[per.length - 1], prev = per[per.length - 2];
+  const newlyIso = allNums.filter(n => inTerm(last, n) && inTerm(prev, n) && isoOf(last, n) && !isoOf(prev, n));
+  const recovered = allNums.filter(n => inTerm(last, n) && inTerm(prev, n) && !isoOf(last, n) && isoOf(prev, n));
+  const persistIso = allNums.filter(n => per.every(p => inTerm(p, n) && isoOf(p, n)));
+  const pairLabel = (k) => { const ab = k.split('-'); return labelOf_(roster, +ab[0]) + ' ↔ ' + labelOf_(roster, +ab[1]); };
+  const cmp = compareMutual_(prev.m, last.m);
+
+  // 注目児童（被指名ゼロになった＋回復＋被指名ゼロが続く）、無ければ変動上位
+  let watch = [];
+  [newlyIso, recovered, persistIso].forEach(a => a.forEach(n => { if (watch.indexOf(n) < 0) watch.push(n); }));
+  if (watch.length === 0) {
+    watch = allNums.map(n => {
+      const a = rateOf(prev, n), b = rateOf(last, n);
+      return { n, d: (a != null && b != null) ? Math.abs(b - a) : 0 };
+    }).filter(x => x.d > 0).sort((x, y) => y.d - x.d).slice(0, 6).map(x => x.n);
+  }
+
+  return {
+    terms: terms.map(t => t.name), prevName: prev.t.name, lastName: last.t.name,
+    totals, meanWarn: vmin > 0 && vmax / vmin >= 1.3,
+    rates: allNums.map(n => ({ n, name: nameOf_(roster, n), vals: per.map(p => rateOf(p, n)) })),
+    newlyIso, recovered, persistIso,
+    gained: cmp.gained.map(pairLabel), lost: cmp.lost.map(pairLabel), unknown: cmp.unknown.map(pairLabel),
+    nonresp: per.filter(p => p.m.nonresp.length).map(p => ({ name: p.t.name, nums: p.m.nonresp })),
+    watch: watch.slice(0, 8),
+    warnings: dataWarningList_(last.m, roster),
+  };
+}
+
+// ③ 推移：シートに書く
+function buildChange() {
+  const terms = readConfig_();
+  if (terms.length < 2) throw new Error('推移には「設定」に2学期以上が必要です。');
+  const roster = readRoster_();
+  const c = changeData_(terms, readNominations_(), roster);
+
+  const sh = getOrCreateSheet_('推移');
+  let row = 1;
+
+  sh.getRange(row, 1).setValue('■ 指名の総数（自由選択法：総量がぶれると被指名率の変化に指名の仕方が混入）')
+    .setFontWeight('bold').setFontColor(CLR.head); row++;
+  sh.getRange(row, 1, 1, 4).setValues([['学期', '回答者数', '総指名数', '平均指名数']])
+    .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx); row++;
+  c.totals.forEach(x => { sh.getRange(row, 1, 1, 4).setValues([[x.name, x.R + '／' + x.N, x.total, x.mean]]); row++; });
+  if (c.meanWarn) {
+    sh.getRange(row, 1).setValue('⚠ 平均指名数が学期間で3割以上ぶれています。個々の推移は割り引いて読むこと。')
+      .setFontColor(CLR.warn); row++;
+  }
+  row++;
+
+  sh.getRange(row, 1).setValue('■ 被指名率の推移（％）').setFontWeight('bold').setFontColor(CLR.head); row++;
+  const tblTop = row;
+  const head = ['番号', '氏名'].concat(c.terms);
+  sh.getRange(row, 1, 1, head.length).setValues([head])
+    .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx); row++;
+  const pct = (v) => (v == null ? '' : +(v * 100).toFixed(1));
+  const rateRows = c.rates.map(r => [r.n, r.name].concat(r.vals.map(pct)));
+  sh.getRange(row, 1, rateRows.length, head.length).setValues(rateRows);
+  const tblBottom = row + rateRows.length - 1;
+  row = tblBottom + 2;
+
+  const blockN = (label, arr, clr) => { sh.getRange(row, 1).setValue(label + '：' + labelList_(roster, arr)).setFontColor(clr); row++; };
+  const blockS = (label, arr, clr) => { sh.getRange(row, 1).setValue(label + '：' + (arr.length ? arr.join('、') : 'なし')).setFontColor(clr); row++; };
+  sh.getRange(row, 1).setValue('■ 直近2学期の変化（' + c.prevName + '→' + c.lastName + '）')
+    .setFontWeight('bold').setFontColor(CLR.head); row++;
+  blockN('被指名ゼロになった', c.newlyIso, CLR.warn);
+  blockN('被指名ゼロから抜けた', c.recovered, CLR.mutual);
+  blockN('全学期で被指名ゼロ', c.persistIso, CLR.warn);
+  blockS('新しく生まれた相互関係', c.gained, CLR.mutual);
+  blockS('消えた相互関係', c.lost, CLR.warn);
+  if (c.unknown.length) blockS('判定できない（どちらかの学期で片方が未回答）', c.unknown, CLR.sub);
+  if (c.nonresp.length) blockS('未回答', c.nonresp.map(x => x.name + '：' + labelList_(roster, x.nums)), CLR.sub);
+
+  if (c.watch.length) {
+    const cTop = tblTop, cLeft = head.length + 2;
+    const chartHead = ['学期'].concat(c.watch.map(n => labelOf_(roster, n)));
+    sh.getRange(cTop, cLeft, 1, chartHead.length).setValues([chartHead]).setFontWeight('bold');
+    const byN = {}; c.rates.forEach(r => byN[r.n] = r.vals);
+    const chartData = c.terms.map((t, ti) => [t].concat(c.watch.map(n => { const v = byN[n][ti]; return v == null ? null : pct(v); })));
+    sh.getRange(cTop + 1, cLeft, chartData.length, chartHead.length).setValues(chartData);
+    const chart = sh.newChart().setChartType(Charts.ChartType.LINE)
+      .addRange(sh.getRange(cTop, cLeft, chartData.length + 1, chartHead.length))
+      .setNumHeaders(1)
+      .setPosition(tblBottom + 4, head.length + 2, 0, 0)
+      .setOption('title', '注目児童の被指名率の推移（％）')
+      .setOption('legend', { position: 'right' })
+      .setOption('height', 320).setOption('width', 480).build();
+    sh.insertChart(chart);
+  }
+
+  sh.autoResizeColumns(1, head.length);
+  ss_().setActiveSheet(sh);
+  return '推移 を更新（被指名ゼロになった：' + labelList_(roster, c.newlyIso) + '）'
+    + (c.warnings.length ? '\n⚠ ' + c.warnings.join('\n⚠ ') : '');
+}
+
+// ④ 関係図（ソシオグラム／モーダル）
+function sociogramPayload_(term, m, roster) {
+  const edges = edgeListOf_(m);
+  const { cliques, pairs, multi, chained, bridges, idsOf } = analyzeCliques_(m, edges);
+  const nodes = m.rows.map(r => ({
+    n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate,
+    nonresp: r.nonresp, rate: r.rate,
+    cliques: idsOf[r.n] || [],
+    name: nameOf_(roster, r.n), short: shortOf_(roster, r.n), anon: anonOf_(roster, r.n),
+    sex: roster[r.n] ? (roster[r.n].sex || '') : '',
+  }));
+
+  return { ver: SOCIO_VER, term, R: m.R, nodes, edges, cliques, pairs, multi, chained, bridges };
+}
+
+function showSociogram(term) {
+  const { m } = loadMetrics_(term);
+  const roster = readRoster_();
+  const tpl = HtmlService.createTemplateFromFile('Sociogram');
+  tpl.payload = jsonForHtml_(sociogramPayload_(term, m, roster));
+  const html = tpl.evaluate().setWidth(920).setHeight(680);
+  SpreadsheetApp.getUi().showModalDialog(html, '関係図 — ' + term);
+  return '関係図を表示：' + term + dataWarnings_(m, roster);
+}
+
+/* ========== 入力（先生用の入力画面） ========== */
+// 入力画面に渡す材料。kids は在籍（除外番号を除く）の番号順
+function entryPayload_(term) {
+  const payload = entryPayloadFrom_(findTerm_(readConfig_(), term), readNominations_(), readRoster_());
+  if (!payload.kids.length) throw new Error('在籍者が0です。設定の最大番号・除外番号を確認してください。');
+  return payload;
+}
+
+function entryPayloadFrom_(t, nom, roster) {
+  const kids = [];
+  for (let n = 1; n <= t.maxNum; n++) {
+    if (t.absent.indexOf(n) >= 0) continue;
+    kids.push({ n, name: nameOf_(roster, n) });
+  }
+  const rows = {};
+  (nom.edges[t.name] || []).forEach(([a, b]) => {
+    const l = (rows[a] = rows[a] || []);
+    if (l.indexOf(b) < 0) l.push(b);
+  });
+  Object.keys(rows).forEach(a => rows[a].sort((x, y) => x - y));
+  return { ver: SOCIO_VER, term: t.name, kids, rows, answered: nom.answered[t.name] || {}, nonresp: t.nonresp };
+}
+
+function showEntry(term) {
+  const tpl = HtmlService.createTemplateFromFile('Entry');
+  tpl.payload = jsonForHtml_(entryPayload_(term));
+  const html = tpl.evaluate().setWidth(1100).setHeight(600);
+  SpreadsheetApp.getUi().showModalDialog(html, '指名を入力 — ' + term);
+  return '入力画面を開きました：' + term;
+}
+
+// 入力画面から1人分を保存する。status は replaceNominatorRows_ を参照
+function saveNomination(term, a, status, list) {
+  a = parseInt(a, 10);
+  if (['named', 'none', 'absent', 'clear'].indexOf(status) < 0) throw new Error('保存の種類が不正です：' + status);
+  const t = findTerm_(readConfig_(), term);
+  if (!(a >= 1 && a <= t.maxNum) || t.absent.indexOf(a) >= 0) throw new Error(a + '番はこの学期の在籍にいません。');
+  if (status === 'named' && !(list || []).length) status = 'clear';
+
+  const lock = LockService.getDocumentLock();
+  lock.waitLock(15000);
+  try {
+    const ss = ss_();
+    const sh = ss.getSheetByName(SHEET_EDGE);
+    if (!sh) throw new Error('「指名」シートがありません。メニューから初期シートを作成してください。');
+    const lastRow = sh.getLastRow();
+    const vals = lastRow >= 2 ? sh.getRange(2, 1, lastRow - 1, 3).getValues() : [];
+    const next = replaceNominatorRows_(vals, t.name, a, status, list);
+    if (next.length) sh.getRange(2, 1, next.length, 3).setValues(next);
+    if (vals.length > next.length) sh.getRange(2 + next.length, 1, vals.length - next.length, 3).clearContent();
+
+    const conf = ss.getSheetByName(SHEET_CONF);
+    const cur = parseNums_(conf.getRange(t.row, 4).getValue());
+    const want = setNonresp_(cur, a, status === 'absent');
+    const nonrespChanged = want.join(',') !== cur.join(',');
+    // 見出しと説明は、それを使う行を書く時だけ確かめる（毎回の保存で2回の読み出しを省く）
+    if (nonrespChanged || status === 'none') ensureHeaders_();
+    if (nonrespChanged) conf.getRange(t.row, 4).setValue(want.join(', '));
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  return { a, status };
+}
+
+/* ========== ウェブアプリ（開けるのは本人だけ。全学期の結果を1回で渡す） ========== */
+function doGet() {
+  const tpl = HtmlService.createTemplateFromFile('App');
+  let data;
+  try { data = appData_(); } catch (e) { data = { ver: SOCIO_VER, error: e && e.message ? e.message : String(e) }; }
+  tpl.payload = jsonForHtml_(data);
+  return tpl.evaluate().setTitle('ソシオメトリ分析')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// 画面の部品（SocioView・EntryView）をテンプレートに差し込む
+function include_(name) {
+  return HtmlService.createHtmlOutputFromFile(name).getContent();
+}
+
+function apiLoad() { return appData_(); }
+
+function appData_() {
+  const terms = readConfig_();
+  const nom = readNominations_();
+  const roster = readRoster_();
+  const per = {};
+  terms.forEach(t => {
+    const m = computeMetrics_(t, nom.edges[t.name] || [], nom.answered[t.name] || {});
+    per[t.name] = {
+      N: m.N, R: m.R,
+      socio: m.N ? sociogramPayload_(t.name, m, roster) : null,
+      ranking: rankingRows_(m, roster),
+      warnings: dataWarningList_(m, roster),
+      entry: entryPayloadFrom_(t, nom, roster),
+    };
+  });
+  const ss = ss_();
+  return {
+    ver: SOCIO_VER,
+    terms: terms.map(t => t.name),
+    per,
+    change: changeData_(terms, nom, roster),
+    sheetUrl: ss.getUrl(),
+    loadedAt: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d HH:mm'),
+  };
+}
+
+function showAppUrl() {
+  rememberSs_();
+  let url = '';
+  try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
+  SpreadsheetApp.getUi().alert(url
+    ? 'アプリのURL（ブックマークしてください）：\n' + url
+    : 'まだウェブアプリとして公開されていません。README の「アプリとして開く」の手順で公開してください。');
+}
+
+/* ========== サイドバー用 ========== */
+function getTerms() { return readConfig_().map(t => t.name); }
+function getPanelInfo() {
+  rememberSs_();
+  let appUrl = '';
+  try { appUrl = ScriptApp.getService().getUrl() || ''; } catch (e) { appUrl = ''; }
+  return { ver: SOCIO_VER, terms: getTerms(), appUrl };
+}

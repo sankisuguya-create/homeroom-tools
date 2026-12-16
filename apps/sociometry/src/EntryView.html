@@ -1,0 +1,451 @@
+<style>
+  /* 入力画面の部品。ウェブアプリ（App）とシートのダイアログ（Entry）が同じものを使う。効く範囲を .et の中に閉じる */
+  .et{
+    --target:50px; --unit:8px;
+    --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
+    --teal:#1F7A8C; --teal-press:#17606E; --amber:#B45309; --hit:#DCEBEE;
+  }
+  .et, .et *{box-sizing:border-box}
+  .et{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; position:relative; height:100%;
+    color:var(--ink); background:var(--ground); font-size:14px;
+    padding:calc(var(--unit)*2); display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:calc(var(--unit)*2);}
+
+  /* 上の段・名前・下の段を同じ7列に載せ、左端の揃え線を名前の列と共有する */
+  .et-head,.et-foot{grid-template-columns:repeat(7,1fr); column-gap:var(--unit);}
+  .et-head{display:grid; align-items:center;}
+  .et-sel{grid-column:span 2;}
+  .et-seg{grid-column:span 3;}
+  .et-prog{grid-column:span 2;}
+  .et-sel{height:var(--target); width:100%; font-size:16px; font-weight:700; color:var(--ink);
+    border:1px solid var(--line); border-radius:8px; padding:0 var(--unit); background:var(--panel);}
+  /* 区切りの3つも名前の列と同じ幅・同じ間隔（揃え線を増やさない） */
+  .et-seg{display:grid; grid-template-columns:repeat(3,1fr); column-gap:var(--unit);}
+  .et-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    font-size:14px; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:background-color .1s;}
+  .et-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .et-prog{font-size:13px; color:var(--sub); text-align:right; line-height:1.5;}
+  .et-prog b{color:var(--ink);}
+
+  /* 名前の並びは「表示の調整」で変えられる（端末ごとに保存）。既定は 7列・高さ50px・文字14px・幅は画面に合わせる */
+  .et-grid{--et-cols:7; --et-colw:minmax(0,1fr); --et-h:var(--target); --et-fs:14px;
+    display:grid; grid-template-columns:repeat(var(--et-cols), var(--et-colw)); column-gap:var(--unit); row-gap:var(--unit);
+    align-content:start; justify-content:start; overflow:auto;}
+  .et-kid{height:var(--et-h); font-size:var(--et-fs); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    display:flex; align-items:center; gap:var(--unit); padding:0 var(--unit);
+    font-family:inherit; color:var(--ink); cursor:pointer; text-align:left; overflow:hidden;
+    transition:transform .1s;}   /* 塗りは即時に替える（文字色だけ先に白くなり読めない瞬間を作らない） */
+  .et-kid .no{font-size:calc(var(--et-fs)*.85); color:var(--sub); min-width:1.8em; flex:none;}
+  .et-kid .nm{line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-all;}
+  .et-kid[aria-pressed=true]{background:var(--teal); border-color:var(--teal); color:var(--panel);}
+  .et-kid[aria-pressed=true] .no{color:var(--panel);}
+  .et-kid[aria-pressed=true] .no::before{content:'✓';}
+  .et-kid:active{transform:scale(.97);}
+  .et-kid.is-self{border-style:dashed; background:transparent; color:var(--sub); cursor:default;}
+  .et-kid.is-self:active{transform:none;}
+
+  .et-foot{display:grid; align-items:center;}
+  .et-msg{grid-column:span 3;}
+  .et-main{grid-column:span 2;}
+  .et-btn{height:var(--target); border-radius:8px; font:inherit; font-weight:700; cursor:pointer;
+    border:1px solid var(--line); background:var(--panel); color:var(--ink); transition:transform .1s, background-color .1s;}
+  .et-btn:active{transform:scale(.97);}
+  .et-main{background:var(--teal); border-color:var(--teal); color:var(--panel); font-size:16px;}
+  .et-main:active{background:var(--teal-press);}
+  .et-btn:disabled{opacity:.45; cursor:default; transform:none;}
+  .et-msg{font-size:13px; color:var(--sub); line-height:1.5; white-space:pre-wrap;}
+  .et-msg.warn{color:var(--amber);}
+
+  /* 表示の調整（頻度が低いので畳む。値は押すとすぐ効く） */
+  .et-lay{position:absolute; left:calc(var(--unit)*2); bottom:calc(var(--unit)*4 + var(--target)); width:calc(var(--target)*9);
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 8px 24px rgba(27,31,42,.18);
+    padding:calc(var(--unit)*2); display:grid; row-gap:var(--unit);}
+  .et-lay[hidden]{display:none;}
+  .et-row{display:grid; grid-template-columns:calc(var(--target)*2) var(--target) calc(var(--target)*2) var(--target) 1fr;
+    column-gap:var(--unit); align-items:center;}
+  .et-row .lb{color:var(--sub);}
+  .et-row .val{text-align:center; font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .et-step{width:var(--target); height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    font-size:20px; color:var(--ink); cursor:pointer; transition:transform .1s;}
+  .et-step:active{transform:scale(.95);}
+  .et-step:disabled{opacity:.35; cursor:default; transform:none;}
+  .et-fit{display:grid; grid-template-columns:calc(var(--target)*2) calc(var(--target)*4 + var(--unit)*2); column-gap:var(--unit);}
+  .et-sw{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
+    color:var(--sub); font:inherit; cursor:pointer; padding:0 var(--unit);}
+  .et-sw[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .et-lay .et-note{font-size:12px; color:var(--amber); min-height:1.5em; line-height:1.5;}
+  .et-lay .et-end{display:grid; grid-template-columns:1fr calc(var(--target)*3) calc(var(--target)*3); column-gap:var(--unit);}
+
+  .ldots{display:inline-block;width:1.6em;text-align:left}
+  .ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
+  @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+  @media (prefers-reduced-motion:reduce){.et *{transition-duration:0s!important;animation-duration:0s!important}.ldots::after{animation:none;content:'...'}}
+</style>
+<div class="et" id="etRoot">
+  <div class="et-head">
+    <select id="who" class="et-sel" data-flow="1" aria-label="入力する児童"></select>
+    <div id="seg" class="et-seg" role="radiogroup" aria-label="この児童の回答">
+      <button type="button" role="radio" data-v="named">名前を選ぶ</button>
+      <button type="button" role="radio" data-v="none">0人</button>
+      <button type="button" role="radio" data-v="absent">欠席（未回答）</button>
+    </div>
+    <div id="prog" class="et-prog"></div>
+  </div>
+
+  <div id="grid" class="et-grid" data-group="kids"></div>
+
+  <div class="et-foot">
+    <button type="button" id="prev" class="et-btn" data-tier="std">◀ 前の児童</button>
+    <button type="button" id="layBtn" class="et-btn" data-tier="std" aria-expanded="false" aria-controls="lay">表示の調整</button>
+    <div id="msg" class="et-msg" aria-live="polite"></div>
+    <button type="button" id="next" class="et-btn et-main" data-tier="main" data-flow="3">保存して次へ ▶</button>
+  </div>
+
+  <div id="lay" class="et-lay" role="dialog" aria-label="名前の並びの調整" hidden>
+    <div class="et-row" data-k="cols"><span class="lb">列数</span><button type="button" class="et-step" data-d="-1" aria-label="列を減らす">−</button><span class="val"></span><button type="button" class="et-step" data-d="1" aria-label="列を増やす">＋</button><span></span></div>
+    <div class="et-row" data-k="rows"><span class="lb">行数</span><button type="button" class="et-step" data-d="-1" aria-label="行を減らす">−</button><span class="val"></span><button type="button" class="et-step" data-d="1" aria-label="行を増やす">＋</button><span class="lb">列数と連動</span></div>
+    <div class="et-row" data-k="h"><span class="lb">高さ</span><button type="button" class="et-step" data-d="-1" aria-label="低くする">−</button><span class="val"></span><button type="button" class="et-step" data-d="1" aria-label="高くする">＋</button><span></span></div>
+    <div class="et-row" data-k="w"><span class="lb">横幅</span><button type="button" class="et-step" data-d="-1" aria-label="狭くする">−</button><span class="val"></span><button type="button" class="et-step" data-d="1" aria-label="広くする">＋</button><span></span></div>
+    <div class="et-fit"><span></span><button type="button" id="fitW" class="et-sw" role="switch" aria-checked="true">横幅を画面に合わせる</button></div>
+    <div class="et-row" data-k="fs"><span class="lb">名前の文字</span><button type="button" class="et-step" data-d="-1" aria-label="文字を小さくする">−</button><span class="val"></span><button type="button" class="et-step" data-d="1" aria-label="文字を大きくする">＋</button><span></span></div>
+    <div id="layNote" class="et-note" aria-live="polite"></div>
+    <div class="et-end"><span></span><button type="button" id="layReset" class="et-btn">元に戻す</button><button type="button" id="layClose" class="et-btn">閉じる</button></div>
+  </div>
+</div>
+<script>
+/* 指名の入力（教師の画面）。
+   紙を出席番号順に重ね、上から1枚ずつ：名前を押す → 「保存して次へ」。
+   状態：named（名前を選ぶ）／none（回答したが0人）／absent（欠席＝未回答）／empty（未入力）
+   保存は1人ずつ。押した瞬間に画面を進め、保存は後ろで順に送る（失敗したらその児童を元に戻して知らせる）。 */
+(function () {
+'use strict';
+var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
+
+/* mount(payload, opts) で学期のデータを入れる。opts.onSaved：1人分を保存できた時、opts.onDone：最後の児童を保存し終えた時 */
+var P = {}, OPTS = {}, kids = [], byN = {}, blocked = false;
+/* 保存済みの状態（サーバーに書いた／書いている途中の値）と、いま画面で直している下書き */
+var saved = {};
+var cur = null, draft = null;
+var pending = 0, failed = {}, queue = Promise.resolve();
+var bound = false;
+
+function lab(n) { var k = byN[n]; return k && k.name ? (n + ' ' + k.name) : (n + '番'); }
+function clone(s) { return { status: s.status, list: s.list.slice() }; }
+function same(a, b) { return a.status === b.status && a.list.slice().sort().join(',') === b.list.slice().sort().join(','); }
+function norm(s) {   // 名前を選ぶのに誰も選んでいない＝未入力
+  if (s.status === 'named' && !s.list.length) return { status: 'empty', list: [] };
+  if (s.status === 'empty' && s.list.length) return { status: 'named', list: s.list.slice() };
+  return s;
+}
+function mark(s) { return s.status === 'named' ? '✓' : s.status === 'none' ? '0' : s.status === 'absent' ? '欠' : '・'; }
+function idx(n) { for (var i = 0; i < kids.length; i++) if (kids[i].n === n) return i; return -1; }
+
+/* ---------- 描画 ---------- */
+function renderWho() {
+  var sel = document.getElementById('who');
+  sel.innerHTML = '';
+  kids.forEach(function (k) {
+    var s = (k.n === cur) ? norm(draft) : saved[k.n];
+    var o = document.createElement('option');
+    o.value = k.n;
+    o.textContent = mark(s) + ' ' + lab(k.n) + (failed[k.n] ? '（保存できず）' : '');
+    sel.appendChild(o);
+  });
+  sel.value = cur;
+}
+
+function renderSeg() {
+  var v = (draft.status === 'empty') ? 'named' : draft.status;
+  var bs = document.querySelectorAll('#seg button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === v ? 'true' : 'false');
+}
+
+function buildGrid() {
+  var g = document.getElementById('grid');
+  g.innerHTML = '';
+  kids.forEach(function (k) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'et-kid'; b.dataset.n = k.n; b.dataset.flow = '2';
+    b.innerHTML = '<span class="no"></span><span class="nm"></span>';
+    b.querySelector('.nm').textContent = k.name || (k.n + '番');
+    b.addEventListener('click', function () { toggle(k.n); });
+    g.appendChild(b);
+  });
+}
+
+function renderGrid() {
+  var bs = document.querySelectorAll('#grid .et-kid');
+  for (var i = 0; i < bs.length; i++) {
+    var n = parseInt(bs[i].dataset.n, 10);
+    var self = (n === cur);
+    var on = !self && draft.list.indexOf(n) >= 0;
+    bs[i].classList.toggle('is-self', self);
+    bs[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    bs[i].disabled = self || blocked;
+    bs[i].querySelector('.no').textContent = on ? '' : String(n);
+    if (self) bs[i].querySelector('.nm').textContent = '本人';
+    else bs[i].querySelector('.nm').textContent = byN[n].name || (n + '番');
+  }
+}
+
+function renderProg() {
+  var c = { named: 0, none: 0, absent: 0, empty: 0 };
+  kids.forEach(function (k) { c[(k.n === cur ? norm(draft) : saved[k.n]).status]++; });
+  var done = c.named + c.none + c.absent;
+  document.getElementById('prog').innerHTML =
+    '入力済 <b>' + done + '／' + kids.length + '</b>（欠席 ' + c.absent + '・0人 ' + c.none + '）<br>'
+    + 'この児童の選択 <b>' + draft.list.length + '</b>名';
+}
+
+function renderFoot() {
+  var i = idx(cur);
+  document.getElementById('prev').disabled = (i <= 0) || blocked;
+  var nx = document.getElementById('next');
+  nx.disabled = blocked;
+  nx.textContent = (i === kids.length - 1) ? '保存して閉じる' : '保存して次へ ▶';
+}
+
+function render() { renderWho(); renderSeg(); renderGrid(); renderProg(); renderFoot(); }
+
+function setMsg(html, warn) {
+  var m = document.getElementById('msg');
+  m.className = 'et-msg' + (warn ? ' warn' : '');
+  m.innerHTML = html;
+}
+function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function showQueue() {
+  var bad = Object.keys(failed).map(Number);
+  if (bad.length) {
+    setMsg('保存できなかった児童：' + esc(bad.map(lab).join('、')) + '\n上の一覧で選び直して、もう一度「保存」してください。', true);
+  } else if (pending) {
+    setMsg('保存中<span class="ldots" aria-hidden="true"></span>（' + pending + '人分）');
+  }
+}
+
+/* ---------- 操作 ---------- */
+function toggle(n) {
+  if (blocked || n === cur) return;
+  var i = draft.list.indexOf(n);
+  if (i >= 0) draft.list.splice(i, 1); else draft.list.push(n);
+  draft.status = draft.list.length ? 'named' : 'empty';
+  renderSeg(); renderGrid(); renderProg(); renderWho();
+}
+
+function setStatus(v) {
+  if (blocked) return;
+  if (v === 'named') { draft.status = draft.list.length ? 'named' : 'empty'; }
+  else { draft.status = v; draft.list = []; }
+  render();
+}
+
+function call(name, args) {
+  return new Promise(function (res, rej) {
+    if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
+    var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
+    if (typeof r[name] !== 'function') return rej(new Error('サーバーに「' + name + '」がありません（画面の版 ' + WANT + '）。4つのファイルを同じ版で貼り直してください。'));
+    r[name].apply(r, args);
+  });
+}
+
+// いまの児童の下書きを保存に回す。変わっていなければ何もしない
+function commit() {
+  var a = cur, next = norm(draft), prev = saved[a];
+  if (same(next, prev) && !failed[a]) return;
+  saved[a] = clone(next);           // 先に画面へ反映する
+  delete failed[a];
+  pending++;
+  var status = next.status === 'empty' ? 'clear' : next.status;
+  var list = next.list.slice().sort(function (x, y) { return x - y; });
+  queue = queue.then(function () {
+    return call('saveNomination', [P.term, a, status, list]).then(function () {
+      pending--;
+      if (OPTS.onSaved) OPTS.onSaved(a);
+      if (!pending && !Object.keys(failed).length) setMsg(esc(lab(a)) + ' まで保存しました。');
+      else showQueue();
+    }, function (err) {
+      pending--;
+      failed[a] = (err && err.message) ? err.message : String(err);
+      saved[a] = prev;                // 失敗したら元に戻す
+      if (a === cur) draft = clone(prev);
+      render();
+      setMsg('保存できませんでした（' + esc(lab(a)) + '）：' + esc(failed[a]) + '\n上の一覧で選び直して、もう一度「保存」してください。', true);
+    });
+  });
+  showQueue();
+}
+
+function go(n) {
+  cur = n; draft = clone(saved[n]);
+  render();
+}
+
+function next() {
+  if (blocked) return;
+  commit();
+  var i = idx(cur);
+  if (i === kids.length - 1) {
+    setMsg('保存中<span class="ldots" aria-hidden="true"></span>' + (OPTS.doneText || ''));
+    queue.then(function () {
+      if (Object.keys(failed).length) return;
+      if (OPTS.onDone) OPTS.onDone(); else setMsg('最後の児童まで保存しました。');
+    });
+    renderWho(); renderProg();
+    return;
+  }
+  go(kids[i + 1].n);
+}
+
+function prev() {
+  if (blocked) return;
+  var i = idx(cur);
+  if (i <= 0) return;
+  commit();
+  go(kids[i - 1].n);
+}
+
+/* ---------- 表示の調整（名前の並び。端末ごとに localStorage に保存） ---------- */
+var LAY_KEY = 'socio.entry.layout.v1';
+var LAY_DEF = { cols: 7, h: 50, fs: 14, fit: true, w: 140 };
+var LAY_LIM = { cols: [2, 12, 1], h: [32, 120, 4], fs: [12, 32, 1], w: [80, 320, 10] };   // 最小・最大・刻み
+var lay = loadLay();
+
+function clampLay(k, v) {
+  var L = LAY_LIM[k];
+  v = Math.round(Number(v));   // 刻みには丸めない（既定の 50px を 52px に変えないため）
+  return Math.min(L[1], Math.max(L[0], isFinite(v) ? v : LAY_DEF[k]));
+}
+function loadLay() {
+  var o = {};
+  try { o = JSON.parse(localStorage.getItem(LAY_KEY) || '{}') || {}; } catch (e) { o = {}; }
+  var r = { fit: o.fit !== false };
+  ['cols', 'h', 'fs', 'w'].forEach(function (k) { r[k] = clampLay(k, o[k] == null ? LAY_DEF[k] : o[k]); });
+  return r;
+}
+function saveLay() { try { localStorage.setItem(LAY_KEY, JSON.stringify(lay)); } catch (e) { /* 保存できない端末では、その回だけ効く */ } }
+function rowsFor(c) { return Math.ceil(Math.max(1, kids.length) / c); }
+
+function applyLay() {
+  var g = document.getElementById('grid').style;
+  g.setProperty('--et-cols', lay.cols);
+  g.setProperty('--et-colw', lay.fit ? 'minmax(0,1fr)' : (lay.w + 'px'));
+  g.setProperty('--et-h', lay.h + 'px');
+  g.setProperty('--et-fs', lay.fs + 'px');
+  renderLay();
+}
+
+function renderLay() {
+  var rows = rowsFor(lay.cols);
+  var vals = { cols: lay.cols + '列', rows: rows + '行', h: lay.h + 'px', fs: lay.fs + 'px', w: lay.fit ? '自動' : lay.w + 'px' };
+  var rs = document.querySelectorAll('#lay .et-row');
+  for (var i = 0; i < rs.length; i++) {
+    var k = rs[i].dataset.k, st = rs[i].querySelectorAll('.et-step');
+    rs[i].querySelector('.val').textContent = vals[k];
+    var dn, up;
+    if (k === 'rows') { dn = rowsFor(LAY_LIM.cols[1]) < rows; up = rowsFor(LAY_LIM.cols[0]) > rows; }
+    else if (k === 'w' && lay.fit) { dn = up = false; }
+    else { dn = lay[k] > LAY_LIM[k][0]; up = lay[k] < LAY_LIM[k][1]; }
+    st[0].disabled = !dn; st[1].disabled = !up;
+  }
+  document.getElementById('fitW').setAttribute('aria-checked', lay.fit ? 'true' : 'false');
+  var note = [];
+  if (lay.h < 50) note.push('高さ50px未満は、指で押すと隣を押しやすい（マウスなら可）。');
+  var gEl = document.getElementById('grid');
+  if (gEl.scrollHeight > gEl.clientHeight + 1 || gEl.scrollWidth > gEl.clientWidth + 1) note.push('名前が窓に収まらないので、スクロールが要る。');
+  var cut = 0, nms = gEl.querySelectorAll('.et-kid .nm');
+  for (var j = 0; j < nms.length; j++) {
+    var n = nms[j], r = n.getBoundingClientRect(), t = n.parentNode.getBoundingClientRect();
+    // 2行で切れている（行の打ち切り）か、ボタンの枠からはみ出している
+    if (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1 || r.right > t.right + 1) cut++;
+  }
+  if (cut) note.push('名前が欠けているボタンが ' + cut + ' 個（高さか横幅を広げるか、文字を小さくする）。');
+  document.getElementById('layNote').textContent = note.join('\n');
+}
+
+function stepLay(k, d) {
+  if (k === 'rows') {   // 行は列から決まる：目的の行数になる列数を探す
+    var rows = rowsFor(lay.cols), c = lay.cols;
+    if (d < 0) { while (c < LAY_LIM.cols[1] && rowsFor(c) >= rows) c++; }
+    else { while (c > LAY_LIM.cols[0] && rowsFor(c) <= rows) c--; }
+    if (rowsFor(c) !== rows) lay.cols = c;
+  } else {
+    lay[k] = clampLay(k, lay[k] + d * LAY_LIM[k][2]);
+  }
+  saveLay(); applyLay();
+}
+
+function toggleLayPanel(open) {
+  var p = document.getElementById('lay'), b = document.getElementById('layBtn');
+  if (open == null) open = p.hidden;
+  p.hidden = !open;
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) renderLay(); else b.focus();
+}
+
+/* ---------- 起動 ---------- */
+function visible() { var r = document.getElementById('etRoot'); return !!(r && r.offsetParent !== null); }
+
+function bindOnce() {
+  if (bound) return; bound = true;
+  document.getElementById('who').addEventListener('change', function (e) { commit(); go(parseInt(e.target.value, 10)); });
+  var bs = document.querySelectorAll('#seg button');
+  for (var i = 0; i < bs.length; i++) bs[i].addEventListener('click', function (e) { setStatus(e.currentTarget.dataset.v); });
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.getElementById('layBtn').addEventListener('click', function () { toggleLayPanel(); });
+  document.getElementById('layClose').addEventListener('click', function () { toggleLayPanel(false); });
+  document.getElementById('layReset').addEventListener('click', function () {
+    lay = { cols: LAY_DEF.cols, h: LAY_DEF.h, fs: LAY_DEF.fs, fit: LAY_DEF.fit, w: LAY_DEF.w }; saveLay(); applyLay();
+  });
+  document.getElementById('fitW').addEventListener('click', function () { lay.fit = !lay.fit; saveLay(); applyLay(); });
+  var steps = document.querySelectorAll('#lay .et-step');
+  for (var k = 0; k < steps.length; k++) steps[k].addEventListener('click', function (e) {
+    stepLay(e.currentTarget.parentNode.dataset.k, parseInt(e.currentTarget.dataset.d, 10));
+  });
+  window.addEventListener('resize', function () { if (!document.getElementById('lay').hidden) renderLay(); });
+  document.addEventListener('keydown', function (e) {
+    if (!visible()) return;   // ウェブアプリでほかのタブを見ている間は効かせない
+    var inLay = !!(e.target.closest && e.target.closest('#lay'));
+    if (e.key === 'Escape' && !document.getElementById('lay').hidden) { toggleLayPanel(false); return; }
+    if (e.key === 'Enter' && e.target.tagName !== 'SELECT' && !inLay && e.target.id !== 'layBtn') { e.preventDefault(); next(); }
+  });
+}
+
+function mount(payload, opts) {
+  P = payload || {}; OPTS = opts || {};
+  kids = (P.kids || []).slice().sort(function (a, b) { return a.n - b.n; });
+  byN = {}; kids.forEach(function (k) { byN[k.n] = k; });
+  blocked = (P.ver !== WANT);
+  saved = {}; failed = {};
+  kids.forEach(function (k) {
+    var list = ((P.rows || {})[k.n] || []).slice();
+    var status = (P.nonresp || []).indexOf(k.n) >= 0 ? 'absent'
+               : list.length ? 'named'
+               : (P.answered || {})[k.n] ? 'none' : 'empty';
+    saved[k.n] = { status: status, list: list };
+  });
+  bindOnce();
+  if (!kids.length) {
+    document.getElementById('grid').innerHTML = '';
+    setMsg('在籍の児童がいません。「設定」の最大出席番号・除外番号を確かめてください。', true); return;
+  }
+  buildGrid();
+  applyLay();
+  var first = kids.filter(function (k) { return saved[k.n].status === 'empty'; })[0] || kids[0];
+  go(first.n);
+
+  if (blocked) {
+    setMsg('Code.gs と入力画面の版が違うので保存できません（Code.gs ' + esc(P.ver) + '／入力画面 ' + WANT + '）。\n'
+      + 'src の8つのファイルを同じ版で貼り直してください。', true);
+  } else {
+    var done = kids.filter(function (k) { return saved[k.n].status !== 'empty'; }).length;
+    setMsg(done ? ('入力済の ' + done + '人 はそのまま残っています。未入力の最初の児童から始めます。')
+                : '紙を出席番号順に重ね、名前を押して「保存して次へ」（Enter でも進む）。');
+  }
+}
+
+// いま直している児童を保存に回し、送り終えるのを待つ（学期・タブを切り替える前に呼ぶ）
+function flush() { if (cur != null && draft && !blocked) commit(); return queue; }
+
+window.EntryView = { mount: mount, flush: flush };
+window.__entry = { lay: function () { return lay; }, state: function () { return { cur: cur, draft: draft, saved: saved, pending: pending, failed: failed }; }, queue: function () { return queue; } };
+})();
+</script>
