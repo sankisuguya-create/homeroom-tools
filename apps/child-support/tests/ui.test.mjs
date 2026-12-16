@@ -383,6 +383,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.inputValue('#rw-s1-sd-0') === C_STEP1, '指導の手順のチェックで行に文が入る');
   await p.check('[data-step="0"]');
   ok(await p.locator('[data-rw^="s1:sd:"][data-rw$=":t"]').count() === 1 && (await p.inputValue('#rw-s1-sd-0')).startsWith(C_STEP1), '2つ目の手順も同じ行の続きに入り、新しい行には進まない');
+  ok(await p.locator('textarea[data-rw]').count() > 0 && await p.locator('textarea[data-rw][maxlength]').count() === 0, '記録（発覚・経緯・指導）の行に文字数の上限は無い');
   // 写真を選ぶと端末で縮めて手元に置き、保存で送る。動画・音声はリンクを貼る
   { const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8DwnxEIGP7//8/AAAAvtgT7tKSbDgAAAABJRU5ErkJggg==', 'base64');
     await p.click('.iphotodet > summary');

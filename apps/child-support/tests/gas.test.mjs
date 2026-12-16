@@ -175,13 +175,14 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     let got = call('apiBoot', 4).v.incidents.find(x => x.id === di.v.id);
     assert.equal(got.roles['40000011'], 'victim'); assert.equal(got.diagram.edges.length, 1);
     assert.equal(call('apiAddIncident', { url: 'https://docs.google.com/document/d/DG2/edit', date: '2026-10-05', dateEnd: '2026-10-01', diagram: dg }).ok, false, '終わりが始まりより前は不可');
-    // 事案管理：文書のURLは任意。報告書の記録（発覚・経緯・指導）は行ごとに残り、長さと行数に上限がある
+    // 事案管理：文書のURLは任意。報告書の記録（発覚・経緯・指導）は行ごとに残る。行の長さに上限は無く、行数と記録全体の長さに上限がある
     const rp = { light: false, found: '本人からの訴え', modes: [true, false, false, false, false, false, false, false, false, true], other: '靴', s1: { hk: [{ d: '2026-10-03', p: '朝休み', t: '訴え' }], kk: [{ d: 'x', p: '昼休み', t: 'k'.repeat(3000) }], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' } };
     const ri = call('apiAddIncident', { url: '', title: '', date: '2026-10-03', type: 'いじめ', diagram: dg, report: rp });
     assert.ok(ri.ok, ri.err);
     got = call('apiBoot', 4).v.incidents.find(x => x.id === ri.v.id);
     assert.equal(got.url, ''); assert.equal(got.report.found, '本人からの訴え'); assert.equal(got.report.s1.hk[0].p, '朝休み');
-    assert.equal(got.report.s1.kk[0].d, '', '日付でない値は空にする'); assert.equal(got.report.s1.kk[0].t.length, 2000);
+    assert.equal(got.report.s1.kk[0].d, '', '日付でない値は空にする'); assert.equal(got.report.s1.kk[0].t.length, 3000, '1行の文字数で切らない');
+    assert.equal(call('apiAddIncident', { date: '2026-10-03', type: 'いじめ', diagram: dg, report: { s1: { kk: [{ t: 'a'.repeat(46000) }] } } }).ok, false, '記録全体が長すぎる時は断る（セルの上限）');
     assert.equal(call('apiAddIncident', { date: '2026-10-03', type: 'いじめ', diagram: dg, report: { s1: { hk: Array.from({ length: 81 }, () => ({ t: 'a' })) } } }).ok, false, '1つの欄は80行まで');
     // 「？」（誰か分からない児童）は関係図にだけ残り、関係する児童・役割には入らない
     const uk = call('apiAddIncident', { date: '2026-10-04', type: 'いじめ', diagram: { nodes: [{ id: '?1', x: 10, y: 10 }, { id: '40000011', x: 200, y: 10 }], edges: [{ f: 'k:?1', t: 'k:40000011' }] } });
