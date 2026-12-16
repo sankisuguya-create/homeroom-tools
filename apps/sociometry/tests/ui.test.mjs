@@ -236,6 +236,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await noPageScroll(), '変容：画面全体はスクロールしない');
   ok(await p.$eval('#apTerm', s => s.disabled), '変容：学期は選べない（全学期をまとめて見る）');
 
+  // 説明は「？」に畳み、押すと開く／広げると上の段を隠して窓いっぱいに使う
+  await tab('rank');
+  ok(await p.locator('#qPop').isHidden(), '？：初めは閉じている');
+  await p.click('#vRank .q');
+  ok(/選択率＝被指名数/.test(await p.textContent('#qPop')) && await p.locator('#qPop').isVisible(), '？：押すと説明を開く');
+  await p.click('#rankBox'); ok(await p.locator('#qPop').isHidden(), '？：ほかを押すと閉じる');
+  await tab('matrix');
+  const c0 = await p.$eval('#mxBox table', t => parseFloat(t.style.getPropertyValue('--c')));
+  await p.click('#apWide'); await p.waitForTimeout(250);
+  const c1 = await p.$eval('#mxBox table', t => parseFloat(t.style.getPropertyValue('--c')));
+  ok(await p.locator('.ap-bar').isHidden() && c1 > c0, '広げる：上の段を隠し、行列のマスが大きくなる：' + c0 + '→' + c1);
+  await p.click('#apNarrow');
+  ok(await p.locator('.ap-bar').isVisible(), '広げる：右下のボタンで戻す');
+
   // 分析：児童・散布図・学級・つながり
   await tab('more');
   ok(await p.locator('#anSub [data-v=child][aria-checked=true]').count() === 1, '分析：初めは「児童」');

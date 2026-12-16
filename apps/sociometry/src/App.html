@@ -9,10 +9,10 @@
   :root{
     --target:50px; --unit:8px;
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
-    --teal:#1F7A8C; --amber:#B45309; --amber-ink:#92400E; --teal-ink:#13525E; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE;
+    --teal:#1F7A8C; --amber:#B45309; --amber-ink:#92400E; --teal-ink:#13525E; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE; --head:#EDF0F3;
   }
   html,body{margin:0; height:100%; background:var(--ground);}
-  body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:14px;
+  body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:15px;
     display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;}
   .ap-bar, .ap-bar *, .ap-view, .ap-view *{box-sizing:border-box;}
 
@@ -28,7 +28,7 @@
   .ap-tabs button[aria-selected=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
   .ap-btn{width:calc(var(--target)*2.4); white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; text-decoration:none;}
   .ap-btn:disabled{opacity:.45; cursor:default; transform:none;}
-  .ap-status{flex:1; text-align:right; font-size:12px; color:var(--sub); line-height:1.4; white-space:pre-wrap;}
+  .ap-status{flex:1; text-align:right; font-size:13px; color:var(--sub); line-height:1.4; white-space:pre-wrap;}
   .ap-status.warn{color:var(--amber-ink);}
 
   main{min-height:0; position:relative;}
@@ -36,16 +36,16 @@
   .ap-view[hidden]{display:none;}
   .ap-pad{height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--unit); padding:calc(var(--unit)*2);}
   .ap-tools{display:flex; align-items:center; gap:calc(var(--unit)*2); flex-wrap:wrap;}
-  .ap-note{font-size:12px; color:var(--sub); line-height:1.5; margin:0;}
-  .ap-warn{font-size:13px; color:var(--amber-ink); line-height:1.5; margin:0; white-space:pre-wrap;}
+  .ap-note{font-size:13px; color:var(--sub); line-height:1.5; margin:0;}
+  .ap-warn{font-size:14px; color:var(--amber-ink); line-height:1.5; margin:0; white-space:pre-wrap;}
   .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
   .ap-scroll{min-height:0; overflow:auto; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
 
   /* 表（地位・変容） */
-  .ap-tbl{border-collapse:separate; border-spacing:0; width:100%; font-size:14px;}
-  .ap-tbl th{position:sticky; top:0; z-index:1; background:var(--ink); color:var(--panel); font-weight:700; text-align:left;
+  .ap-tbl{border-collapse:separate; border-spacing:0; width:100%; font-size:15px;}
+  .ap-tbl th{position:sticky; top:0; z-index:1; background:var(--head); color:var(--ink); font-weight:700; border-bottom:1px solid var(--line); text-align:left;
     padding:var(--unit) calc(var(--unit)*1.5); white-space:nowrap;}
   .ap-tbl td{padding:calc(var(--unit)*.5) calc(var(--unit)*1.5); border-top:1px solid var(--line); white-space:nowrap;}
   .ap-tbl td.num, .ap-tbl th.num{text-align:right; font-variant-numeric:tabular-nums;}
@@ -59,8 +59,8 @@
   .ap-mx{border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums;}
   .ap-mx th, .ap-mx td{width:var(--c); min-width:var(--c); height:var(--c); padding:0; text-align:center; font-size:max(10px, calc(var(--c)*.55)); line-height:1;
     border-right:1px solid var(--line); border-bottom:1px solid var(--line);}
-  .ap-mx thead th{position:sticky; top:0; z-index:2; background:var(--ink); color:var(--panel);}
-  .ap-mx tbody th{position:sticky; left:0; z-index:1; background:var(--ink); color:var(--panel); text-align:left;
+  .ap-mx thead th{position:sticky; top:0; z-index:2; background:var(--head); color:var(--ink);}
+  .ap-mx tbody th{position:sticky; left:0; z-index:1; background:var(--head); color:var(--ink); font-weight:400; text-align:left;
     padding:0 var(--unit); width:auto; white-space:nowrap; font-size:max(11px, min(13px, calc(var(--c)*.7)));}
   .ap-mx thead th.corner{left:0; z-index:3; font-size:12px; padding:0 var(--unit); text-align:left;}
   .ap-mx thead th.isoh{background:var(--iso); color:var(--amber-ink);}
@@ -69,7 +69,7 @@
   .ap-mx td.dg{background:var(--line);}
   .ap-mx td.nr{background:var(--non); color:var(--sub);}
   .ap-mx td{cursor:pointer;}
-  .ap-mx th.hl{background:var(--panel)!important; color:var(--ink)!important; box-shadow:inset 0 0 0 2px var(--ink);}
+  .ap-mx th.hl{background:var(--ink)!important; color:var(--panel)!important;}
   .ap-mx td.hl:not(.mu):not(.ow):not(.dg){background:#EEF2F5;}
   .ap-mx td.cur{box-shadow:inset 0 0 0 3px var(--ink);}
   .ap-info{margin:0; min-height:calc(var(--unit)*3); font-size:14px; font-weight:700; line-height:calc(var(--unit)*3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
@@ -80,16 +80,29 @@
   .ap-chg-l{min-height:0; overflow:auto; display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
   .ap-card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:calc(var(--unit)*1.5) calc(var(--unit)*2);}
   .ap-card h3{font-size:14px; margin:0 0 var(--unit);}
-  .ap-card dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:13px; line-height:1.5;}
+  .ap-card dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:14px; line-height:1.5;}
   .ap-card dt{color:var(--sub); white-space:nowrap;}
   .ap-card dd{margin:0;}
   .ap-card dd.warn{color:var(--amber-ink);}
   .ap-tbl tr.watch td:first-child{box-shadow:inset 4px 0 0 var(--amber);}
-  .ap-tag{font-size:12px; color:var(--amber-ink); font-weight:700;}
+  .ap-tag{font-size:13px; color:var(--amber-ink); font-weight:700;}
   .ap-spark circle{fill:var(--teal); stroke:var(--panel); stroke-width:1.5;}
   .ap-spark polyline{fill:none; stroke:var(--teal); stroke-width:2;}
   .ap-spark line{stroke:var(--line); stroke-width:1;}
 
+  /* 説明は「？」に畳む。押すと近くに1つだけ開き、ほかを押すと閉じる */
+  .q{width:var(--target); height:var(--target); flex:none; border:0; background:none; padding:0; cursor:pointer; display:inline-grid; place-items:center; vertical-align:middle; font-size:0;}
+  .q::before{content:'？'; width:calc(var(--unit)*3); height:calc(var(--unit)*3); border-radius:50%; border:1.5px solid var(--sub); color:var(--sub);
+    font-size:13px; font-weight:700; line-height:21px; text-align:center; box-sizing:border-box;}
+  .q[aria-expanded=true]::before{background:var(--ink); border-color:var(--ink); color:var(--panel);}
+  #qPop{position:fixed; z-index:50; max-width:420px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 8px 24px rgba(27,31,42,.16); padding:calc(var(--unit)*1.5) calc(var(--unit)*2); font-size:14px; line-height:1.7; white-space:pre-wrap;}
+  #qPop[hidden]{display:none;}
+  body.wide{grid-template-rows:minmax(0,1fr);}
+  body.wide .ap-bar{display:none;}
+  #apNarrow{position:fixed; right:calc(var(--unit)*2); bottom:calc(var(--unit)*2); z-index:40; display:none; width:auto; padding:0 calc(var(--unit)*2);
+    box-shadow:0 4px 12px rgba(27,31,42,.18);}
+  body.wide #apNarrow{display:inline-flex;}
   .ap-empty{padding:calc(var(--unit)*4); color:var(--sub); line-height:1.7; white-space:pre-wrap;}
 
   .ldots{display:inline-block;width:1.6em;text-align:left}
@@ -110,8 +123,9 @@
       <button type="button" role="tab" data-tab="more"   aria-controls="vMore">分析</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
-    <button type="button" id="apReload" class="ap-btn">読み直す</button>
-    <a id="apSheet" class="ap-btn" target="_blank" rel="noopener">シートを開く</a>
+    <button type="button" id="apReload" class="ap-btn" data-tier="std">読み直す</button>
+    <a id="apSheet" class="ap-btn" data-tier="std" target="_blank" rel="noopener">シートを開く</a>
+    <button type="button" id="apWide" class="ap-btn" data-tier="small" style="width:var(--target)" aria-label="画面を広げる（上の段を隠す）" title="画面を広げる">⤢</button>
   </header>
 
   <main>
@@ -125,7 +139,7 @@
               <button type="button" role="radio" data-v="rate">選択率の順</button>
               <button type="button" role="radio" data-v="n">番号の順</button>
             </div>
-            <p class="ap-note">選択率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。<br>橙の行＝被指名ゼロ／灰色の行＝未回答（指名と相互は分からない）</p>
+            <button type="button" class="q" data-tier="small" aria-label="地位の説明" data-tip="選択率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。&#10;橙の行＝被指名ゼロ。灰色の行＝未回答（指名と相互は分からない）。">？</button>
           </div>
           <p id="rankWarn" class="ap-warn"></p>
         </div>
@@ -135,8 +149,9 @@
     <section id="vMatrix" class="ap-view" hidden>
       <div class="ap-pad">
         <div>
-          <p class="ap-note">● 相互　○ 一方向（行の児童が列の児童を挙げた）　△ 挙げたが相手が未回答（相互か不明）　－ 未回答の児童の行　橙の列見出し＝被指名ゼロ</p>
-          <p id="mxInfo" class="ap-info" aria-live="polite"></p>
+          <div class="ap-tools" style="gap:0"><p class="ap-note">● 相互　○ 一方向　△ 相手が未回答　－ 未回答</p>
+            <button type="button" class="q" data-tier="small" aria-label="行列の説明" data-tip="行の児童が、列の児童を挙げたかを表す。&#10;● 相互　○ 一方向　△ 挙げたが相手が未回答（相互か不明）　－ 未回答の児童の行&#10;橙の列見出し＝被指名ゼロ。&#10;マスを押すと、表の上に「だれ → だれ」と相互かどうかを出す。番号の見出しを押すと、その児童の人数を出す。">？</button>
+            <p id="mxInfo" class="ap-info" aria-live="polite" style="margin-left:16px"></p></div>
         </div>
         <div class="ap-scroll" id="mxBox"></div>
       </div>
@@ -144,6 +159,9 @@
     <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
     <section id="vMore" class="ap-view" hidden><?!= include_('Analysis') ?></section>
   </main>
+
+ <button type="button" id="apNarrow" class="ap-btn">⤡ 上の段を出す</button>
+  <div id="qPop" role="tooltip" hidden></div>
 
 <script id="app-data" type="application/json"><?!= payload ?></script>
 <script>document.documentElement.lang = 'ja';</script>
@@ -240,7 +258,7 @@ function renderMatrix() {
 
 function mxLab(n) { var nd = MX.by[n]; return n + (nd && nd.name ? ' ' + nd.name : ''); }
 function mxInfo(html) {
-  $('mxInfo').innerHTML = html || '<span class="sub">マスを押すと、ここに「だれ → だれ」と相互かどうかを出します。番号の見出しを押すと、その児童の人数を出します。</span>';
+  $('mxInfo').innerHTML = html || '<span class="sub">マスを押すと、ここに読みを出す</span>';
 }
 // r：行（指名した児童）、c：列（指名された児童）。片方だけなら見出し
 function mxPick(r, c) {
@@ -319,7 +337,7 @@ function renderChange() {
      + '<dt>全学期で被指名ゼロ</dt><dd class="' + (c.persistIso.length ? 'warn' : '') + '">' + list(c.persistIso) + '</dd>'
      + '<dt>新しい相互</dt><dd>' + strs(c.gained) + '</dd>'
      + '<dt>消えた相互</dt><dd>' + strs(c.lost) + '</dd>'
-     + (c.unknown.length ? '<dt>判定できない</dt><dd>' + strs(c.unknown) + '<br><span class="ap-note">どちらかの学期で片方が未回答</span></dd>' : '')
+     + (c.unknown.length ? '<dt>判定できない</dt><dd>' + strs(c.unknown) + '</dd>' : '')
      + (c.nonresp.length ? '<dt>未回答</dt><dd>' + esc(c.nonresp.map(function (x) { return x.name + '：' + x.nums.map(lab).join('、'); }).join('／')) + '</dd>' : '')
      + '</dl>' + (c.warnings.length ? '<p class="ap-warn">⚠ ' + esc(c.warnings.join('\n⚠ ')) + '</p>' : '') + '</div>';
 
@@ -338,7 +356,7 @@ function renderChange() {
   });
   R += '</tbody></table>';
   box.innerHTML = '<div class="ap-chg"><div class="ap-chg-l">' + L + '</div>'
-    + '<div class="ap-pad" style="padding:0"><p class="ap-note">選択率の推移（推移の線は全員同じ目盛り。左の太い印＝注目の児童）</p><div class="ap-scroll">' + R + '</div></div></div>';
+    + '<div class="ap-pad" style="padding:0"><div class="ap-tools" style="gap:0"><b style="font-size:15px">選択率の推移</b><button type="button" class="q" data-tier="small" aria-label="推移の説明" data-tip="推移の線は全員同じ目盛り。行の左の太い印と右の文字＝注目の児童。&#10;判定できない相互＝どちらかの学期で片方が未回答。">？</button></div><div class="ap-scroll">' + R + '</div></div></div>';
 }
 
 /* ---------- 学期・タブ ---------- */
@@ -444,6 +462,28 @@ function buildTerms() {
   $('apReload').addEventListener('click', function () {
     if (S.tab === 'entry' && window.EntryView) EntryView.flush().then(function () { reload(); }); else reload();
   });
+  // 「？」：押すと説明を1つだけ開く。もう一度押すか、ほかを押すか、Esc で閉じる
+  var qOpen = null, pop = $('qPop');
+  var qClose = function () { if (qOpen) qOpen.setAttribute('aria-expanded', 'false'); qOpen = null; pop.hidden = true; };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.q') : null;
+    if (!b) { if (qOpen && !pop.contains(e.target)) qClose(); return; }
+    if (b === qOpen) { qClose(); return; }
+    qClose(); qOpen = b; b.setAttribute('aria-expanded', 'true');
+    pop.textContent = b.getAttribute('data-tip'); pop.hidden = false;
+    var r = b.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+    pop.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+  });
+  // 画面を広げる：上の段を隠し、見ている画面を窓いっぱいにする（右下のボタンか Esc で戻す）
+  var setWide = function (on) {
+    document.body.classList.toggle('wide', on); put('socio.app.wide', on ? '1' : '');
+    window.dispatchEvent(new Event('resize'));
+  };
+  $('apWide').addEventListener('click', function () { setWide(true); });
+  $('apNarrow').addEventListener('click', function () { setWide(false); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (qOpen) qClose(); else if (document.body.classList.contains('wide')) setWide(false); });
+  if (get('socio.app.wide') === '1') setWide(true);
   var mx = $('mxBox');
   mx.addEventListener('click', function (e) { var t = mxTarget(e.target); if (t) mxPick(t.r, t.c); });
   var rt;
