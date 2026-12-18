@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CSS デザイン改良案 プレビュー（案A / 案B / 案C）</title>
+<style>
+:root{
+  --f:"BIZ UDPGothic","Yu Gothic UI","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+  --m-k1:#D7263D; --m-k2:#1E6FD9; --m-k3:#7B3FA0; --m-k4:#C8641A; --m-k5:#2E8A4A; --m-k7:#B58900;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%;font-family:var(--f);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* ===== 上部：プレビュー切替バー（どの案でも共通・最上部に固定） ===== */
+.pvbar{
+  position:sticky;top:0;z-index:100;
+  background:#111827;color:#F9FAFB;
+  padding:8px 10px;
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  border-bottom:1px solid #374151;
+}
+.pvbar .pvttl{font-size:12px;font-weight:700;letter-spacing:.04em;color:#9CA3AF;margin-right:4px;white-space:nowrap}
+.pvtabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.pvtabs::-webkit-scrollbar{display:none}
+.pvbtn{
+  border:1px solid #374151;background:#1F2937;color:#E5E7EB;
+  border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;
+  cursor:pointer;white-space:nowrap;flex:none;min-height:34px;
+  transition:background .12s,border-color .12s,color .12s;
+}
+.pvbtn[aria-pressed="true"]{background:#F9FAFB;color:#111827;border-color:#F9FAFB}
+.pvnote{font-size:11.5px;color:#9CA3AF;padding:6px 12px;background:#182030;border-bottom:1px solid #2A3446;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pvnote b{color:#F3F4F6}
+.pvvivid{border:1px solid #4B5563;background:#1F2937;color:#E5E7EB;border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+.pvvivid[aria-pressed="true"]{background:#F59E0B;color:#111827;border-color:#F59E0B;font-weight:700}
+
+/* ===== 配慮マーク（全案で色・形を維持） ===== */
+.mk{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;flex:none}
+.mk.lv1{opacity:.55;border-radius:50%}
+.mk.lv2{box-shadow:0 0 0 1.5px #111}
+.mk-k1{background:var(--m-k1)}.mk-k2{background:var(--m-k2)}.mk-k3{background:var(--m-k3)}.mk-k4{background:var(--m-k4)}.mk-k5{background:var(--m-k5)}.mk-k7{background:var(--m-k7)}
+.mgrid{display:flex;gap:3px;flex-wrap:wrap;align-items:center}
+
+/* ===== 共通のユーティリティ ===== */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.badge-open{color:#9A3412;background:#FFEDD5;border:1px solid #FDBA74}
+.badge-watch{color:#1E40AF;background:#DBEAFE;border:1px solid #93C5FD}
+.badge-closed{color:#4B5563;background:#F3F4F6;border:1px solid #D1D5DB}
+.stpill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.rc-h{color:#C0330A;font-weight:700}.rc-v{color:#0F5EA8;font-weight:700}
+
+/* ===== 高コントラスト（クラス分け・名簿で切替可能） ===== */
+.vivid-surface{background:#111 !important;color:#ECECEC !important}
+.vivid-surface .vsub{color:#D1D5DB !important}
+.vivid-surface .scol{background:#E5E9F0 !important;color:#111 !important;border-color:#4B5563 !important}
+.vivid-surface .scol:nth-child(even){background:#D3DBE5 !important}
+.vivid-surface .rtable-wrap{background:#fff;color:#111}
+
+/* =====================================================================
+   案A：左レール常駐「校務ワークスペース」型（Linear / Apple Notes 系）
+   ===================================================================== */
+.theme-a{--bg:#FFFFFF;--rail:#F4F5F7;--ink:#111827;--sub:#52606D;--line:#E5E7EB;--acc:#1D4ED8;--acc-soft:#EFF6FF;--danger:#B91C1C;background:var(--bg);color:var(--ink);min-height:calc(100vh - 86px)}
+.a-shell{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:calc(100vh - 86px)}
+.a-rail{background:var(--rail);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:16px}
+.a-brand{padding:2px 8px;display:flex;align-items:center;justify-content:space-between}
+.a-brand b{font-size:14px;letter-spacing:.03em}
+.a-brand span{font-size:11px;color:var(--sub);background:#E5E7EB;padding:1px 6px;border-radius:4px}
+.a-sec-h{font-size:11px;font-weight:700;letter-spacing:.07em;color:var(--sub);padding:0 8px 4px;text-transform:uppercase}
+.a-nav{display:flex;flex-direction:column;gap:2px}
+.a-nav button{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  border:0;background:none;border-radius:6px;padding:8px 10px;text-align:left;
+  cursor:pointer;font-size:14px;color:var(--ink);position:relative;min-height:38px;
+}
+.a-nav button:hover{background:#EAECEF}
+.a-nav button.on{background:var(--acc-soft);color:var(--acc);font-weight:700}
+.a-nav button.on::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--acc)}
+.a-nav .cnt{font-size:11.5px;color:var(--sub);font-weight:600}
+.a-nav button.on .cnt{color:var(--acc)}
+.a-grades{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 4px}
+.a-grades button{border:1px solid transparent;background:#fff;border-radius:6px;padding:6px 0;font-size:13px;font-weight:700;cursor:pointer;color:var(--sub)}
+.a-grades button.on{background:#111827;color:#fff}
+.a-main{padding:20px 26px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.a-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.a-head h2{margin:0;font-size:21px;letter-spacing:-.01em}
+.a-head .sub{font-size:13px;color:var(--sub)}
+.a-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.a-kpi{background:#fff;padding:14px 16px;cursor:pointer;text-align:left;border:0;display:flex;flex-direction:column;gap:4px}
+.a-kpi:hover{background:#FAFBFD}
+.a-kpi small{font-size:11.5px;color:var(--sub);font-weight:700;letter-spacing:.04em}
+.a-kpi strong{font-size:26px;line-height:1.15;letter-spacing:-.02em}
+.a-kpi span{font-size:12px;color:var(--sub)}
+.a-2col{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+.a-list{border-top:1px solid var(--line)}
+.a-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:#fff;padding:10px 6px;text-align:left;cursor:pointer;min-height:44px}
+.a-row:hover{background:#F9FAFB}
+.a-row.on{background:var(--acc-soft)}
+.a-row .dt{font-size:12px;color:var(--sub);width:44px;flex:none}
+.a-row .tt{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.a-master{display:grid;grid-template-columns:minmax(260px,.95fr) minmax(0,1.35fr);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:420px}
+.a-mlist{border-right:1px solid var(--line);background:#FAFBFD;display:flex;flex-direction:column}
+.a-msearch{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:6px}
+.a-msearch input{flex:1;border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:#fff;font-size:13.5px;min-width:0}
+.a-mdet{padding:18px 20px;background:#fff}
+.a-btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;min-height:36px}
+.a-btn.pri{background:#111827;color:#fff;border-color:#111827}
+/* モバイル用ボトムバー（案A） */
+.a-mobnav{display:none}
+@media (max-width:780px){
+  .a-shell{grid-template-columns:1fr;padding-bottom:64px}
+  .a-rail{display:none}
+  .a-main{padding:14px 14px 20px}
+  .a-kpis{grid-template-columns:1fr}
+  .a-2col{grid-template-columns:1fr}
+  .a-master{grid-template-columns:1fr}
+  .a-mlist{border-right:0;border-bottom:1px solid var(--line)}
+  .a-mobnav{
+    display:grid;grid-template-columns:repeat(4,1fr);
+    position:fixed;left:0;right:0;bottom:0;z-index:90;
+    background:#fff;border-top:1px solid var(--line);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .a-mobnav button{border:0;background:none;padding:10px 4px;font-size:11.5px;font-weight:700;color:var(--sub);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .a-mobnav button.on{color:var(--acc)}
+  .a-mobgrades{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
+  .a-mobgrades button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer}
+  .a-mobgrades button.on{background:#111827;color:#fff;border-color:#111827}
+}
+@media (min-width:781px){.a-mobgrades{display:none}}
+
+/* =====================================================================
+   案B：紙と墨の「エディトリアル・指導台帳」型（和の文具・校務特化）
+   ===================================================================== */
+.theme-b{--paper:#F7F6F2;--sheet:#FCFBF8;--ink:#1C1B18;--sub:#5B574E;--rule:#D6D2C7;--rule2:#1C1B18;--indigo:#1B4F72;--vermilion:#B83B24;background:var(--paper);color:var(--ink);min-height:calc(100vh - 86px)}
+.b-wrap{max-width:1160px;margin:0 auto;padding:16px 20px 36px}
+.b-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid var(--rule2);padding-bottom:10px;flex-wrap:wrap}
+.b-title{display:flex;align-items:baseline;gap:12px}
+.b-title h2{margin:0;font-size:22px;letter-spacing:.06em;font-weight:700}
+.b-title span{font-size:12.5px;color:var(--sub)}
+.b-idx{display:flex;gap:2px;margin-top:14px;border-bottom:1px solid var(--rule2);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.b-idx button{
+  border:1px solid var(--rule);border-bottom:0;background:#ECEAE2;color:var(--sub);
+  border-radius:3px 3px 0 0;padding:8px 16px;font-size:13.5px;font-weight:700;
+  cursor:pointer;white-space:nowrap;min-height:40px;margin-bottom:-1px;
+}
+.b-idx button.on{background:var(--sheet);color:var(--ink);border-color:var(--rule2);border-bottom:1px solid var(--sheet)}
+.b-subnav{display:flex;gap:18px;padding:10px 0;border-bottom:1px solid var(--rule);overflow-x:auto}
+.b-subnav button{border:0;background:none;padding:4px 0;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.b-subnav button.on{color:var(--indigo);border-bottom-color:var(--indigo)}
+.b-sheet{background:var(--sheet);border:1px solid var(--rule);border-top:0;padding:20px 24px}
+.b-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px}
+.b-entry{
+  display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:12px;align-items:center;
+  width:100%;border:0;border-bottom:1px solid var(--rule);background:none;padding:16px 4px;
+  text-align:left;cursor:pointer;
+}
+.b-entry:hover{background:#F2F0E8}
+.b-entry .no{font-size:11.5px;color:var(--sub);letter-spacing:.08em;font-weight:700}
+.b-entry b{font-size:18px;display:block;letter-spacing:.02em}
+.b-entry small{font-size:12.5px;color:var(--sub)}
+.b-entry .stat{font-size:13px;font-weight:700;color:var(--indigo);white-space:nowrap}
+.b-entry .stat.red{color:var(--vermilion)}
+.b-colhead{font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--sub);border-bottom:2px solid var(--rule2);padding-bottom:6px;margin-bottom:4px;display:flex;justify-content:space-between}
+.b-feed-row{display:flex;gap:10px;padding:9px 2px;border-bottom:1px solid var(--rule);font-size:13.5px;align-items:baseline;cursor:pointer;width:100%;border-left:0;border-right:0;border-top:0;background:none;text-align:left}
+.b-feed-row:hover{background:#F2F0E8}
+.b-feed-row .d{font-size:12px;color:var(--sub);width:42px;flex:none}
+.b-ledger-row{
+  display:grid;grid-template-columns:6px 56px minmax(0,1fr) auto;gap:12px;align-items:center;
+  padding:12px 6px 12px 0;border-bottom:1px solid var(--rule);cursor:pointer;background:none;border-top:0;border-left:0;border-right:0;width:100%;text-align:left;
+}
+.b-ledger-row:hover{background:#F2F0E8}
+.b-stripe{height:100%;min-height:36px;border-radius:1px}
+.b-stripe.open{background:var(--vermilion)}.b-stripe.watch{background:var(--indigo)}.b-stripe.closed{background:#A8A29E}
+.b-btn{border:1px solid var(--rule2);background:var(--sheet);color:var(--ink);border-radius:2px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px}
+.b-btn.pri{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+@media (max-width:780px){
+  .b-wrap{padding:10px 10px 28px}
+  .b-sheet{padding:14px 12px}
+  .b-grid{grid-template-columns:1fr;gap:20px}
+  .b-entry{grid-template-columns:1fr auto;gap:4px 10px;padding:13px 2px}
+  .b-entry .no{grid-column:1/-1}
+  .b-ledger-row{grid-template-columns:5px minmax(0,1fr) auto;gap:8px}
+  .b-ledger-row .b-dt{display:none}
+}
+
+/* =====================================================================
+   案C：モノトーン基調「統合コマンドバー＆ベントー」型（Notion / Arc 的）
+   ===================================================================== */
+.theme-c{--bg:#F8F9FA;--card:#FFFFFF;--ink:#111827;--sub:#6B7280;--line:rgba(17,24,39,.09);background:var(--bg);color:var(--ink);min-height:calc(100vh - 86px)}
+.c-wrap{max-width:1180px;margin:0 auto;padding:14px 20px 36px;display:flex;flex-direction:column;gap:16px}
+.c-pillbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.c-seg{display:inline-flex;background:#EAECEF;padding:3px;border-radius:999px;gap:2px;overflow-x:auto;max-width:100%}
+.c-seg button{border:0;background:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer;white-space:nowrap;min-height:34px}
+.c-seg button.on{background:#111827;color:#fff}
+.c-bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.c-tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(17,24,39,.03)}
+.c-hero{grid-column:span 12;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.c-hero-num{font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.c-hero-meta{font-size:13px;color:var(--sub);margin-top:4px}
+.c-acts{grid-column:span 7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.c-act{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px;
+  text-align:left;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;min-height:132px;
+  transition:transform .12s,border-color .12s;
+}
+.c-act:hover{border-color:#111827;transform:translateY(-1px)}
+.c-act .tag{font-size:11px;font-weight:700;color:var(--sub);letter-spacing:.05em}
+.c-act b{font-size:17px;margin-top:6px;display:block}
+.c-act .foot{font-size:12.5px;color:var(--sub);margin-top:12px}
+.c-act .foot.alert{color:#DC2626;font-weight:700}
+.c-rec{grid-column:span 5}
+.c-cmd{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 12px;
+  box-shadow:0 2px 8px rgba(17,24,39,.04);
+}
+.c-cmd input{flex:1;min-width:140px;border:0;outline:none;font-size:14px;background:none;padding:4px}
+.c-chip{border:1px solid var(--line);background:#F3F4F6;color:#374151;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.c-chip.on{background:#111827;color:#fff;border-color:#111827}
+.c-pri{border:0;background:#111827;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;min-height:36px}
+.c-cardlist{display:flex;flex-direction:column;gap:8px}
+.c-icard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;text-align:left;width:100%}
+.c-icard:hover{border-color:#111827}
+.c-dock{
+  position:sticky;bottom:14px;margin:12px auto 0;width:fit-content;max-width:100%;
+  background:#111827;color:#fff;border-radius:999px;padding:6px 10px;
+  display:flex;align-items:center;gap:6px;box-shadow:0 8px 24px rgba(17,24,39,.22);overflow-x:auto;
+}
+.c-dock button{border:0;background:transparent;color:#E5E7EB;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.c-dock button.on{background:#fff;color:#111827}
+@media (max-width:780px){
+  .c-wrap{padding:10px 12px 28px}
+  .c-acts{grid-column:span 12;grid-template-columns:1fr}
+  .c-act{min-height:auto;flex-direction:row;align-items:center}
+  .c-act .foot{margin-top:0}
+  .c-rec{grid-column:span 12}
+  .c-hero-num{font-size:28px}
+}
+
+/* ===== 共通：名簿テーブル & クラス分け盤面サンプル ===== */
+.rtable-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid rgba(17,24,39,.12);border-radius:6px;background:#fff}
+table.rt{border-collapse:collapse;width:100%;min-width:540px;font-size:13.5px}
+table.rt th,table.rt td{border-bottom:1px solid rgba(17,24,39,.09);padding:7px 8px;text-align:center;white-space:nowrap}
+table.rt th{background:rgba(17,24,39,.03);font-size:12px;color:#52606D;font-weight:700}
+table.rt th.nm,table.rt td.nm{position:sticky;left:0;background:#fff;text-align:left;font-weight:700;z-index:2;box-shadow:1px 0 0 rgba(17,24,39,.1)}
+table.rt th.nm{background:#F7F8FA}
+table.rt td.tap{cursor:pointer;user-select:none}
+table.rt td.tap:hover{background:#EFF6FF}
+.sboard{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:780px){.sboard{grid-template-columns:1fr}}
+.scol{border:1px solid rgba(17,24,39,.14);border-radius:8px;background:#fff;padding:10px;display:flex;flex-direction:column;gap:6px}
+.scol-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;padding-bottom:6px;border-bottom:1px solid rgba(17,24,39,.1)}
+.schip{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid rgba(17,24,39,.16);border-left:5px solid var(--oc,#1E6FD9);border-radius:6px;background:#fff;font-size:13.5px;color:#111}
+.schip.f{border-radius:999px 6px 6px 999px}
+.schip .nm{font-weight:700;flex:1}
+.sband-row{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:8px;overflow-x:auto;padding-bottom:4px}
+.snode{padding:10px 12px;border:1.5px solid #94A3B8;background:#fff;border-radius:8px;font-size:13px;color:#111}
+.theme-b .snode{border-radius:2px;border-color:#1C1B18;background:#FCFBF8}
+.theme-c .snode{border-radius:14px;border-color:rgba(17,24,39,.14)}
+.snode b{display:block;font-size:14px}
+.snode small{color:#52606D;font-size:11.5px}
+.snode.act{border-color:#1D4ED8;box-shadow:0 0 0 2px rgba(29,78,216,.18)}
+.theme-c .snode.act{background:#111827;color:#fff;border-color:#111827;box-shadow:none}
+.theme-c .snode.act small{color:#D1D5DB}
+</style>
+</head>
+<body>
+
+<div class="pvbar" role="region" aria-label="デザイン案の切替">
+  <span class="pvttl">デザイン比較</span>
+  <div class="pvtabs">
+    <button class="pvbtn" data-th="a" aria-pressed="true">案A：ワークスペース</button>
+    <button class="pvbtn" data-th="b" aria-pressed="false">案B：紙と墨の台帳</button>
+    <button class="pvbtn" data-th="c" aria-pressed="false">案C：コマンド＆ベントー</button>
+  </div>
+</div>
+<div class="pvnote">
+  <span id="pvdesc"><b>案A</b>：左レール常駐（スマホは下部タブ）・面の色差で区切るモダン業務空間</span>
+  <button class="pvvivid" id="vividBtn" aria-pressed="false">◐ 高コントラスト（名簿・クラス分け）</button>
+</div>
+
+<div id="root"></div>
+
+<script>
+(function(){
+  const GRADES = [
+    {g:1, label:'1年', n:94, cls:3, care:14, open:1, month:3, plans:2},
+    {g:2, label:'2年', n:102, cls:3, care:19, open:3, month:5, plans:4},
+    {g:3, label:'3年', n:98, cls:3, care:16, open:2, month:2, plans:3},
+    {g:4, label:'4年', n:108, cls:3, care:21, open:1, month:4, plans:1},
+    {g:5, label:'5年', n:112, cls:3, care:23, open:4, month:6, plans:5},
+    {g:6, label:'6年', n:105, cls:3, care:18, open:0, month:1, plans:0}
+  ];
+  const INCS = [
+    {id:1, g:2, date:'12/16', title:'昼休みの遊具をめぐるトラブル', type:'対人', status:'open', stLabel:'対応中', kids:[['佐藤 陽菜','h'],['鈴木 蓮','v']], body:'昼休み、ジャングルジムの順番をめぐって言い合いになり、突き飛ばしが発生。双方から聞き取り済み。本日中に保護者連絡予定。'},
+    {id:2, g:2, date:'12/12', title:'上履き隠し・からかいの訴え', type:'いじめ・様式Ⅰ', status:'open', stLabel:'対応中', kids:[['高橋 湊','h'],['田中 結衣','v']], body:'朝の会で被害児童より申告。学年主任と共有し、周囲児童への聞き取りを実施中。'},
+    {id:3, g:2, date:'12/08', title:'廊下での接触による擦り傷', type:'けが', status:'watch', stLabel:'見守り', kids:[['伊藤 蒼空','v']], body:'保健室で処置。本人・保護者へ状況説明済み。'},
+    {id:4, g:2, date:'11/29', title:'消しゴムの貸し借りでの言い争い', type:'いざこざ', status:'closed', stLabel:'解決', kids:[['渡辺 凛','h'],['山本 陽翔','v']], body:'休み時間後に担任立ち会いで話し合い、双方納得して終了（クラス分け事案数には非計上）。'}
+  ];
+  const KIDS = [
+    {no:'1-01', name:'佐藤 陽菜', f:true, oc:'#1E6FD9', k1:2, k2:0, k3:0, k4:1, k5:0, k7:0},
+    {no:'1-02', name:'鈴木 蓮', f:false, oc:'#1E6FD9', k1:0, k2:1, k3:1, k4:0, k5:0, k7:0},
+    {no:'1-03', name:'高橋 湊', f:false, oc:'#2E8A4A', k1:1, k2:0, k3:0, k4:2, k5:0, k7:0},
+    {no:'1-04', name:'田中 結衣', f:true, oc:'#2E8A4A', k1:0, k2:0, k3:0, k4:0, k5:1, k7:2},
+    {no:'2-01', name:'伊藤 蒼空', f:false, oc:'#C8641A', k1:0, k2:2, k3:0, k4:0, k5:0, k7:0},
+    {no:'2-02', name:'渡辺 凛', f:true, oc:'#C8641A', k1:0, k2:0, k3:0, k4:0, k5:0, k7:1}
+  ];
+  const MARKS = [['k1','問'],['k2','学'],['k3','不'],['k4','保'],['k5','ア'],['k7','賢']];
+  const DESC = {
+    a: '<b>案A</b>：左レール常駐（スマホは下部タブ）・面の色差で区切るモダン業務空間',
+    b: '<b>案B</b>：紙と墨のエディトリアル台帳・影を排した最軽量＆静謐な校務デザイン',
+    c: '<b>案C</b>：モノトーン基調＋統合コマンドバー＆ベントー・余白で主役を立てるUI'
+  };
+
+  let state = { th:'a', scr:'home', g:2, selInc:1, q:'', flt:'all', vivid:false };
+
+  function curG(){ return GRADES.find(x => x.g === state.g) || GRADES[1]; }
+  function filteredIncs(){
+    return INCS.filter(x => {
+      if (state.flt !== 'all' && x.status !== state.flt) return false;
+      if (state.q && !(x.title + x.type + x.kids.map(k=>k[0]).join('')).includes(state.q)) return false;
+      return true;
+    });
+  }
+  function mkHtml(k, lv){
+    if (!lv) return '<span style="color:#CBD5E1">·</span>';
+    const lab = MARKS.find(m=>m[0]===k)[1];
+    return `<span class="mk mk-${k} lv${lv}" title="${lab}">${lab}</span>`;
+  }
+  function stPill(x){
+    return `<span class="stpill badge-${x.status}">${x.stLabel}</span>`;
+  }
+  function rosterHtml(){
+    const vc = state.vivid ? ' vivid-surface' : '';
+    return `<div class="${vc}" style="border-radius:8px;padding:${state.vivid?'12px':'0'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <span class="vsub" style="font-size:12.5px;color:#52606D">配慮マークのセルをタップすると程度（空→薄→濃→枠付）が切り替わります</span>
+        <button class="a-btn pri" type="button" onclick="alert('プレビュー：変更を保存する動作イメージ')">保存する</button>
+      </div>
+      <div class="rtable-wrap"><table class="rt"><thead><tr><th class="nm">名前</th><th>組-番</th>${MARKS.map(m=>`<th>${m[1]}</th>`).join('')}</tr></thead><tbody>
+      ${KIDS.map((k, idx) => `<tr><td class="nm">${k.name}</td><td class="num">${k.no}</td>${MARKS.map(m=>`<td class="tap" data-kid="${idx}" data-mk="${m[0]}">${mkHtml(m[0], k[m[0]])}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div></div>`;
+  }
+  function splitHtml(){
+    const vc = state.vivid ? ' vivid-surface' : '';
+    const cols = [
+      {nm:'新1組', kids:[KIDS[0], KIDS[2]]},
+      {nm:'新2組', kids:[KIDS[1], KIDS[3]]},
+      {nm:'新3組', kids:[KIDS[4], KIDS[5]]}
+    ];
+    return `<div class="${vc}" style="border-radius:10px;padding:${state.vivid?'14px':'0'}">
+      <div class="vsub" style="font-size:12px;font-weight:700;margin-bottom:8px;color:#52606D">6層フロー（大枠 → 分け方 → 原案 → 調整案 → 仮決定 → 本決定）</div>
+      <div class="sband-row" style="margin-bottom:14px">
+        <div class="snode"><b>大枠の設定</b><small>3組・固定2人</small></div>
+        <div class="snode"><b>分け方：標準</b><small>均等バランス</small></div>
+        <div class="snode"><b>原案A</b><small>自動生成・保護</small></div>
+        <div class="snode act"><b>調整B（選択中）</b><small>手動微調整 2回</small></div>
+      </div>
+      <div class="sboard">
+        ${cols.map(c => `<div class="scol"><div class="scol-h"><span>${c.nm}</span><span class="num" style="font-size:12px;color:#52606D">34人（男17・女17）</span></div>
+          ${c.kids.map(k => `<div class="schip ${k.f?'f':''}" style="--oc:${k.oc}"><span class="num" style="font-size:11px;color:#64748B">${k.no}</span><span class="nm">${k.name}</span><span class="mgrid">${MARKS.filter(m=>k[m[0]]).map(m=>mkHtml(m[0],k[m[0]])).join('')}</span></div>`).join('')}
+        </div>`).join('')}
+      </div>
+      ${state.th === 'c' ? `<div class="c-dock"><button class="on">盤面</button><button>全体図</button><button>並べて比べる</button><button>仮決定</button><button>保存する</button></div>` : ''}
+    </div>`;
+  }
+
+  /* ===== 案A 描画 ===== */
+  function renderA(){
+    const g = curG(), list = filteredIncs(), sel = list.find(x=>x.id===state.selInc) || list[0];
+    let body = '';
+    if (state.scr === 'home'){
+      body = `
+        <div class="a-head"><div><h2>${g.label} ワークスペース</h2><div class="sub">2026年度 ・ ${g.n}人（${g.cls}学級）</div></div><button class="a-btn pri" data-scr="inc">＋ 事案を記録</button></div>
+        <div class="a-kpis">
+          <button class="a-kpi" data-scr="roster"><small>名簿・配慮</small><strong class="num">${g.care}人</strong><span>配慮項目あり / 全${g.n}人</span></button>
+          <button class="a-kpi" data-scr="inc"><small>事案管理</small><strong class="num" style="color:${g.open?'#B91C1C':'inherit'}">${g.open}件</strong><span>対応中（今月 ${g.month}件）</span></button>
+          <button class="a-kpi" data-scr="split"><small>クラス分け</small><strong class="num">${g.plans ? '案 ' + g.plans + 'つ' : '対象外'}</strong><span>${g.plans ? '原案・調整案を編集中' : '6年は卒業のため対象外'}</span></button>
+        </div>
+        <div class="a-2col">
+          <div>
+            <div class="a-sec-h" style="padding-left:0">最近の記録</div>
+            <div class="a-list">${INCS.map(x=>`<button class="a-row" data-openinc="${x.id}"><span class="dt num">${x.date}</span><span class="tt">${x.title}</span>${stPill(x)}</button>`).join('')}</div>
+          </div>
+          <div>
+            <div class="a-sec-h" style="padding-left:0">クイック確認</div>
+            <div style="border:1px solid var(--line);border-radius:8px;padding:14px;background:#FAFBFD;font-size:13.5px;display:flex;flex-direction:column;gap:8px">
+              <div><b>未報告のいじめ案件</b>：1件（様式Ⅰ 作成中）</div>
+              <div style="color:var(--sub)">左レール（スマホは下部バー）から、メニューへ戻らずに学年と機能を一発で切り替えられます。</div>
+            </div>
+          </div>
+        </div>`;
+    } else if (state.scr === 'inc'){
+      body = `
+        <div class="a-head"><div><h2>${g.label} 事案管理</h2><div class="sub">2ペイン表示：一覧から選ぶと右側に詳細が出ます</div></div><button class="a-btn pri" type="button">＋ 新規作成</button></div>
+        <div class="a-master">
+          <div class="a-mlist">
+            <div class="a-msearch"><input id="qIn" placeholder="名前・内容で検索" value="${state.q}"><select id="fltIn" style="border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12.5px"><option value="all"${state.flt==='all'?' selected':''}>すべて</option><option value="open"${state.flt==='open'?' selected':''}>対応中</option><option value="watch"${state.flt==='watch'?' selected':''}>見守り</option><option value="closed"${state.flt==='closed'?' selected':''}>解決</option></select></div>
+            <div>${list.map(x=>`<button class="a-row ${sel&&sel.id===x.id?'on':''}" data-selinc="${x.id}"><span class="dt num">${x.date}</span><span class="tt">${x.title}</span>${stPill(x)}</button>`).join('') || '<div style="padding:16px;color:var(--sub);font-size:13px">該当なし</div>'}</div>
+          </div>
+          <div class="a-mdet">${sel ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <div style="display:flex;gap:6px;align-items:center">${stPill(sel)}<span style="font-size:12.5px;color:var(--sub)">${sel.type} ・ ${sel.date}</span></div>
+              <div style="display:flex;gap:6px"><button class="a-btn">編集</button><button class="a-btn">報告書を出力 ▾</button></div>
+            </div>
+            <h3 style="margin:0 0 10px;font-size:18px">${sel.title}</h3>
+            <div style="font-size:13.5px;margin-bottom:12px">${sel.kids.map(k=>`<span class="${k[1]==='h'?'rc-h':'rc-v'}">${k[1]==='h'?'加':'被'}</span> ${k[0]}`).join('　')}</div>
+            <p style="margin:0;line-height:1.65;color:#334155">${sel.body}</p>` : ''}
+          </div>
+        </div>`;
+    } else if (state.scr === 'roster'){
+      body = `<div class="a-head"><div><h2>${g.label} 名簿</h2><div class="sub">列見出し固定・名前固定</div></div></div>` + rosterHtml();
+    } else {
+      body = `<div class="a-head"><div><h2>${g.label} クラス分け</h2><div class="sub">上部バーの高コントラスト切替（◐）にも対応</div></div></div>` + splitHtml();
+    }
+    return `<div class="theme-a"><div class="a-shell">
+      <aside class="a-rail">
+        <div class="a-brand"><b>CSS 校務</b><span>2026</span></div>
+        <div><div class="a-sec-h">学年</div><div class="a-grades">${GRADES.map(x=>`<button class="${x.g===state.g?'on':''}" data-g="${x.g}">${x.label}</button>`).join('')}</div></div>
+        <div><div class="a-sec-h">${g.label} の作業</div><nav class="a-nav">
+          <button class="${state.scr==='home'?'on':''}" data-scr="home"><span>ホーム</span></button>
+          <button class="${state.scr==='roster'?'on':''}" data-scr="roster"><span>名簿</span><span class="cnt">${g.care}</span></button>
+          <button class="${state.scr==='inc'?'on':''}" data-scr="inc"><span>事案管理</span><span class="cnt">${g.open}</span></button>
+          <button class="${state.scr==='split'?'on':''}" data-scr="split"><span>クラス分け</span><span class="cnt">${g.plans}</span></button>
+        </nav></div>
+      </aside>
+      <main class="a-main">
+        <div class="a-mobgrades">${GRADES.map(x=>`<button class="${x.g===state.g?'on':''}" data-g="${x.g}">${x.label}</button>`).join('')}</div>
+        ${body}
+      </main>
+    </div>
+    <nav class="a-mobnav">
+      <button class="${state.scr==='home'?'on':''}" data-scr="home">ホーム</button>
+      <button class="${state.scr==='roster'?'on':''}" data-scr="roster">名簿</button>
+      <button class="${state.scr==='inc'?'on':''}" data-scr="inc">事案(${g.open})</button>
+      <button class="${state.scr==='split'?'on':''}" data-scr="split">クラス分け</button>
+    </nav></div>`;
+  }
+
+  /* ===== 案B 描画 ===== */
+  function renderB(){
+    const g = curG(), list = filteredIncs(), sel = list.find(x=>x.id===state.selInc) || list[0];
+    let body = '';
+    if (state.scr === 'home'){
+      body = `<div class="b-grid">
+        <div>
+          <div class="b-colhead"><span>${g.label} の台帳・作業</span><span class="num">${g.n}名 / ${g.cls}学級</span></div>
+          <button class="b-entry" data-scr="roster"><span class="no">01 / ROSTER</span><div><b>児童名簿を開く</b><small>配慮項目の入力・経年記録の確認</small></div><span class="stat num">配慮あり ${g.care}名 →</span></button>
+          <button class="b-entry" data-scr="inc"><span class="no">02 / RECORD</span><div><b>事案管理</b><small>聞き取り記録・関係図・様式Ⅰ/Ⅱ出力</small></div><span class="stat ${g.open?'red':''} num">対応中 ${g.open}件 →</span></button>
+          <button class="b-entry" data-scr="split"><span class="no">03 / SPLIT</span><div><b>クラス分け</b><small>大枠・分け方・原案と調整案の比較</small></div><span class="stat num">${g.plans ? '案 ' + g.plans + '件 →' : '対象外'}</span></button>
+        </div>
+        <div>
+          <div class="b-colhead"><span>最近の記録</span><span>新着順</span></div>
+          ${INCS.map(x=>`<button class="b-feed-row" data-openinc="${x.id}"><span class="d num">${x.date}</span><span style="flex:1;font-weight:600">${x.title}</span><span style="font-size:12px;color:${x.status==='open'?'var(--vermilion)':'var(--sub)'};font-weight:700">${x.stLabel}</span></button>`).join('')}
+        </div>
+      </div>`;
+    } else if (state.scr === 'inc'){
+      body = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <div style="display:flex;gap:8px;flex:1;min-width:200px"><input id="qIn" placeholder="事案を検索（名前・種別・内容）" value="${state.q}" style="flex:1;border:0;border-bottom:1.5px solid var(--rule2);background:none;padding:6px 4px;outline:none">
+            <select id="fltIn" style="border:1px solid var(--rule);background:var(--sheet);padding:4px 8px;border-radius:2px"><option value="all"${state.flt==='all'?' selected':''}>全件</option><option value="open"${state.flt==='open'?' selected':''}>対応中</option><option value="watch"${state.flt==='watch'?' selected':''}>見守り</option><option value="closed"${state.flt==='closed'?' selected':''}>解決</option></select>
+          </div>
+          <button class="b-btn pri" type="button">＋ 新規記録</button>
+        </div>
+        <div style="border-top:2px solid var(--rule2)">
+          ${list.map(x=>`<button class="b-ledger-row" data-selinc="${x.id}"><span class="b-stripe ${x.status}"></span><span class="b-dt num" style="font-size:12.5px;color:var(--sub)">${x.date}</span><div><div style="font-weight:700;font-size:15px">${x.title}</div><div style="font-size:12.5px;color:var(--sub);margin-top:2px">${x.kids.map(k=>`${k[1]==='h'?'[加]':'[被]'}${k[0]}`).join('・')} ／ ${x.type}</div></div><span style="font-size:12px;font-weight:700;color:${x.status==='open'?'var(--vermilion)':'var(--sub)'}">${x.stLabel}</span></button>`).join('')}
+        </div>
+        ${sel ? `<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)"><div style="font-size:12px;color:var(--sub);letter-spacing:.06em">選択中の記録</div><h3 style="margin:4px 0 8px">${sel.title}</h3><p style="margin:0;line-height:1.7">${sel.body}</p></div>` : ''}`;
+    } else if (state.scr === 'roster'){
+      body = rosterHtml();
+    } else {
+      body = splitHtml();
+    }
+    return `<div class="theme-b"><div class="b-wrap">
+      <div class="b-top"><div class="b-title"><h2>児童理解支援台帳</h2><span>2026年度 ・ 影を排した最軽量スタイル</span></div><button class="b-btn" type="button">⚙ 設定</button></div>
+      <div class="b-idx">${GRADES.map(x=>`<button class="${x.g===state.g?'on':''}" data-g="${x.g}">${x.label}</button>`).join('')}</div>
+      <div class="b-sheet">
+        <div class="b-subnav">
+          <button class="${state.scr==='home'?'on':''}" data-scr="home">目次</button>
+          <button class="${state.scr==='roster'?'on':''}" data-scr="roster">名簿（${g.care}）</button>
+          <button class="${state.scr==='inc'?'on':''}" data-scr="inc">事案管理（${g.open}）</button>
+          <button class="${state.scr==='split'?'on':''}" data-scr="split">クラス分け</button>
+        </div>
+        <div style="padding-top:16px">${body}</div>
+      </div>
+    </div></div>`;
+  }
+
+  /* ===== 案C 描画 ===== */
+  function renderC(){
+    const g = curG(), list = filteredIncs(), sel = list.find(x=>x.id===state.selInc) || list[0];
+    let body = '';
+    if (state.scr === 'home'){
+      body = `<div class="c-bento">
+        <div class="c-tile c-hero">
+          <div><div class="c-hero-num num">${g.label} <span style="font-weight:400;color:var(--sub);font-size:20px">/ ${g.n}人・${g.cls}学級</span></div><div class="c-hero-meta">2026年度 ・ モノトーン基調で「いま操作する対象」だけを強調</div></div>
+          <div class="c-seg">${GRADES.map(x=>`<button class="${x.g===state.g?'on':''}" data-g="${x.g}">${x.label}</button>`).join('')}</div>
+        </div>
+        <div class="c-acts">
+          <button class="c-act" data-scr="roster"><div><span class="tag">ROSTER</span><b>名簿を見る</b></div><div class="foot num">配慮あり ${g.care}人</div></button>
+          <button class="c-act" data-scr="inc"><div><span class="tag">INCIDENTS</span><b>事案管理</b></div><div class="foot ${g.open?'alert':''} num">対応中 ${g.open}件</div></button>
+          <button class="c-act" data-scr="split"><div><span class="tag">SPLIT</span><b>クラス分け</b></div><div class="foot num">${g.plans ? '案 ' + g.plans + 'つ' : '対象外'}</div></button>
+        </div>
+        <div class="c-tile c-rec">
+          <div style="font-size:12px;font-weight:700;color:var(--sub);margin-bottom:8px">最近の記録</div>
+          ${INCS.map(x=>`<button class="a-row" style="padding:8px 2px" data-openinc="${x.id}"><span class="dt num">${x.date}</span><span class="tt">${x.title}</span>${stPill(x)}</button>`).join('')}
+        </div>
+      </div>`;
+    } else if (state.scr === 'inc'){
+      body = `
+        <div class="c-cmd">
+          <input id="qIn" placeholder="検索（名前・種別・内容）..." value="${state.q}">
+          <button class="c-chip ${state.flt==='all'?'on':''}" data-cflt="all">すべて</button>
+          <button class="c-chip ${state.flt==='open'?'on':''}" data-cflt="open">対応中</button>
+          <button class="c-chip ${state.flt==='watch'?'on':''}" data-cflt="watch">見守り</button>
+          <button class="c-chip ${state.flt==='closed'?'on':''}" data-cflt="closed">解決</button>
+          <button class="c-pri" type="button">＋ 新規</button>
+        </div>
+        <div class="c-cardlist">
+          ${list.map(x=>`<button class="c-icard" data-selinc="${x.id}"><div><div style="font-size:12px;color:var(--sub)">${x.date} ・ ${x.type}</div><div style="font-weight:700;font-size:15.5px;margin:2px 0">${x.title}</div><div style="font-size:12.5px;color:var(--sub)">${x.kids.map(k=>`${k[1]==='h'?'加':'被'}:${k[0]}`).join('　')}</div></div>${stPill(x)}</button>`).join('')}
+        </div>
+        ${sel ? `<div class="c-tile"><div style="font-size:12px;color:var(--sub);margin-bottom:4px">プレビュー詳細</div><b>${sel.title}</b><p style="margin:6px 0 0;color:#374151;line-height:1.65">${sel.body}</p></div>` : ''}`;
+    } else if (state.scr === 'roster'){
+      body = `<div class="c-tile">` + rosterHtml() + `</div>`;
+    } else {
+      body = splitHtml();
+    }
+    return `<div class="theme-c"><div class="c-wrap">
+      <div class="c-pillbar">
+        <b style="font-size:15px;letter-spacing:-.01em">CSS <span style="color:var(--sub);font-weight:400">/ ${g.label}</span></b>
+        <div class="c-seg">
+          <button class="${state.scr==='home'?'on':''}" data-scr="home">ホーム</button>
+          <button class="${state.scr==='roster'?'on':''}" data-scr="roster">名簿</button>
+          <button class="${state.scr==='inc'?'on':''}" data-scr="inc">事案</button>
+          <button class="${state.scr==='split'?'on':''}" data-scr="split">クラス分け</button>
+        </div>
+      </div>
+      ${body}
+    </div></div>`;
+  }
+
+  function render(){
+    document.querySelectorAll('.pvbtn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.th === state.th)));
+    document.getElementById('pvdesc').innerHTML = DESC[state.th];
+    document.getElementById('vividBtn').setAttribute('aria-pressed', String(state.vivid));
+    const root = document.getElementById('root');
+    root.innerHTML = state.th === 'a' ? renderA() : state.th === 'b' ? renderB() : renderC();
+    const qIn = document.getElementById('qIn');
+    if (qIn) qIn.oninput = e => { state.q = e.target.value; render(); const n = document.getElementById('qIn'); if (n){ n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+    const fltIn = document.getElementById('fltIn');
+    if (fltIn) fltIn.onchange = e => { state.flt = e.target.value; render(); };
+  }
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button,td.tap');
+    if (!t) return;
+    if (t.dataset.th){ state.th = t.dataset.th; render(); return; }
+    if (t.id === 'vividBtn'){ state.vivid = !state.vivid; if (state.scr !== 'roster' && state.scr !== 'split') state.scr = 'split'; render(); return; }
+    if (t.dataset.g){ state.g = +t.dataset.g; render(); return; }
+    if (t.dataset.scr){ state.scr = t.dataset.scr; render(); return; }
+    if (t.dataset.openinc){ state.selInc = +t.dataset.openinc; state.scr = 'inc'; render(); return; }
+    if (t.dataset.selinc){ state.selInc = +t.dataset.selinc; render(); return; }
+    if (t.dataset.cflt){ state.flt = t.dataset.cflt; render(); return; }
+    if (t.dataset.kid != null && t.dataset.mk){
+      const k = KIDS[+t.dataset.kid], mk = t.dataset.mk;
+      k[mk] = ((k[mk] || 0) + 1) % 3;
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
