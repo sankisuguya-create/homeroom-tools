@@ -1,107 +1,78 @@
-// 忘れ物貸出コーナー：レターケース用の仕切り替えトレイ
+// 忘れ物貸出コーナー：レターケースの引き出しに直接置く、切り欠きの板を十字に組む格子
 // 正本。寸法を変えたら scripts/build_stl.sh で dist/ の STL を作り直す。
 //
-// 1つの引き出しに、トレイを前後2枚並べる（奥行307mmはP1Sの256mmに入らないため）。
-// 仕切り板は壁の溝（10mm間隔）に差す。1枚のトレイの中では、仕切りの向きを1方向にそろえる。
+// 板は2方向。
+//   X板：左右方向（引き出しの幅いっぱい）。切り欠きは上から。
+//   Y板：前後方向（引き出しの奥行いっぱい）。切り欠きは下から。
+// 切り欠きは中央を基準に20mm間隔。どの交点にも板を差せるので、区画の配置は刷り直さずに変えられる。
+// 半分の長さの板（half）は、中央の交点を8mm越えて終わる。前半分・後ろ半分のどちらにも使える
+// （向きを変えるだけ）。同じ位置に前後の半分の板を並べると尾がぶつかるので、その時は全長の板を使う。
 
 /* [引き出しの内寸：底面で測る] */
 drawer_w = 233;     // 内幅
 drawer_d = 307;     // 内奥行
-drawer_h_shallow = 36;
-drawer_h_deep    = 80;
-clear = 1.0;        // 引き出しとトレイの隙間（片側）
-split = 2;          // 奥行の分割数
+clear = 1.0;        // 板の端と引き出しの壁の隙間（片側）
 
-/* [トレイ] */
-tray_h_shallow = 28;   // 上の引き出しの底に当たらない高さ
-tray_h_deep    = 70;
-wall  = 3.0;
-floor_t = 1.2;
-r_out = 5;          // 外の角の丸み
-chamfer = 2;        // 底の外周の面取り（引き出しの隅の丸みに乗り上げないため）
-
-/* [溝と仕切り板] */
-pitch = 10;         // 溝の間隔
-slot_w = 2.4;       // 溝の幅
-slot_d = 1.5;       // 溝の深さ（壁へのくい込み）
-slot_margin = 9;    // 隅から最初の溝までの最小距離
-div_t = 2.0;        // 仕切り板の厚さ
-div_play = 0.6;     // 仕切り板の長さの遊び（合計）
-
-/* [指かけ] */
-notch_w = 30;
-notch_h = 12;
+/* [板] */
+h = 20;             // 板の高さ（浅い引き出し20、深い引き出し30）
+t = 1.2;            // 板の厚さ（たわむなら1.6）
+pitch = 20;         // 切り欠きの間隔
+end_margin = 10;    // 板の端から最初の切り欠きまでの最小距離
+notch_play = 0.3;   // 切り欠きの幅の遊び（合計）
+notch_extra = 0.2;  // 切り欠きの深さの余り（底突き防止）
+mouth = 0.4;        // 切り欠きの入口の面取り（差し込みやすくする）
+tail = 8;           // 半分の板が中央の交点を越えて伸びる長さ
+r_end = 2;          // 板の端の上の角の丸み
 
 /* [出力の選択] */
-part = "tray";      // tray | div_long | div_short | fit_test
-kind = "shallow";   // shallow | deep
+part = "x_full";    // x_full | x_half | y_full | y_half | fit_test
 
-$fn = 48;
+Lx = drawer_w - 2*clear;
+Ly = drawer_d - 2*clear;
+nw = t + notch_play;
+nd = h/2 + notch_extra;
 
-tw = drawer_w - 2*clear;
-td = (drawer_d - 2*clear) / split;
-th = kind == "deep" ? tray_h_deep : tray_h_shallow;
-iw = tw - 2*wall;   // 内幅
-id = td - 2*wall;   // 内奥行
+// 中央を基準にした切り欠きの位置（板の端からの距離）
+function npos(L) =
+  let(K = floor((L/2 - end_margin) / pitch))
+  [for (k = [-K:K]) L/2 + k*pitch];
 
-// 溝の位置（内側の面からの距離）。中央をそろえて左右対称に並べる。
-function slot_pos(span) =
-  let(n = floor((span - 2*slot_margin) / pitch),
-      start = (span - n*pitch) / 2)
-  [for (k = [0:n]) start + k*pitch];
-
-module rrect(w, d, r, h) {
-  linear_extrude(h) offset(r) offset(-r) square([w, d]);
+module notch2d(p, from_top) {
+  pts = [[p - nw/2, 0], [p + nw/2, 0], [p + nw/2, nd - mouth], [p + nw/2 + mouth, nd + 0.01],
+         [p - nw/2 - mouth, nd + 0.01], [p - nw/2, nd - mouth]];
+  if (from_top) translate([0, h]) mirror([0, 1]) polygon(pts);
+  else polygon(pts);
 }
 
-module shell() {
-  // 底の面取り：下端を chamfer だけ内側に寄せた形から立ち上げる
-  hull() {
-    translate([chamfer, chamfer, 0]) rrect(tw - 2*chamfer, td - 2*chamfer, max(r_out - chamfer, 0.5), 0.01);
-    translate([0, 0, chamfer]) rrect(tw, td, r_out, th - chamfer);
+// L：板の長さ、full_L：全長の板の長さ（切り欠き位置の基準）、from_top：切り欠きの向き
+module plate(L, full_L, from_top) {
+  linear_extrude(t) difference() {
+    hull() {
+      square([L, 0.01]);
+      translate([r_end, h - r_end]) circle(r_end, $fn = 24);
+      translate([L - r_end, h - r_end]) circle(r_end, $fn = 24);
+      translate([0, h - r_end]) square([0.01, 0.01]);
+      translate([0, 0]) square([0.01, h - r_end]);
+      translate([L - 0.01, 0]) square([0.01, h - r_end]);
+    }
+    for (p = npos(full_L)) if (p < L - 2) notch2d(p, from_top);
   }
 }
 
-module tray() {
-  difference() {
-    shell();
-    // 内側
-    translate([wall, wall, floor_t]) rrect(iw, id, 2, th);
-    // 前後の壁の溝（短い仕切り＝奥行方向の板を受ける）
-    for (x = slot_pos(iw))
-      for (y = [wall - slot_d, td - wall - 0.01])
-        translate([wall + x - slot_w/2, y, floor_t]) cube([slot_w, slot_d + 0.01, th]);
-    // 左右の壁の溝（長い仕切り＝幅方向の板を受ける）
-    for (y = slot_pos(id))
-      for (x = [wall - slot_d, tw - wall - 0.01])
-        translate([x, wall + y - slot_w/2, floor_t]) cube([slot_d + 0.01, slot_w, th]);
-    // 指かけ：左右の壁の中央を半円に切る
-    for (x = [-1, tw - wall - 1])
-      translate([x, td/2, th]) rotate([0, 90, 0])
-        scale([notch_h*2/notch_w, 1, 1]) cylinder(d = notch_w, h = wall + 2);
-  }
+module x_plate(half) plate(half ? Lx/2 + tail : Lx, Lx, true);
+module y_plate(half) plate(half ? Ly/2 + tail : Ly, Ly, false);
+
+// 刷る向き：寝かせる。P1Sの台(256mm)より長いY板は45°に置く。
+if (part == "x_full") x_plate(false);
+else if (part == "x_half") x_plate(true);
+else if (part == "y_full") rotate([0, 0, 45]) translate([-Ly/2, -h/2, 0]) y_plate(false);
+else if (part == "y_half") y_plate(true);
+else if (part == "fit_test") {
+  // 交点1つ分の試験片。2枚を十字に差し、指で押して入り、持ち上げても外れないかを見る。
+  plate(50, 50, true);
+  translate([0, h + 5, 0]) plate(50, 50, false);
 }
 
-module divider(len) {
-  h = th - floor_t;
-  difference() {
-    cube([len, div_t, h]);
-    // 抜くための指穴
-    translate([len/2, -1, h - 9]) rotate([-90, 0, 0]) cylinder(d = 12, h = div_t + 2);
-  }
-}
-
-if (part == "tray") tray();
-else if (part == "div_long")  rotate([90, 0, 0]) divider(iw + 2*slot_d - div_play);   // 幅方向に渡す板
-else if (part == "div_short") rotate([90, 0, 0]) divider(id + 2*slot_d - div_play);   // 奥行方向に渡す板
-else if (part == "fit_test") fit_test();
-
-// はめ合わせ試験片：トレイの角 45mm 四方と、短い仕切り片。
-// 本番の前に刷り、仕切りが指で差せて、逆さにしても落ちないかを確かめる。
-module fit_test() {
-  intersection() { tray(); translate([-1, -1, -1]) cube([46, 46, th + 2]); }
-  translate([60, 0, 0]) cube([30, div_t, th - floor_t]);   // 立てて刷る小片
-}
-
-echo(str("TRAY ", tw, " x ", td, " x ", th, " / inner ", iw, " x ", id));
-echo(str("SLOTS front/back=", len(slot_pos(iw)), " left/right=", len(slot_pos(id))));
+echo(str("PLATE X ", Lx, " / Y ", Ly, " / h ", h, " t ", t));
+echo(str("NOTCH X ", len(npos(Lx)), " at ", npos(Lx)));
+echo(str("NOTCH Y ", len(npos(Ly)), " at ", npos(Ly)));
