@@ -1,78 +1,104 @@
-// 忘れ物貸出コーナー：レターケースの引き出しに直接置く、切り欠きの板を十字に組む格子
-// 正本。寸法を変えたら scripts/build_stl.sh で dist/ の STL を作り直す。
+// 忘れ物貸出コーナー：レターケースの引き出しに直接置く仕切り
+// 正本。配置は src/layout.json に書き、scripts/build_parts.py が部品ごとにこのファイルを呼ぶ。
 //
-// 板は2方向。
-//   X板：左右方向（引き出しの幅いっぱい）。切り欠きは上から。
-//   Y板：前後方向（引き出しの奥行いっぱい）。切り欠きは下から。
-// 切り欠きは中央を基準に20mm間隔。どの交点にも板を差せるので、区画の配置は刷り直さずに変えられる。
-// 半分の長さの板（half）は、中央の交点を8mm越えて終わる。前半分・後ろ半分のどちらにも使える
-// （向きを変えるだけ）。同じ位置に前後の半分の板を並べると尾がぶつかるので、その時は全長の板を使う。
-
-/* [引き出しの内寸：底面で測る] */
-drawer_w = 233;     // 内幅
-drawer_d = 307;     // 内奥行
-clear = 1.0;        // 板の端と引き出しの壁の隙間（片側）
+// 部品は2種類。
+//   主仕切り：引き出しの壁から壁まで渡す板。両端の「足」が倒れを防ぎ、足の板ばねが壁に突っ張って止まる。
+//   小仕切り：主仕切りに直交し、列の中を区切る板。端の「掛け具」を主仕切りの上端に掛ける。
+//             主仕切りに沿って滑らせて、好きな位置に置ける。壁側の端は主仕切りと同じ足。
+// 支えのための板・切り欠き・溝は無い。床を取るのは板の厚みと、壁際の足だけ。
+//
+// 座標（使う向き）：x＝板の長さ方向、y＝板の厚さ方向（板の中心が y=0）、z＝高さ。
+// 刷る向き：主仕切りはそのまま立てる。小仕切りは逆さに立てる（掛け具の舌が台に乗る）。
+// 板ばねは真上から見た形の柱なので、積層の面の中で曲がる（層の間で割れない）。
 
 /* [板] */
-h = 20;             // 板の高さ（浅い引き出し20、深い引き出し30）
-t = 1.2;            // 板の厚さ（たわむなら1.6）
-pitch = 20;         // 切り欠きの間隔
-end_margin = 10;    // 板の端から最初の切り欠きまでの最小距離
-notch_play = 0.3;   // 切り欠きの幅の遊び（合計）
-notch_extra = 0.2;  // 切り欠きの深さの余り（底突き防止）
-mouth = 0.4;        // 切り欠きの入口の面取り（差し込みやすくする）
-tail = 8;           // 半分の板が中央の交点を越えて伸びる長さ
-r_end = 2;          // 板の端の上の角の丸み
+t = 1.6;            // 板の厚さ
+h = 30;             // 主仕切りの高さ
+
+/* [足と板ばね] */
+g = 0.75;           // 壁から板ばねの根元までの隙間（壁の傾きに当たらないため）
+grip = 1.0;         // 板ばねの先が壁に押し込まれる量（実測の誤差 ±0.7mm を吸収する）
+foot_w = 14;        // 足の幅（y）。倒れを防ぐ
+leaf_w = 0.6;       // 板ばねの厚さ
+leaf_gap = 2.5;     // 板ばねの根元から足の本体までの距離
+foot_d = 3;         // 足の本体の奥行（x）
+
+/* [掛け具] */
+cl = 0.3;           // 掛け具と主仕切りのすき間
+hook_w = 12;        // 掛け具の幅（y）。小仕切りが回ったり倒れたりしないようにする
+tongue = 2.0;       // 主仕切りの上に乗る舌の厚さ
+lip = 6;            // 主仕切りの向こう側へ下がる爪の長さ
+lip_t = 1.6;        // 爪の厚さ
+post = 2.0;         // 掛け具の柱の厚さ
+main_t = 1.6;       // 掛ける相手（主仕切り）の厚さ
 
 /* [出力の選択] */
-part = "x_full";    // x_full | x_half | y_full | y_half | fit_test
+part = "main";      // main | sub
+span = 233;         // main：壁から壁までの内寸／sub：列の幅（面から面まで）
+end_a = "foot";     // sub：始めの端 foot | hook
+end_b = "hook";     // sub：終わりの端 foot | hook
+diag = false;       // true で台に45°に置く（256mmより長い部品）
 
-Lx = drawer_w - 2*clear;
-Ly = drawer_d - 2*clear;
-nw = t + notch_play;
-nd = h/2 + notch_extra;
+foot_x = g + leaf_gap + foot_d;   // 壁から足の本体の内側の面まで
 
-// 中央を基準にした切り欠きの位置（板の端からの距離）
-function npos(L) =
-  let(K = floor((L/2 - end_margin) / pitch))
-  [for (k = [-K:K]) L/2 + k*pitch];
-
-module notch2d(p, from_top) {
-  pts = [[p - nw/2, 0], [p + nw/2, 0], [p + nw/2, nd - mouth], [p + nw/2 + mouth, nd + 0.01],
-         [p - nw/2 - mouth, nd + 0.01], [p - nw/2, nd - mouth]];
-  if (from_top) translate([0, h]) mirror([0, 1]) polygon(pts);
-  else polygon(pts);
+// 足（真上から見た形）：壁は x=0、板は +x へ伸びる。板ばねの先は y=+foot_w/2 の側。
+module foot2d() {
+  y0 = -foot_w/2; y1 = foot_w/2;
+  // 板ばね：根元 (g, y0) から先 (-grip, y1) へ斜めに伸びる片持ちの板
+  polygon([[g, y0], [g + leaf_w, y0], [-grip + leaf_w, y1], [-grip, y1]]);
+  translate([g, y0]) square([leaf_gap, 2]);                 // 根元と足の本体をつなぐ
+  translate([g + leaf_gap, y0]) square([foot_d, foot_w]);   // 足の本体
 }
 
-// L：板の長さ、full_L：全長の板の長さ（切り欠き位置の基準）、from_top：切り欠きの向き
-module plate(L, full_L, from_top) {
-  linear_extrude(t) difference() {
-    hull() {
-      square([L, 0.01]);
-      translate([r_end, h - r_end]) circle(r_end, $fn = 24);
-      translate([L - r_end, h - r_end]) circle(r_end, $fn = 24);
-      translate([0, h - r_end]) square([0.01, 0.01]);
-      translate([0, 0]) square([0.01, h - r_end]);
-      translate([L - 0.01, 0]) square([0.01, h - r_end]);
-    }
-    for (p = npos(full_L)) if (p < L - 2) notch2d(p, from_top);
+// 端の足を x=0（始め）または x=L（終わり）に置く。終わりの端は鏡写し（板ばねの先は同じ +y の側）。
+module foot_at(L, at_end, hh) {
+  if (at_end) translate([L, 0, 0]) mirror([1, 0, 0]) linear_extrude(hh) foot2d();
+  else linear_extrude(hh) foot2d();
+}
+
+// 主仕切り：L は壁から壁までの内寸
+module main_plate(L, hh) {
+  translate([foot_x - 0.01, -t/2, 0]) cube([L - 2*foot_x + 0.02, t, hh]);
+  foot_at(L, false, hh); foot_at(L, true, hh);
+}
+
+// 掛け具：列の終わりの面 x=W の向こうに主仕切りがある。hh は主仕切りの高さ、H は掛け具の上端。
+module hook_at(W, hh, H, at_end) {
+  module hk() {
+    translate([-cl - post, -hook_w/2, 0]) cube([post, hook_w, H]);                                  // 柱（足を兼ねる）
+    translate([-cl - post, -hook_w/2, hh + cl]) cube([post + 2*cl + main_t + lip_t, hook_w, H - hh - cl]); // 舌
+    translate([cl + main_t, -hook_w/2, hh + cl - lip]) cube([lip_t, hook_w, H - (hh + cl - lip)]);  // 爪
   }
+  if (at_end) translate([W, 0, 0]) hk();
+  else mirror([1, 0, 0]) hk();
 }
 
-module x_plate(half) plate(half ? Lx/2 + tail : Lx, Lx, true);
-module y_plate(half) plate(half ? Ly/2 + tail : Ly, Ly, false);
-
-// 刷る向き：寝かせる。P1Sの台(256mm)より長いY板は45°に置く。
-if (part == "x_full") x_plate(false);
-else if (part == "x_half") x_plate(true);
-else if (part == "y_full") rotate([0, 0, 45]) translate([-Ly/2, -h/2, 0]) y_plate(false);
-else if (part == "y_half") y_plate(true);
-else if (part == "fit_test") {
-  // 交点1つ分の試験片。2枚を十字に差し、指で押して入り、持ち上げても外れないかを見る。
-  plate(50, 50, true);
-  translate([0, h + 5, 0]) plate(50, 50, false);
+// 小仕切り：W は列の幅。ea・eb は始めと終わりの端（foot | hook）。高さは掛け具の上端にそろえる。
+function sub_H(hh) = hh + cl + tongue;
+module sub_plate(W, hh, ea, eb) {
+  H = sub_H(hh);
+  a0 = ea == "foot" ? foot_x : cl + post;
+  a1 = eb == "foot" ? W - foot_x : W - cl - post;
+  translate([a0 - 0.01, -t/2, 0]) cube([a1 - a0 + 0.02, t, H]);
+  if (ea == "foot") foot_at(W, false, H); else hook_at(W, hh, H, false);
+  if (eb == "foot") foot_at(W, true, H);  else hook_at(W, hh, H, true);
 }
 
-echo(str("PLATE X ", Lx, " / Y ", Ly, " / h ", h, " t ", t));
-echo(str("NOTCH X ", len(npos(Lx)), " at ", npos(Lx)));
-echo(str("NOTCH Y ", len(npos(Ly)), " at ", npos(Ly)));
+// 刷る向き
+module print_main(L, hh) {
+  if (diag) rotate([0, 0, 45]) translate([-L/2, 0, 0]) main_plate(L, hh);
+  else main_plate(L, hh);
+}
+module print_sub(W, hh, ea, eb) {
+  H = sub_H(hh);
+  module flipped() translate([0, 0, H]) rotate([180, 0, 0]) sub_plate(W, hh, ea, eb);
+  if (diag) rotate([0, 0, 45]) translate([-W/2, 0, 0]) flipped();
+  else flipped();
+}
+
+// 配置の確認から呼ぶ入口（build_parts.py が使う。使う向きのまま）
+module _main(sp, hh) main_plate(sp, hh);
+module _sub(sp, hh, a, b) sub_plate(sp, hh, a, b);
+
+if (part == "main") print_main(span, h);
+else if (part == "sub") print_sub(span, h, end_a, end_b);
