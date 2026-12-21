@@ -185,8 +185,39 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
 .iconbtn.has{background:var(--open-cell);border-color:var(--open);color:var(--open);font-weight:700}
 .iconbtn.unlocked{background:var(--a-bg);border-color:var(--accent);color:var(--a-ink);font-weight:700}
 .simbar{background:var(--open-cell);border:1px solid var(--open-line);border-radius:10px;
-  padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .simbar.active{border-color:var(--open);box-shadow:0 0 0 1px var(--open)}
+.simbar-left,.simbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tflow-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tflow-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:720px){.tflow-rail{grid-template-columns:1fr}}
+.tnode{appearance:none;text-align:left;font-family:inherit;border:1.5px solid var(--rule);
+  border-radius:10px;background:var(--paper);color:var(--ink);padding:9px 12px;cursor:pointer;
+  display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-height:62px;
+  transition:border-color .12s,background .12s}
+.tnode:hover:not(:disabled){border-color:var(--ink-soft)}
+.tnode.active{border-color:var(--open);background:var(--sheet);box-shadow:0 0 0 1px var(--open)}
+.tnode:disabled{opacity:.48;cursor:not-allowed}
+.tnode-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;font-size:13px;font-weight:700}
+.tnode-ttl{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.tnode-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;
+  border-radius:50%;font-size:11.5px;font-weight:700;background:var(--rule-soft);color:var(--ink-soft);flex:none}
+.tnode.active .tnode-no{background:var(--open);color:#fff}
+.tnode-tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;
+  background:var(--rule-soft);color:var(--ink-soft);white-space:nowrap;flex:none}
+.tnode-tag.next{background:var(--open-bg);color:var(--open)}
+.tnode-tag.sim{background:var(--open-cell);color:var(--ink);border:1px solid var(--open-line)}
+.tnode-sum{font-size:12px;color:var(--ink-soft);font-family:var(--font-mono);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.twork{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;
+  padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.twork-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.qbtn{appearance:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ink-faint);
+  background:var(--sheet);color:var(--ink-soft);font-family:inherit;font-size:12px;font-weight:700;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
+.qbtn[aria-expanded="true"]{background:var(--open);border-color:var(--open);color:#fff}
+.qbox{background:var(--paper);border:1px solid var(--rule);border-radius:8px;
+  padding:8px 11px;font-size:12px;color:var(--ink-soft);line-height:1.65}
 tr.border-row td{background:rgba(217,119,6,.07)}
 .btag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;
   background:var(--warn-bg);color:var(--warn);margin-left:4px;vertical-align:middle}
@@ -298,36 +329,100 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
 
   <!-- 期末評定 -->
   <div id="pane-term" class="hidden">
-    <section>
-      <h2>学期</h2>
-      <div class="actions">
-        <select class="plain" id="termSel">
-          <option value="0">学年末（全学期）</option>
-          <option value="1">1学期</option><option value="2">2学期</option><option value="3">3学期</option>
-        </select>
-        <button class="btn ghost" id="adoptRanks">仮評定をまとめて採用</button>
-        <button class="btn ghost" id="copyRanks" title="出席番号順にA/B/Cを改行区切りでコピー（校務支援システムへの貼り付け用）">評定を縦コピー</button>
-        <button class="btn ghost" id="exportBtn">通知表用の表を書き出す</button>
-        <button class="btn ghost" id="exportAllBtn">全教科一覧を書き出す</button>
-        <button class="btn ghost" id="termRefresh" title="スプレッドシートから最新を読み直す">↻ 再読込</button>
-        <span class="note" id="termRule"></span>
+    <section class="noprint">
+      <div class="tflow-top">
+        <div class="actions">
+          <select class="plain" id="termSel">
+            <option value="0">学年末（全学期）</option>
+            <option value="1">1学期</option><option value="2">2学期</option><option value="3">3学期</option>
+          </select>
+          <span class="note" id="termRule"></span>
+        </div>
+        <button class="btn ghost" id="termRefresh" type="button" title="スプレッドシートから最新を読み直す">↻ 再読込</button>
       </div>
-      <div class="simbar" id="simBar">
-        <strong style="font-size:12.5px">しきい値シミュレーション（試算・設定は変わりません）</strong>
-        <span class="note">A下限</span><select class="plain" id="simA"></select>
-        <span class="note">C上限</span><select class="plain" id="simC"></select>
-        <span class="note">代表値</span>
-        <select class="plain" id="simStat"></select>
-        <label class="note"><input type="checkbox" id="borderOnly"> ボーダー層のみ表示</label>
-        <button class="btn ghost" id="simReset">元の設定に戻す</button>
-        <span class="note" id="simStatus"></span>
+
+      <!-- 自明導線：固定3列の段階ノード帯（展開・開通しても既存ノードの座標は動かない） -->
+      <div class="tflow-rail" role="tablist" aria-label="期末評定の手順">
+        <button type="button" class="tnode active" id="termStep1" data-tstep="1">
+          <span class="tnode-hd">
+            <span class="tnode-ttl"><span class="tnode-no">1</span>基準と分布</span>
+            <span class="tnode-tag" id="termTag1"></span>
+          </span>
+          <span class="tnode-sum" id="termSum1">—</span>
+        </button>
+        <button type="button" class="tnode" id="termStep2" data-tstep="2">
+          <span class="tnode-hd">
+            <span class="tnode-ttl"><span class="tnode-no">2</span>採用とボーダー調整</span>
+            <span class="tnode-tag" id="termTag2"></span>
+          </span>
+          <span class="tnode-sum" id="termSum2">—</span>
+        </button>
+        <button type="button" class="tnode" id="termStep3" data-tstep="3" disabled>
+          <span class="tnode-hd">
+            <span class="tnode-ttl"><span class="tnode-no">3</span>校務・通知表へ出力</span>
+            <span class="tnode-tag" id="termTag3"></span>
+          </span>
+          <span class="tnode-sum" id="termSum3">—</span>
+        </button>
       </div>
-    </section>
-    <section style="margin-top:14px">
-      <h2>分布</h2>
-      <div class="card">
-        <div class="distbar" id="dist"></div>
-        <p class="note" id="distNote" style="margin:8px 0 0"></p>
+
+      <!-- 選択段階のコンテキスト操作帯（時点最小の選択肢・主操作は常に高々1つ） -->
+      <div class="twork">
+        <div id="termPane1" style="display:flex;flex-direction:column;gap:10px">
+          <div class="twork-row">
+            <div class="actions">
+              <p class="note" id="distNote" style="margin:0"></p>
+              <button type="button" class="qbtn" id="termHelpBtn" aria-expanded="false" title="記号と評定の換算について">？</button>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn ghost" id="toggleSimBtn">しきい値を試算 ▼</button>
+              <button type="button" class="btn" id="goTermStep2">この基準で採用へ →</button>
+            </div>
+          </div>
+          <div class="qbox hidden" id="termHelpBox">
+            日々の記号は児童のやる気のために実態より上へ振ってあるので、既定では <b>A+ 以上＝A評定</b>（記号の A・A− は B評定）に換算します。代表値は単元の仮値と学期のまとめの両方に効きます。
+          </div>
+          <div class="distbar" id="dist"></div>
+          <div class="simbar hidden" id="simBar">
+            <div class="simbar-left">
+              <span class="note"><b>試算</b></span>
+              <span class="note">A下限</span><select class="plain" id="simA"></select>
+              <span class="note">C上限</span><select class="plain" id="simC"></select>
+              <span class="note">代表値</span><select class="plain" id="simStat"></select>
+              <span class="note" id="simStatus"></span>
+            </div>
+            <div class="simbar-right hidden" id="simCommitWrap">
+              <button type="button" class="btn ghost" id="simReset">元の基準に戻す</button>
+              <button type="button" class="btn" id="simCommit" title="設定シートの基準（全教科共通）を更新して段階2へ進みます">この試算を基準に保存して次へ →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="termPane2" class="hidden">
+          <div class="twork-row">
+            <div class="actions">
+              <strong id="termAdoptSummary" style="font-size:13px"></strong>
+              <label class="note" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px">
+                <input type="checkbox" id="borderOnly"> <span id="borderCountTxt">ボーダー層のみ表示</span>
+              </label>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn" id="adoptRanks">仮評定をまとめて採用</button>
+              <button type="button" class="btn hidden" id="goTermStep3">出力へ進む →</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="termPane3" class="hidden">
+          <div class="twork-row">
+            <strong id="termOutSummary" style="font-size:13px"></strong>
+            <div class="actions">
+              <button type="button" class="btn ghost" id="exportBtn">通知表用の表を書き出す</button>
+              <button type="button" class="btn ghost" id="exportAllBtn">全教科一覧を書き出す</button>
+              <button type="button" class="btn" id="copyRanks" title="出席番号順にA/B/Cを改行区切りでコピー（校務支援システムへの貼り付け用）">評定を縦コピー</button>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
     <section style="margin-top:14px">
@@ -431,6 +526,10 @@ let unitData = null;                         // 直近の apiUnitTable 応答
 let unitFilter = "all";                      // all | low | far | warn | unadopted
 let unitSort = {key: "roster", dir: 1};      // roster | rate | prov | diff | c | d
 let termData = null;                         // 直近の apiTermTable 応答
+let termStage = 1;                           // 期末評定の選択段階 1:基準 | 2:採用 | 3:出力
+let termSimOpen = false;                     // 段階1の試算バー開閉
+let termStageKey = "";                       // "教科|学期" の初回段階導出用
+const termOpened3 = {};                      // "教科|学期" → 一度開通した段階3は畳み直さない
 let dashData = null;                         // 直近の apiDashboard 応答
 let carteId = null;                          // 個人カルテで選択中の児童ID
 let simRule = null;                          // しきい値シミュレーション用 {aFrom, cTo, stat}
@@ -1218,7 +1317,7 @@ function initSimControls(t){
   $("simC").value = symbolOf(r.cTo) || "C+";
   $("simStat").value = r.stat;
   $("simBar").classList.toggle("active", !!t.simulated);
-  $("simStatus").textContent = t.simulated ? "※ 試算中（本番の設定は変わっていません）" : "";
+  $("simStatus").textContent = t.simulated ? "全教科共通の基準を試算中" : "";
 }
 
 /* 試算はサーバで計算する（単元の仮値から計算し直すため）。
@@ -1229,7 +1328,7 @@ function requestTerm(sim, force){
   const args = [subject, term, !!force, sim || null];
   const done = t => { if(seq === termSeq) drawTerm(t); };
   if(sim){
-    $("simStatus").textContent = "試算しています…";
+    $("simStatus").textContent = "試算中…";
     callSilent("apiTermTable", args, done, ()=>{ if(seq === termSeq) initSimControls(termData); });
   }else{
     call("apiTermTable", args, done);
@@ -1243,32 +1342,127 @@ function loadTerm(forceRefresh){
   requestTerm(null, forceRefresh);
 }
 
-function renderTermView(){
+/* 期末評定の集計状態（段階ノードの1行露出と開通判定に使う）。 */
+function summarizeTermState(t){
+  const evals = t.rows.map(r => rowEval(r, t.rule));
+  const dist = {A:0, B:0, C:0};
+  let borderCnt = 0, eligibleCnt = 0, adoptedCnt = 0, unadoptedCnt = 0, changedCnt = 0;
+  t.rows.forEach((r, i) => {
+    const ev = evals[i];
+    const k = r.final || ev.rank;
+    if(k && dist[k] !== undefined) dist[k]++;
+    if(ev.border) borderCnt++;
+    if(ev.rank || r.final) eligibleCnt++;
+    if(r.final){
+      adoptedCnt++;
+      if(ev.rank && r.final !== ev.rank) changedCnt++;
+    }else if(ev.rank){
+      unadoptedCnt++;
+    }
+  });
+  return {evals, dist, borderCnt, eligibleCnt, adoptedCnt, unadoptedCnt, changedCnt, n: t.rows.length};
+}
+
+/* 上部の3段階ノード・分布・選択中ワークスペースのみを更新する（表DOMは壊さない）。 */
+function updateTermFlow(){
   const t = termData;
   if(!t) return;
-  const evals = t.rows.map(r => rowEval(r, t.rule));
+  const s = summarizeTermState(t);
+  const key = subject + "|" + term;
+  const allDone = s.eligibleCnt > 0 && s.unadoptedCnt === 0;
+  if(!t.simulated && allDone) termOpened3[key] = true;
 
-  const dist = {A:0, B:0, C:0};
-  let borderCnt = 0;
-  t.rows.forEach((r, i) => {
-    const k = r.final || evals[i].rank;
-    if(k && dist[k] !== undefined) dist[k]++;
-    if(evals[i].border) borderCnt++;
-  });
-  const n = t.rows.length || 1;
+  const hasAnyOut = t.rows.some((r, i) => !!(r.final || s.evals[i].rank));
+  const canStep2 = !t.simulated;
+  const canStep3 = !t.simulated && hasAnyOut && (allDone || !!termOpened3[key]);
+
+  if(t.simulated) termStage = 1;
+  else if(termStage === 3 && !canStep3) termStage = 2;
+
+  const aSym = symbolOf(t.rule.aFrom) || "A+";
+  const cSym = symbolOf(t.rule.cTo) || "C+";
+
+  /* 各ノードの常時状態1行とタグ */
+  $("termSum1").textContent = "A≧" + aSym + "・C≦" + cSym + " ｜ A" + s.dist.A + " B" + s.dist.B + " C" + s.dist.C;
+  $("termTag1").textContent = t.simulated ? "試算中" : "確認済";
+  $("termTag1").className = "tnode-tag" + (t.simulated ? " sim" : "");
+  $("termStep1").classList.toggle("active", termStage === 1);
+
+  $("termSum2").textContent = "確定 " + s.adoptedCnt + "/" + s.n + "名 ｜ ボーダー " + s.borderCnt + "名"
+    + (s.changedCnt ? "・調整" + s.changedCnt : "");
+  $("termTag2").textContent = t.simulated ? "基準待ち" : (allDone ? "確定済" : (termStage === 1 ? "次の一手" : "作業中"));
+  $("termTag2").className = "tnode-tag" + (!t.simulated && !allDone && termStage === 1 ? " next" : "");
+  $("termStep2").disabled = !canStep2;
+  $("termStep2").classList.toggle("active", termStage === 2);
+
+  $("termSum3").textContent = canStep3
+    ? (s.n + "名分の評定を出力可能")
+    : (t.simulated ? "試算の決着後に開通" : (s.eligibleCnt === 0 ? "評価対象なし" : "残り" + s.unadoptedCnt + "名の採用で開通"));
+  $("termTag3").textContent = canStep3 ? (termStage === 2 && allDone ? "次の一手" : "出力可") : "未開通";
+  $("termTag3").className = "tnode-tag" + (canStep3 && termStage === 2 && allDone ? " next" : "");
+  $("termStep3").disabled = !canStep3;
+  $("termStep3").classList.toggle("active", termStage === 3);
+
+  /* 分布バー */
+  const n = s.n || 1;
   const want = {A:[Math.round(n*0.25), Math.round(n*0.35)], B:[Math.round(n*0.6), Math.round(n*0.75)], C:[0,1]};
   $("dist").innerHTML = ["A","B","C"].map(k=>{
-    const v = dist[k];
+    const v = s.dist[k];
     return '<div class="s' + k + '" style="flex:' + Math.max(v, 0.15) + '">' + (v ? k + " " + v : "") + '</div>';
   }).join("");
   $("distNote").innerHTML = ["A","B","C"].map(k=>{
-    const v = dist[k], w = want[k];
+    const v = s.dist[k], w = want[k];
     const off = v < w[0] || v > w[1];
     return '<b>' + k + '</b> ' + v + '名 ' + Math.round(v / n * 100) + '%'
          + '<span style="color:' + (off ? "var(--warn)" : "var(--ink-faint)") + '">'
-         + '　目安 ' + w[0] + '〜' + w[1] + '名</span>';
-  }).join("　　") + '　　<b>ボーダー層 ' + borderCnt + '名</b>（境界から1段以内の児童）';
+         + '（目安' + w[0] + '〜' + w[1] + '）</span>';
+  }).join("　") + '　<b>ボーダー ' + s.borderCnt + '名</b>';
 
+  /* ワークスペース切替 */
+  $("termPane1").classList.toggle("hidden", termStage !== 1);
+  $("termPane2").classList.toggle("hidden", termStage !== 2);
+  $("termPane3").classList.toggle("hidden", termStage !== 3);
+
+  /* 段階1のボタン制御（主操作は常に1つ） */
+  const showSim = termSimOpen || !!t.simulated;
+  $("simBar").classList.toggle("hidden", !showSim);
+  $("toggleSimBtn").textContent = showSim ? "しきい値試算を閉じる ▲" : "しきい値を試算 ▼";
+  $("toggleSimBtn").classList.toggle("hidden", !!t.simulated);
+  $("goTermStep2").classList.toggle("hidden", !!t.simulated);
+  $("simCommitWrap").classList.toggle("hidden", !t.simulated);
+
+  /* 段階2のボタン制御（主操作は常に高々1つ） */
+  $("termAdoptSummary").textContent = "確定 " + s.adoptedCnt + " / " + s.n + "名"
+    + (s.changedCnt ? "（個別調整 " + s.changedCnt + "名）" : "");
+  $("borderCountTxt").textContent = "ボーダー層のみ表示（" + s.borderCnt + "名）";
+  const ab = $("adoptRanks");
+  if(s.eligibleCnt === 0){
+    ab.disabled = true;
+    ab.className = "btn ghost";
+    ab.textContent = "採用できる仮評定がまだありません";
+    $("goTermStep3").classList.add("hidden");
+  }else if(!allDone){
+    ab.disabled = false;
+    ab.className = "btn";
+    ab.textContent = "仮評定をまとめて採用（" + s.eligibleCnt + "名）";
+    $("goTermStep3").classList.add("hidden");
+  }else{
+    ab.disabled = false;
+    ab.className = "btn ghost";
+    ab.textContent = "仮評定で揃え直す";
+    $("goTermStep3").classList.remove("hidden");
+  }
+
+  /* 段階3の要約 */
+  $("termOutSummary").textContent = "出力対象：A " + s.dist.A + "名・B " + s.dist.B + "名・C " + s.dist.C + "名"
+    + (s.changedCnt ? "（個別調整 " + s.changedCnt + "名）" : "");
+}
+
+/* 児童ごとの評定テーブルのみを描画する。 */
+function renderTermTable(){
+  const t = termData;
+  if(!t) return;
+  const evals = t.rows.map(r => rowEval(r, t.rule));
   const borderOnly = $("borderOnly").checked;
   const reasons = t.reasons || {};
   let h = '<thead><tr><th>児童</th>' + t.units.map(u => '<th>' + esc(u) + '</th>').join("") +
@@ -1298,12 +1492,60 @@ function renderTermView(){
   $("termTbl").innerHTML = h + "</tbody>";
 }
 
+function renderTermView(){
+  updateTermFlow();
+  renderTermTable();
+}
+
 function drawTerm(t){
   termData = t;
   $("termRule").textContent = t.ruleText;
+  const key = subject + "|" + term;
+  if(termStageKey !== key){
+    termStageKey = key;
+    termSimOpen = false;
+    const s = summarizeTermState(t);
+    if(!t.simulated && s.eligibleCnt > 0 && s.unadoptedCnt === 0){
+      termOpened3[key] = true;
+      termStage = 2;
+    }else{
+      termStage = 1;
+    }
+  }
   initSimControls(t);
   renderTermView();
 }
+
+["termStep1","termStep2","termStep3"].forEach(id => {
+  $(id).addEventListener("click", ()=>{
+    if($(id).disabled) return;
+    termStage = Number($(id).dataset.tstep);
+    updateTermFlow();
+  });
+});
+$("toggleSimBtn").onclick = ()=>{
+  termSimOpen = !termSimOpen;
+  updateTermFlow();
+};
+$("termHelpBtn").onclick = ()=>{
+  const box = $("termHelpBox");
+  const open = box.classList.toggle("hidden") === false;
+  $("termHelpBtn").setAttribute("aria-expanded", String(open));
+};
+$("goTermStep2").onclick = ()=>{ termStage = 2; updateTermFlow(); };
+$("goTermStep3").onclick = ()=>{ termStage = 3; updateTermFlow(); };
+$("simCommit").onclick = ()=>{
+  if(!termData || !termData.simulated) return;
+  const nextRule = {aFrom: $("simA").value, cTo: $("simC").value, stat: $("simStat").value};
+  call("apiSaveRule", [nextRule], r=>{
+    B.rule = r.rule;
+    simRule = null;
+    termSimOpen = false;
+    termStage = 2;
+    say("評定の基準を保存した");
+    loadTerm(false);
+  });
+};
 
 ["simA","simC","simStat"].forEach(id => {
   $(id).addEventListener("change", ()=>{
@@ -1312,10 +1554,11 @@ function drawTerm(t){
     requestTerm(simRule, false);
   });
 });
-$("borderOnly").addEventListener("change", renderTermView);
+$("borderOnly").addEventListener("change", renderTermTable);
 $("simReset").onclick = ()=>{
   if(!termData) return;
   simRule = null;
+  termSimOpen = false;
   requestTerm(null, false);
 };
 
@@ -1338,6 +1581,7 @@ $("termTbl").addEventListener("click", e=>{
   }
 });
 
+/* 個別の評定変更時は表全体を作り直さない（Tab連続移動でのフォーカス飛びを防ぐ）。 */
 $("termTbl").addEventListener("change", e=>{
   const sel = e.target.closest && e.target.closest("select.final");
   if(!sel || !termData) return;
@@ -1345,21 +1589,22 @@ $("termTbl").addEventListener("change", e=>{
   const row = termData.rows.find(r => r.id === id);
   const prev = row ? (row.final || "") : "";
   if(row) row.final = val || null;
-  renderTermView();
+  const evRank = row ? rowEval(row, termData.rule).rank : null;
+  const effective = val || evRank || "";
+  sel.classList.toggle("changed", !!(evRank && effective !== evRank));
+  updateTermFlow();
   callSilent("apiSetRank", [subject, term, id, val],
     ()=> say("評定を変えた"),
     ()=>{
       if(row) row.final = prev || null;
-      renderTermView();
+      const revEff = prev || evRank || "";
+      sel.value = revEff;
+      sel.classList.toggle("changed", !!(evRank && revEff !== evRank));
+      updateTermFlow();
     });
 });
 $("copyRanks").onclick = ()=>{
-  if(!termData) return;
-  /* 試算の評定を校務支援システムへ貼ってしまわないよう、試算中は写さない。 */
-  if(termData.simulated){
-    showErr("試算中は縦コピーできません。「元の設定に戻す」を押してからコピーしてください");
-    return;
-  }
+  if(!termData || termData.simulated) return;
   const lines = termData.rows.map(r => r.final || r.rank || "");
   const txt = lines.join("\n");
   if(navigator.clipboard && navigator.clipboard.writeText){
@@ -1370,13 +1615,14 @@ $("copyRanks").onclick = ()=>{
 };
 $("termRefresh").onclick = ()=> loadTerm(true);
 $("adoptRanks").onclick = ()=>{
-  /* 採用は本番の設定で計算した値を入れる。画面が試算の値を見せているあいだに
-     押すと、見えている評定と違うものが入るので止める。 */
-  if(termData && termData.simulated){
-    showErr("試算中は採用できません。「元の設定に戻す」を押すか、設定タブで式を変えてから採用してください");
-    return;
-  }
-  call("apiAdoptRanks", [subject, term], r=>{ say(r.put + "人ぶん採用した"); loadTerm(); });
+  if(!termData || termData.simulated) return;
+  const s = summarizeTermState(termData);
+  if(s.changedCnt > 0 && !confirm("個別に変更した評定（" + s.changedCnt + "名）も仮評定で上書きされます。よろしいですか？")) return;
+  call("apiAdoptRanks", [subject, term], r=>{
+    termOpened3[subject + "|" + term] = true;
+    say(r.put + "人ぶん採用した");
+    loadTerm();
+  });
 };
 $("exportBtn").onclick = ()=> call("apiExportTerm", [subject, term], r=>
   say("シート「" + r.sheet + "」に " + r.rows + "人ぶん書き出した"));
