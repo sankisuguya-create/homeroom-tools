@@ -11,6 +11,9 @@
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
     --teal:#1F7A8C; --amber:#B45309; --amber-ink:#92400E; --teal-ink:#13525E; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE; --head:#EDF0F3;
     --fill-a:#D7E8F8; --fill-b:#FBE3B4;
+    /* 選んでいる印の濃さ＝操作の段（見るタブの中だけ）。1段目（上の段のタブ・回）＝墨、2段目（全体・並べる・グループ・見方・並び順）＝少し薄く、
+       3段目（並べる回・縦の軸）＝さらに薄く。どれも白い文字で 4.5:1 以上（9.8:1・5.8:1） */
+    --sel2:#3A4458; --sel3:#5A6680;
   }
   html,body{margin:0; height:100%; background:var(--ground);}
   body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:15px;
@@ -94,6 +97,7 @@
   .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  #rankSort button[aria-checked=true]{background:var(--sel2); border-color:var(--sel2);}
   .ap-scroll{min-height:0; overflow:auto; width:fit-content; max-width:100%; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
 
   /* 表（順位・推移） */

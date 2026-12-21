@@ -7,7 +7,8 @@
   .an-seg{display:grid; grid-auto-flow:column; grid-auto-columns:calc(var(--target)*2); column-gap:var(--unit);}
   .an-seg button, .an-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
   .an-seg button:active, .an-btn:active{transform:scale(.97);}
-  .an-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .an-seg button[aria-checked=true]{background:var(--sel2,#3A4458); border-color:var(--sel2,#3A4458); color:var(--panel); font-weight:700;}   /* 2段目（見方） */
+  #anTools .an-seg button[aria-checked=true]{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680);}   /* 3段目（縦の軸） */
   .an-btn{min-width:var(--target);}
   .an-sel{height:var(--target); width:calc(var(--target)*4); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:16px; font-weight:700; padding:0 var(--unit); background:var(--panel); color:var(--ink);}
   .an-sw{display:inline-flex; align-items:center; gap:var(--unit); height:var(--target); border:0; background:none; font:inherit; color:var(--ink); cursor:pointer; padding:0;}
@@ -30,7 +31,7 @@
   /* 児童 */
   .an-pick{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center; margin-top:calc(var(--unit)*2);}
   .an-pick .an-btn{min-width:calc(var(--unit)*10);}
-  .an-pick .an-btn.on{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .an-pick .an-btn.on{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680); color:var(--panel); font-weight:700;}   /* 3段目 */
   .an-pick .an-btn.on::before{content:'✓ ';}
   .an-pick .an-btn:disabled{opacity:.45; cursor:default;}
   .an-terms{display:grid; gap:calc(var(--unit)*2); margin-top:calc(var(--unit)*2);}

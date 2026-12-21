@@ -34,6 +34,7 @@
   /* 4回以上：並べる回を最大3つ選ぶ（図の大きさを3つ並べた時のまま保つ） */
   .sg #cmpPick{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center;}
   .sg #cmpPick button{min-width:calc(var(--unit)*10); font-size:14px;}
+  .sg #cmpPick button.on{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680);}   /* 3段目 */
   .sg #cmpPick button.on::before{content:'✓ ';}
   .sg #cmpPick button:disabled{opacity:.45; cursor:default;}
   .sg #cmpPick .note{font-size:13px; color:var(--sub);}
@@ -61,7 +62,7 @@
   .sg button{height:var(--target); min-width:calc(var(--target)*1.8); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     background:var(--panel); font:inherit; font-size:13px; cursor:pointer; color:var(--sub); transition:transform .1s;}
   .sg button:active{transform:scale(.97);}
-  .sg button.on{background:var(--ink); color:var(--panel); border-color:var(--ink); font-weight:700;}
+  .sg button.on{background:var(--sel2,#3A4458); color:var(--panel); border-color:var(--sel2,#3A4458); font-weight:700;}   /* 2段目 */
   .sg select{height:var(--target); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px; background:var(--panel); color:var(--ink);}
   .sg .sep{width:1px; height:calc(var(--target)*.6); background:var(--line);}
   .sg button.chip{min-width:calc(var(--target)*1.5); border-radius:999px; font-size:12px;
