@@ -161,6 +161,14 @@
       S.carry[grade] = grade >= 2 ? [0, 1, 2].map(function () { var ab = two(); return { t: R() < .7 ? 'far' : 'near', a: ab[0], b: ab[1], memo: '', tags: ['前担任から'], incs: [], since: Math.max(1, grade - 1 - Math.floor(R() * 2)) }; }) : [];
       S.plans[grade] = [];
     }
+    // 兄弟の見本を、上の学年の同じ姓の児童に結び付ける（家庭数の見本。乱数を使わない）。相手がいない分は名簿と結び付かない見本として残る
+    var usedSib = {};
+    for (var gs = 1; gs <= 4; gs++) yearRows(FY, gs).forEach(function (r) {
+      if (!r.a.sib) return;
+      var sn = S.kids[r.id].name.split(' ')[0], o = yearRows(FY, gs + 2).filter(function (q) { return !usedSib[q.id] && S.kids[q.id].name.split(' ')[0] === sn; })[0];
+      if (!o) return;
+      usedSib[o.id] = 1; r.a.sib[0] = { r: S.kids[o.id].male ? '兄' : '姉', g: gs + 2, n: S.kids[o.id].name, id: o.id };
+    });
     // 4年の1人は今年度に転出した（今年度の名簿にいない）
     var g4 = yearRows(FY, 4); g4.splice(0, 1);
     S.settings = (function () {
@@ -250,6 +258,22 @@
     return out;
   }
 
+  // 全校の名簿と家庭数・転出入の予約（本番の schoolList_・apiReserve… と同じ形。見本では時刻が来ないので、反映はしない）
+  function demoSchool(fy) {
+    var out = [], have = {}, push = function (r, gr, cls, no, sib) { var s = S.kids[r.id]; have[r.id] = 1; out.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: cls, no: no, sp: r.a.sp ? 1 : 0, sib: sib }); };
+    for (var gr = 1; gr <= 6; gr++) yearRows(fy, gr).forEach(function (r) { push(r, gr, r.cls, r.no, r.a.sib || []); });
+    if (fy === FY + 1) for (gr = 0; gr <= 5; gr++) if (!S.decisions[gr]) yearRows(FY, gr).forEach(function (r) { if (!have[r.id]) push(r, gr + 1, -1, 0, C.nextSibs(r.a.sib || [])); });
+    return out;
+  }
+  function demoNc(fy) { var nc = {}; C.GRADES.forEach(function (gr) { nc[gr] = (S.ncls || {})[fy + '_' + gr] | 0; yearRows(fy, gr).forEach(function (r) { nc[gr] = Math.max(nc[gr], r.cls + 1); }); }); return nc; }
+  // 予約の見本：転入1件（きょうだい2人）
+  function demoResv() {
+    if (S.resv) return S.resv;
+    var t = new Date(Date.now() + 10 * 86400000), day = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+    var mk = function (i, name, kana, male, grade) { return { rid: 'g0-' + i, gid: 'g0', kind: 'in', when: day + 'T05:00', id: 'T' + FY + '90' + i, grade: grade, cls: C.fiscalYearOfIso(day) === FY ? 1 : -1, name: name, kana: kana, male: male, birth: '', addr: '', sib: [], status: '', msg: '', doneAt: '' }; };
+    return (S.resv = [mk(1, '今井 ツバメ', 'いまい つばめ', false, 5), mk(2, '今井 タカ', 'いまい たか', true, 2)]);
+  }
+
   // 持ち越しの候補のうち、まだ採用していない組だけ
   function carryOf(grade) {
     var key = function (p) { return p.t + ':' + [p.a, p.b].sort().join('-'); }, have = {};
@@ -262,7 +286,24 @@
     name: 'demo',
     fiscalYear: FY,
     rosterYears: function () { gen(); var ys = {}; ys[FY] = 1; ys[FY + 1] = 1; Object.keys(S.years).forEach(function (y) { if (Object.keys(S.years[y]).some(function (g) { return S.years[y][g].length; })) ys[y] = 1; }); return later(Object.keys(ys).map(Number).sort()); },
-    menu: function (fy) { var self = this; return Promise.all([self.listGrades(fy), self.settings(), self.rosterYears ? self.rosterYears() : Promise.resolve([FY])]).then(function (r) { return { grades: r[0], settings: r[1], years: r[2] }; }); },
+    menu: function (fy) { var self = this; return Promise.all([self.listGrades(fy), self.settings(), self.rosterYears ? self.rosterYears() : Promise.resolve([FY])]).then(function (r) { return { grades: r[0], settings: r[1], years: r[2], reserve: { n: demoResv().length, late: 0, err: 0, done: [] } }; }); },
+    families: function () { gen(); var l = demoSchool(FY), F = C.families(l); return later({ fy: FY, nc: demoNc(FY), check: F.check, kids: l.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) }); },
+    reserveList: function () { gen();
+      var l = demoSchool(FY), F = C.families(l), nc = {}, dec = {}; nc[FY] = demoNc(FY); nc[FY + 1] = demoNc(FY + 1);
+      Object.keys(S.decisions).forEach(function (k) { dec[k] = 1; });
+      return later({ fy: FY, dec: dec, nc: nc, items: demoResv(), kids: l.map(function (k) { return { id: k.id, name: k.name, kana: k.kana, grade: k.grade, cls: k.cls, no: k.no, root: F.root[k.id] }; }) });
+    },
+    reserveSave: function (x) { gen();
+      var when = x.day + 'T' + C.RESERVE_SLOTS[x.slot].h + ':00', t = new Date(); if (new Date(when) <= t) return Promise.reject(Object.assign(new Error('もう過ぎた日時です。すぐに反映する時は、名簿の「児童登録/削除」を使ってください'), { noRetry: true }));
+      var gid = x.gid || 'g' + (S.rseq = (S.rseq || 0) + 1), l = demoSchool(FY);
+      S.resv = demoResv().filter(function (r) { return r.gid !== gid; }).concat(x.kids.map(function (k, i) {
+        var s = x.kind === 'out' ? l.filter(function (q) { return q.id === k.id; })[0] : k;
+        return { rid: gid + '-' + i, gid: gid, kind: x.kind, when: when, id: k.id || 'T' + FY + 'x' + gid + i, grade: s.grade, cls: s.cls, name: s.name, kana: s.kana, male: s.male, birth: k.birth || '', addr: k.addr || '', sib: x.sib || [], status: '', msg: '', doneAt: '' };
+      }));
+      return later({ gid: gid, n: x.kids.length, split: 0, stay: [] });
+    },
+    reserveCancel: function (gid) { gen(); var n = demoResv().length; S.resv = S.resv.filter(function (r) { return r.gid !== gid; }); return later({ n: n - S.resv.length, stay: [] }); },
+    reserveRun: function () { return later({ n: 0, err: 0 }); },
     perf: function () { return later({}); },
     listGrades: function (fy0) { gen();
       var out = [], fy = +fy0 || FY;
@@ -283,6 +324,7 @@
       years.forEach(function (y) { y.rows.forEach(function (r) { idset[r.id] = 1; }); });
       var kids = {};
       Object.keys(idset).forEach(function (id) { kids[id] = S.kids[id]; });
+      years.forEach(function (y) { if (y.grade < 1 || y.grade > 6) return; var rep = C.families(demoSchool(y.fy)).rep; y.rows.forEach(function (r) { r.fam = rep[r.id] ? 1 : 0; }); });
       return later({
         fy: FY, grade: grade, years: years, kids: kids, ncls: years.reduce(function (o, y) { o[y.fy] = (S.ncls || {})[y.fy + '_' + y.grade] | 0; return o; }, {}),
         incidents: S.inc.filter(function (x) { return x.ids.some(function (id) { return idset[id]; }); }).map(liteInc),
@@ -456,7 +498,7 @@
       rows.forEach(function (x) {
         classes[x.cls] = 1;
         S.kids[x.id] = { id: x.id, name: x.name, kana: x.kana, male: x.male, area: x.addr ? (x.area || '') : (S.kids[x.id] || {}).area || '', addr: x.addr || (S.kids[x.id] || {}).addr || '', birth: x.birth || (S.kids[x.id] || {}).birth || '' };
-        var sbs = x.sib ? C.normSibs(x.sib.map(function (b) { return { r: b.r === '?' ? (b.g >= grade ? '兄' : '弟') : b.r, g: b.g, n: b.n }; })) : null;
+        var sbs = x.sib ? C.normSibs(x.sib.map(function (b) { return { r: b.r === '?' ? (b.g >= grade ? '兄' : '弟') : b.r, g: b.g, n: b.n, id: b.id || '' }; })) : null;
         if (byId[x.id]) { byId[x.id].cls = x.cls; byId[x.id].no = x.no; if (x.sp) { byId[x.id].a.sp = 1; byId[x.id].a.spn = x.sp; } if (sbs) byId[x.id].a.sib = sbs; updated++; }
         else { var a = {}; C.ATTRS.forEach(function (at) { a[at.k] = 0; }); if (x.sp) { a.sp = 1; a.spn = x.sp; } if (sbs) a.sib = sbs; cur.push({ id: x.id, cls: x.cls, no: x.no, a: a }); added++; }
       });

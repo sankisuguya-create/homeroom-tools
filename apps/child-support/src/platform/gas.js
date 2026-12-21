@@ -28,7 +28,7 @@
   // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
   // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
   // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
-  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Suggestions|Photo|LoadDraft|FetchTitle)$/;
+  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Families|ReserveList|Suggestions|Photo|LoadDraft|FetchTitle)$/;
   var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
   var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
   function call() { return callSt(null, Array.prototype.slice.call(arguments)); }
@@ -138,6 +138,11 @@
     },
     build: PAGE_BUILD,
     schoolKids: function () { return call('apiSchoolKids'); },
+    families: function () { return call('apiFamilies'); }, // 全校の在籍と家庭数
+    reserveList: function () { return call('apiReserveList'); },
+    reserveSave: function (x) { return call('apiReserveSave', x); },
+    reserveCancel: function (gid) { return call('apiReserveCancel', gid); },
+    reserveRun: function () { return call('apiReserveRun'); },
     setScores: function (fy, grade, v) { return call('apiSetScores', fy, grade, v); },
     allIncidents: function () { return call('apiAllIncidents').then(function (l) { l.forEach(keepRev); return l; }); },
     incident: function (id) { return call('apiIncident', id).then(keepRev); }, // 事案を1件、関係図・報告書の本文まで（一覧には要約だけが来る）

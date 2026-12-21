@@ -21,7 +21,13 @@
   function savePending() {
     if (!PN) return Promise.resolve();
     var list = Object.keys(PEND).map(function (k) { return PEND[k]; });
-    return App.save(function () { return App.pf().setAttrs(list); }).then(function () { PEND = {}; PN = 0; saveBtn(); App.toast('保存しました（' + list.length + '件）'); });
+    return App.save(function () { return App.pf().setAttrs(list); }).then(function () { PEND = {}; PN = 0; saveBtn(); App.toast('保存しました（' + list.length + '件）');
+      // 兄弟を直したら、家庭数の印だけを読み直す（全校の兄弟から決まるので、画面だけでは計算できない）
+      if (list.some(function (x) { return x.k === 'sib'; })) { var d0 = D(); App.pf().boot(d0.grade).then(function (n) {
+        if (D() !== d0) return;
+        n.years.forEach(function (y) { var fam = {}, y0 = yearOf(y.fy); y.rows.forEach(function (r) { fam[r.id] = r.fam; }); if (y0) y0.rows.forEach(function (r) { r.fam = fam[r.id]; }); });
+        if (App.st.screen === 'roster' && !App.dlg) render();
+      }, function () { /* 次に開いた時に直る */ }); } });
   }
   // 保存せずに離れる時（App.go が確かめた後）：ためた変更を捨て、学年のデータを読み直させる
   function dropPending() { if (PN) { PEND = {}; PN = 0; App.saveGen++; } }
@@ -444,6 +450,7 @@
     h += '<span class="sp"></span>' + (R.scope !== 'school' ? '<button class="btn' + (PN ? ' primary' : '') + '" id="rsave"' + (PN ? '' : ' disabled') + ' title="変えた欄をまとめて保存する">' + (PN ? '保存する（' + PN + '件）' : '保存済み') + '</button>' : '') + (R.scope !== 'school' ? App.ddMenu('rmenu', '名簿の管理',
       (edit ? App.ddItem('paste', '名簿を貼る…', '既存の名簿（Excel・スプレッドシート）の範囲をコピーして貼り、児童を登録・更新する') + App.ddItem('moveB', '児童登録/削除…', '児童を足す・名簿から外す・特別支援学級の交流級・転出した児童') : '') +
       (edit ? App.ddItem('trB', '転入児童を登録…', '転入した児童を今年度の組に足す、または来年度の転入予定（クラスなし）に足す') : '') +
+      App.ddItem('resvB', '転出入の予約…', '日付を決めておくと、その日に自動で名簿に足す・外す（全学年）') +
       (edit ? App.ddItem('ncPlus', '組を増やす（' + (nc + 1) + '組にする）', '空の組を足す（クラス分けの基にもなる）', nc >= C.MAX_CLASSES) + App.ddItem('ncMinus', '最後の組を減らす（' + Math.max(1, nc - 1) + '組にする）', '児童のいない最後の組だけ減らせる', nc <= 1 || Y.rows.some(function (r) { return r.cls === nc - 1; })) : '') +
       (edit ? App.ddItem('bulkB', '一覧表で直す…', '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
@@ -516,10 +523,6 @@
     if (cut < 0) cut = Math.ceil(t.length / 2);
     return esc(t.slice(0, cut)) + '<br>' + esc(t.slice(cut));
   }
-  // 学内（1〜6年）に弟・妹がいるか（家庭数を数える：いない児童＝その家庭のいちばん下の子として1家庭）。同じ学年は続柄が弟・妹の時
-  function hasYoungerInSchool(r, grade) {
-    return (r.a && r.a.sib || []).some(function (s) { return s.g >= 1 && s.g <= 6 && (s.g < grade || (s.g === grade && (s.r === '弟' || s.r === '妹'))); });
-  }
   function sth(k, cls, label, title, style) {
     var i = SORT.map(function (x) { return x.k; }).indexOf(k), on = i >= 0;
     return '<th class="' + cls + ' sorth' + (on ? ' on' : '') + '" data-csort="' + k + '"' + (style ? ' style="' + style + '"' : '') + ' title="' + (title ? title + '：' : '') + '押した順に並べる優先になる（もう一度で逆、3回目で外す）">' + label +
@@ -576,11 +579,11 @@
       }
       return a.id < b.id ? -1 : 1;
     });
-    // 見出しの集計：表示中の児童の男女の数と、家庭数（学内に弟・妹がいない児童の数）
+    // 見出しの集計：表示中の児童の男女の数と、家庭数（サーバーが全校の兄弟から決めた印 fam の数。新1年は入学前なので出さない）
     var nM = 0, nF = 0, nFam = 0;
-    rows.forEach(function (x) { var s0 = d.kids[x.r.id] || {}; if (s0.male) nM++; else nF++; if (!hasYoungerInSchool(x.r, Y.grade)) nFam++; });
+    rows.forEach(function (x) { var s0 = d.kids[x.r.id] || {}; if (s0.male) nM++; else nF++; if (x.r.fam) nFam++; });
     var h = '<div class="tw"><table id="rtab" class="r ' + (edit ? '' : 'ro') + '"><thead><tr>' + (R.scope === 'grade' ? sth('cls', '', '組') : '') + sth('no', '', '番号') + sth('kana', 'nm', '名前', 'よみの順', 'text-align:left') + sth('sex', 'sxc', '性別<br><small class="hcnt"><b class="cm">男' + nM + '</b><b class="cf">女' + nF + '</b></small>') + sth('sp', 'spc', '特支', '特別支援学級') +
-      C.ATTRS.map(function (at) { return sth(at.k, 'an', head2(at.label)); }).join('') + sth('ji', 'jh', '事案数<br><small>(被害)</small>') + (showPairs ? sth('pr', 'pr', 'つける<br>離す') : '') + sth('memo', 'memo', '備考<small class="hfam" title="学内（1〜6年）に弟・妹がいない児童の数">家庭数 ' + nFam + '</small>') + '</tr></thead><tbody>';
+      C.ATTRS.map(function (at) { return sth(at.k, 'an', head2(at.label)); }).join('') + sth('ji', 'jh', '事案数<br><small>(被害)</small>') + (showPairs ? sth('pr', 'pr', 'つける<br>離す') : '') + sth('memo', 'memo', '備考' + (Y.grade >= 1 && Y.grade <= 6 ? '<small class="hfam" title="在校の兄弟を1家庭とし、いちばん下の児童の組で数える">家庭数 ' + nFam + '</small>' : '')) + '</tr></thead><tbody>';
     rows.forEach(function (x) {
       var r = x.r, s = d.kids[r.id];
       h += '<tr class="' + (r.id === R.kid ? 'on' : '') + '">' + (R.scope === 'grade' ? '<td><span class="band" style="background:' + App.classColor(r.cls).c + '"></span>' + (r.cls < 0 ? 'なし' : r.cls + 1) + '</td>' : '') +
@@ -1149,6 +1152,7 @@
     enter: function () { reapplyPending(); reset(); var vf = App.st.viewFy; if (vf && yearOf(vf)) R.fy = vf; if (App.st.openSchool) { App.st.openSchool = false; R.scope = 'school'; R.school = null; }
       var ob = App.st.openBulk; App.st.openBulk = false; if (ob) R.scope = 'grade';
       render();
+      if (App.st.openReserve) { App.st.openReserve = false; App.reserveDialog(); }
       if (ob) bulkDialog(); }, // クラス分けの本決定のノードから：来年度の名簿の一覧表を学年で開く（直すために押したので、ロックの有無によらず開く。ロックは名簿の表のうっかり書き換えを防ぐもの） // メニューで年度を選んでいれば、その年度の名簿を開く
     render: render,
     dirty: function () { return PN > 0; },
@@ -1206,6 +1210,7 @@
       if (t.closest('td.ji')) return true; // 事案の欄は角から開く
       if ((x = t.closest('[data-kid]'))) { R.kid = x.dataset.kid; R.form = null; render(); return true; }
       if (t.closest('#paste')) { pasteDialog(); return true; }
+      if (t.closest('#resvB')) { if (PN) { App.toast('先に名簿の欄の変更を保存してください'); return true; } App.reserveDialog(); return true; }
       if (t.closest('#moveB')) { moveDialog(); return true; }
       if (t.closest('#rprint')) { App.printRosterCards(R.fy, R.scope === 'grade' ? null : R.cls); return true; }
       if (t.closest('#noneLeft')) { moveDialog('left'); return true; }

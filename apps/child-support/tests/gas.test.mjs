@@ -789,3 +789,129 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       const p = call('apiPerf').v; assert.ok(p.apiBoot && p.apiBoot[0] >= 3, '学年を開いた数を数える'); assert.ok(p._since); }
   });
 }
+
+// ===== 家庭数と転出入の予約 =====
+for (const [label, src] of [['そのまま', CODE], ['コメントを消した形', strip(CODE)]]) {
+  const start = () => {
+    const G = makeGas(src); G.ctx.setup();
+    const FY = G.ctx.CONFIG.fiscalYear(), ok = (fn, ...a) => { const r = G.call(fn, ...a); assert.ok(r.ok, fn + '：' + r.err); return r.v; };
+    const imp = (g, rows) => ok('apiImportRoster', FY, g, rows);
+    const kid = (id, name, no, sib, cls = 0) => ({ id, name, kana: '', male: true, cls, no, ...(sib ? { sib } : {}) });
+    const boot = (g, fy = FY) => { const b = ok('apiBoot', g), y = b.years.find(y => y.fy === fy); return { b, rows: y ? y.rows : [], fam: y ? y.rows.filter(r => r.fam).map(r => b.kids[r.id].name).sort() : [] }; };
+    const sheet = n => { const d = G.db().getSheetByName(n).data; return d.slice(1).map(r => Object.fromEntries(d[0].map((h, i) => [h, r[i] ?? '']))); };
+    // 予約の日時を過去にして、きっかけを動かす
+    const fire = (when) => { const d = G.db().getSheetByName('reserve').data, c = d[0].indexOf('when'), st = d[0].indexOf('status'); d.slice(1).forEach(r => { if (!r[st]) r[c] = when || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10) + 'T00:00'; }); for (const k of Object.keys(G.cache)) delete G.cache[k]; return JSON.parse(G.ctx.reserveMorning()); };
+    const soon = () => new Date(Date.now() + 9 * 3600000 + 2 * 86400000).toISOString().slice(0, 10);
+    return { ...G, FY, ok, imp, kid, boot, sheet, fire, soon };
+  };
+  test(`家庭数（${label}）：双子は1家庭、下の子の転出後は上の子で数える、片方だけの記入・名前だけの記入もつなぐ`, () => {
+    const { ok, imp, kid, boot, FY } = start();
+    imp(4, [kid('T1', '双子 一', 1), kid('T2', '双子 二', 2)]);
+    imp(4, [kid('T1', '双子 一', 1, [{ r: '?', g: 4, cls: 1, no: 2, n: '双子 二' }]), kid('T2', '双子 二', 2, [{ r: '?', g: 4, cls: 1, no: 1, n: '双子 一' }])]);
+    assert.deepEqual(boot(4).fam, ['双子 二']);
+    imp(2, [kid('Y1', '会田 妹', 1)]);
+    imp(5, [kid('E1', '会田 兄', 1, [{ r: '?', g: 2, cls: 1, no: 1, n: '会田 妹' }]), kid('E2', '木村 兄', 2), kid('E3', '謎 太', 3)]);
+    imp(1, [kid('K1', '木村 弟', 1)]);
+    ok('apiSetAttr', FY, 1, 'K1', 'sib', 1, JSON.stringify([{ r: '兄', g: 5, n: '兄' }])); // 名だけの記入
+    ok('apiSetAttr', FY, 5, 'E3', 'sib', 1, JSON.stringify([{ r: '弟', g: 1, n: '' }]));
+    assert.deepEqual(boot(5).fam, ['謎 太']); assert.deepEqual(boot(2).fam, ['会田 妹']); assert.deepEqual(boot(1).fam, ['木村 弟']);
+    const f = ok('apiFamilies');
+    assert.equal(f.kids.length, 7); assert.equal(f.kids.filter(k => k.fam).length, 4);
+    assert.deepEqual(f.check, [{ id: 'E3', g: 1, n: '' }]);
+    ok('apiRemoveKids', FY, 2, ['Y1'], 'leave');
+    assert.deepEqual(boot(5).fam, ['会田 兄', '謎 太']);
+  });
+  test(`転出入の予約（${label}）：家庭ごとの転入・転出、二重にしない、断る入力、個人情報の後始末`, () => {
+    const { ok, imp, kid, boot, sheet, fire, soon, call, ctx, cache, drive, FY, db } = start();
+    imp(5, [kid('E1', '会田 兄', 1)]); imp(2, [kid('Y1', '会田 妹', 1, [{ r: '?', g: 5, cls: 1, no: 1, n: '会田 兄' }])]); imp(3, [kid('C1', '三年 子', 1)]);
+    assert.equal(drive.triggers.filter(h => /^reserve(Morning|Night)$/.test(h)).length, 2);
+    // 断る
+    assert.match(call('apiReserveSave', { kind: 'out', day: '2020-01-01', slot: 'pm', kids: [{ id: 'E1' }] }).err, /過ぎた/);
+    assert.match(call('apiReserveSave', { kind: 'out', day: '2027-02-31', slot: 'pm', kids: [{ id: 'E1' }] }).err, /日付/);
+    const day = soon(), same = ctxFy(day) === FY;
+    // 転出：兄弟2人
+    const o = ok('apiReserveSave', { kind: 'out', day, slot: 'pm', kids: [{ id: 'E1' }, { id: 'Y1' }] });
+    assert.equal(o.n, 2);
+    if (same) assert.match(call('apiReserveSave', { kind: 'out', day, slot: 'pm', kids: [{ id: 'E1' }] }).err, /もう転出の予約/);
+    assert.equal(ok('apiReserveRun').n, 0, '日時の前は動かない'); assert.equal(boot(5).rows.length, 1);
+    // 直す（日付だけ）→ 行は増えない。取り消す → 行が消える
+    ok('apiReserveSave', { gid: o.gid, kind: 'out', day, slot: 'am', kids: [{ id: 'E1' }, { id: 'Y1' }] });
+    assert.equal(sheet('reserve').length, 2); assert.ok(sheet('reserve').every(r => /T05:00$/.test(r.when)));
+    assert.equal(ok('apiMenu').reserve.n, 2);
+    const o2 = ok('apiReserveSave', { kind: 'out', day, slot: 'am', kids: [{ id: 'C1' }] }); ok('apiReserveCancel', o2.gid);
+    assert.equal(sheet('reserve').length, 2);
+    const before = drive.live().length;
+    assert.deepEqual(fire(), { n: 2, err: 0, backupError: '' });
+    assert.equal(drive.live().length, before + 1, '反映の前に控えを1つ取る');
+    assert.equal(boot(5).rows.length, 0); assert.equal(boot(2).rows.length, 0);
+    assert.deepEqual(sheet('left').map(r => r.id8).sort(), ['E1', 'Y1']);
+    assert.equal(fire().n, 0, 'もう一度動かしても何もしない');
+    // 転入：在校の兄弟（3年）と、一緒に来る2人。
+    if (same) {
+      const i = ok('apiReserveSave', { kind: 'in', day, slot: 'am', sib: ['C1'], kids: [{ name: '三年 姉', kana: 'さんねん あね', male: false, grade: 5, cls: -1, birth: '2015/6/7', addr: '見本市1-2' }, { name: '三年 弟', male: true, grade: 2, cls: -1 }] });
+      assert.match(call('apiReserveSave', { kind: 'in', day, slot: 'am', kids: [{ name: '三年　姉', grade: 5, cls: -1 }] }).err, /もう転入の予約/);
+      assert.match(call('apiReserveSave', { kind: 'in', day, slot: 'am', kids: [{ name: '別 人', grade: 3, cls: 4 }] }).err, /5組はありません/);
+      assert.equal(fire().n, 2);
+      const five = boot(5), two = boot(2), three = boot(3);
+      assert.equal(five.b.kids[five.rows[0].id].addr, '見本市1-2'); assert.equal(five.b.kids[five.rows[0].id].birth, '2015/6/7');
+      assert.deepEqual(five.rows[0].a.sib.map(s => s.n).sort(), ['三年 子', '三年 弟']);
+      assert.deepEqual(three.rows[0].a.sib.map(s => [s.r, s.g]).sort(), [['姉', 5], ['弟', 2]].sort());
+      assert.deepEqual([five.fam, three.fam, two.fam], [[], [], ['三年 弟']], '3人で1家庭');
+      assert.ok(sheet('reserve').every(r => r.status === 'done' && r.birth === '' && r.addr === '' && r.sib === ''), '反映した予約の個人情報は空');
+      // 仮の番号を本来の番号に付け替えると、兄弟の欄も付いてくる
+      imp(5, [kid('R5', '三年 姉', 1)]);
+      assert.equal(boot(5).rows[0].id, 'R5'); assert.ok(boot(3).rows[0].a.sib.some(s => s.id === 'R5')); assert.deepEqual(boot(5).fam, []);
+      void i;
+    }
+    // 名簿にいない児童：失敗として残し、理由を出す。直すまでやり直さない
+    ok('apiReserveSave', { kind: 'out', day, slot: 'am', kids: [{ id: 'C1' }] });
+    ok('apiRemoveKids', FY, 3, ['C1'], 'mistake');
+    assert.deepEqual([fire().err, fire().err], [1, 0]);
+    assert.equal(ok('apiMenu').reserve.err, 1);
+    assert.match(ok('apiReserveList').items.find(x => x.status === 'err').msg, /名簿にいない/);
+    // 60日たった反映済みの行は、毎週の控えのついでに消える
+    const d = db().getSheetByName('reserve').data, c = d[0].indexOf('done_at'); d.slice(1).forEach(r => { r[c] = '2020-01-01T00:00:00.000Z'; });
+    for (const k of Object.keys(cache)) delete cache[k];
+    ctx.weeklyBackup();
+    assert.deepEqual(sheet('reserve').map(r => r.status), ['err'], '反映できなかった予約は残す');
+  });
+  test(`転出入の予約（${label}）：クラス替えの決定の後は今年度と来年度の両方、4月の転入はクラス分けへ、年度をまたいで反映`, () => {
+    const { ok, imp, kid, boot, sheet, fire, ctx, call, FY } = start();
+    imp(3, [kid('A1', '甲 一', 1), kid('A2', '乙 二', 2)]); imp(6, [kid('S1', '卒 業', 1)]);
+    assert.match(call('apiReserveSave', { kind: 'out', day: (FY + 1) + '-05-10', slot: 'pm', kids: [{ id: 'S1' }] }).err, /卒業/);
+    // 4月の転入（決定の前）：クラス分けの転入予定に入る。取り消すと外れる
+    const april = { kind: 'in', day: (FY + 1) + '-04-08', slot: 'am', sib: [], kids: [{ name: '丙 三', male: true, grade: 4, cls: 0, addr: '見本市9' }] };
+    const c0 = ok('apiReserveSave', april); assert.equal(c0.split, 1); assert.equal(ok('apiBoot', 3).transfers.length, 1);
+    ok('apiReserveCancel', c0.gid); assert.equal(ok('apiBoot', 3).transfers.length, 0);
+    // 5月の転入は、クラス分けに入れない（4月の名簿にいない児童のため）
+    const m0 = ok('apiReserveSave', { ...april, day: (FY + 1) + '-05-10' }); assert.equal(m0.split, 0); ok('apiReserveCancel', m0.gid);
+    const a = ok('apiReserveSave', april), tid = ok('apiBoot', 3).transfers[0].id;
+    ok('apiDecide', 3, { name: '案', assign: { A1: 0, A2: 0, [tid]: 0 } });
+    assert.equal(boot(3, FY + 1).rows.length, 3);
+    // 決定の後・3月までの転出と転入：両方の名簿
+    const nowD = new Date(), last = new Date(FY + 1, 2, 31, 12), can = last - nowD > 2 * 86400000;
+    if (can) {
+      const day = FY + 1 + '-03-31';
+      ok('apiReserveSave', { kind: 'out', day, slot: 'am', kids: [{ id: 'A2' }] });
+      ok('apiReserveSave', { kind: 'in', day, slot: 'am', sib: ['A1'], kids: [{ name: '丁 四', male: true, grade: 3, cls: 0 }] });
+      // 3月の2件だけ時刻を過去（同じ年度の中）にする
+      const db = sheet('reserve'); assert.equal(db.length, 3);
+      ctx.nowJst_ = () => day + 'T06:00';
+      assert.equal(JSON.parse(ctx.reserveMorning()).n, 2);
+      const n = r => r.rows.map(x => r.b.kids[x.id].name).sort();
+      assert.deepEqual(n(boot(3)), ['丁 四', '甲 一']); assert.deepEqual(n(boot(3, FY + 1)), ['丁 四', '丙 三', '甲 一'].sort());
+      const b4 = boot(3, FY + 1); assert.equal(b4.rows.find(r => b4.b.kids[r.id].name === '丁 四').cls, -1, '来年度はクラスなし');
+      // 出戻り：両方の名簿に戻る
+      ok('apiRestoreKid', FY + 1, 4, 'A2', 0);
+      assert.ok(n(boot(3)).includes('乙 二')); assert.ok(n(boot(3, FY + 1)).includes('乙 二'));
+    }
+    // 年度が替わって4/8：もう名簿にいるので二重に足さず、住所だけ入る
+    ctx.CONFIG.fiscalYear = () => FY + 1; ctx.nowJst_ = () => (FY + 1) + '-04-08T05:10';
+    for (const x of sheet('reserve').filter(r => !r.status)) assert.equal(x.id8, tid);
+    assert.equal(JSON.parse(ctx.reserveNight()).err, 0);
+    const ro = sheet('roster_' + (FY + 1)).filter(r => r.id8 === tid);
+    assert.equal(ro.length, 1); assert.equal(ro[0].addr, '見本市9'); assert.equal(ro[0].class, 1);
+    void a;
+  });
+}
+function ctxFy(day) { const [y, m] = day.split('-').map(Number); return m >= 4 ? y : y - 1; }

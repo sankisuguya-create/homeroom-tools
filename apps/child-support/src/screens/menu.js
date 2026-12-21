@@ -27,6 +27,10 @@
       return { at: String(x.rev || ''), h: '<button class="mrow" data-rinc="' + x.id + '"><span class="tg t3">事案</span>' + md(x.date) + '<span class="mt">' + esc(String(x.title || '（題なし）').replace(/^\s*\d{1,2}月\d{1,2}日\s*/, '') || '（題なし）') + '</span>' + '<span class="note">' + esc(day(x.rev) + (String(x.by || '').toLowerCase() === me ? ' 自分' : ' ' + App.who(x.by))) + '</span></button>' };
     });
     if (d.decision && v.others) items.push({ at: String(d.decision.at), h: '<button class="mrow" data-go="split"><span class="tg t1">クラス分け</span>' + md(String(d.decision.at).slice(0, 10)) + '<span class="mt">決定した</span><span class="note">' + esc(day(d.decision.at)) + '</span></button>' });
+    // 自動で反映した転出入（この学年の、14日以内の分）
+    if (v.others) ((App.st.reserve || {}).done || []).filter(function (x) { return x.grade === d.grade; }).forEach(function (x) {
+      items.push({ at: x.at, h: '<button class="mrow" data-go="roster" data-resv="1"><span class="tg t1">' + (x.kind === 'in' ? '転入' : '転出') + '</span>' + md(x.when.slice(0, 10)) + '<span class="mt">' + esc(App.gaijiDisp(x.name)) + '（' + x.grade + '年' + (x.cls < 0 ? 'クラスなし' : (x.cls + 1) + '組') + '）を名簿に反映した' + (x.msg ? '。' + esc(x.msg) : '') + '</span><span class="note">' + esc(day(x.when)) + ' 自動</span></button>' });
+    });
     items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
     return { chips: chips, recent: items.slice(0, 5).map(function (x) { return x.h; }) };
   };
@@ -39,6 +43,8 @@
       var yearSel = '<label class="mfy">年度 <select id="mfy">' + (st.years || [FY0]).map(function (y) { return '<option value="' + y + '"' + (y === vfy ? ' selected' : '') + '>' + y + '年度' + (y === FY0 ? '（今年度）' : y === FY0 + 1 ? '（来年度）' : '') + '</option>'; }).join('') + '</select></label>';
       // 管理者への知らせ（共有の状態・年度替わりの消し忘れ）。読み込みは main.js が go('menu') の時に1回
       var warn = (App.adminWarnings || []).map(function (w) { return '<div class="warnbox" role="alert">' + App.esc(w.text) + (w.kind === 'purge' ? ' <button class="btn" data-go="settings">設定を開く</button>' : '') + '</div>'; }).join('');
+      var rv = st.reserve || {};
+      if (rv.late || rv.err) warn += '<div class="warnbox" role="alert">' + (rv.err ? '転出入の予約のうち、' + rv.err + '人を名簿に反映できませんでした。' : '日時を過ぎた転出入の予約が、名簿に反映されていません。') + ' <button class="btn" data-go="roster" data-resv="1">予約を開く</button></div>';
       var v = App.myView(), d = now && App.bootCached ? App.bootCached(st.grade) : null, sm = d ? App.menuSummary(d, v) : null;
       var EMPTY = '<div class="big bslot" aria-hidden="true"></div>'; // 無い機能の場所は空けておく（ほかのボタンの幅と位置を変えない）
       var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { rost: NOCHIP, inc: NOCHIP, split: NOCHIP };
@@ -52,11 +58,11 @@
         '<section><h2>' + App.viewLabel() + 'で</h2><div class="bigs bigs3">' +
         // 名簿が0人の学年は、名簿を貼る入口を先頭に出す（名簿の画面を開くと、すぐ貼る窓が開く）
         (cur && !cur.count && now ? '<button class="big" data-go="roster" data-paste="1"><b>名簿を貼る</b><span class="mchips"></span></button>'
-          : '<button class="big" data-go="roster"><b>名簿を見る</b>' + chips.rost + '</button>') +
+          : '<div class="bcell"><button class="big" data-go="roster"><b>名簿を見る</b>' + chips.rost + '</button>' + (now ? '<button class="btn rvgo" data-go="roster" data-resv="1">転出入の予約' + (rv.n ? '（' + rv.n + '人）' : '') + '</button>' : '') + '</div>') +
         (st.grade <= 0 ? EMPTY : '<button class="big" data-go="incidents"><b>事案管理</b>' + chips.inc + '</button>') + // 新1年は入学前なので事案は無い
         (st.grade >= 6 || !now ? EMPTY : '<button class="big bsplit" data-go="split"><b>クラス分けをする</b>' + chips.split + '</button>') + // 6年は卒業するのでクラス分けは無い
         '</div></section>' + recent +
-        '<section class="mfoot"><button class="btn" data-go="settings">⚙ 設定</button><button class="btn" data-go="roster" data-school="1" title="全校の事案と、関わった児童の一覧">全校の事案</button>' +
+        '<section class="mfoot"><button class="btn" data-go="settings">⚙ 設定</button><button class="btn" data-go="families" title="全校の在籍と家庭数を、学年と組の表で見る">全校の家庭数</button><button class="btn" data-go="roster" data-school="1" title="全校の事案と、関わった児童の一覧">全校の事案</button>' +
         App.ddMenu('mview', '表示', VIEW_KEYS.map(function (k) { return App.ddItem('mv-' + k[0], (v[k[0]] ? '☑ ' : '☐ ') + k[1], '', false, ' role="menuitemcheckbox" aria-checked="' + !!v[k[0]] + '"'); }).join(''), 'メニューに出すものを選ぶ（先生ごとに覚える）') +
         '<span class="sp"></span><span class="note" id="mfull">' + App.esc(App.fullName || 'CSS（児童理解支援システム）') + '</span>' +
         '<button class="linkbtn" data-go="suggest">目安箱</button><span class="note" id="mbuild">版：' + App.esc(App.buildLabel()) + '</span></section></div>'; // 貼った版を GitHub の dist と照らす
