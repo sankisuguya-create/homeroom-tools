@@ -281,11 +281,13 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
 .iconbtn.unlocked{background:var(--a-bg);border-color:var(--accent);color:var(--a-ink);font-weight:700}
 .simbar{background:var(--open-cell);border:1px solid var(--open-line);border-radius:10px;
   padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.simbar.off,.tpane.off,.simbar-right.off,.btn.off{visibility:hidden}
+.twork.twork-stack{display:grid}
+.twork-stack>.tpane{grid-area:1/1;min-width:0}
 .simbar.active{border-color:var(--open);box-shadow:0 0 0 1px var(--open)}
 .simbar-left,.simbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tflow-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tflow-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-@media (max-width:720px){.tflow-rail{grid-template-columns:1fr}}
 .tnode{appearance:none;text-align:left;font-family:inherit;border:1.5px solid var(--rule);
   border-radius:10px;background:var(--paper);color:var(--ink);padding:9px 12px;cursor:pointer;
   display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-height:62px;
@@ -302,8 +304,11 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
   background:var(--rule-soft);color:var(--ink-soft);white-space:nowrap;flex:none}
 .tnode-tag.next{background:var(--open-bg);color:var(--open)}
 .tnode-tag.sim{background:var(--open-cell);color:var(--ink);border:1px solid var(--open-line)}
-.tnode-sum{font-size:12px;color:var(--ink-soft);font-family:var(--font-mono);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.tnode-sum{font-size:12px;color:var(--ink-soft);font-family:var(--font-mono);width:100%}
+.xmenu{position:relative;display:inline-block}
+.xmenu-list{position:absolute;right:0;top:calc(100% + 4px);z-index:5;background:var(--sheet);
+  border:1px solid var(--rule);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;
+  box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
 .twork{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;
   padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .twork-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -311,7 +316,8 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
   background:var(--sheet);color:var(--ink-soft);font-family:inherit;font-size:12px;font-weight:700;
   cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none}
 .qbtn[aria-expanded="true"]{background:var(--open);border-color:var(--open);color:#fff}
-.qbox{background:var(--paper);border:1px solid var(--rule);border-radius:8px;
+.qwrap{position:relative}
+.qbox{position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:min(520px,80vw);box-shadow:0 4px 14px rgba(0,0,0,.12);background:var(--paper);border:1px solid var(--rule);border-radius:8px;
   padding:8px 11px;font-size:12px;color:var(--ink-soft);line-height:1.65}
 tr.border-row td{background:rgba(217,119,6,.07)}
 .btag{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;
@@ -462,23 +468,25 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       </div>
 
       <!-- 選択段階のコンテキスト操作帯（時点最小の選択肢・主操作は常に高々1つ） -->
-      <div class="twork">
-        <div id="termPane1" style="display:flex;flex-direction:column;gap:10px">
+      <div class="twork twork-stack">
+        <div id="termPane1" class="tpane" style="display:flex;flex-direction:column;gap:10px">
           <div class="twork-row">
             <div class="actions">
               <p class="note" id="distNote" style="margin:0"></p>
-              <button type="button" class="qbtn" id="termHelpBtn" aria-expanded="false" title="記号と評定の換算について">？</button>
+              <span class="qwrap">
+                <button type="button" class="qbtn" id="termHelpBtn" aria-expanded="false" title="記号と評定の換算について">？</button>
+                <div class="qbox hidden" id="termHelpBox">
+                  日々の記号は児童のやる気のために実態より上へ振ってあるので、既定では <b>A+ 以上＝A評定</b>（記号の A・A− は B評定）に換算します。代表値は単元の仮値と学期のまとめの両方に効きます。
+                </div>
+              </span>
             </div>
             <div class="actions">
               <button type="button" class="btn ghost" id="toggleSimBtn">しきい値を試算 ▼</button>
               <button type="button" class="btn" id="goTermStep2">この基準で採用へ →</button>
             </div>
           </div>
-          <div class="qbox hidden" id="termHelpBox">
-            日々の記号は児童のやる気のために実態より上へ振ってあるので、既定では <b>A+ 以上＝A評定</b>（記号の A・A− は B評定）に換算します。代表値は単元の仮値と学期のまとめの両方に効きます。
-          </div>
           <div class="distbar" id="dist"></div>
-          <div class="simbar hidden" id="simBar">
+          <div class="simbar off" id="simBar">
             <div class="simbar-left">
               <span class="note"><b>試算</b></span>
               <span class="note">A下限</span><select class="plain" id="simA"></select>
@@ -486,14 +494,14 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
               <span class="note">代表値</span><select class="plain" id="simStat"></select>
               <span class="note" id="simStatus"></span>
             </div>
-            <div class="simbar-right hidden" id="simCommitWrap">
+            <div class="simbar-right off" id="simCommitWrap">
               <button type="button" class="btn ghost" id="simReset">元の基準に戻す</button>
-              <button type="button" class="btn" id="simCommit" title="設定シートの基準（全教科共通）を更新して段階2へ進みます">この試算を基準に保存して次へ →</button>
+              <button type="button" class="btn" id="simCommit" title="設定シートの基準（全教科共通）を更新して段階2へ進みます">全教科共通の基準に保存して次へ →</button>
             </div>
           </div>
         </div>
 
-        <div id="termPane2" class="hidden">
+        <div id="termPane2" class="tpane off">
           <div class="twork-row">
             <div class="actions">
               <strong id="termAdoptSummary" style="font-size:13px"></strong>
@@ -508,12 +516,17 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
           </div>
         </div>
 
-        <div id="termPane3" class="hidden">
+        <div id="termPane3" class="tpane off">
           <div class="twork-row">
             <strong id="termOutSummary" style="font-size:13px"></strong>
             <div class="actions">
-              <button type="button" class="btn ghost" id="exportBtn">通知表用の表を書き出す</button>
-              <button type="button" class="btn ghost" id="exportAllBtn">全教科一覧を書き出す</button>
+              <span class="xmenu">
+                <button type="button" class="btn ghost" id="exportMenuBtn" aria-expanded="false" aria-controls="exportMenu">シートに書き出す ▼</button>
+                <span class="xmenu-list hidden" id="exportMenu">
+                  <button type="button" class="btn ghost" id="exportBtn">通知表用の表（この教科）</button>
+                  <button type="button" class="btn ghost" id="exportAllBtn">全教科一覧</button>
+                </span>
+              </span>
               <button type="button" class="btn" id="copyRanks" title="出席番号順にA/B/Cを改行区切りでコピー（校務支援システムへの貼り付け用）">評定を縦コピー</button>
             </div>
           </div>
@@ -735,7 +748,7 @@ const SYM_MIGRATION = {
 const $ = id => document.getElementById(id);
 /* 貼り付け一式の版。build.py が dist を作るとき焼き込む。
    サーバが返す build と違ったら、Code.gs と html が別の版で混在している。 */
-const PAGE_BUILD = "BUILD_83009869c08e";
+const PAGE_BUILD = "BUILD_86e976a711d8";
 let B = null, subject = null, tab = "unit", unitName = null, term = 0;
 let editUnits = [];
 let unitData = null;                         // 直近の apiUnitTable 応答
@@ -1635,17 +1648,19 @@ function updateTermFlow(){
   }).join("　") + '　<b>ボーダー ' + s.borderCnt + '名</b>';
 
   /* ワークスペース切替 */
-  $("termPane1").classList.toggle("hidden", termStage !== 1);
-  $("termPane2").classList.toggle("hidden", termStage !== 2);
-  $("termPane3").classList.toggle("hidden", termStage !== 3);
+  /* 3段階の作業領域は同じ升に重ね、選んでいない段階は枠を残して隠す
+     （作業領域の高さが段階の間で変わらず、下の評定表が跳ばない）。 */
+  $("termPane1").classList.toggle("off", termStage !== 1);
+  $("termPane2").classList.toggle("off", termStage !== 2);
+  $("termPane3").classList.toggle("off", termStage !== 3);
 
   /* 段階1のボタン制御（主操作は常に1つ） */
   const showSim = termSimOpen || !!t.simulated;
-  $("simBar").classList.toggle("hidden", !showSim);
+  $("simBar").classList.toggle("off", !showSim);
   $("toggleSimBtn").textContent = showSim ? "しきい値試算を閉じる ▲" : "しきい値を試算 ▼";
-  $("toggleSimBtn").classList.toggle("hidden", !!t.simulated);
-  $("goTermStep2").classList.toggle("hidden", !!t.simulated);
-  $("simCommitWrap").classList.toggle("hidden", !t.simulated);
+  $("toggleSimBtn").classList.toggle("off", !!t.simulated);
+  $("goTermStep2").classList.toggle("off", !!t.simulated);
+  $("simCommitWrap").classList.toggle("off", !t.simulated);
 
   /* 段階2のボタン制御（主操作は常に高々1つ） */
   $("termAdoptSummary").textContent = "確定 " + s.adoptedCnt + " / " + s.n + "名"
@@ -1830,6 +1845,22 @@ $("copyRanks").onclick = ()=>{
   }
 };
 $("termRefresh").onclick = ()=> loadTerm(true);
+function closeExportMenu(){
+  $("exportMenu").classList.add("hidden");
+  $("exportMenuBtn").setAttribute("aria-expanded", "false");
+}
+$("exportMenuBtn").onclick = e=>{
+  e.stopPropagation();
+  const open = $("exportMenu").classList.toggle("hidden") === false;
+  $("exportMenuBtn").setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("click", e=>{
+  if(!e.target.closest || !e.target.closest(".xmenu")) closeExportMenu();
+  if(!e.target.closest || !e.target.closest(".qwrap")){
+    $("termHelpBox").classList.add("hidden");
+    $("termHelpBtn").setAttribute("aria-expanded", "false");
+  }
+});
 $("adoptRanks").onclick = ()=>{
   if(!termData || termData.simulated) return;
   const s = summarizeTermState(termData);
@@ -1840,9 +1871,9 @@ $("adoptRanks").onclick = ()=>{
     loadTerm();
   });
 };
-$("exportBtn").onclick = ()=> call("apiExportTerm", [subject, term], r=>
+$("exportBtn").onclick = ()=> closeExportMenu() || call("apiExportTerm", [subject, term], r=>
   say("シート「" + r.sheet + "」に " + r.rows + "人ぶん書き出した"));
-$("exportAllBtn").onclick = ()=> call("apiExportAllSubjects", [term], r=>
+$("exportAllBtn").onclick = ()=> closeExportMenu() || call("apiExportAllSubjects", [term], r=>
   say("全" + r.subjects + "教科をシート「" + r.sheet + "」に書き出した"));
 
 /* ---------------- 個人カルテ（全教科まとめ・面談／所見用） ---------------- */
