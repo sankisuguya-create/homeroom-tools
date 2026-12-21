@@ -383,7 +383,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
   await p.addInitScript(() => {
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad', 'apiSetRoster', 'saveNomination'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad', 'apiSetRoster', 'saveNomination', 'apiTransferIn', 'apiTransferOut', 'apiTransferUndo'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
@@ -427,6 +427,36 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#apNotice .ap-btn');
   await p.waitForFunction(() => !document.getElementById('vSocio').hidden);
   ok(await p.locator('#apEmpty').isHidden() && await p.locator('#nodeLayer circle.node').count() === 3, '帯の「関係図へ」で結果を見る（保存を待って読み直す）');
+
+  // 転入・転出（設定のタブ。名簿を貼る画面には出さない）
+  await p.click('#roClose').catch(() => {});
+  ok(await p.locator('#apRosterBtn').count() === 0, '上の段に「名簿」は無い（たまの操作は設定のタブ）');
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.locator('#vSetting').isVisible() && await p.locator('#roIn').isVisible() && await p.locator('#apTerm').isDisabled(), '設定：開くと転入が出る。上の学期は選べない');
+  ok(/番号：5（名簿のいちばん後ろの次/.test(await p.textContent('#tiPrev')) && await p.locator('#tiSave').isDisabled(), '転入：次の番号（4の次＝5。欠番の3は使わない）を見せ、氏名を書くまで保存できない');
+  ok(await p.$eval('#tiName', e => getComputedStyle(e).backgroundColor) === 'rgb(255, 244, 209)', '転入：氏名の欄は入力の欄の色');
+  ok(await p.$eval('#tiTerm [aria-checked=true]', b => b.dataset.v) === '3学期' && await p.$$eval('#tiTerm button', b => b.map(x => x.dataset.v).join()) === '3学期', '転入：学期は今の学期。前の学期（まだ無い1・2学期）は選ばせない');
+  await p.fill('#tiName', '山田 花子'); await p.click('#tiSave');
+  await p.waitForFunction(() => /転入を保存しました/.test(document.getElementById('stMsg').textContent));
+  ok(/5 山田 花子：3学期から転入/.test(await p.textContent('#roLog')) && await p.locator('#vSetting').isVisible(), '転入：出入りの記録に出て、設定のタブのまま');
+  ok(await p.locator('#apGuide').isHidden(), '転入で在籍が増えても、終わった手順を出し直さない');
+  await p.click('#stMode [data-v=out]');
+  await p.selectOption('#toKid', '2');
+  ok(/⚠ 3学期以後に入力済みの指名は、集計から外れます/.test(await p.textContent('#toPrev')), '転出：入力済みの指名が外れることを保存の前に知らせる');
+  await p.click('#toSave');
+  await p.waitForFunction(() => /転出を保存しました/.test(document.getElementById('stMsg').textContent));
+  ok(/2 鈴木 美咲：3学期から転出/.test(await p.textContent('#roLog')) && !(await p.textContent('#toKid')).includes('鈴木'), '転出：記録に出て、選ぶ一覧からは消える');
+  await p.screenshot({ path: path.join(OUT, 'transfer.png') });
+  await p.click('.ap-tabs [data-tab=entry]');
+  ok(await p.$$eval('#grid .et-kid', b => b.map(x => x.dataset.n).join()) === '1,4,5', '入力の画面：転出した2番が消え、転入した5番が出る');
+  await p.click('.ap-tabs [data-tab=setting]'); await p.click('#roLog [data-undo=out]');
+  await p.waitForFunction(() => /転出を取り消しました/.test(document.getElementById('stMsg').textContent));
+  await p.click('#roLog [data-undo=in]');
+  await p.waitForFunction(() => /転入を取り消しました/.test(document.getElementById('stMsg').textContent));
+  ok(await p.locator('#roLog').isHidden() && await noScroll(p), '取り消すと記録が無くなる（転入は指名が無いので名簿から消せる）');
+  await p.click('#stRosterBtn');
+  ok(await p.locator('#apRoster').isVisible() && await p.locator('#roIn').isHidden() && /名簿を直す/.test(await p.textContent('#roTitle')), '設定の「名簿を貼り直す」：貼る画面だけ（転入・転出は出ない）');
+  await p.click('#roClose');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }

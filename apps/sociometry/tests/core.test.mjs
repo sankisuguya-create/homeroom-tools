@@ -243,7 +243,7 @@ test('保存1回で、スプレッドシートを開くのは1回。見出しは
   G.saveNomination('3学期', 3, 'named', [1, 2]);
   const named = G.__calls();
   assert.equal(named.openById, 1, JSON.stringify(named));
-  assert.equal(named.read, 3, JSON.stringify(named)); // 設定・指名の行・未回答の欄
+  assert.equal(named.read, 4, JSON.stringify(named)); // 設定・名簿（転入・転出で在籍が変わる）・指名の行・未回答の欄
   const G2 = loadCode({ strip: true, sheets: BOOK2(), file: FILE, webapp: true });
   G2.saveNomination('3学期', 3, 'absent', []);
   assert.equal(String(G2.__book['設定'].getRange(1, 4).getValue()), '未回答');   // 既にある見出しは書き換えない
@@ -321,7 +321,8 @@ test('名簿を貼る：保存すると名簿と選んだ学期の行を置き�
   assert.equal(d.per['3学期'].entry.kids.length, 3);
   G.apiSetRoster('佐藤 健太\n鈴木 美咲', '3学期');   // 同じ学期は行を書き換える（増やさない）
   assert.deepEqual(n.__book['設定'].getRange(2, 1, 2, 3).getValues(), [['3学期', 2, ''], ['', '', '']]);
-  assert.equal(n.__book['名簿'].getRange(4, 2).getValue(), '');
+  assert.equal(n.__book['名簿'].getRange(4, 2).getValue(), '田中 陽菜', '貼った名簿に無い児童の行は消さない（前の学期の結果に名前が要る）');
+  assert.deepEqual(n.__book['設定'].getRange(2, 3).getValue(), '');
   assert.throws(() => G.apiSetRoster('1 a\n1 b', '3学期'), /2回/);
 });
 
@@ -373,4 +374,47 @@ test('中央：匿名ラベルはラベルの無い児童にだけ、使って�
   assert.equal(labels[0], 'AB');
   assert.ok(labels.slice(1).every(x => /^[A-Z]{2}$/.test(x) && x !== 'AB'), JSON.stringify(labels));
   assert.equal(new Set(labels).size, labels.length);
+});
+
+/* ---------- 転入・転出 ---------- */
+const TBOOK = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号', '未回答'], ['1学期', 4, '', ''], ['2学期', 4, '', '']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名', '性別'], [1, '佐藤 健太', '', '', ''], [2, '鈴木 美咲', '', '', ''], [3, '高橋 翔', '', '', ''], [4, '田中 陽菜', '', '', '']],
+  '指名': [['学期', 'A', 'B'], ['1学期', 1, 2], ['1学期', 2, 1], ['1学期', 3, 1], ['2学期', 1, 2], ['2学期', 2, 1], ['2学期', 3, 1]],
+});
+const kidsOf = (d, t) => d.per[t].entry.kids.map(k => k.n).join();
+
+test('転出：その学期から在籍を外し、前の学期の結果は残す。まだ無い学期にも効く', () => {
+  const G = loadCode({ strip: true, sheets: TBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  let d = j(G.apiTransferOut(3, '2学期'));
+  assert.equal(kidsOf(d, '1学期'), '1,2,3,4');
+  assert.equal(kidsOf(d, '2学期'), '1,2,4');
+  assert.equal(d.per['2学期'].ranking.length, 3);
+  assert.equal(G.__book['名簿'].getRange(4, 12).getValue(), '2学期');
+  assert.equal(G.__book['設定'].getRange(3, 3).getValue(), '', '設定の除外番号は書き換えない');
+  assert.deepEqual(d.roster.find(r => r.n === 3), { n: 3, name: '高橋 翔', tin: '', tout: '2学期' });
+  d = j(G.apiTransferUndo(3, 'out'));
+  assert.equal(kidsOf(d, '2学期'), '1,2,3,4', '取り消すと戻る');
+  d = j(G.apiTransferOut(4, '3学期'));   // 設定にまだ無い学期：今ある学期では在籍のまま
+  assert.equal(kidsOf(d, '2学期'), '1,2,3,4');
+  G.__book['設定'].getRange(4, 1, 1, 2).setValues([['3学期', 4]]);
+  assert.equal(j(G.apiLoad()).per['3学期'].entry.kids.map(k => k.n).join(), '1,2,3', '次の学期を作ると外れている');
+});
+
+test('転入：いちばん後ろの次の番号。その学期から在籍し、前の学期には出ない。指名が無ければ取り消せる', () => {
+  const G = loadCode({ strip: true, sheets: TBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiTransferOut(3, '2学期');
+  let d = j(G.apiTransferIn('  山田　花子 ', '2学期'));
+  assert.equal(kidsOf(d, '1学期'), '1,2,3,4');
+  assert.equal(kidsOf(d, '2学期'), '1,2,4,5', '3番は使い回さず5番');
+  assert.deepEqual(G.__book['名簿'].getRange(6, 1, 1, 2).getValues(), [[5, '山田 花子']]);
+  assert.equal(G.__book['名簿'].getRange(6, 11).getValue(), '2学期');
+  G.saveNomination('2学期', 5, 'named', [1]);
+  assert.equal(j(G.apiLoad()).per['2学期'].ranking.find(r => r.n === 1).in, 2, '転入した児童の指名を数える');
+  assert.throws(() => G.apiTransferUndo(5, 'in'), /指名が入っている/);
+  d = j(G.apiTransferIn('木村 大翔', '3学期'));   // 次の学期から：今ある学期には出ない
+  assert.equal(kidsOf(d, '2学期'), '1,2,4,5');
+  d = j(G.apiTransferUndo(6, 'in'));
+  assert.equal(d.roster.map(r => r.n).join(), '1,2,3,4,5', '指名の無い転入は名簿から消せる');
+  assert.throws(() => G.apiTransferIn('', '2学期'), /氏名/);
 });

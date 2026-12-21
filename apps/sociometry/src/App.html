@@ -27,7 +27,7 @@
   .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
-  .ap-tabs{display:grid; grid-template-columns:repeat(6, calc(var(--target)*2)); column-gap:var(--unit);}
+  .ap-tabs{display:grid; grid-template-columns:repeat(7, calc(var(--target)*2)); column-gap:var(--unit);}
   .ap-tabs button, .ap-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
     font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
   .ap-tabs button:active, .ap-btn:active{transform:scale(.97);}
@@ -167,7 +167,30 @@
   .ap-roster .ap-seg{grid-template-columns:repeat(3, calc(var(--target)*2));}
   .ro-prev{font-size:14px; line-height:1.6; color:var(--ink); white-space:pre-wrap; min-height:calc(var(--unit)*6);}
   .ro-prev.warn{color:var(--amber-ink);}
+  .ro-pane{display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
+  .ro-pane[hidden], .ro-log[hidden]{display:none;}
+  .ro-terms{grid-template-columns:repeat(var(--n,3), calc(var(--target)*2));}
+  .ro-log{border-top:1px solid var(--line); padding-top:calc(var(--unit)*2); display:flex; flex-direction:column; gap:var(--unit);}
+  .ro-log h3{font-size:14px; margin:0;}
+  .ro-log .it{display:flex; align-items:center; gap:calc(var(--unit)*2); font-size:14px;}
+  .ro-log .it span{flex:1;}
+  .ro-log .ap-btn{width:auto; padding:0 calc(var(--unit)*2);}
+  .st-card input.ap-in{flex:none; height:var(--target); padding:0 calc(var(--unit)*1.5); border-radius:8px; font:inherit; font-size:15px; box-sizing:border-box; width:100%;}
 
+  /* 設定のタブ（名簿の貼り直し・転入転出・シートを替える。たまにしか使わない操作をここに集める） */
+  /* 左に転入・転出（いちばん使う）、右に名簿とシート（めったに使わない）。名簿が無い時は右の列だけを左に寄せる */
+  .st-wrap{height:100%; overflow:auto; box-sizing:border-box; padding:calc(var(--unit)*2); display:grid; gap:calc(var(--unit)*2);
+    grid-template-columns:minmax(0,640px) minmax(0,400px); align-content:start; align-items:start;}
+  .st-side{display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
+  .st-wrap.noroster{grid-template-columns:minmax(0,640px);}
+  .st-card select{align-self:flex-start;}
+  .st-card{box-sizing:border-box; display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
+  .st-card h2{font-size:18px; margin:0;}
+  .st-card[hidden]{display:none;}
+  .st-card .row{display:flex; gap:var(--unit); align-items:center;}
+  .st-card .ap-btn{width:auto; min-width:calc(var(--target)*3.2); padding:0 calc(var(--unit)*2);}
+  .st-card .ap-btn.main{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700; font-size:16px;}
+  .st-card .ro-log .ap-btn{min-width:0;}
   /* 最初の画面：使う人の分析用シートを決める（全員で1つのウェブアプリ。データは各自のドライブ） */
   /* 手順は、どの画面でも右の同じ位置・同じ幅（アプリの手順の列と同じ 312px）。画面が替わっても手順が動かない */
   .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); display:grid; grid-template-columns:minmax(0,1fr) 312px;}
@@ -175,6 +198,8 @@
   .ap-setup > .gd-list{grid-column:2; grid-row:1; overflow:auto; background:var(--panel); border-left:1px solid var(--line); box-shadow:-6px 0 18px rgba(27,31,42,.08);
     padding:calc(var(--unit)*2); box-sizing:border-box; align-content:start;}
   /* 見出しはアプリの手順の列と同じ「はじめての手順」（高さも同じにして、手順の並ぶ高さをそろえる） */
+  .ap-setup.noguide{grid-template-columns:minmax(0,1fr);}
+  .ap-setup > .gd-list[hidden]{display:none;}
   .ap-setup > .gd-list::before{content:'はじめての手順'; display:flex; align-items:center; height:var(--target); font-size:16px; font-weight:700; margin-bottom:calc(var(--unit)*-2);}
   .ap-setup[hidden], .ap-setup [hidden]{display:none;}
   .ap-setup .ap-card{width:min(640px,100%); display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
@@ -202,6 +227,7 @@
       <button type="button" role="tab" data-tab="matrix" aria-controls="vMatrix">行列</button>
       <button type="button" role="tab" data-tab="change" aria-controls="vChange">推移</button>
       <button type="button" role="tab" data-tab="more"   aria-controls="vMore">分析</button>
+      <button type="button" role="tab" data-tab="setting" aria-controls="vSetting">設定</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
     <button type="button" id="apReload" class="ap-btn" data-tier="std">読み直す</button>
@@ -240,6 +266,46 @@
     </section>
     <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
     <section id="vMore" class="ap-view" hidden><?!= include_('Analysis') ?></section>
+    <section id="vSetting" class="ap-view" hidden>
+      <div class="st-wrap" id="stWrap">
+        <div class="ap-card st-card" id="stMove">
+          <h2>転入・転出</h2>
+          <div id="stMode" class="ap-seg" role="radiogroup" aria-label="転入か転出か">
+            <button type="button" role="radio" data-v="in">転入</button><button type="button" role="radio" data-v="out">転出</button>
+          </div>
+          <div id="roIn" class="ro-pane">
+            <label class="ap-lbl" for="tiName">ここに転入する児童の氏名を書く</label>
+            <input id="tiName" class="ap-in" type="text" autocomplete="off" placeholder="例）山田 花子">
+            <span class="ap-lbl">どの学期から在籍するか</span>
+            <div id="tiTerm" class="ap-seg ro-terms" role="radiogroup" aria-label="どの学期から在籍するか"></div>
+            <div id="tiPrev" class="ro-prev" aria-live="polite"></div>
+            <div class="row"><button type="button" id="tiSave" class="ap-btn main" data-tier="main">転入を保存</button></div>
+          </div>
+          <div id="roOut" class="ro-pane" hidden>
+            <label class="ap-lbl" for="toKid">転出する児童</label>
+            <select id="toKid" class="ap-term" style="width:auto; min-width:calc(var(--target)*5)"></select>
+            <span class="ap-lbl">どの学期から外すか</span>
+            <div id="toTerm" class="ap-seg ro-terms" role="radiogroup" aria-label="どの学期から外すか"></div>
+            <div id="toPrev" class="ro-prev" aria-live="polite"></div>
+            <div class="row"><button type="button" id="toSave" class="ap-btn main" data-tier="main">転出を保存</button></div>
+          </div>
+          <p id="stMsg" class="ap-warn" aria-live="polite"></p>
+          <div id="roLog" class="ro-log" hidden></div>
+        </div>
+        <div class="st-side">
+          <div class="ap-card st-card">
+            <h2>名簿</h2>
+            <p id="stRoster" class="ap-note"></p>
+            <div class="row"><button type="button" id="stRosterBtn" class="ap-btn" data-tier="std">名簿を貼り直す</button></div>
+          </div>
+          <div class="ap-card st-card">
+            <h2>分析用のシート</h2>
+            <p class="ap-note">学級・年度が替わったら、新しいシートを作ります（今のシートは残ります）。</p>
+            <div class="row"><button type="button" id="stSheet" class="ap-btn" data-tier="std">シートを替える</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
     <div id="apEmpty" hidden><div class="ap-card"><h2 id="emTitle"></h2><p id="emText"></p><button type="button" id="emBtn" class="ap-btn main" data-tier="main"></button></div></div>
   </main>
   <aside id="apGuide" aria-label="はじめての手順" hidden>
@@ -271,6 +337,7 @@
     <ol class="gd-list" id="roGuide" aria-label="はじめての手順"></ol>
     <div class="ap-card">
       <h2 id="roTitle">名簿を貼る</h2>
+      <div id="roPaste" class="ro-pane">
       <span class="ap-lbl">調査する学期</span>
       <div id="roTerm" class="ap-seg" role="radiogroup" aria-label="調査する学期">
         <button type="button" role="radio" data-v="1学期">1学期</button><button type="button" role="radio" data-v="2学期">2学期</button><button type="button" role="radio" data-v="3学期">3学期</button>
@@ -278,8 +345,10 @@
       <label class="ap-lbl" for="roText">ここに貼る：校務の名簿から、番号と氏名の列をコピー（氏名だけでもよい。上から1番、2番…）</label>
       <textarea id="roText" class="ap-in" spellcheck="false" placeholder="例）&#10;1&#9;佐藤 健太&#10;2&#9;鈴木 美咲&#10;…"></textarea>
       <div id="roPrev" class="ro-prev" aria-live="polite"></div>
-      <div class="row"><button type="button" id="roSave" class="ap-btn main" data-tier="main">名簿を保存</button><button type="button" id="roClose" class="ap-btn" data-tier="std">閉じる</button></div>
+      <div class="row"><button type="button" id="roSave" class="ap-btn main" data-tier="main">名簿を保存</button></div>
+      </div>
       <p id="roMsg" class="ap-warn" aria-live="polite"></p>
+      <div class="row"><button type="button" id="roClose" class="ap-btn" data-tier="std">閉じる</button></div>
     </div>
   </div>
 
@@ -481,7 +550,7 @@ function renderChange() {
 
 /* ---------- 学期・タブ ---------- */
 // 見えている画面だけを描く。学期・材料が変わったら印（stale）を付け、その画面を開いた時に描く
-var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];
+var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];   // 設定は学期によらない（読み直した時だけ描き直す）
 function draw(t) {
   var p = per();
   if (t === 'entry' && window.EntryView) { S.entryTerm = S.term; EntryView.mount(p ? p.entry : { ver: D.ver, kids: [] }, {
@@ -493,6 +562,7 @@ function draw(t) {
   else if (t === 'rank') renderRank();
   else if (t === 'matrix') renderMatrix();
   else if (t === 'change') renderChange();
+  else if (t === 'setting') renderSetting();
   else if (t === 'more' && window.AnalysisView) AnalysisView.mount(D, { term: function () { return S.term; }, onSub: syncTerm });
   S.stale[t] = false;
 }
@@ -504,14 +574,14 @@ function socioCtx() {
 }
 function goTerm(t) { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); }
 function mountTerm(all) {
-  TERM_VIEWS.concat(all ? ['change'] : []).forEach(function (t) { S.stale[t] = true; });
+  TERM_VIEWS.concat(all ? ['change', 'setting'] : []).forEach(function (t) { S.stale[t] = true; });
   draw(S.tab);
   refreshUI();
 }
 
 function showTab(t) {
   S.tab = t; put(KEY_TAB, t);
-  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange', more: 'vMore' };
+  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange', more: 'vMore', setting: 'vSetting' };
   Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== t); });
   var bs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
@@ -521,9 +591,9 @@ function showTab(t) {
 }
 // 変容と分析の「学級」は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
 function syncTerm() {
-  var all = S.tab === 'change' || (S.tab === 'more' && window.AnalysisView && !AnalysisView.usesTerm());
+  var all = S.tab === 'change' || S.tab === 'setting' || (S.tab === 'more' && window.AnalysisView && !AnalysisView.usesTerm());
   $('apTerm').disabled = all;
-  $('apTerm').title = all ? 'この画面は全学期をまとめて見ます' : '';
+  $('apTerm').title = all ? (S.tab === 'setting' ? '設定は学期によりません（転入・転出の学期は下で選ぶ）' : 'この画面は全学期をまとめて見ます') : '';
 }
 
 // 入力の画面から離れる時：いまの児童を保存し、保存があれば全体を読み直してから進む
@@ -590,9 +660,10 @@ $('ntX').addEventListener('click', function () { $('apNotice').hidden = true; })
 
 /* ---------- 入力の進み（手順の案内とデータが無い時の案内が使う） ---------- */
 // 名簿に氏名のある学期の児童（無ければ null）
+// 最後の学期（名前のあるもの）を使う：名簿を直す時の下書きは、いちばん新しい在籍から作る
 function rosterKids() {
   var out = null;
-  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (!out && q && q.entry && (q.entry.kids || []).some(function (k) { return k.name; })) out = q.entry.kids; });
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (q && q.entry && (q.entry.kids || []).some(function (k) { return k.name; })) out = q.entry.kids; });
   return out;
 }
 // その学期の「入力済／在籍」。入力の画面で見ている学期は、画面の中の保存の状態で数える（保存するたびに進む）
@@ -610,7 +681,13 @@ function termCount(t) {
 }
 function anyInput() { return (D.terms || []).some(function (t) { return termCount(t).done > 0; }); }
 // 最初の入力が終わった＝どれかの学期で、在籍の全員が入力済（欠席・0人を含む）
-function firstDone() { return (D.terms || []).some(function (t) { var c = termCount(t); return c.total > 0 && c.done === c.total; }); }
+// 一度終わったら、転入で在籍が増えても手順を出し直さない（シートごとに端末に覚える）
+function firstDone() {
+  if (get('socio.guide.done.' + (D.sheetUrl || '')) === '1') return true;
+  var done = (D.terms || []).some(function (t) { var c = termCount(t); return c.total > 0 && c.done === c.total; });
+  if (done && D.sheetUrl) put('socio.guide.done.' + D.sheetUrl, '1');
+  return done;
+}
 function paperKey() { return 'socio.paper.' + (D.sheetUrl || ''); }
 
 function goEntry() { if (S.tab !== 'entry') showTab('entry'); }
@@ -664,7 +741,7 @@ function refreshGuide() {
   document.body.classList.toggle('guide', show);
   $('apGuide').hidden = !show;
   if (show) renderGuide($('gdList'));
-  if (!$('apRoster').hidden) renderGuide($('roGuide'), true);
+  if (!$('apRoster').hidden) syncRoGuide();
   if (was !== show) window.dispatchEvent(new Event('resize'));
   if (was && !show) S.justFinished = true;
   if (was && !show) notice('最初の入力が終わりました。結果は「関係図」「順位」などで見られます。', { btns: [['関係図へ', function () { leaveEntry(function () { showTab('socio'); }); }]] });
@@ -679,7 +756,7 @@ if (get('socio.guide.mini') === '1') { document.body.classList.add('gd-mini'); $
 /* ---------- データが無い時の案内（名簿が無い／その学期の指名が無い） ---------- */
 function refreshEmpty() {
   var t = S.tab, m = null;
-  if (!D.error && !rosterKids() && t !== 'change') {
+  if (!D.error && !rosterKids() && t !== 'change' && t !== 'setting') {
     m = { h: '名簿がまだありません', p: '名簿（番号と氏名）を貼ると、入力と結果の画面が使えます。', b: '名簿を貼る', f: openRoster };
   } else if ((['socio', 'rank', 'matrix'].indexOf(t) >= 0 && S.term && termCount(S.term).done === 0) || (t === 'more' && !anyInput())) {
     m = { h: (S.term || '') + 'の指名がまだありません', p: '紙の調査を「入力」で入れると、ここに結果が出ます。', b: '入力へ', f: goEntry };
@@ -732,6 +809,140 @@ function roPreview() {
     + (r.missing.length ? '\n名簿に無い番号（欠番・転出として除く）：' + r.missing.join('、') : '');
   $('roSave').disabled = false;
 }
+/* ---------- 転入・転出 ----------
+   児童ごとに「どの学期から」を記録する（名簿の K・L 列）。設定の除外番号は書き換えない */
+var STD_TERMS = ['1学期', '2学期', '3学期'];
+// 選べる学期：今ある学期と、まだ無い標準の学期（1〜3学期の学校なら順に並べる）
+// まだ無い学期は「今ある学期より後」だけ（サーバーは設定に無い学期を次の学期とみなす。前の学期を選ばせない）
+function termOptions() {
+  var ts = (D.terms || []).slice(), last = -1;
+  ts.forEach(function (t) { last = Math.max(last, STD_TERMS.indexOf(t)); });
+  STD_TERMS.slice(last + 1).forEach(function (t) { if (ts.indexOf(t) < 0) ts.push(t); });
+  return ts;
+}
+function termSeg(el, key, value, after) {
+  var ops = termOptions();
+  el.style.setProperty('--n', ops.length);
+  el.innerHTML = ops.map(function (t) {
+    return '<button type="button" role="radio" data-v="' + esc(t) + '" aria-checked="' + (t === value) + '">' + esc(t) + ((D.terms || []).indexOf(t) < 0 ? '<br><small>まだ無い</small>' : '') + '</button>';
+  }).join('');
+  S[key] = value;
+  el.onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S[key] = b.dataset.v;
+    var bs = el.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i] === b ? 'true' : 'false');
+    after();
+  };
+}
+function nextNumber() {
+  var m = 0;
+  (D.roster || []).forEach(function (r) { m = Math.max(m, r.n); });
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (q && q.entry) (q.entry.kids || []).forEach(function (k) { m = Math.max(m, k.n); }); });
+  return m + 1;
+}
+function hasInputFrom(n, term) {
+  var ts = D.terms || [], i0 = ts.indexOf(term);
+  if (i0 < 0) return false;
+  return ts.slice(i0).some(function (t) { var e = ((D.per || {})[t] || {}).entry || {}; return ((e.rows || {})[n] || []).length || (e.answered || {})[n]; });
+}
+function tiPreview() {
+  var nm = $('tiName').value.trim(), t = S.tiTerm, future = (D.terms || []).indexOf(t) < 0;
+  $('tiPrev').textContent = '番号：' + nextNumber() + '（名簿のいちばん後ろの次。転出した児童の番号は使い回さない）\n'
+    + (nm ? nm + ' を ' : '') + t + 'から在籍にします。' + t + 'より前の学期の結果には出ません。'
+    + (future ? '\n' + t + 'はまだありません。名簿を貼って' + t + 'を作ると、そこから入ります。' : '');
+  $('tiSave').disabled = !nm;
+}
+function toPreview() {
+  var n = parseInt($('toKid').value, 10), t = S.toTerm;
+  if (!n) { $('toPrev').textContent = '児童を選んでください。'; $('toPrev').className = 'ro-prev'; $('toSave').disabled = true; return; }
+  var r = (D.roster || []).filter(function (x) { return x.n === n; })[0] || { name: '' };
+  var used = hasInputFrom(n, t);
+  $('toPrev').className = 'ro-prev' + (used ? ' warn' : '');
+  $('toPrev').textContent = n + ' ' + r.name + ' を ' + t + 'から外します。入力・結果に出なくなります。' + t + 'より前の学期の結果は残ります。'
+    + ((D.terms || []).indexOf(t) < 0 ? '\n' + t + 'はまだありません。作った時から外れます。' : '')
+    + (used ? '\n⚠ ' + t + '以後に入力済みの指名は、集計から外れます（シートには残るので、取り消せば戻ります）。' : '');
+  $('toSave').disabled = false;
+}
+function renderRoLog() {
+  var moved = (D.roster || []).filter(function (r) { return r.tin || r.tout; });
+  var el = $('roLog');
+  el.hidden = !moved.length;
+  if (!moved.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<h3>出入りの記録</h3>' + moved.map(function (r) {
+    var rows = [];
+    if (r.tin) rows.push('<div class="it"><span>' + r.n + ' ' + esc(r.name) + '：' + esc(r.tin) + 'から転入（取り消すと名簿から消す）</span><button type="button" class="ap-btn" data-undo="in" data-n="' + r.n + '">取り消す</button></div>');
+    if (r.tout) rows.push('<div class="it"><span>' + r.n + ' ' + esc(r.name) + '：' + esc(r.tout) + 'から転出</span><button type="button" class="ap-btn" data-undo="out" data-n="' + r.n + '">取り消す</button></div>');
+    return rows.join('');
+  }).join('');
+}
+function stMode(m) {
+  S.stMode = m;
+  var bs = $('stMode').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === m ? 'true' : 'false');
+  $('roIn').hidden = m !== 'in'; $('roOut').hidden = m !== 'out';
+  var cur = S.term && termOptions().indexOf(S.term) >= 0 ? S.term : termByMonth();
+  if (m === 'in') { termSeg($('tiTerm'), 'tiTerm', cur, tiPreview); $('tiName').value = ''; tiPreview(); }
+  if (m === 'out') {
+    var sel = $('toKid');
+    sel.innerHTML = '<option value="">選んでください</option>' + (D.roster || []).filter(function (r) { return !r.tout; })
+      .map(function (r) { return '<option value="' + r.n + '">' + r.n + ' ' + esc(r.name) + '</option>'; }).join('');
+    termSeg($('toTerm'), 'toTerm', cur, toPreview); toPreview();
+  }
+}
+// 設定のタブ：名簿の人数、転入・転出（名簿があってから）、出入りの記録
+function renderSetting() {
+  var kids = rosterKids(), last = null;
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (q && q.entry && (q.entry.kids || []).some(function (k) { return k.name; })) last = t; });
+  $('stRoster').textContent = kids ? last + '：' + kids.length + '人。番号・氏名を直す時は貼り直します（転入・転出の記録は消えません）。'
+    : '名簿がまだありません。貼ると、入力と結果の画面、転入・転出が使えます。';
+  $('stRosterBtn').textContent = kids ? '名簿を貼り直す' : '名簿を貼る';
+  $('stMove').hidden = !kids;
+  $('stWrap').classList.toggle('noroster', !kids);
+  if (!kids) return;
+  renderRoLog();
+  stMode(S.stMode || 'in');
+}
+// 転入・転出・取り消しを送り、設定のタブのまま記録を描き直す
+function roSend(name, args, done) {
+  var bs = document.querySelectorAll('#stMove button');
+  for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
+  $('stMsg').innerHTML = '保存しています<span class="ldots" aria-hidden="true"></span>';
+  call(name, args).then(function (d) {
+    for (var i = 0; i < bs.length; i++) bs[i].disabled = false;
+    D = d; afterData();   // 設定のタブを描き直す（記録・選ぶ一覧・次の番号）
+    $('stMsg').textContent = done;
+  }, function (err) {
+    for (var i = 0; i < bs.length; i++) bs[i].disabled = false;
+    $('stMsg').textContent = '保存できませんでした：' + (err && err.message ? err.message : err);
+  });
+}
+$('stMode').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { $('stMsg').textContent = ''; stMode(b.dataset.v); } });
+$('stRosterBtn').addEventListener('click', function () { openRoster(); });
+$('stSheet').addEventListener('click', function () { showSetup(); });
+$('tiName').addEventListener('input', tiPreview);
+$('toKid').addEventListener('change', toPreview);
+$('tiSave').addEventListener('click', function () {
+  var nm = $('tiName').value.trim(), n = nextNumber();
+  roSend('apiTransferIn', [nm, S.tiTerm], '転入を保存しました：' + n + ' ' + nm + '（' + S.tiTerm + 'から）');
+});
+$('toSave').addEventListener('click', function () {
+  var n = parseInt($('toKid').value, 10), r = (D.roster || []).filter(function (x) { return x.n === n; })[0] || { name: '' };
+  roSend('apiTransferOut', [n, S.toTerm], '転出を保存しました：' + n + ' ' + r.name + '（' + S.toTerm + 'から外す）');
+});
+$('roLog').addEventListener('click', function (e) {
+  var b = e.target.closest('button[data-undo]'); if (!b) return;
+  var n = parseInt(b.dataset.n, 10), r = (D.roster || []).filter(function (x) { return x.n === n; })[0] || { name: '' };
+  roSend('apiTransferUndo', [n, b.dataset.undo], (b.dataset.undo === 'in' ? '転入を取り消しました（名簿から消しました）：' : '転出を取り消しました：') + n + ' ' + r.name);
+});
+
+// 名簿の画面の手順：最初の入力が終わるまでだけ出す（アプリ本体の手順と同じ決まり）
+function syncRoGuide() {
+  var on = !firstDone();
+  $('roGuide').hidden = !on;
+  $('apRoster').classList.toggle('noguide', !on);
+  if (on) renderGuide($('roGuide'), true);
+}
 function openRoster() {
   var kids = rosterKids();
   $('roTitle').textContent = kids ? '名簿を直す' : '名簿を貼る';
@@ -739,7 +950,7 @@ function openRoster() {
   $('roText').value = kids ? kids.filter(function (k) { return k.name; }).map(function (k) { return k.n + '\t' + k.name; }).join('\n') : '';
   $('roMsg').textContent = '';
   $('apRoster').hidden = false;
-  renderGuide($('roGuide'), true);
+  syncRoGuide();
   roPreview();
   $('roText').focus();
 }
@@ -794,7 +1005,7 @@ function boot() {
   S.term = terms.indexOf(st) >= 0 ? st : (terms[terms.length - 1] || null);
   S.sort = get(KEY_SORT) === 'n' ? 'n' : 'rate';
   var tb = get(KEY_TAB);
-  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more'].indexOf(tb) >= 0 ? tb : 'socio';
+  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more', 'setting'].indexOf(tb) >= 0 ? tb : 'socio';
   if (!anyInput()) S.tab = 'entry';   // まだ何も入れていない時は、入力の画面から始める
   S.booted = true;
   buildTerms();

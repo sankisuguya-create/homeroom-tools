@@ -113,7 +113,7 @@ function setupSheets() {
 // opts.noTerms：設定に学期の行を置かない（ウェブアプリで作る時。学期は「名簿を貼る」で選んだ1つだけを置く。
 // 使わない学期の行があると、推移・分析で空の学期が1つの学期として数えられる）
 function setupCore_(ss, opts) {
-  SS_CACHE_ = ss;   // 下の整える処理（ss_() で読む）も同じシートに書く
+  SS_CACHE_ = ss; ROSTER_CACHE_ = null;   // 下の整える処理（ss_() で読む）も同じシートに書く
 
   let conf = ss.getSheetByName(SHEET_CONF) || ss.insertSheet(SHEET_CONF);
   if (conf.getLastRow() === 0) {
@@ -214,7 +214,7 @@ function readConfig_() {
     const nonresp = parseNums_(vals[i][3]);
     terms.push({ name, maxNum, absent, nonresp, row: i + 1 });
   }
-  return terms;
+  return applyTransfers_(terms, readRoster_());
 }
 
 // 指名シートを1回だけ読み、学期名ごとに束ねる。
@@ -242,20 +242,47 @@ function groupNominationRows_(rows) {
 function readEdgesByTerm_() { return readNominations_().edges; }
 
 // 名簿：{出席番号: {name, short, anon}}。シートが無い／空でも動く（その場合は番号のみ表示）
+// 名簿の K・L 列：転入・転出（児童ごとに「どの学期から」）。学期ごとの除外番号ではなく児童に持たせると、
+// まだ作っていない次の学期にもそのまま効き、毎学期書き直さなくてよい
+const ROSTER_IN_COL = 11, ROSTER_OUT_COL = 12;
+// 1回の実行の間は同じ名簿を使う（設定を読む時にも転入・転出を見るため、読み出しを増やさない）。書いたら捨てる
+let ROSTER_CACHE_ = null;
 function readRoster_() {
+  if (ROSTER_CACHE_) return ROSTER_CACHE_;
   const sh = ss_().getSheetByName(SHEET_ROSTER);
   const map = {};
-  if (!sh || sh.getLastRow() < 2) return map;
-  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues();
+  if (!sh || sh.getLastRow() < 2) return (ROSTER_CACHE_ = map);
+  const vals = sh.getRange(2, 1, sh.getLastRow() - 1, ROSTER_OUT_COL).getValues();
   vals.forEach(r => {
     const n = parseInt(r[0], 10);
     const nm = String(r[1] || '').trim();
     const ov = String(r[2] || '').trim();   // 表示名の手動指定
     const an = String(r[3] || '').trim();   // 匿名ラベル
     const sex = sexOf_(r[4]);               // 性別（任意。分析の「学級」で男女間の指名を数える）
-    if (n > 0 && nm) map[n] = { name: nm, short: ov || shortenName_(nm), anon: an, sex };
+    const tin = String(r[ROSTER_IN_COL - 1] || '').trim(), tout = String(r[ROSTER_OUT_COL - 1] || '').trim();
+    if (n > 0 && nm) map[n] = { name: nm, short: ov || shortenName_(nm), anon: an, sex, tin, tout };
   });
-  return map;
+  return (ROSTER_CACHE_ = map);
+}
+
+/* 転入・転出を学期の在籍に反映する（設定の除外番号に足す。シートの設定は書き換えない）。
+   学期の前後は「設定」の行の順。設定にまだ無い学期名は、今ある学期すべての後（次の学期）とみなす。
+   転入：その学期から在籍。前の学期では除外。最大番号より大きい番号なら、在籍する学期の最大番号を広げる
+   転出：その学期から除外。前の学期の結果は残る */
+function applyTransfers_(terms, roster) {
+  const pos = name => { const i = terms.findIndex(t => t.name === name); return i >= 0 ? i : Infinity; };
+  const inside = (r, i) => (r.tin ? i >= pos(r.tin) : true) && (r.tout ? i < pos(r.tout) : true);
+  const moved = Object.keys(roster).map(Number).filter(n => roster[n].tin || roster[n].tout);
+  if (!moved.length) return terms;
+  terms.forEach((t, i) => {
+    const add = n => { if (t.absent.indexOf(n) < 0) t.absent.push(n); };
+    const top = Math.max.apply(null, [t.maxNum].concat(moved.filter(n => roster[n].tin && inside(roster[n], i))));
+    for (let m = t.maxNum + 1; m <= top; m++) if (!(roster[m] && roster[m].tin && inside(roster[m], i))) add(m);
+    t.maxNum = top;
+    moved.forEach(n => { if (!inside(roster[n], i) && n <= t.maxNum) add(n); });
+    t.absent.sort((a, b) => a - b);
+  });
+  return terms;
 }
 
 // 姓の推定：空白があれば空白前、無ければ先頭3文字
@@ -598,6 +625,7 @@ function anonCore_(mode, force) {
   const out = rows.map(r => [r[3]]);            // 既存値を保持（氏名なし行はそのまま）
   todo.forEach((rowIdx, k) => { out[rowIdx] = [free[k]]; });
   if (todo.length) sh.getRange(2, 4, out.length, 1).setValues(out);
+  ROSTER_CACHE_ = null;
 
   applyLookupFormula_();   // ラベル順の逆引き表を用意する
   return { done: todo.length };
@@ -1041,8 +1069,9 @@ function parseRosterText_(text) {
   return { rows, max, missing };
 }
 
-// 名簿を貼って保存し、選んだ学期の行（最大番号・除外番号＝名簿に無い番号）を置く。
-// 名簿の表示名・匿名ラベル・性別（C〜E列）は、同じ番号の児童のものを残す
+// 名簿を貼って保存し、選んだ学期の行（最大番号・除外番号＝貼った名簿に無い番号）を置く。
+// 貼った名簿に無い児童の行は消さない（転出した児童も、前の学期の結果に名前が要る）。
+// 同じ番号の表示名・匿名ラベル・性別（C〜E列）と転入・転出（K・L列）は残す
 function apiSetRoster(text, term) {
   checkUser_();
   term = String(term || '').trim();
@@ -1052,13 +1081,11 @@ function apiSetRoster(text, term) {
   const ss = ss_();
   if (!ss.getSheetByName(SHEET_ROSTER) || !ss.getSheetByName(SHEET_CONF) || !ss.getSheetByName(SHEET_EDGE)) setupCore_(ss, { noTerms: true });
   const sh = ss.getSheetByName(SHEET_ROSTER);
-  const last = sh.getLastRow();
-  const old = last >= 2 ? sh.getRange(2, 1, last - 1, 5).getValues() : [];
-  const keep = {};
-  old.forEach(row => { const n = parseInt(row[0], 10); if (n > 0) keep[n] = [row[2], row[3], row[4]]; });
-  const out = r.rows.map(x => [x.n, x.name].concat(keep[x.n] || ['', '', '']));
-  sh.getRange(2, 1, out.length, 5).setValues(out);
-  if (old.length > out.length) sh.getRange(2 + out.length, 1, old.length - out.length, 5).clearContent();
+  const old = readRosterRows_(sh);
+  const by = {};
+  old.forEach(x => { by[x.n] = x; });
+  r.rows.forEach(x => { by[x.n] = Object.assign({}, by[x.n] || { c: '', d: '', e: '', tin: '', tout: '' }, { n: x.n, name: x.name }); });
+  writeRosterRows_(sh, Object.keys(by).map(Number).sort((a, b) => a - b).map(n => by[n]), old.length);
 
   const conf = ss.getSheetByName(SHEET_CONF);
   const t = readConfig_().find(x => x.name === term);
@@ -1070,9 +1097,85 @@ function apiSetRoster(text, term) {
   return appData_();
 }
 
+/* ---------- 名簿の行（A〜E と K・L。H〜J は逆引き表の数式なので触れない） ---------- */
+function readRosterRows_(sh) {
+  const last = sh.getLastRow();
+  if (last < 2) return [];
+  const v = sh.getRange(2, 1, last - 1, ROSTER_OUT_COL).getValues();
+  return v.filter(r => parseInt(r[0], 10) > 0).map(r => ({ n: parseInt(r[0], 10), name: String(r[1] || '').trim(), c: r[2], d: r[3], e: r[4],
+    tin: String(r[ROSTER_IN_COL - 1] || '').trim(), tout: String(r[ROSTER_OUT_COL - 1] || '').trim() }));
+}
+function writeRosterRows_(sh, rows, oldCount) {
+  if (rows.length) {
+    sh.getRange(2, 1, rows.length, 5).setValues(rows.map(x => [x.n, x.name, x.c, x.d, x.e]));
+    sh.getRange(2, ROSTER_IN_COL, rows.length, 2).setValues(rows.map(x => [x.tin, x.tout]));
+  }
+  if (oldCount > rows.length) {
+    sh.getRange(2 + rows.length, 1, oldCount - rows.length, 5).clearContent();
+    sh.getRange(2 + rows.length, ROSTER_IN_COL, oldCount - rows.length, 2).clearContent();
+  }
+  if (String(sh.getRange(1, ROSTER_IN_COL).getValue()).trim() === '') {
+    sh.getRange(1, ROSTER_IN_COL, 1, 2).setValues([['転入（この学期から在籍）', '転出（この学期から外す）']])
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+  }
+  ROSTER_CACHE_ = null;
+}
+
+/* ---------- 転入・転出 ----------
+   転入：名簿のいちばん後ろの次の番号を付ける（番号は使い回さない。同じ番号が学期で別の児童を指すと、
+   関係図の位置・推移・分析の「続いている相互」が別人どうしをつなぐため） */
+function apiTransferIn(name, term) {
+  checkUser_();
+  name = String(name || '').trim().replace(/\s+/g, ' ');
+  term = String(term || '').trim();
+  if (!name) throw new Error('氏名を書いてください。');
+  if (!term) throw new Error('学期を選んでください。');
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  if (!sh) throw new Error('「名簿」シートがありません。');
+  const rows = readRosterRows_(sh);
+  const n = Math.max.apply(null, [0].concat(rows.map(x => x.n), readConfig_().map(t => t.maxNum))) + 1;
+  if (n > 60) throw new Error('番号が60を超えます。');
+  rows.push({ n, name, c: '', d: '', e: '', tin: term, tout: '' });
+  writeRosterRows_(sh, rows, rows.length - 1);
+  SpreadsheetApp.flush();
+  return appData_();
+}
+function apiTransferOut(n, term) {
+  checkUser_();
+  n = parseInt(n, 10); term = String(term || '').trim();
+  if (!term) throw new Error('学期を選んでください。');
+  return setTransfer_(n, 'tout', term);
+}
+// 取り消す：転出は記録を消す。転入は名簿から消す（指名が入っている時は消さない）
+function apiTransferUndo(n, kind) {
+  checkUser_();
+  n = parseInt(n, 10);
+  if (kind === 'out') return setTransfer_(n, 'tout', '');
+  const nom = readNominations_();
+  const used = Object.keys(nom.edges).some(t => nom.edges[t].some(e => e[0] === n || e[1] === n))
+    || Object.keys(nom.answered).some(t => nom.answered[t][n]);
+  if (used) throw new Error(n + '番には指名が入っているので、名簿から消せません。転出にしてください。');
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  const rows = readRosterRows_(sh);
+  writeRosterRows_(sh, rows.filter(x => x.n !== n), rows.length);
+  SpreadsheetApp.flush();
+  return appData_();
+}
+function setTransfer_(n, key, term) {
+  const sh = ss_().getSheetByName(SHEET_ROSTER);
+  if (!sh) throw new Error('「名簿」シートがありません。');
+  const rows = readRosterRows_(sh);
+  const x = rows.find(r => r.n === n);
+  if (!x) throw new Error(n + '番は名簿にいません。');
+  x[key] = term;
+  writeRosterRows_(sh, rows, rows.length);
+  SpreadsheetApp.flush();
+  return appData_();
+}
+
 function useSheet_(ss) {
   PropertiesService.getUserProperties().setProperty(PROP_SS, ss.getId());
-  SS_CACHE_ = ss;
+  SS_CACHE_ = ss; ROSTER_CACHE_ = null;
   return appData_();
 }
 
@@ -1098,6 +1201,8 @@ function appData_() {
     per,
     change: changeData_(terms, nom, roster),
     sheetUrl: ss.getUrl(),
+    // 名簿（転入・転出の画面用）：番号・氏名・転入の学期・転出の学期
+    roster: Object.keys(roster).map(Number).sort((a, b) => a - b).map(n => ({ n, name: roster[n].name, tin: roster[n].tin, tout: roster[n].tout })),
     // 年度替わりの知らせ用：シートの名前の「○年度」と今の年度
     fy: (function () { const m = /(\d{4})年度/.exec(ss.getName ? ss.getName() : ''); return m ? parseInt(m[1], 10) : null; })(),
     nowFy: fiscalYear_(new Date()),
