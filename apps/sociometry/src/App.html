@@ -373,13 +373,20 @@ function draw(t) {
     onSaved: function () { S.dirty = true; },
     onDone: function () { setStatus('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
   });
-  else if (t === 'socio' && window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver });
+  else if (t === 'socio' && window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver }, socioCtx());
   else if (t === 'rank') renderRank();
   else if (t === 'matrix') renderMatrix();
   else if (t === 'change') renderChange();
   else if (t === 'more' && window.AnalysisView) AnalysisView.mount(D, { term: function () { return S.term; }, onSub: syncTerm });
   S.stale[t] = false;
 }
+// 関係図に全学期を渡す（学期を並べる・めくる）。学期の切り替えは上の段の学期と同じ道を通す
+function socioCtx() {
+  var terms = (D.terms || []).map(function (t) { var q = (D.per || {})[t]; return { name: t, socio: q && q.socio }; })
+    .filter(function (x) { return x.socio && x.socio.nodes && x.socio.nodes.length; });
+  return { terms: terms, term: S.term, onTerm: goTerm };
+}
+function goTerm(t) { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); }
 function mountTerm(all) {
   TERM_VIEWS.concat(all ? ['change'] : []).forEach(function (t) { S.stale[t] = true; });
   draw(S.tab);
@@ -452,7 +459,7 @@ function buildTerms() {
   $('apTerm').addEventListener('change', function (e) {
     var t = e.target.value;
     $('apTerm').value = S.term;   // 保存を待つ間は元の学期のまま見せる
-    leaveEntry(function () { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); });
+    leaveEntry(function () { goTerm(t); });
   });
   var tabs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < tabs.length; i++) tabs[i].addEventListener('click', function (e) {

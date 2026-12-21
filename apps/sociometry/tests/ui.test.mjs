@@ -214,6 +214,41 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const side = await p.$eval('.sg-side', s => getComputedStyle(s).overflowY);
   ok(side === 'auto', '関係図：説明は右の欄の中でスクロール');
 
+  // グループの数で図の大きさが変わらない（上の段は1行のまま、グループのボタンは横にスクロール）
+  const plotH = () => p.$eval('#svg', s => Math.round(s.getBoundingClientRect().height));
+  const h0 = await plotH();
+  await p.evaluate(() => { const d = JSON.parse(JSON.stringify(window.__app.data().per['3学期'].socio));
+    d.cliques = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, size: 3, members: [1, 2, 3] })); SocioGramView.mount(d); });
+  ok(await p.locator('#chips .chip').count() === 12 && await plotH() === h0, '関係図：グループが12でも図の高さは同じ：' + h0 + '→' + await plotH());
+  ok(await p.$eval('#chips', c => c.scrollWidth > c.clientWidth && c.classList.contains('more')), '関係図：はみ出したグループは横にスクロールし、右端を薄くする');
+  await p.selectOption('#apTerm', '3学期');   // 作った材料を戻す（同じ学期を選んでも描き直さないので、別の学期を経由する）
+  await p.selectOption('#apTerm', '2学期');
+  await p.selectOption('#apTerm', '3学期');
+
+  // 学期をめくる：左上の学期名・図の余白を押すと次の学期（最後の次は最初）
+  ok(await p.locator('#sgNext').isVisible() && /3学期▶ 2学期/.test(await p.textContent('#sgNext')), 'めくる：左上に今の学期と次の学期');
+  await p.click('#sgNext');
+  ok(await p.$eval('#apTerm', s => s.value) === '2学期' && /2学期／在籍29/.test(await p.textContent('#stat')), 'めくる：学期名を押すと次の学期（最後の次は最初）');
+  await p.click('#svg', { position: { x: 8, y: 300 } });
+  ok(await p.$eval('#apTerm', s => s.value) === '3学期', 'めくる：図の余白を押しても次の学期');
+  await p.click('#nodeLayer circle.node >> nth=0');
+  ok(await p.$eval('#apTerm', s => s.value) === '3学期' && await p.$eval('#scChild', b => b.className) === 'on', 'めくる：丸を押すと児童を選ぶ（学期は替えない）');
+  await p.click('#sgNext');
+  ok(await p.$eval('#childSel', s => s.value) === '1' && await p.$eval('#scChild', b => b.className) === 'on', 'めくる：選んだ児童のまま学期を替える');
+  await p.click('#scClass');
+  // 学期を並べる
+  await p.click('#mCmp');
+  const minis = await p.$$eval('.sg-mini', m => m.map(x => x.dataset.term + ':' + x.querySelectorAll('circle.node').length));
+  ok(minis.join() === '2学期:29,3学期:29' && await p.locator('.sg-side').isHidden() && await noPageScroll(), '並べる：学期ごとの関係図を横に並べる：' + minis.join());
+  const same = await p.$$eval('.sg-mini', m => m.map(x => { const c = x.querySelector('circle.node'); return c.getAttribute('cx') + ',' + c.getAttribute('cy'); }));
+  ok(same[0] === same[1], '並べる：同じ児童は同じ位置');
+  ok(await p.$eval('.sg-mini.cur', x => x.dataset.term) === '2学期', '並べる：上の段の学期に太い枠');
+  await p.click('.sg-mini[data-term="3学期"] h4');
+  ok(await p.$eval('#apTerm', s => s.value) === '3学期' && await p.locator('#svg').isVisible(), '並べる：図を押すとその学期を1学期ずつで開く');
+  await p.click('#mCmp'); await p.reload();
+  ok(await p.locator('.sg-mini').count() === 2, '並べる：開き直しても並べたまま（端末に保存）');
+  await p.click('#mOne');
+
   await p.selectOption('#apTerm', '2学期');
   ok(/2学期／在籍29/.test(await p.textContent('#stat')), '学期を切り替える');
   await tab('rank');
