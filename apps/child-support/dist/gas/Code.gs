@@ -1197,7 +1197,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_e92ac8057f44';
+var SERVER_BUILD = 'BUILD_120ec7289147';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2621,7 +2621,8 @@ var apiUpdateIncident_ = api_('apiUpdateIncident', function (id, x, baseRev) {
 
 // 報告書のExcel：設定の様式ファイル（xlsxのまま置いたもの）を複製し、該当するシートのセルにだけ値を書く。
 // 元のファイルは変えない。xlsx の中の XML を直接書き換えるので、罫線・結合・入力規則は元のまま。
-// 複製は様式のファイルと同じフォルダに置く（名前に児童の氏名は入れない）
+// 書き込んだものはドライブに置かず、中身（base64）を返して出力した先生の端末に保存させる。
+// （所有者として動くので、ドライブに作ると所有者のファイルになり、ほかの先生は権限の申請が要る。児童の情報の複製もドライブに溜めない）
 var apiExportReport_ = api_('apiExportReport', function (kind, values, incId, seq) {
   var by = requireTeacher_(), R = CONFIG.REPORT;
   if (!R.sheets[kind]) throw userError_('様式が分かりません');
@@ -2651,11 +2652,8 @@ var apiExportReport_ = api_('apiExportReport', function (kind, values, incId, se
   // 被害の児童が複数の時は、1人ずつ番号を付けて別のファイルにする（名前に氏名は入れない）
   var name = R.names[kind] + '_事案' + (+incId || 0) + (+seq ? '_被害' + (+seq) : '') + '_' + Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyyMMdd_HHmm') + '.xlsx';
   var out = Utilities.zip(parts, name).setContentType(MimeType.MICROSOFT_EXCEL);
-  var folder = null;
-  try { var it = file.getParents(); if (it.hasNext()) folder = it.next(); } catch (e) { folder = null; }
-  var copy = folder ? folder.createFile(out) : DriveApp.createFile(out);
   log_(by, 'exportReport', +incId || 0);
-  return { name: name, url: copy.getUrl(), shared: sharedWith_(copy) };
+  return { name: name, b64: Utilities.base64Encode(out.getBytes()) };
 });
 
 // 事案の書きかけ（下書き）：教員ごと・学年ごとに1つ。画面を離れても消えないように、入力のたびに少し遅れて保存する

@@ -128,7 +128,14 @@
     fetchTitle: function (url) { return call('apiFetchTitle', url); },
     saveDraft: function (grade, d) { return call('apiSaveDraft', grade, d); },
     loadDraft: function (grade) { return call('apiLoadDraft', grade); },
-    exportReport: function (kind, values, incId, seq) { return call('apiExportReport', kind, values, incId, seq); },
+    // 報告書：サーバーは中身（base64）だけを返す。この端末に保存する形にして渡す（ドライブには作らない）
+    exportReport: function (kind, values, incId, seq) {
+      return call('apiExportReport', kind, values, incId, seq).then(function (r) {
+        var bin = atob(r.b64), a = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+        return { name: r.name, url: URL.createObjectURL(new Blob([a], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), download: true };
+      });
+    },
     build: PAGE_BUILD,
     schoolKids: function () { return call('apiSchoolKids'); },
     setScores: function (fy, grade, v) { return call('apiSetScores', fy, grade, v); },
