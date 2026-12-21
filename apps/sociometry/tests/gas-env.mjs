@@ -31,7 +31,10 @@ export class FakeSheet {
   getLastColumn() { return Math.max(0, ...this.g.map(r => { for (let i = r.length; i > 0; i--) if (r[i - 1] !== '' && r[i - 1] != null) return i; return 0; })); }
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) {
-    if (typeof r === 'string') [r, c] = a1(r);
+    if (typeof r === 'string') {
+      const [p, q] = r.split(':'); [r, c] = a1(p);
+      if (q) { const [r2, c2] = a1(q); nr = r2 - r + 1; nc = c2 - c + 1; }
+    }
     const sh = this;
     let px;
     const rg = {
@@ -47,28 +50,41 @@ export class FakeSheet {
   setColumnWidth() {} setColumnWidths() {}
 }
 
-// webapp: ウェブアプリから開いた時の形（開いているシートが無く、覚えた ID で開く）
-export function loadCode({ strip = false, sheets = {}, file = null, webapp = false } = {}) {
+// webapp: ウェブアプリから開いた時の形（開いているシートが無く、使う人ごとに覚えた ID で開く）
+// central: 全員で1つのウェブアプリ。userProps・scriptProps（文字列の対応）・email（開いた人）・owner（シートの持ち主）を渡す
+export function loadCode({ strip = false, sheets = {}, file = null, webapp = false, central = null } = {}) {
   calls = { read: 0, openById: 0, getActive: 0 };
   let code = file ? fs.readFileSync(file, 'utf8') : read('Code.gs');
   if (strip) code = stripComments(code);
   const book = {};
   Object.entries(sheets).forEach(([n, rows]) => { book[n] = new FakeSheet(n, rows); });
-  const ss = { getSheetByName: (n) => book[n] || null, setActiveSheet() {}, getId: () => 'SSID', getUrl: () => 'https://docs.google.com/spreadsheets/d/SSID' };
+  const mkSs = (id, bk) => ({ getSheetByName: (n) => bk[n] || null, setActiveSheet() {}, getId: () => id, getUrl: () => 'https://docs.google.com/spreadsheets/d/' + id,
+    insertSheet: (n) => (bk[n] = new FakeSheet(n, [])), getSheets: () => Object.values(bk), deleteSheet: (sh) => { delete bk[sh.name]; },
+    getOwner: () => ({ getEmail: () => (central && central.owner) || 'me@example.jp' }) });
+  const ss = mkSs('SSID', book);
+  const C = central || {};
+  const userProps = C.userProps || (webapp ? { SOCIO_SS_ID: 'SSID' } : {});
+  const scriptProps = C.scriptProps || {};
+  const props = (o) => ({ getProperty: (k) => (k in o ? o[k] : null), setProperty: (k, v) => { o[k] = v; } });
+  const created = [];
   const ctx = {
     console,
-    SpreadsheetApp: { getActive: () => { calls.getActive++; return webapp ? null : ss; }, openById: (id) => { calls.openById++; if (id !== 'SSID') throw new Error('模擬：ID が違う'); return ss; },
+    SpreadsheetApp: { getActive: () => { calls.getActive++; return (webapp || central) ? null : ss; },
+      openById: (id) => { calls.openById++; const c = created.find(x => x.getId() === id); if (c) return c; if (id !== 'SSID') throw new Error('模擬：ID が違う'); return ss; },
+      create: (name) => { const bk = { 'シート1': new FakeSheet('シート1', []) }; const n = mkSs('NEW' + 'x'.repeat(20) + created.length, bk); n.__name = name; n.__book = bk; created.push(n); return n; },
       flush() {}, newDataValidation: () => chain, getUi: () => chain },
-    LockService: { getDocumentLock: () => ({ waitLock() {}, releaseLock() {} }) },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: () => (webapp ? 'SSID' : null), setProperty() {} }) },
+    LockService: { getDocumentLock: () => (central ? null : { waitLock() {}, releaseLock() {} }), getUserLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    PropertiesService: { getScriptProperties: () => props(scriptProps), getUserProperties: () => props(userProps) },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
-    Session: { getScriptTimeZone: () => 'Asia/Tokyo' },
+    Session: { getScriptTimeZone: () => 'Asia/Tokyo', getActiveUser: () => ({ getEmail: () => C.email || 'me@example.jp' }) },
     Utilities: { formatDate: () => '12/16 21:05' },
     HtmlService: chain,
   };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
   ctx.__book = book;
+  ctx.__userProps = userProps;
+  ctx.__created = created;
   ctx.__calls = () => ({ ...calls });
   return ctx;
 }

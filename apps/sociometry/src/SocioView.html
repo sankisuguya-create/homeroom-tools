@@ -195,6 +195,8 @@ var DATA = normalize({}), nodeByN = {}, cliqueById = {};
 // アプリから全学期を受け取った時だけ持つ：{ terms:[{name, socio}], term:今の学期名, onTerm:function(学期名) }
 // シートのダイアログ（1学期分だけ）では null で、学期の並べる・めくるは出さない
 var CTX = null;
+// アプリだけが渡す：匿名ラベルの無い児童にだけラベルを付けて読み直す
+var MAKE_ANON = null;
 
 /* ---------- 状態 ---------- */
 // selected: 表示するグループIDの配列。空＝全グループを表示。
@@ -902,7 +904,18 @@ var UI = {
     if (!anonReady()) {
       var lacking = DATA.nodes.filter(function (nd) { return !nd.anon; })
                               .map(function (nd) { return nd.n; });
-      document.getElementById('panel').textContent =
+      var panel = document.getElementById('panel');
+      if (MAKE_ANON) {
+        // アプリ：その場で付ける（付いているラベルは変えないので、前に書き出した文との対応は崩れない）
+        panel.textContent = '匿名ラベルの無い児童がいるため出力できません。\n'
+          + '未設定の出席番号: ' + (lacking.length ? lacking.join(', ') : '(不明)') + '\n'
+          + '（「名簿」に氏名の無い番号には付けられません。先に氏名を書いてください）\n\n';
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '匿名ラベルを付ける';
+        b.addEventListener('click', function () { b.disabled = true; MAKE_ANON(); });
+        panel.appendChild(b);
+        return;
+      }
+      panel.textContent =
         '匿名ラベルが未設定のため出力できません。\n'
         + '未設定の出席番号: ' + (lacking.length ? lacking.join(', ') : '(不明)') + '\n\n'
         + '対処:\n'
@@ -955,6 +968,7 @@ function $(id) { return document.getElementById(id); }
    選んだ児童は学期をまたいで保つ。ctx（アプリだけが渡す）：{ terms:[{name, socio}], term, onTerm } */
 function mount(d, ctx) {
   CTX = (ctx && ctx.terms && ctx.terms.length >= 2 && typeof ctx.onTerm === 'function') ? ctx : null;
+  MAKE_ANON = (ctx && typeof ctx.makeAnon === 'function') ? ctx.makeAnon : null;
   useData(normalize(d));
   var keepChild = (state.child != null && nodeByN[state.child]) ? state.child : null;
   state = { scope: keepChild != null ? state.scope : 'class', view: state.view, child: keepChild, selected: [], mode: state.mode };

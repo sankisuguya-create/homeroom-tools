@@ -372,6 +372,34 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 全員で1つのウェブアプリ：最初の画面 ---------- */
+{
+  const G = loadCode({ sheets: {}, central: {} });
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_(G.errorData_(e)); }
+  const file = page('App.html', payload);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  ok(await p.locator('#apSetup').isVisible() && await p.locator('#suClose').isHidden(), '最初の画面：シートが決まっていなければ、作る・選ぶ画面を出す');
+  await p.fill('#suUrl', 'https://example.com/'); await p.click('#suUse');
+  await p.waitForFunction(() => /できませんでした/.test(document.getElementById('suMsg').textContent));
+  ok(/URL を貼って/.test(await p.textContent('#suMsg')), '最初の画面：違う URL は理由を同じ場所に出す');
+  await p.click('#suNew');
+  await p.waitForFunction(() => document.getElementById('apSetup').hidden);
+  ok(await p.$eval('#apTerm', s => [...s.options].map(o => o.value).join()) === '1学期,2学期' && /シートを決めました/.test(await p.textContent('#apStatus')), '最初の画面：新しく作ると、そのシートでアプリが始まる');
+  ok(G.__created.length === 1 && G.__userProps.SOCIO_SS_ID === G.__created[0].getId(), '最初の画面：作ったシートを使う人の分として覚える');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  fs.copyFileSync(file, path.join(OUT, 'setup-check.html'));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok', '（画面の写し：' + OUT + '）');
 process.exit(fails ? 1 : 0);

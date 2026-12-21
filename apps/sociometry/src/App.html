@@ -110,6 +110,18 @@
   body.wide #apNarrow{display:inline-flex;}
   .ap-empty{padding:calc(var(--unit)*4); color:var(--sub); line-height:1.7; white-space:pre-wrap;}
 
+  /* 最初の画面：使う人の分析用シートを決める（全員で1つのウェブアプリ。データは各自のドライブ） */
+  .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); overflow:auto; display:grid; place-items:start center; padding:calc(var(--unit)*6) calc(var(--unit)*2);}
+  .ap-setup[hidden], .ap-setup [hidden]{display:none;}
+  .ap-setup .ap-card{width:min(640px,100%); display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
+  .ap-setup h2{font-size:20px; margin:0;}
+  .ap-setup p{margin:0; font-size:15px; line-height:1.7;}
+  .ap-setup .ap-btn{width:auto; min-width:calc(var(--target)*3.2); padding:0 calc(var(--unit)*2);}
+  .ap-setup .ap-btn.main{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700; font-size:16px;}
+  .ap-setup .row{display:flex; gap:var(--unit); align-items:center;}
+  .ap-setup input{flex:1; min-width:0; height:var(--target); padding:0 calc(var(--unit)*1.5); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px;}
+  .ap-setup hr{border:0; border-top:1px solid var(--line); margin:0; width:100%;}
+
   .ldots{display:inline-block;width:1.6em;text-align:left}
   .ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
   @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
@@ -167,6 +179,21 @@
 
  <button type="button" id="apNarrow" class="ap-btn">⤡ 上の段を出す</button>
   <div id="qPop" role="tooltip" hidden></div>
+
+  <div id="apSetup" class="ap-setup" hidden>
+    <div class="ap-card">
+      <h2>分析用のスプレッドシート</h2>
+      <p id="suNote" class="ap-warn"></p>
+      <p>名簿と指名は、あなたのドライブのスプレッドシートに置きます。ほかの先生（このアプリを配った人を含む）からは見えません。学級・年度ごとに1つ作ります。</p>
+      <div class="row"><button type="button" id="suNew" class="ap-btn main" data-tier="main">新しく作る</button></div>
+      <hr>
+      <p>今あるスプレッドシートを使う（前の版のアプリで作ったシートなど）：</p>
+      <div class="row"><input id="suUrl" type="url" inputmode="url" aria-label="スプレッドシートの URL" placeholder="https://docs.google.com/spreadsheets/d/…">
+        <button type="button" id="suUse" class="ap-btn" data-tier="std">このシートを使う</button></div>
+      <div class="row"><button type="button" id="suClose" class="ap-btn" data-tier="std" hidden>今のシートのまま</button></div>
+      <p id="suMsg" class="ap-warn" aria-live="polite"></p>
+    </div>
+  </div>
 
 <script id="app-data" type="application/json"><?!= payload ?></script>
 <script>document.documentElement.lang = 'ja';</script>
@@ -384,7 +411,7 @@ function draw(t) {
 function socioCtx() {
   var terms = (D.terms || []).map(function (t) { var q = (D.per || {})[t]; return { name: t, socio: q && q.socio }; })
     .filter(function (x) { return x.socio && x.socio.nodes && x.socio.nodes.length; });
-  return { terms: terms, term: S.term, onTerm: goTerm };
+  return { terms: terms, term: S.term, onTerm: goTerm, makeAnon: makeAnon };
 }
 function goTerm(t) { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); }
 function mountTerm(all) {
@@ -438,10 +465,44 @@ function buildTerms() {
   if (D.sheetUrl) $('apSheet').href = D.sheetUrl;
 }
 
-(function boot() {
+/* ---------- 最初の画面（使う人のシートを決める） ---------- */
+function showSetup() {
+  $('apSetup').hidden = false;
+  $('suNote').textContent = D.note || '';
+  $('suClose').hidden = !(D.terms && D.terms.length);
+  $('suMsg').textContent = '';
+}
+function setupDone(d) {
+  D = d; D.setup = false;
+  $('apSetup').hidden = true;
+  if (S.booted) { buildTerms(); mountTerm(true); stamp(); } else boot();
+  setStatus('シートを決めました。「シートを開く」から名簿（出席番号・氏名）と設定（学期・最大番号）を書き、「読み直す」を押してください。');
+}
+function setupRun(name, args) {
+  var bs = document.querySelectorAll('#apSetup button');
+  for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
+  $('suMsg').innerHTML = (name === 'apCreateSheet' ? '作っています' : '開いています') + '<span class="ldots" aria-hidden="true"></span>';
+  call(name, args).then(setupDone, function (err) {
+    for (var i = 0; i < bs.length; i++) bs[i].disabled = false;
+    $('suMsg').textContent = 'できませんでした：' + (err && err.message ? err.message : err);
+  });
+}
+$('suNew').addEventListener('click', function () { setupRun('apiCreateSheet'); });
+$('suUse').addEventListener('click', function () { setupRun('apiUseSheet', [$('suUrl').value]); });
+$('suClose').addEventListener('click', function () { $('apSetup').hidden = true; if (!S.booted) boot(); });
+
+// 関係図の「分析用」：匿名ラベルの無い児童にだけ付けて読み直す
+function makeAnon() {
+  setStatus('匿名ラベルを付けています<span class="ldots" aria-hidden="true"></span>');
+  return call('apiAnonLabels').then(function (d) { D = d; buildTerms(); mountTerm(true); stamp(); },
+    function (err) { setStatus('匿名ラベルを付けられませんでした：' + esc(err && err.message ? err.message : err), true); });
+}
+
+function boot() {
+  if (D.setup && !(D.terms && D.terms.length)) { showSetup(); return; }
   if (D.error) {
     document.querySelector('main').innerHTML = '<div class="ap-empty">開けませんでした：' + esc(D.error)
-      + '\n\n確かめること：\n(1) スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行したか\n(2) 「設定」「指名」シートがあるか（メニュー「初期シートを作成／整える」）</div>';
+      + '\n\n確かめること：\n(1) 「設定」「指名」「名簿」シートがあるか（スプレッドシートのメニュー「初期シートを作成／整える」。または、このページのURLの末尾に ?setup=1 を付けて開き、「このシートを使う」）\n(2) 前の版でシートから使っていた時は、スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行したか</div>';
     $('apReload').disabled = true;
     setStatus('', false);
     return;
@@ -455,6 +516,8 @@ function buildTerms() {
   buildTerms();
   showTab(S.tab);
   stamp();
+  S.booted = true;
+  if (D.setup) showSetup();   // ?setup=1：シートはあるが、替える画面を先に出す
 
   $('apTerm').addEventListener('change', function (e) {
     var t = e.target.value;
@@ -512,7 +575,8 @@ function buildTerms() {
     rt = setTimeout(function () { S.stale.matrix = true; if (S.tab === 'matrix') draw('matrix'); }, 150);
   });
   window.__app = { state: function () { return S; }, data: function () { return D; } };
-})();
+}
+boot();
 })();
 </script>
 </body>

@@ -271,3 +271,76 @@ test('dist/Code.gs は src と同じ動きで、画面の HTML を全部持つ',
   assert.equal(j(G.appData_()).per['3学期'].R, 3);
   assert.equal(fs.readFileSync(dist, 'utf8').includes(read('Code.gs')), true, 'src/Code.gs をそのまま含む（python3 scripts/build.py で作り直す）');
 });
+
+/* ---------- 全員で1つのウェブアプリ（アクセスしているユーザーとして実行） ---------- */
+const doGetPayload = (G, param) => {
+  let payload = null;
+  G.HtmlService = { createHtmlOutputFromFile: () => ({ getContent: () => '' }), createTemplate: () => { const t = { evaluate: () => ({ setTitle: () => ({ addMetaTag: () => 'page' }) }) }; return new Proxy(t, { set: (o, k, v) => { if (k === 'payload') payload = v; o[k] = v; return true; } }); } };
+  G.doGet(param ? { parameter: param } : undefined);
+  return JSON.parse(payload);
+};
+
+test('中央：シートが決まっていない人には最初の画面（setup）を出す', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: {} });
+  const d = doGetPayload(G);
+  assert.equal(d.setup, true); assert.equal(d.error, undefined);
+});
+
+test('中央：新しいシートを作ると、3つのシートを整え、最初の空のシートを消し、使う人の分として覚える', () => {
+  const G = loadCode({ strip: true, sheets: {}, file: FILE, central: {} });
+  const d = j(G.apiCreateSheet());
+  const n = G.__created[0];
+  assert.deepEqual(Object.keys(n.__book).sort(), ['名簿', '指名', '設定'].sort());
+  assert.match(n.__name, /^ソシオメトリ分析（\d{4}年度）$/);
+  assert.equal(G.__userProps.SOCIO_SS_ID, n.getId());
+  assert.deepEqual(d.terms, ['1学期', '2学期']);
+});
+
+test('中央：URL で今のシートを使う。開けない URL は理由を返す', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: {} });
+  assert.throws(() => G.apiUseSheet('https://example.com/x'), /URL を貼って/);
+  assert.throws(() => G.apiUseSheet('https://docs.google.com/spreadsheets/d/' + 'Z'.repeat(30) + '/edit'), /開けません/);
+  const made = G.apiCreateSheet(), id = G.__created[0].getId();
+  G.__userProps.SOCIO_SS_ID = 'OTHER';
+  G.SS_CACHE_ = null;
+  const d = j(G.apiUseSheet('https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=0'));
+  assert.equal(G.__userProps.SOCIO_SS_ID, id);
+  assert.deepEqual(d.terms, j(made).terms);
+});
+
+test('中央：前の版のスクリプト共通の ID は、持ち主が自分の時だけ引き継ぐ', () => {
+  const mine = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: { SOCIO_SS_ID: 'SSID' }, email: 'me@t.jp', owner: 'me@t.jp' } });
+  assert.equal(j(mine.apiLoad()).per['3学期'].R, 3);
+  assert.equal(mine.__userProps.SOCIO_SS_ID, 'SSID');
+  const other = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: { SOCIO_SS_ID: 'SSID' }, email: 'you@t.jp', owner: 'me@t.jp' } });
+  assert.throws(() => other.apiLoad(), /^Error: NO_SHEET/);
+  assert.equal(doGetPayload(other).setup, true);
+  assert.equal(other.__userProps.SOCIO_SS_ID, undefined);
+});
+
+test('中央：覚えたシートを開けない時（消した等）は最初の画面', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'GONE' } } });
+  assert.equal(doGetPayload(G).setup, true);
+});
+
+test('中央：教師のドメインを決めてあれば、ほかのアドレスでは開けない・書けない', () => {
+  const sp = { SOCIO_TEACHER_DOMAIN: 't.example.jp' };
+  const kid = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: sp, userProps: { SOCIO_SS_ID: 'SSID' }, email: '12345678@s.example.jp' } });
+  assert.match(doGetPayload(kid).error, /教職員のアカウント/);
+  assert.throws(() => kid.saveNomination('3学期', 3, 'none', []), /教職員のアカウント/);
+  assert.throws(() => kid.apiCreateSheet(), /教職員のアカウント/);
+  const t = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: sp, userProps: { SOCIO_SS_ID: 'SSID' }, email: 'a@t.example.jp' } });
+  assert.equal(doGetPayload(t).per['3学期'].R, 3);
+  assert.equal(doGetPayload(t, { setup: '1' }).setup, true);   // ?setup=1 はシートがあっても最初の画面
+  t.saveNomination('3学期', 3, 'none', []);                       // 文書のロックが無くても保存できる
+});
+
+test('中央：匿名ラベルはラベルの無い児童にだけ、使っていない記号で付ける', () => {
+  const b = BOOK2(); b['名簿'] = b['名簿'].map((r, i) => (i === 1 ? [r[0], r[1], r[2], 'AB'] : r.slice(0, 3).concat(i ? [''] : [r[3] || '匿名'])));
+  const G = loadCode({ strip: true, sheets: b, file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiAnonLabels();
+  const labels = G.__book['名簿'].getRange(2, 4, b['名簿'].length - 1, 1).getValues().map(r => r[0]);
+  assert.equal(labels[0], 'AB');
+  assert.ok(labels.slice(1).every(x => /^[A-Z]{2}$/.test(x) && x !== 'AB'), JSON.stringify(labels));
+  assert.equal(new Set(labels).size, labels.length);
+});

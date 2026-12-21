@@ -28,7 +28,14 @@ const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けて�
 
 const PROP_SS = 'SOCIO_SS_ID';
 
-// 分析するスプレッドシート。シートから開いた時はそのシート、ウェブアプリから開いた時は覚えておいた ID のシート。
+// 教師のアドレスの @ より後（スクリプトのプロパティ）。書いてあれば、ほかのアドレス（児童など）では開けない。
+// リポジトリに学校のドメインを書かないため、公開する人がプロジェクトの設定で書く
+const PROP_DOMAIN = 'SOCIO_TEACHER_DOMAIN';
+const NO_SHEET = 'NO_SHEET';   // 使う人のシートがまだ決まっていない（アプリは最初の画面を出す）
+
+// 分析するスプレッドシート。シートから開いた時はそのシート、ウェブアプリから開いた時は「使う人ごとに」覚えた ID のシート。
+// 1つのウェブアプリを複数の担任が使う（アクセスしているユーザーとして実行）ので、ID はユーザーのプロパティに持つ。
+// スクリプトのプロパティ（全員に共通）に持つと、ほかの担任が自分のシートではなく公開した人のシートを読みに行く。
 // 1回の実行（doGet・google.script.run の1回）の間は同じものを使う。openById は1回ごとに通信があり、
 // 読み込み1回で4回、保存1回で3回開き直していた
 let SS_CACHE_ = null;
@@ -36,18 +43,41 @@ function ss_() {
   if (SS_CACHE_) return SS_CACHE_;
   const a = SpreadsheetApp.getActive();
   if (a) return (SS_CACHE_ = a);
-  const id = PropertiesService.getScriptProperties().getProperty(PROP_SS);
-  if (!id) throw new Error('スプレッドシートがまだ登録されていません。スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行してください。');
-  return (SS_CACHE_ = SpreadsheetApp.openById(id));
+  const up = PropertiesService.getUserProperties();
+  const id = up.getProperty(PROP_SS);
+  if (id) {
+    try { return (SS_CACHE_ = SpreadsheetApp.openById(id)); }
+    catch (e) { throw new Error(NO_SHEET + '：覚えていたスプレッドシートを開けません（消した・権限が無いなど）。'); }
+  }
+  // 前の版（スクリプトのプロパティに1つだけ覚えた形）から移る。持ち主が自分のシートの時だけ引き継ぐ
+  const old = PropertiesService.getScriptProperties().getProperty(PROP_SS);
+  if (old) {
+    try {
+      const s = SpreadsheetApp.openById(old);
+      const o = s.getOwner ? s.getOwner() : null, me = userEmail_();
+      if (o && me && o.getEmail() === me) { up.setProperty(PROP_SS, old); return (SS_CACHE_ = s); }
+    } catch (e) { /* 開けない＝ほかの人のシート。引き継がない */ }
+  }
+  throw new Error(NO_SHEET + '：分析用のスプレッドシートがまだ決まっていません。');
 }
-// シートから開いた時に、そのシートの ID を覚える（ウェブアプリが同じシートを読むため）
+// シートから開いた時に、そのシートの ID を（開いた人の分として）覚える（ウェブアプリが同じシートを読むため）
 function rememberSs_() {
   try {
     const a = SpreadsheetApp.getActive();
     if (!a) return;
-    const props = PropertiesService.getScriptProperties();
+    const props = PropertiesService.getUserProperties();
     if (props.getProperty(PROP_SS) !== a.getId()) props.setProperty(PROP_SS, a.getId());
   } catch (e) { /* 単純なトリガーで使えない時は、操作パネルを開いた時に覚える */ }
+}
+function userEmail_() {
+  try { return String(Session.getActiveUser().getEmail() || ''); } catch (e) { return ''; }
+}
+// 教師のドメインが決めてあれば、それ以外のアドレスでは止める（ウェブアプリの入口と、書き込む関数で呼ぶ）
+function checkUser_() {
+  const dom = String(PropertiesService.getScriptProperties().getProperty(PROP_DOMAIN) || '').trim().replace(/^@/, '');
+  if (!dom) return;
+  const me = userEmail_();
+  if (me.split('@')[1] !== dom) throw new Error('このアプリは教職員のアカウントで開いてください。');
 }
 
 /* ========== メニュー / UI ========== */
@@ -72,7 +102,16 @@ function showSidebar() {
 
 function setupSheets() {
   rememberSs_();
-  const ss = ss_();
+  setupCore_(ss_());
+  SpreadsheetApp.getUi().alert(
+    '「名簿」に出席番号と氏名を、「設定」に学期と最大番号を入力してください。\n'
+    + '指名は、操作パネルの「指名を入力」から名前を押して入れられます（「指名」シートに直接書いてもよい）。\n'
+    + '指名シートのD・E列に氏名が自動表示されます（入力ミスの確認用）。');
+}
+
+// 初期シートを作る・整える（既存のデータは消さない）。メニューとウェブアプリの最初の画面の両方から使う
+function setupCore_(ss) {
+  SS_CACHE_ = ss;   // 下の整える処理（ss_() で読む）も同じシートに書く
 
   let conf = ss.getSheetByName(SHEET_CONF) || ss.insertSheet(SHEET_CONF);
   if (conf.getLastRow() === 0) {
@@ -115,10 +154,6 @@ function setupSheets() {
   applyLookupFormula_();
   applyTermValidation_();
   ss.setActiveSheet(edge);
-  SpreadsheetApp.getUi().alert(
-    '「名簿」に出席番号と氏名を、「設定」に学期と最大番号を入力してください。\n'
-    + '指名は、操作パネルの「指名を入力」から名前を押して入れられます（「指名」シートに直接書いてもよい）。\n'
-    + '指名シートのD・E列に氏名が自動表示されます（入力ミスの確認用）。');
 }
 
 // 既に使っているシートにも、後から足した見出し・注記を置く（空の時だけ書く）
@@ -491,11 +526,39 @@ const ANON_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // I, O を除外
 
 function generateAnonLabels() {
   const ui = SpreadsheetApp.getUi();
+  let r = anonCore_('all', false);
+  if (r.confirm) {
+    const res = ui.alert('匿名ラベルの再生成',
+      r.confirm + '名分の匿名ラベルが既にあります。\n再生成すると対応が変わり、'
+      + '過去に出力したスクリーンショットとの突合ができなくなります。続けますか？',
+      ui.ButtonSet.YES_NO);
+    if (res !== ui.Button.YES) return;
+    r = anonCore_('all', true);
+  }
+  if (r.error) { ui.alert(r.error); return; }
+  ss_().setActiveSheet(ss_().getSheetByName(SHEET_ROSTER));
+  ui.alert('匿名ラベルを生成しました（' + r.done + '名）。\n\n'
+    + '・関係図の「分析用」を押すと匿名化テキストが出力されます。\n'
+    + '・名簿のH〜J列に「ラベル順の逆引き表」を置きました。\n'
+    + '　分析結果のラベルから児童を引くのに使えます。');
+}
+
+// ウェブアプリから：ラベルの無い児童にだけ付ける（付いているラベルは変えないので、確かめは要らない）
+function apiAnonLabels() {
+  checkUser_();
+  const r = anonCore_('missing', false);
+  if (r.error) throw new Error(r.error);
+  return appData_();
+}
+
+// mode：'all'＝氏名のある全員に付け直す（既にあれば force の時だけ）／'missing'＝空の児童にだけ、使っていない記号を付ける
+// 返す値：{ done:付けた人数 } ／ { confirm:既にある人数 } ／ { error:理由 }
+function anonCore_(mode, force) {
   const sh = ss_().getSheetByName(SHEET_ROSTER);
-  if (!sh) { ui.alert('「名簿」シートがありません。メニューから初期シートを作成してください。'); return; }
+  if (!sh) return { error: '「名簿」シートがありません。初期シートを作成してください。' };
 
   const last = sh.getLastRow();
-  if (last < 2) { ui.alert('「名簿」に児童が登録されていません。'); return; }
+  if (last < 2) return { error: '「名簿」に児童が登録されていません。' };
 
   // ヘッダが3列のままなら4列目を追加
   if (String(sh.getRange(1, 4).getValue()).trim() === '') {
@@ -509,16 +572,14 @@ function generateAnonLabels() {
   rows.forEach((r, i) => {
     if (parseInt(r[0], 10) > 0 && String(r[1] || '').trim()) targets.push(i);
   });
-  if (!targets.length) { ui.alert('氏名の入った行がありません。'); return; }
+  if (!targets.length) return { error: '氏名の入った行がありません。' };
 
-  const already = targets.filter(i => String(rows[i][3] || '').trim()).length;
-  if (already) {
-    const res = ui.alert('匿名ラベルの再生成',
-      already + '名分の匿名ラベルが既にあります。\n再生成すると対応が変わり、'
-      + '過去に出力したスクリーンショットとの突合ができなくなります。続けますか？',
-      ui.ButtonSet.YES_NO);
-    if (res !== ui.Button.YES) return;
-  }
+  const has = i => String(rows[i][3] || '').trim() !== '';
+  const already = targets.filter(has).length;
+  if (mode === 'all' && already && !force) return { confirm: already };
+  const used = {};
+  if (mode === 'missing') targets.filter(has).forEach(i => { used[String(rows[i][3]).trim()] = true; });
+  const todo = mode === 'missing' ? targets.filter(i => !has(i)) : targets;
 
   // 2文字コードのプールを作り、Fisher-Yates で並べ替えて先頭から配る
   const pool = [];
@@ -529,19 +590,15 @@ function generateAnonLabels() {
     const k = Math.floor(Math.random() * (i + 1));
     const t = pool[i]; pool[i] = pool[k]; pool[k] = t;
   }
-  if (targets.length > pool.length) { ui.alert('人数が多すぎます（上限 ' + pool.length + '名）。'); return; }
+  const free = pool.filter(c => !used[c]);
+  if (todo.length > free.length) return { error: '人数が多すぎます（上限 ' + pool.length + '名）。' };
 
   const out = rows.map(r => [r[3]]);            // 既存値を保持（氏名なし行はそのまま）
-  targets.forEach((rowIdx, k) => { out[rowIdx] = [pool[k]]; });
-  sh.getRange(2, 4, out.length, 1).setValues(out);
+  todo.forEach((rowIdx, k) => { out[rowIdx] = [free[k]]; });
+  if (todo.length) sh.getRange(2, 4, out.length, 1).setValues(out);
 
   applyLookupFormula_();   // ラベル順の逆引き表を用意する
-
-  ss_().setActiveSheet(sh);
-  ui.alert('匿名ラベルを生成しました（' + targets.length + '名）。\n\n'
-    + '・関係図の「分析用」を押すと匿名化テキストが出力されます。\n'
-    + '・名簿のH〜J列に「ラベル順の逆引き表」を置きました。\n'
-    + '　分析結果のラベルから児童を引くのに使えます。');
+  return { done: todo.length };
 }
 
 /* 名簿の右側に「ラベル順の逆引き表」を数式で置く。
@@ -864,7 +921,9 @@ function saveNomination(term, a, status, list) {
   if (!(a >= 1 && a <= t.maxNum) || t.absent.indexOf(a) >= 0) throw new Error(a + '番はこの学期の在籍にいません。');
   if (status === 'named' && !(list || []).length) status = 'clear';
 
-  const lock = LockService.getDocumentLock();
+  checkUser_();
+  // シートに紐づかないウェブアプリ（全員で1つ）では文書のロックが無い（null）。使う人ごとのロックで順に書く（書く先も使う人ごとのシート）
+  const lock = LockService.getDocumentLock() || LockService.getUserLock();
   lock.waitLock(15000);
   try {
     const ss = ss_();
@@ -891,10 +950,14 @@ function saveNomination(term, a, status, list) {
 }
 
 /* ========== ウェブアプリ（開けるのは本人だけ。全学期の結果を1回で渡す） ========== */
-function doGet() {
+// 使う人のシートがまだ無い時・開けない時（NO_SHEET）は、最初の画面（シートを作る／URLで選ぶ）を出す。
+// ?setup=1 で開くと、シートがあっても最初の画面を出す（年度替わりに新しいシートへ替える時）
+function doGet(e) {
   const tpl = HtmlService.createTemplate(htmlSrc_('App'));
+  const wantSetup = !!(e && e.parameter && e.parameter.setup === '1');
   let data;
-  try { data = appData_(); } catch (e) { data = { ver: SOCIO_VER, error: e && e.message ? e.message : String(e) }; }
+  try { checkUser_(); data = appData_(); if (wantSetup) data.setup = true; }
+  catch (err) { data = errorData_(err); }
   tpl.payload = jsonForHtml_(data);
   return tpl.evaluate().setTitle('ソシオメトリ分析')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -912,7 +975,43 @@ function htmlSrc_(name) {
   return HtmlService.createHtmlOutputFromFile(name).getContent();
 }
 
-function apiLoad() { return appData_(); }
+function errorData_(err) {
+  const msg = err && err.message ? err.message : String(err);
+  if (msg.indexOf(NO_SHEET) === 0) return { ver: SOCIO_VER, setup: true, note: msg.replace(NO_SHEET + '：', '') };
+  return { ver: SOCIO_VER, error: msg };
+}
+
+function apiLoad() { checkUser_(); return appData_(); }
+
+// 最初の画面：新しいスプレッドシートを自分のドライブに作り、使う人のシートとして覚える
+function apiCreateSheet() {
+  checkUser_();
+  const now = new Date();
+  const fy = now.getFullYear() - (now.getMonth() < 3 ? 1 : 0);   // 年度は4月始まり
+  const ss = SpreadsheetApp.create('ソシオメトリ分析（' + fy + '年度）');
+  const first = ss.getSheets()[0];
+  setupCore_(ss);
+  if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
+  return useSheet_(ss);
+}
+
+// 最初の画面：今あるスプレッドシート（URL か ID）を使う。足りないシートは足す（データは消さない）
+function apiUseSheet(urlOrId) {
+  checkUser_();
+  const m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(String(urlOrId || '')) || /^\s*([A-Za-z0-9_-]{20,})\s*$/.exec(String(urlOrId || ''));
+  if (!m) throw new Error('スプレッドシートの URL を貼ってください（https://docs.google.com/spreadsheets/d/… の形）。');
+  let ss;
+  try { ss = SpreadsheetApp.openById(m[1]); }
+  catch (e) { throw new Error('そのスプレッドシートを開けません。自分が編集できるファイルか確かめてください。'); }
+  if (!ss.getSheetByName(SHEET_CONF) || !ss.getSheetByName(SHEET_EDGE) || !ss.getSheetByName(SHEET_ROSTER)) setupCore_(ss);
+  return useSheet_(ss);
+}
+
+function useSheet_(ss) {
+  PropertiesService.getUserProperties().setProperty(PROP_SS, ss.getId());
+  SS_CACHE_ = ss;
+  return appData_();
+}
 
 function appData_() {
   const terms = readConfig_();
