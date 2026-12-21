@@ -201,7 +201,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const noPageScroll = () => p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
   const tab = (t) => p.click(`.ap-tabs [data-tab=${t}]`);
 
-  ok(await p.locator('#vSocio').isVisible() && await p.$eval('#apTerm', s => s.value) === '3学期', '初めは最後の学期の関係図');
+  ok(await p.locator('#vSocio').isVisible() && await p.$eval('#apTerm [aria-checked=true]', b => b.dataset.v) === '3学期', '初めは最後の学期の関係図');
   ok(/在籍29（未回答1）/.test(await p.textContent('#stat')), '関係図に3学期の要約');
   ok(/^？?$/.test((await p.textContent('#legend')).trim()), '関係図：凡例の文は常には出さない');
   await p.click('#legend .q');
@@ -214,7 +214,42 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const side = await p.$eval('.sg-side', s => getComputedStyle(s).overflowY);
   ok(side === 'auto', '関係図：説明は右の欄の中でスクロール');
 
-  await p.selectOption('#apTerm', '2学期');
+  // グループの数で図の大きさが変わらない（上の段は1行のまま、グループのボタンは横にスクロール）
+  const plotH = () => p.$eval('#svg', s => Math.round(s.getBoundingClientRect().height));
+  const h0 = await plotH();
+  await p.evaluate(() => { const d = JSON.parse(JSON.stringify(window.__app.data().per['3学期'].socio));
+    d.cliques = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, size: 3, members: [1, 2, 3] })); SocioGramView.mount(d); });
+  ok(await p.locator('#chips .chip').count() === 12 && await plotH() === h0, '関係図：グループが12でも図の高さは同じ：' + h0 + '→' + await plotH());
+  ok(await p.$eval('#chips', c => c.scrollWidth > c.clientWidth && c.classList.contains('more')), '関係図：はみ出したグループは横にスクロールし、右端を薄くする');
+  await p.click('#apTerm [data-v=\"3学期\"]');   // 作った材料を戻す（同じ学期を選んでも描き直さないので、別の学期を経由する）
+  await p.click('#apTerm [data-v=\"2学期\"]');
+  await p.click('#apTerm [data-v=\"3学期\"]');
+
+  // 学期をめくる：左上の学期名・図の余白を押すと次の学期（最後の次は最初）
+  ok(await p.locator('#sgNext').isVisible() && /3学期▶ 2学期/.test(await p.textContent('#sgNext')), 'めくる：左上に今の学期と次の学期');
+  await p.click('#sgNext');
+  ok(await p.$eval('#apTerm [aria-checked=true]', b => b.dataset.v) === '2学期' && /2学期／在籍29/.test(await p.textContent('#stat')), 'めくる：学期名を押すと次の学期（最後の次は最初）');
+  await p.click('#svg', { position: { x: 8, y: 300 } });
+  ok(await p.$eval('#apTerm [aria-checked=true]', b => b.dataset.v) === '3学期', 'めくる：図の余白を押しても次の学期');
+  await p.click('#nodeLayer circle.node >> nth=0');
+  ok(await p.$eval('#apTerm [aria-checked=true]', b => b.dataset.v) === '3学期' && await p.$eval('#scChild', b => b.className) === 'on', 'めくる：丸を押すと児童を選ぶ（学期は替えない）');
+  await p.click('#sgNext');
+  ok(await p.$eval('#childSel', s => s.value) === '1' && await p.$eval('#scChild', b => b.className) === 'on', 'めくる：選んだ児童のまま学期を替える');
+  await p.click('#scClass');
+  // 学期を並べる
+  await p.click('#mCmp');
+  const minis = await p.$$eval('.sg-mini', m => m.map(x => x.dataset.term + ':' + x.querySelectorAll('circle.node').length));
+  ok(minis.join() === '2学期:29,3学期:29' && await p.locator('.sg-side').isHidden() && await noPageScroll(), '並べる：学期ごとの関係図を横に並べる：' + minis.join());
+  const same = await p.$$eval('.sg-mini', m => m.map(x => { const c = x.querySelector('circle.node'); return c.getAttribute('cx') + ',' + c.getAttribute('cy'); }));
+  ok(same[0] === same[1], '並べる：同じ児童は同じ位置');
+  ok(await p.$eval('.sg-mini.cur', x => x.dataset.term) === '2学期', '並べる：上の段の学期に太い枠');
+  await p.click('.sg-mini[data-term="3学期"] h4');
+  ok(await p.$eval('#apTerm [aria-checked=true]', b => b.dataset.v) === '3学期' && await p.locator('#svg').isVisible(), '並べる：図を押すとその学期を1学期ずつで開く');
+  await p.click('#mCmp'); await p.reload();
+  ok(await p.locator('.sg-mini').count() === 2, '並べる：開き直しても並べたまま（端末に保存）');
+  await p.click('#mOne');
+
+  await p.click('#apTerm [data-v=\"2学期\"]');
   ok(/2学期／在籍29/.test(await p.textContent('#stat')), '学期を切り替える');
   await tab('rank');
   ok(await p.locator('#rankBox tbody tr').count() === 29 && await noPageScroll(), '地位：29行、画面全体はスクロールしない');
@@ -236,14 +271,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(/挙げていない（4 田中 陽菜 からは挙げられている）/.test(await p.textContent('#mxInfo')), '行列：逆向きだけある時');
   await p.click('#mxBox tbody tr:nth-child(6) th');
   ok(/6 渡辺 結衣：被指名 2人・指名 1人・相互 1人/.test(await p.textContent('#mxInfo')), '行列：行の見出しを押すと、その児童の人数');
-  await p.selectOption('#apTerm', '3学期');
+  await p.click('#apTerm [data-v=\"3学期\"]');
   ok(/6 渡辺 結衣：被指名 0人/.test(await p.textContent('#mxInfo')), '行列：学期を替えても同じ児童を示し続ける：' + await p.textContent('#mxInfo'));
-  await p.selectOption('#apTerm', '2学期');
+  await p.click('#apTerm [data-v=\"2学期\"]');
   await tab('change');
   ok(/被指名ゼロになった/.test(await p.textContent('#chgBox')) && await p.locator('#chgBox tr.watch').count() > 0, '変容：直近2学期の変化と注目の児童');
   ok(/未回答3学期：5 /.test(await p.textContent('#chgBox')), '変容：未回答の児童を出す');
   ok(await noPageScroll(), '変容：画面全体はスクロールしない');
-  ok(await p.$eval('#apTerm', s => s.disabled), '変容：学期は選べない（全学期をまとめて見る）');
+  ok(await p.$eval('#apTerm button', b => b.disabled), '変容：学期は選べない（全学期をまとめて見る）');
 
   // 説明は「？」に畳み、押すと開く／広げると上の段を隠して窓いっぱいに使う
   await tab('rank');
@@ -279,12 +314,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#anToChild');
   ok(await p.locator('#anSub [data-v=child][aria-checked=true]').count() === 1 && await p.$eval('#anKid', s => s.value) === '1', '分析・散布図：「この児童を見る」で児童の画面へ');
   await p.click('#anSub [data-v=class]');
-  ok(await p.$eval('#apTerm', s => s.disabled), '分析・学級：学期は選べない（全学期をまとめて見る）');
+  ok(await p.$eval('#apTerm button', b => b.disabled), '分析・学級：学期は選べない（全学期をまとめて見る）');
   const cr = await p.evaluate(() => window.__analysis.classRow('2学期'));
   ok(cr.iso > 0 && Math.abs(cr.recip - 8 / 10) < 1e-9, '分析・学級：相互率＝相互の指名8 ÷ 指名10：' + JSON.stringify(cr));
   ok(/名簿のE列/.test(await p.textContent('#anBody')), '分析・学級：性別が無ければ書き方を出す');
   await p.click('#anSub [data-v=link]');
-  ok(!(await p.$eval('#apTerm', s => s.disabled)), '分析・つながり：学期を選べる');
+  ok(!(await p.$eval('#apTerm button', b => b.disabled)), '分析・つながり：学期を選べる');
   const lk = await p.textContent('#anBody');
   ok(/つながりの候補/.test(lk) && /8 中村 葵/.test(lk), '分析・つながり：相互ゼロの児童（8番）の候補');
   const bt = await p.evaluate(() => window.__analysis.betweenness('2学期'));
@@ -293,8 +328,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
 
   // 入力して関係図へ移ると、保存を待ってから読み直す
   await tab('entry');
-  ok(!(await p.$eval('#apTerm', s => s.disabled)), '変容から離れると学期を選べる');
-  await p.selectOption('#apTerm', '3学期');
+  ok(!(await p.$eval('#apTerm button', b => b.disabled)), '変容から離れると学期を選べる');
+  await p.click('#apTerm [data-v=\"3学期\"]');
   ok(await p.$eval('#who', s => s.value) === '1', '入力：未入力の最初の児童（1番）');
   await p.click('#grid .et-kid[data-n="2"]'); await p.click('#grid .et-kid[data-n="3"]');
   await tab('socio');
@@ -334,6 +369,155 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
   ok(/開けませんでした：「設定」シートがありません/.test(await p.textContent('main')) && errs.length === 0, 'シートが無い時は理由と確かめることを出す');
+  await ctx.close();
+}
+
+/* ---------- 全員で1つのウェブアプリ：最初の画面 → 名簿 → 入力（はじめての手順） ---------- */
+{
+  const noScroll = (pg) => pg.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+  const G = loadCode({ sheets: {}, central: {} });
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_(G.errorData_(e)); }
+  const file = page('App.html', payload);
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad', 'apiSetRoster', 'saveNomination', 'apiTransferIn', 'apiTransferOut', 'apiTransferUndo'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  ok(await p.locator('#apSetup').isVisible() && await p.locator('#suClose').isHidden(), '最初の画面：シートが決まっていなければ、作る・選ぶ画面を出す');
+  await p.fill('#suUrl', 'https://example.com/'); await p.click('#suUse');
+  await p.waitForFunction(() => /できませんでした/.test(document.getElementById('suMsg').textContent));
+  ok(/URL を貼って/.test(await p.textContent('#suMsg')), '最初の画面：違う URL は理由を同じ場所に出す');
+  ok(await p.locator('#suGuide .gd-node').count() === 5 && /いま/.test(await p.textContent('#suGuide .gd-node.is-now')) && /シートを作る/.test(await p.textContent('#suGuide .is-now')), '最初の画面：手順（5つ）を縦に並べ、いまの手順を示す');
+  ok(await p.$eval('#suUrl', e => getComputedStyle(e).backgroundColor) === 'rgb(255, 244, 209)', '入力の欄は淡い黄の地');
+  await p.click('#suNew');
+  await p.waitForFunction(() => document.getElementById('apSetup').hidden && !document.getElementById('apRoster').hidden);
+  ok(G.__created.length === 1 && G.__userProps.SOCIO_SS_ID === G.__created[0].getId(), '最初の画面：作ったシートを使う人の分として覚える');
+  ok(/名簿を貼る/.test(await p.textContent('#roGuide .is-now')), '作った後は、すぐに名簿を貼る画面（手順2）');
+  fs.copyFileSync(file, path.join(OUT, 'setup-check.html'));
+  await p.screenshot({ path: path.join(OUT, 'roster.png') });
+  ok(await p.locator('#roSave').isDisabled(), '名簿：貼るまでは保存できない');
+  await p.fill('#roText', '番号\t氏名\n1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜');
+  ok(/3人を読み取りました（1〜4番）：1 佐藤 健太、2 鈴木 美咲、4 田中 陽菜/.test(await p.textContent('#roPrev')) && /欠番・転出として除く）：3/.test(await p.textContent('#roPrev')), '名簿：読み取った番号と氏名・欠番を保存の前に見せる');
+  await p.click('#roTerm [data-v="3学期"]');
+  await p.click('#roSave');
+  await p.waitForFunction(() => document.getElementById('apRoster').hidden);
+  ok(await p.$$eval('#apTerm button', b => b.map(x => x.dataset.v).join()) === '3学期' && await p.locator('#vEntry').isVisible(), '名簿：保存すると選んだ学期だけができ、入力の画面へ');
+  ok(await p.locator('#grid .et-kid').count() === 3 && /名簿を保存しました（3学期・3人）/.test(await p.textContent('#apNotice')), '名簿：入力の画面に3人、知らせの帯に結果');
+  ok(await p.locator('#apGuide').isVisible() && /紙で調査する/.test(await p.textContent('#gdList .is-now')), '手順：右に常に出し、いまは手順3（紙で調査する）');
+  const gw = await p.$eval('#apGuide', g => g.getBoundingClientRect().left), gr = await p.$eval('#next', b => b.getBoundingClientRect().right);
+  ok(gr <= gw && await noScroll(p), '手順：入力の画面（保存して次へ）に重ならない');
+  await p.screenshot({ path: path.join(OUT, 'guide.png') });
+  await p.click('.ap-tabs [data-tab=socio]');
+  ok(await p.locator('#apEmpty').isVisible() && /3学期の指名がまだありません/.test(await p.textContent('#apEmpty')), 'データが無い時：関係図の代わりに案内');
+  await p.click('#emBtn');
+  ok(await p.locator('#vEntry').isVisible(), 'データが無い時：「入力へ」で入力の画面');
+  await p.click('#gdList .is-now button');
+  ok(/指名を入力する/.test(await p.textContent('#gdList .is-now')) && /3学期：0／3人/.test(await p.textContent('#gdList .is-now')), '手順：「紙が集まった」で手順4、進みは 0／3人');
+  await p.click('#grid .et-kid[data-n="2"]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  ok(/3学期：1／3人/.test(await p.textContent('#gdList .is-now')), '手順：保存するたびに進みが増える');
+  await p.click('#seg [data-v=none]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  await p.click('#seg [data-v=absent]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  await p.waitForFunction(() => document.getElementById('apGuide').hidden);
+  ok(!(await p.evaluate(() => document.body.classList.contains('guide'))) && /最初の入力が終わりました/.test(await p.textContent('#apNotice')), '手順：全員を入れると手順を閉じ、帯で関係図へ誘う');
+  await p.click('#apNotice .ap-btn');
+  await p.waitForFunction(() => !document.getElementById('vSocio').hidden);
+  ok(await p.locator('#apEmpty').isHidden() && await p.locator('#nodeLayer circle.node').count() === 3, '帯の「関係図へ」で結果を見る（保存を待って読み直す）');
+
+  // 転入・転出（設定のタブ。名簿を貼る画面には出さない）
+  await p.click('#roClose').catch(() => {});
+  ok(await p.locator('#apRosterBtn').count() === 0, '上の段に「名簿」は無い（たまの操作は設定のタブ）');
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.locator('#vSetting').isVisible() && await p.locator('#roIn').isVisible() && await p.$eval('#apTerm button', b => b.disabled), '設定：開くと転入が出る。上の学期は選べない');
+  ok(/番号：5（名簿のいちばん後ろの次/.test(await p.textContent('#tiPrev')) && await p.locator('#tiSave').isDisabled(), '転入：次の番号（4の次＝5。欠番の3は使わない）を見せ、氏名を書くまで保存できない');
+  ok(await p.$eval('#tiName', e => getComputedStyle(e).backgroundColor) === 'rgb(255, 244, 209)', '転入：氏名の欄は入力の欄の色');
+  ok(await p.$eval('#tiTerm [aria-checked=true]', b => b.dataset.v) === '3学期' && await p.$$eval('#tiTerm button', b => b.map(x => x.dataset.v).join()) === '3学期', '転入：学期は今の学期。前の学期（まだ無い1・2学期）は選ばせない');
+  await p.fill('#tiName', '山田 花子'); await p.click('#tiSave');
+  await p.waitForFunction(() => /転入を保存しました/.test(document.getElementById('stMsg').textContent));
+  ok(/5 山田 花子：3学期から転入/.test(await p.textContent('#roLog')) && await p.locator('#vSetting').isVisible(), '転入：出入りの記録に出て、設定のタブのまま');
+  ok(await p.locator('#apGuide').isHidden(), '転入で在籍が増えても、終わった手順を出し直さない');
+  await p.click('#stMode [data-v=out]');
+  await p.selectOption('#toKid', '2');
+  ok(/⚠ 3学期以後に入力済みの指名は、集計から外れます/.test(await p.textContent('#toPrev')), '転出：入力済みの指名が外れることを保存の前に知らせる');
+  await p.click('#toSave');
+  await p.waitForFunction(() => /転出を保存しました/.test(document.getElementById('stMsg').textContent));
+  ok(/2 鈴木 美咲：3学期から転出/.test(await p.textContent('#roLog')) && !(await p.textContent('#toKid')).includes('鈴木'), '転出：記録に出て、選ぶ一覧からは消える');
+  await p.screenshot({ path: path.join(OUT, 'transfer.png') });
+  await p.click('.ap-tabs [data-tab=entry]');
+  ok(await p.$$eval('#grid .et-kid', b => b.map(x => x.dataset.n).join()) === '1,4,5', '入力の画面：転出した2番が消え、転入した5番が出る');
+  await p.click('.ap-tabs [data-tab=setting]'); await p.click('#roLog [data-undo=out]');
+  await p.waitForFunction(() => /転出を取り消しました/.test(document.getElementById('stMsg').textContent));
+  await p.click('#roLog [data-undo=in]');
+  await p.waitForFunction(() => /転入を取り消しました/.test(document.getElementById('stMsg').textContent));
+  ok(await p.locator('#roLog').isHidden() && await noScroll(p), '取り消すと記録が無くなる（転入は指名が無いので名簿から消せる）');
+  await p.click('#stRosterBtn');
+  ok(await p.locator('#apRoster').isVisible() && await p.locator('#roIn').isHidden() && /名簿を直す/.test(await p.textContent('#roTitle')), '設定の「名簿を貼り直す」：貼る画面だけ（転入・転出は出ない）');
+  await p.click('#roClose');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
+/* ---------- 月ごとの調査：区切りを替える・回を足す・10回でも画面が成り立つ ---------- */
+{
+  const noScroll = (pg) => pg.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  G.apiSetRoster(SEI.map((s, i) => (i + 1) + '\t' + s + ' ' + MEI[i % 10]).join('\n'), '1学期');
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    localStorage.clear();
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiLoad', 'apiSetRoster', 'saveNomination', 'apiAddTerm', 'apiSetUnit', 'apiTransferIn', 'apiTransferOut', 'apiTransferUndo'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.$eval('#stUnit [aria-checked=true]', b => b.dataset.v) === '学期' && !(await p.$eval('#stUnit [data-v="月"]', b => b.disabled)), '区切り：既定は学期。指名を入れる前は月ごとに替えられる');
+  await p.click('#stUnit [data-v="月"]');
+  await p.waitForFunction(() => /月ごと/.test(document.getElementById('ntTxt').textContent));
+  const mo = (new Date().getMonth() + 1) + '月';
+  ok(await p.$$eval('#apTerm button', b => b.map(x => x.dataset.v).join()) === mo, '月ごとにすると、今ある回は今の月1つになる');
+  ok(/どの回から在籍するか/.test(await p.textContent('#roIn')) && /学期ごと/.test(await p.textContent('#stUnit')), '月ごとの時は「学期」の語を「回」に読み替える（区切りを選ぶ所は替えない）');
+  ok(await p.locator('#stAdd button').count() === 11 && await p.$eval('#stAdd', e => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 6, '回を足す：残りの11か月を6列で選ぶ');
+  const months = ['4月', '5月', '6月', '7月', '9月', '10月', '11月', '12月', '1月', '2月'].filter(m => m !== mo);
+  for (const m of months.slice(0, 2)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  ok(await p.$$eval('#apTerm button', b => b.length) === 3 && !(await p.$eval('#apTerm', e => e.classList.contains('many'))), '3回までは回を並べたピル');
+  for (const m of months.slice(2, 9)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  const terms = await p.$$eval('#tmSel option', o => o.map(x => x.value));
+  ok(terms.length === 10 && await p.$eval('#apTerm', e => e.classList.contains('many')), '4回以上は ◀ 今の回 ▾ ▶（10回）');
+  const order = ['4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月'];
+  ok(terms.every((t, i) => !i || order.indexOf(terms[i - 1]) < order.indexOf(t)), '回は暦の順に並ぶ（足した順ではない）');
+  ok(await p.$eval('#tmSel', e => e.disabled), '設定のタブでは回を選べない');
+  await p.click('.ap-tabs [data-tab=rank]');
+  const last = terms[terms.length - 1];
+  ok(await p.textContent('#tmCur') === last + ' ▾' && await p.$eval('#tmNext', b => b.disabled) && !(await p.$eval('#tmPrev', b => b.disabled)), '最後の回では ▶ を押せない（最初に戻さない）');
+  await p.click('#tmPrev');
+  ok(await p.textContent('#tmCur') === terms[8] + ' ▾', '◀ で1つ前の回');
+  await p.selectOption('#tmSel', terms[0]);
+  ok(await p.textContent('#tmCur') === terms[0] + ' ▾' && await p.$eval('#tmPrev', b => b.disabled), '中央の一覧から離れた回へ1回で移る');
+  // 指名を入れて、並べる画面を見る
+  terms.forEach(t => [[1, [2, 3]], [2, [1]], [3, [1, 4]]].forEach(([a, l]) => G.saveNomination(t, a, 'named', l)));
+  await p.click('#apReload'); await p.waitForFunction(() => !document.getElementById('apReload').disabled);
+  await p.click('.ap-tabs [data-tab=socio]'); await p.click('#mCmp');
+  ok(await p.$$eval('#cmpPick button.on', b => b.map(x => x.dataset.v).join()) === [terms[0], terms[8], terms[9]].join() && await p.locator('#cmpRow .sg-mini').count() === 3, '並べる：初めは最初・1つ前・最新の3つ');
+  ok(await p.$eval(`#cmpPick [data-v="${terms[3]}"]`, b => b.disabled), '並べる：3つ選んでいる時は、ほかを押せない（外してから選ぶ）');
+  await p.click(`#cmpPick [data-v="${terms[8]}"]`); await p.click(`#cmpPick [data-v="${terms[3]}"]`);
+  ok(await p.$$eval('#cmpRow .sg-mini h4', h => h.map(x => x.firstChild.textContent).join()) === [terms[0], terms[3], terms[9]].join(), '並べる：選んだ回を暦の順に並べる');
+  ok(await noScroll(p), '並べる（10回）：画面からはみ出さない');
+  await p.click('#mOne');
+  await p.click('.ap-tabs [data-tab=more]'); await p.click('#anSub [data-v=child]');
+  ok(await p.locator('.an-terms .an-card').count() === 3 && await p.locator('.an-pick button').count() === 10, '分析・児童：カードは選んだ3回、表は10回');
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.$eval('#stUnit [data-v="学期"]', b => b.disabled), '指名を入れた後は、区切りを替えられない');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }
 

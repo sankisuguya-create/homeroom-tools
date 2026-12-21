@@ -243,7 +243,7 @@ test('保存1回で、スプレッドシートを開くのは1回。見出しは
   G.saveNomination('3学期', 3, 'named', [1, 2]);
   const named = G.__calls();
   assert.equal(named.openById, 1, JSON.stringify(named));
-  assert.equal(named.read, 3, JSON.stringify(named)); // 設定・指名の行・未回答の欄
+  assert.equal(named.read, 4, JSON.stringify(named)); // 設定・名簿（転入・転出で在籍が変わる）・指名の行・未回答の欄
   const G2 = loadCode({ strip: true, sheets: BOOK2(), file: FILE, webapp: true });
   G2.saveNomination('3学期', 3, 'absent', []);
   assert.equal(String(G2.__book['設定'].getRange(1, 4).getValue()), '未回答');   // 既にある見出しは書き換えない
@@ -270,4 +270,198 @@ test('dist/Code.gs は src と同じ動きで、画面の HTML を全部持つ',
   for (const n of ['App', 'SocioView', 'EntryView', 'Analysis', 'Sidebar', 'Sociogram', 'Entry']) assert.equal(G.htmlSrc_(n), read(n + '.html'), n);
   assert.equal(j(G.appData_()).per['3学期'].R, 3);
   assert.equal(fs.readFileSync(dist, 'utf8').includes(read('Code.gs')), true, 'src/Code.gs をそのまま含む（python3 scripts/build.py で作り直す）');
+});
+
+/* ---------- 全員で1つのウェブアプリ（アクセスしているユーザーとして実行） ---------- */
+const doGetPayload = (G, param) => {
+  let payload = null;
+  G.HtmlService = { createHtmlOutputFromFile: () => ({ getContent: () => '' }), createTemplate: () => { const t = { evaluate: () => ({ setTitle: () => ({ addMetaTag: () => 'page' }) }) }; return new Proxy(t, { set: (o, k, v) => { if (k === 'payload') payload = v; o[k] = v; return true; } }); } };
+  G.doGet(param ? { parameter: param } : undefined);
+  return JSON.parse(payload);
+};
+
+test('中央：シートが決まっていない人には最初の画面（setup）を出す', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: {} });
+  const d = doGetPayload(G);
+  assert.equal(d.setup, true); assert.equal(d.error, undefined);
+});
+
+test('中央：新しいシートを作ると、3つのシートを整え、最初の空のシートを消し、使う人の分として覚える', () => {
+  const G = loadCode({ strip: true, sheets: {}, file: FILE, central: {} });
+  const d = j(G.apiCreateSheet());
+  const n = G.__created[0];
+  assert.deepEqual(Object.keys(n.__book).sort(), ['名簿', '指名', '設定'].sort());
+  assert.match(n.__name, /^ソシオメトリ分析（\d{4}年度）$/);
+  assert.equal(G.__userProps.SOCIO_SS_ID, n.getId());
+  assert.deepEqual(d.terms, [], '使わない学期の行を作らない（学期は名簿を貼る時に選ぶ）');
+  assert.equal(d.fy, d.nowFy);
+});
+
+test('名簿を貼る：番号つき・氏名だけ・Excel の列・見出し・全角の番号を読む', () => {
+  const G = loadCode({ strip: true, file: FILE });
+  const p = (t) => j(G.parseRosterText_(t));
+  assert.deepEqual(p('佐藤 健太\n鈴木　美咲\n\n高橋 翔').rows.map(r => r.n + r.name), ['1佐藤 健太', '2鈴木 美咲', '3高橋 翔']);
+  const x = p('番号\t氏名\tふりがな\n1\t佐藤 健太\tさとう\n2\t鈴木 美咲\tすずき\n４\t田中 陽菜\tたなか');
+  assert.deepEqual(x.rows.map(r => r.n + r.name), ['1佐藤 健太', '2鈴木 美咲', '4田中 陽菜']);
+  assert.equal(x.max, 4); assert.deepEqual(x.missing, [3]);
+  assert.deepEqual(p('1. 佐藤 健太\n2 鈴木 美咲').rows.map(r => r.n), [1, 2]);
+  assert.match(p('1 佐藤\n1 鈴木').error, /1番が2回/);
+  assert.match(p('\n').error, /読み取れません/);
+});
+
+test('名簿を貼る：保存すると名簿と選んだ学期の行を置き、同じ番号の表示名・ラベル・性別は残す', () => {
+  const G = loadCode({ strip: true, sheets: {}, file: FILE, central: {} });
+  G.apiCreateSheet();
+  const n = G.__created[0];
+  n.__book['名簿'].getRange(2, 1, 1, 5).setValues([[1, '旧', 'ケン', 'QX', '男']]);
+  const d = j(G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜', '3学期'));
+  assert.deepEqual(d.terms, ['3学期']);
+  assert.deepEqual(n.__book['名簿'].getRange(2, 1, 3, 5).getValues(), [[1, '佐藤 健太', 'ケン', 'QX', '男'], [2, '鈴木 美咲', '', '', ''], [4, '田中 陽菜', '', '', '']]);
+  assert.deepEqual(n.__book['設定'].getRange(2, 1, 1, 3).getValues(), [['3学期', 4, '3']]);
+  assert.equal(d.per['3学期'].entry.kids.length, 3);
+  G.apiSetRoster('佐藤 健太\n鈴木 美咲', '3学期');   // 同じ学期は行を書き換える（増やさない）
+  assert.deepEqual(n.__book['設定'].getRange(2, 1, 2, 3).getValues(), [['3学期', 2, ''], ['', '', '']]);
+  assert.equal(n.__book['名簿'].getRange(4, 2).getValue(), '田中 陽菜', '貼った名簿に無い児童の行は消さない（前の学期の結果に名前が要る）');
+  assert.deepEqual(n.__book['設定'].getRange(2, 3).getValue(), '');
+  assert.throws(() => G.apiSetRoster('1 a\n1 b', '3学期'), /2回/);
+});
+
+test('中央：URL で今のシートを使う。開けない URL は理由を返す', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: {} });
+  assert.throws(() => G.apiUseSheet('https://example.com/x'), /URL を貼って/);
+  assert.throws(() => G.apiUseSheet('https://docs.google.com/spreadsheets/d/' + 'Z'.repeat(30) + '/edit'), /開けません/);
+  const made = G.apiCreateSheet(), id = G.__created[0].getId();
+  G.__userProps.SOCIO_SS_ID = 'OTHER';
+  G.SS_CACHE_ = null;
+  const d = j(G.apiUseSheet('https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=0'));
+  assert.equal(G.__userProps.SOCIO_SS_ID, id);
+  assert.deepEqual(d.terms, j(made).terms);
+  assert.equal(d.fy, d.nowFy);
+});
+
+test('中央：前の版のスクリプト共通の ID は、持ち主が自分の時だけ引き継ぐ', () => {
+  const mine = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: { SOCIO_SS_ID: 'SSID' }, email: 'me@t.jp', owner: 'me@t.jp' } });
+  assert.equal(j(mine.apiLoad()).per['3学期'].R, 3);
+  assert.equal(mine.__userProps.SOCIO_SS_ID, 'SSID');
+  const other = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: { SOCIO_SS_ID: 'SSID' }, email: 'you@t.jp', owner: 'me@t.jp' } });
+  assert.throws(() => other.apiLoad(), /^Error: NO_SHEET/);
+  assert.equal(doGetPayload(other).setup, true);
+  assert.equal(other.__userProps.SOCIO_SS_ID, undefined);
+});
+
+test('中央：覚えたシートを開けない時（消した等）は最初の画面', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'GONE' } } });
+  assert.equal(doGetPayload(G).setup, true);
+});
+
+test('中央：教師のドメインを決めてあれば、ほかのアドレスでは開けない・書けない', () => {
+  const sp = { SOCIO_TEACHER_DOMAIN: 't.example.jp' };
+  const kid = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: sp, userProps: { SOCIO_SS_ID: 'SSID' }, email: '12345678@s.example.jp' } });
+  assert.match(doGetPayload(kid).error, /教職員のアカウント/);
+  assert.throws(() => kid.saveNomination('3学期', 3, 'none', []), /教職員のアカウント/);
+  assert.throws(() => kid.apiCreateSheet(), /教職員のアカウント/);
+  const t = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: sp, userProps: { SOCIO_SS_ID: 'SSID' }, email: 'a@t.example.jp' } });
+  assert.equal(doGetPayload(t).per['3学期'].R, 3);
+  assert.equal(doGetPayload(t, { setup: '1' }).setup, true);   // ?setup=1 はシートがあっても最初の画面
+  t.saveNomination('3学期', 3, 'none', []);                       // 文書のロックが無くても保存できる
+});
+
+test('中央：匿名ラベルはラベルの無い児童にだけ、使っていない記号で付ける', () => {
+  const b = BOOK2(); b['名簿'] = b['名簿'].map((r, i) => (i === 1 ? [r[0], r[1], r[2], 'AB'] : r.slice(0, 3).concat(i ? [''] : [r[3] || '匿名'])));
+  const G = loadCode({ strip: true, sheets: b, file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiAnonLabels();
+  const labels = G.__book['名簿'].getRange(2, 4, b['名簿'].length - 1, 1).getValues().map(r => r[0]);
+  assert.equal(labels[0], 'AB');
+  assert.ok(labels.slice(1).every(x => /^[A-Z]{2}$/.test(x) && x !== 'AB'), JSON.stringify(labels));
+  assert.equal(new Set(labels).size, labels.length);
+});
+
+/* ---------- 転入・転出 ---------- */
+const TBOOK = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号', '未回答'], ['1学期', 4, '', ''], ['2学期', 4, '', '']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名', '性別'], [1, '佐藤 健太', '', '', ''], [2, '鈴木 美咲', '', '', ''], [3, '高橋 翔', '', '', ''], [4, '田中 陽菜', '', '', '']],
+  '指名': [['学期', 'A', 'B'], ['1学期', 1, 2], ['1学期', 2, 1], ['1学期', 3, 1], ['2学期', 1, 2], ['2学期', 2, 1], ['2学期', 3, 1]],
+});
+const kidsOf = (d, t) => d.per[t].entry.kids.map(k => k.n).join();
+
+test('転出：その学期から在籍を外し、前の学期の結果は残す。まだ無い学期にも効く', () => {
+  const G = loadCode({ strip: true, sheets: TBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  let d = j(G.apiTransferOut(3, '2学期'));
+  assert.equal(kidsOf(d, '1学期'), '1,2,3,4');
+  assert.equal(kidsOf(d, '2学期'), '1,2,4');
+  assert.equal(d.per['2学期'].ranking.length, 3);
+  assert.equal(G.__book['名簿'].getRange(4, 12).getValue(), '2学期');
+  assert.equal(G.__book['設定'].getRange(3, 3).getValue(), '', '設定の除外番号は書き換えない');
+  assert.deepEqual(d.roster.find(r => r.n === 3), { n: 3, name: '高橋 翔', tin: '', tout: '2学期' });
+  d = j(G.apiTransferUndo(3, 'out'));
+  assert.equal(kidsOf(d, '2学期'), '1,2,3,4', '取り消すと戻る');
+  d = j(G.apiTransferOut(4, '3学期'));   // 設定にまだ無い学期：今ある学期では在籍のまま
+  assert.equal(kidsOf(d, '2学期'), '1,2,3,4');
+  G.__book['設定'].getRange(4, 1, 1, 2).setValues([['3学期', 4]]);
+  assert.equal(j(G.apiLoad()).per['3学期'].entry.kids.map(k => k.n).join(), '1,2,3', '次の学期を作ると外れている');
+});
+
+test('転入：いちばん後ろの次の番号。その学期から在籍し、前の学期には出ない。指名が無ければ取り消せる', () => {
+  const G = loadCode({ strip: true, sheets: TBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiTransferOut(3, '2学期');
+  let d = j(G.apiTransferIn('  山田　花子 ', '2学期'));
+  assert.equal(kidsOf(d, '1学期'), '1,2,3,4');
+  assert.equal(kidsOf(d, '2学期'), '1,2,4,5', '3番は使い回さず5番');
+  assert.deepEqual(G.__book['名簿'].getRange(6, 1, 1, 2).getValues(), [[5, '山田 花子']]);
+  assert.equal(G.__book['名簿'].getRange(6, 11).getValue(), '2学期');
+  G.saveNomination('2学期', 5, 'named', [1]);
+  assert.equal(j(G.apiLoad()).per['2学期'].ranking.find(r => r.n === 1).in, 2, '転入した児童の指名を数える');
+  assert.throws(() => G.apiTransferUndo(5, 'in'), /指名が入っている/);
+  d = j(G.apiTransferIn('木村 大翔', '3学期'));   // 次の学期から：今ある学期には出ない
+  assert.equal(kidsOf(d, '2学期'), '1,2,4,5');
+  d = j(G.apiTransferUndo(6, 'in'));
+  assert.equal(d.roster.map(r => r.n).join(), '1,2,3,4,5', '指名の無い転入は名簿から消せる');
+  assert.throws(() => G.apiTransferIn('', '2学期'), /氏名/);
+});
+
+/* ---------- 調査の区切り（学期・月）と回を足す ---------- */
+const MBOOK = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号', '未回答']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名', '性別'], [1, '佐藤 健太', '', '', ''], [2, '鈴木 美咲', '', '', ''], [3, '高橋 翔', '', '', ''], [4, '田中 陽菜', '', '', '']],
+  '指名': [['学期', 'A', 'B']],
+});
+test('区切り：既定は学期。月ごとに替えると、今ある回を今の月1つにまとめ、転入・転出の回も付け替える', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  let d = j(G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜', '2学期'));
+  assert.equal(d.unit, '学期');
+  G.apiTransferOut(2, '2学期');
+  d = j(G.apiSetUnit('月', '9月'));
+  assert.equal(d.unit, '月');
+  assert.deepEqual(d.terms, ['9月']);
+  assert.equal(kidsOf(d, '9月'), '1,4', '除外（3番）と転出（2番）を引き継ぐ');
+  assert.equal(G.__book['名簿'].getRange(3, 12).getValue(), '9月');
+  assert.equal(G.__book['設定'].getRange(2, 6).getValue(), '月');
+});
+test('回を足す：暦の順に並べ、在籍は直前の回から引き継ぐ。月ごとで10回でも組み立てられる', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔\n4\t田中 陽菜', '1学期');
+  G.apiSetUnit('月', '5月');
+  G.apiAddTerm('9月');
+  let d = j(G.apiAddTerm('7月'));
+  assert.deepEqual(d.terms, ['5月', '7月', '9月'], '後から足した7月は5月と9月の間');
+  assert.throws(() => G.apiAddTerm('7月'), /もうあります/);
+  assert.throws(() => G.apiAddTerm('2学期'), /選べません/);
+  G.saveNomination('5月', 1, 'named', [2]);
+  assert.throws(() => G.apiSetUnit('学期', '1学期'), /替えられません/);
+  ['6月', '10月', '11月', '12月', '1月', '2月', '3月'].forEach(m => G.apiAddTerm(m));
+  d = j(G.apiLoad());
+  assert.equal(d.terms.length, 10);
+  assert.deepEqual(d.terms, ['5月', '6月', '7月', '9月', '10月', '11月', '12月', '1月', '2月', '3月']);
+  assert.equal(d.change.terms.length, 10, '推移も10回');
+});
+test('転入・転出：まだ無い月を選ぶと、暦の順で今ある回の間に効く', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔\n4\t田中 陽菜', '1学期');
+  G.apiSetUnit('月', '4月');
+  G.apiAddTerm('9月');
+  let d = j(G.apiTransferOut(2, '6月'));   // 6月は無い：4月には在籍、9月からは外れる
+  assert.equal(kidsOf(d, '4月'), '1,2,3,4');
+  assert.equal(kidsOf(d, '9月'), '1,3,4');
+  d = j(G.apiAddTerm('6月'));
+  assert.equal(kidsOf(d, '6月'), '1,3,4', '足した6月から外れる');
 });

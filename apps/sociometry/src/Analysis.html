@@ -7,7 +7,8 @@
   .an-seg{display:grid; grid-auto-flow:column; grid-auto-columns:calc(var(--target)*2); column-gap:var(--unit);}
   .an-seg button, .an-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
   .an-seg button:active, .an-btn:active{transform:scale(.97);}
-  .an-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .an-seg button[aria-checked=true]{background:var(--sel2,#3A4458); border-color:var(--sel2,#3A4458); color:var(--panel); font-weight:700;}   /* 2段目（見方） */
+  #anTools .an-seg button[aria-checked=true]{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680);}   /* 3段目（縦の軸） */
   .an-btn{min-width:var(--target);}
   .an-sel{height:var(--target); width:calc(var(--target)*4); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:16px; font-weight:700; padding:0 var(--unit); background:var(--panel); color:var(--ink);}
   .an-sw{display:inline-flex; align-items:center; gap:var(--unit); height:var(--target); border:0; background:none; font:inherit; color:var(--ink); cursor:pointer; padding:0;}
@@ -28,6 +29,11 @@
   .an-tbl td .sub{display:block; font-size:13px; color:var(--sub); line-height:1.4;}
   .an-warn{color:var(--amber-ink); font-weight:700;}
   /* 児童 */
+  .an-pick{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center; margin-top:calc(var(--unit)*2);}
+  .an-pick .an-btn{min-width:calc(var(--unit)*10);}
+  .an-pick .an-btn.on{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680); color:var(--panel); font-weight:700;}   /* 3段目 */
+  .an-pick .an-btn.on::before{content:'✓ ';}
+  .an-pick .an-btn:disabled{opacity:.45; cursor:default;}
   .an-terms{display:grid; gap:calc(var(--unit)*2); margin-top:calc(var(--unit)*2);}
   .an-ego{display:block; width:100%; height:auto; max-height:220px;}
   .an-list{margin:var(--unit) 0 0; display:grid; grid-template-columns:auto 1fr; gap:calc(var(--unit)*.5) calc(var(--unit)*1.5); font-size:14px; line-height:1.5;}
@@ -160,10 +166,28 @@ function viewChild() {
      + '<span class="an-key"><svg width="28" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="' + C.out + '" stroke-width="2"/></svg>この児童が挙げた（返されていない）</span>'
      + '<span class="an-key"><svg width="28" height="8"><line x1="0" y1="4" x2="28" y2="4" stroke="' + C.into + '" stroke-width="2" stroke-dasharray="5 3"/></svg>この児童を挙げた（返していない）</span>'
      + '<span class="an-tag new">新</span> <span class="an-tag keep">続</span> 前の学期から</p>';
-  h += '<div class="an-terms" style="grid-template-columns:repeat(' + D.terms.length + ',minmax(0,1fr))">';
-  D.terms.forEach(function (tm) { h += '<div class="an-card" data-term="' + esc(tm) + '"><h3>' + esc(tm) + '</h3></div>'; });
+  // 4回以上：カードに並べる回を最大3つ選ぶ（初めは最初・1つ前・最新）。カードの大きさは3つ並べた時のまま
+  var shown = D.terms;
+  if (D.terms.length > 3) {
+    S.pick = (S.pick || []).filter(function (x) { return D.terms.indexOf(x) >= 0; });
+    if (!S.pick.length) S.pick = [D.terms[0], D.terms[D.terms.length - 2], D.terms[D.terms.length - 1]];
+    shown = D.terms.filter(function (x) { return S.pick.indexOf(x) >= 0; });
+    h += '<div class="an-pick" role="group" aria-label="並べる学期（3つまで）">' + D.terms.map(function (x) {
+      var on = S.pick.indexOf(x) >= 0, dis = (!on && S.pick.length >= 3) || (on && S.pick.length === 1);
+      return '<button type="button" class="an-btn' + (on ? ' on' : '') + '" data-pick="' + esc(x) + '" aria-pressed="' + on + '"' + (dis ? ' disabled' : '') + '>' + esc(x) + '</button>';
+    }).join('') + '<span class="an-note">カードに並べる学期を3つまで選ぶ（外すと別の学期を選べる）</span></div>';
+  }
+  h += '<div class="an-terms" style="grid-template-columns:repeat(' + shown.length + ',minmax(0,1fr))">';
+  shown.forEach(function (tm) { h += '<div class="an-card" data-term="' + esc(tm) + '"><h3>' + esc(tm) + '</h3></div>'; });
   $('anBody').innerHTML = h + '</div>';
-  D.terms.forEach(function (tm) { egoCard($('anBody').querySelector('[data-term="' + tm + '"]'), tm, n); });
+  shown.forEach(function (tm) { egoCard($('anBody').querySelector('[data-term="' + tm + '"]'), tm, n); });
+  var pk = $('anBody').querySelector('.an-pick');
+  if (pk) pk.onclick = function (e) {
+    var b = e.target.closest('button[data-pick]'); if (!b || b.disabled) return;
+    var i = S.pick.indexOf(b.dataset.pick);
+    if (i >= 0) S.pick.splice(i, 1); else S.pick.push(b.dataset.pick);
+    var top = $('anBody').scrollTop; render(); $('anBody').scrollTop = top;
+  };
 }
 
 function egoCard(box, tm, n) {

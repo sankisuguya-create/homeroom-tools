@@ -13,21 +13,56 @@
     gap:var(--unit) calc(var(--unit)*2); padding:var(--unit) calc(var(--unit)*2) calc(var(--unit)*2);
   }
   .sg *{box-sizing:border-box;}
-  .sg-bar{grid-column:1 / -1; display:flex; align-items:center; gap:var(--unit); flex-wrap:wrap;}
-  .sg-plot{min-height:0; min-width:0; display:flex;}
+  /* 上の段は1行で高さを固定する。グループの数が多くても段が増えず、図の大きさが変わらない（グループのボタンは横にスクロール） */
+  .sg-bar{grid-column:1 / -1; display:flex; align-items:flex-start; gap:var(--unit); flex-wrap:nowrap; min-width:0;
+    height:calc(var(--target) + var(--unit)*1.5);}
+  .sg-bar > *{flex:none;}
+  .sg-bar .sep{align-self:center; margin-top:calc(var(--unit)*-1.5);}
+  .sg-bar #classCtl{flex:1 1 auto; min-width:0; flex-wrap:nowrap;}
+  .sg-bar #childCtl{flex-wrap:nowrap;}
+  .sg #chips{flex:0 1 auto; min-width:0; flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; align-items:flex-start;
+    height:calc(var(--target) + var(--unit)*1.5); scrollbar-width:thin; overscroll-behavior-x:contain;}
+  .sg #chips.more{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 40px),transparent);}
+  .sg #chips .chip{flex:none;}
+  .sg-plot{min-height:0; min-width:0; display:flex; position:relative;}
+  /* 学期を並べる：右の説明を畳み、学期ごとの小さな関係図を横に並べる（位置は全学期で同じ） */
+  .sg.cmp{grid-template-columns:minmax(0,1fr);}
+  .sg.cmp .sg-side{display:none;}
+  .sg #cmp{display:none; width:100%; height:100%; flex-direction:column; gap:var(--unit);}
+  .sg.cmp #cmp{display:flex;}
+  .sg #cmpRow{flex:1 1 0; min-height:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--unit);}
+  /* 4回以上：並べる回を最大3つ選ぶ（図の大きさを3つ並べた時のまま保つ） */
+  .sg #cmpPick{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center;}
+  .sg #cmpPick button{min-width:calc(var(--unit)*10); font-size:14px;}
+  .sg #cmpPick button.on{background:var(--sel3,#5A6680); border-color:var(--sel3,#5A6680);}   /* 3段目 */
+  .sg #cmpPick button.on::before{content:'✓ ';}
+  .sg #cmpPick button:disabled{opacity:.45; cursor:default;}
+  .sg #cmpPick .note{font-size:13px; color:var(--sub);}
+  .sg.cmp #svg, .sg.cmp #sgNext{display:none;}
+  .sg .sg-mini{min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; cursor:pointer;}
+  .sg .sg-mini.cur{outline:2px solid var(--ink); outline-offset:-1px;}
+  .sg .sg-mini h4{margin:0; padding:var(--unit) calc(var(--unit)*1.5) 0; font-size:16px; line-height:1.5; display:flex; gap:var(--unit); align-items:baseline; flex-wrap:wrap;}
+  .sg .sg-mini h4 small{font-size:13px; font-weight:400; color:var(--sub);}
+  .sg .sg-mini svg{flex:1 1 0; min-height:0; height:auto; border:0; border-radius:0 0 12px 12px;}
+  .sg svg.sg-defs{position:absolute; width:0; height:0; border:0; overflow:hidden;}
+  /* 1学期ずつ：図の左上の学期名を押す（または図の余白を押す）と次の学期へ。最後の次は最初に戻る */
+  .sg #sgNext{position:absolute; left:var(--unit); top:var(--unit); z-index:1; min-width:calc(var(--target)*2.2); font-size:16px; font-weight:700;
+    color:var(--ink); background:rgba(255,255,255,.92);}
+  .sg #sgNext span{font-size:13px; font-weight:400; color:var(--sub); margin-left:var(--unit);}
   .sg-side{min-height:0; overflow:auto; display:flex; flex-direction:column; gap:var(--unit);}
   /* 狭い窓（シートのダイアログ 920px など）：縦に積んで、全体をスクロール */
   @media (max-width:1000px){
     .sg{height:auto; grid-template-columns:minmax(0,1fr); grid-template-rows:auto;}
+    .sg #cmp{height:auto;}
     .sg-plot{display:block;}
     .sg-side{overflow:visible;}
   }
-  .sg .stat{font-size:12px; color:var(--sub); margin-left:var(--unit); line-height:1.5;}
-  .sg .grp{display:inline-flex; gap:var(--unit); align-items:center; flex-wrap:wrap;}
+  .sg .stat{font-size:13px; color:var(--sub); line-height:1.5;}
+  .sg .grp{display:inline-flex; gap:var(--unit); align-items:flex-start;}
   .sg button{height:var(--target); min-width:calc(var(--target)*1.8); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     background:var(--panel); font:inherit; font-size:13px; cursor:pointer; color:var(--sub); transition:transform .1s;}
   .sg button:active{transform:scale(.97);}
-  .sg button.on{background:var(--ink); color:var(--panel); border-color:var(--ink); font-weight:700;}
+  .sg button.on{background:var(--sel2,#3A4458); color:var(--panel); border-color:var(--sel2,#3A4458); font-weight:700;}   /* 2段目 */
   .sg select{height:var(--target); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px; background:var(--panel); color:var(--ink);}
   .sg .sep{width:1px; height:calc(var(--target)*.6); background:var(--line);}
   .sg button.chip{min-width:calc(var(--target)*1.5); border-radius:999px; font-size:12px;
@@ -58,6 +93,11 @@
     <button id="scClass" class="on" onclick="UI.setScope('class')">全体</button>
     <button id="scChild" onclick="UI.setScope('child')">特定児童</button>
     <span class="sep"></span>
+    <span id="modeCtl" class="grp" style="display:none">
+      <button id="mOne" class="on" onclick="UI.setMode('one')">1学期ずつ</button>
+      <button id="mCmp" onclick="UI.setMode('cmp')">並べる</button>
+      <span class="sep"></span>
+    </span>
     <button id="exportBtn" onclick="UI.toggleExport()">分析用</button>
     <span class="sep"></span>
 
@@ -66,30 +106,33 @@
       <button id="vClique" class="on" onclick="UI.setView('clique')">グループ</button>
       <button id="vAll"    onclick="UI.setView('all')">すべて</button>
       <span id="chips" class="grp"></span>
-      <button id="clearHL" style="display:none" onclick="UI.clearSelection()">選択解除</button>
+      <button id="clearHL" style="visibility:hidden" onclick="UI.clearSelection()">選択解除</button>
     </span>
 
     <span id="childCtl" class="grp" style="display:none">
       <select id="childSel" aria-label="児童" onchange="UI.pickChild(this.value)"></select>
       <button onclick="UI.setScope('class')">全体へ戻る</button>
     </span>
-
-    <span class="stat" id="stat"></span>
   </div>
 
   <div class="sg-plot">
-  <svg id="svg" viewBox="0 0 880 540" preserveAspectRatio="xMidYMid meet">
+  <svg class="sg-defs" aria-hidden="true" focusable="false">
     <defs>
       <marker id="arrowGrey" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="#AAB4C0"/></marker>
       <marker id="arrowOut"  markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,3 L0,6 Z" fill="#C2410C"/></marker>
       <marker id="arrowIn"   markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L8,3 L0,6 Z" fill="#2563EB"/></marker>
     </defs>
+  </svg>
+  <button id="sgNext" type="button" style="display:none" onclick="UI.nextTerm()"></button>
+  <svg id="svg" viewBox="0 0 880 540" preserveAspectRatio="xMidYMid meet">
     <g id="edgeLayer"></g>
     <g id="nodeLayer"></g>
   </svg>
+  <div id="cmp"></div>
   </div>
 
   <div class="sg-side">
+    <div class="stat" id="stat"></div>
     <div class="legend" id="legend"></div>
     <div id="exportBox" style="display:none">
       <div class="sg-copy">
@@ -131,6 +174,7 @@ var COLOR = {
 };
 
 var GEO = { cx:440, cy:258, radius:205, nodeMin:6, nodeMax:22, nodePerIn:1.4, labelGap:9 };
+var LABEL_SIZE = 12;   // 名字の文字の大きさ（図の単位）。並べる時は図が縮むので大きくする
 
 var OPACITY = { hidden:0.12, dim:0.18, linked:0.75, full:1,
                 edgeCore:0.95, edgeMutual:0.8, edgeOneway:0.3,
@@ -156,10 +200,27 @@ function normalize(d) {
 var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
 
 var DATA = normalize({}), nodeByN = {}, cliqueById = {};
+// アプリから全学期を受け取った時だけ持つ：{ terms:[{name, socio}], term:今の学期名, onTerm:function(学期名) }
+// シートのダイアログ（1学期分だけ）では null で、学期の並べる・めくるは出さない
+var CTX = null;
+// アプリだけが渡す：匿名ラベルの無い児童にだけラベルを付けて読み直す
+var MAKE_ANON = null;
 
 /* ---------- 状態 ---------- */
 // selected: 表示するグループIDの配列。空＝全グループを表示。
-var state = { scope:'class', view:'clique', child:null, selected:[] };
+// mode: 'one'（1学期ずつ。学期名か図の余白を押すと次の学期）| 'cmp'（学期を横に並べる）
+var KEY_MODE = 'socio.sg.mode';
+function getMode() { try { return localStorage.getItem(KEY_MODE) === 'cmp' ? 'cmp' : 'one'; } catch (e) { return 'one'; } }
+function putMode(m) { try { localStorage.setItem(KEY_MODE, m); } catch (e) {} }
+var state = { scope:'class', view:'clique', child:null, selected:[], mode:getMode() };
+
+// 1学期分のデータを入れる（並べる時は学期ごとに入れ替えて描く）
+function useData(d) {
+  DATA = d;
+  nodeByN = {}; DATA.nodes.forEach(function (n) { nodeByN[n.n] = n; });
+  cliqueById = {}; DATA.cliques.forEach(function (c) { cliqueById[c.id] = c; });
+}
+function cmpOn() { return !!CTX && state.mode === 'cmp'; }
 
 /* ---------- 純ヘルパ ---------- */
 function asc(a, b) { return a - b; }
@@ -211,10 +272,16 @@ function radiusOf(nd) {
   return Math.min(GEO.nodeMax, GEO.nodeMin + nd.in * GEO.nodePerIn);
 }
 
-/* ---------- 配置（出席番号順の円環・学期をまたいで不変） ---------- */
+/* ---------- 配置（出席番号順の円環・学期をまたいで不変） ----------
+   全学期を受け取った時は、全学期の児童を合わせた並びで置く（転出・転入があっても、同じ児童は
+   どの学期でも同じ位置。めくる・並べるで線の変化だけが目に入る） */
 var pos = {};
 function computeLayout() {
-  var ns = DATA.nodes.slice().sort(function (a, b) { return a.n - b.n; });
+  var seen = {}, ns = [];
+  (CTX ? CTX.terms.map(function (t) { return t.socio.nodes; }) : [DATA.nodes]).forEach(function (list) {
+    (list || []).forEach(function (nd) { if (!seen[nd.n]) { seen[nd.n] = true; ns.push(nd); } });
+  });
+  ns.sort(function (a, b) { return a.n - b.n; });
   var k = ns.length || 1;
   pos = {};
   ns.forEach(function (nd, i) {
@@ -398,7 +465,7 @@ function renderOuterLabel(g, nd, p, r, focused) {
   var y = p.y + (r + GEO.labelGap) * sin + (sin > 0.6 ? 9 : (sin < -0.6 ? -2 : 4));
   var anchor = (cos > 0.25) ? 'start' : (cos < -0.25 ? 'end' : 'middle');
   drawText(g, x, y, text, {
-    anchor:anchor, size:'12', weight: focused ? '700' : '500',
+    anchor:anchor, size:String(LABEL_SIZE), weight: focused ? '700' : '500',
     fill: nd.isolate ? COLOR.isolate : COLOR.ink
   });
 }
@@ -411,6 +478,7 @@ function renderNodes(layer, ctx) {
     var focused = (state.scope === 'child' && nd.n === state.child);
 
     var g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'nd');
     g.setAttribute('opacity', nodeOpacity(nd, ctx));
 
     var c = document.createElementNS(SVG_NS, 'circle');
@@ -475,6 +543,14 @@ function renderLegend() {
         + (state.view === 'all' ? '：太線＝グループ内の相互／濃い細線＝メンバーの指名・被指名' : ''),
         state.selected.length === 1 ? cliqueColor(state.selected[0]) : COLOR.ink);
     }
+  }
+  if (cmpOn()) {
+    html += sp('並べる：丸の位置は全学期で同じ（出席番号順）')
+         + sp('丸を押す＝その児童を全学期で見る／図の余白を押す＝その学期を1つだけ大きく見る')
+         + sp('グループの番号と色は学期ごとに付け直す（別の学期の G1 は同じ集まりとは限らない）')
+         + sp('太い枠＝上の段で選んでいる学期');
+  } else if (CTX) {
+    html += sp('左上の学期名か、図の余白を押す＝次の学期（最後の次は最初に戻る）');
   }
   // 常に出すのは「？」と、絞り込みの状態（どのグループを表示中か）だけ
   var on = hasSelection() && state.scope !== 'child'
@@ -679,7 +755,8 @@ function buildChips() {
 
 function syncChips() {
   var clear = document.getElementById('clearHL');
-  clear.style.display = hasSelection() ? 'inline-block' : 'none';
+  // 消して詰めると、横に並ぶボタンの位置が動く。枠を残して見えなくする
+  clear.style.visibility = hasSelection() && !cmpOn() ? 'visible' : 'hidden';
   var chips = document.getElementById('chips').getElementsByClassName('chip');
   for (var i = 0; i < chips.length; i++) {
     var id = parseInt(chips[i].dataset.cliqueId, 10);
@@ -687,20 +764,118 @@ function syncChips() {
     chips[i].className = 'chip' + (hasSelection() && !on ? ' off' : '');
     chips[i].style.borderColor = on ? COLOR.ink : 'transparent';
   }
+  // 並べる時はグループを選ばない（番号が学期ごとに別なので）。枠は残す
+  document.getElementById('chips').style.visibility = cmpOn() ? 'hidden' : '';
+  syncChipFade();
+}
+// グループのボタンが右にはみ出している間だけ、右端を薄くして「続きがある」と示す
+function syncChipFade() {
+  var box = document.getElementById('chips');
+  var more = box.scrollWidth > box.clientWidth + 1 && box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
+  box.classList.toggle('more', more);
 }
 
 /* ---------- 全体描画 ---------- */
-function render() {
-  var edgeLayer = document.getElementById('edgeLayer');
-  var nodeLayer = document.getElementById('nodeLayer');
+function drawInto(edgeLayer, nodeLayer) {
   edgeLayer.innerHTML = ''; nodeLayer.innerHTML = '';
-
   var ctx = { hlNeighbor: neighborsOfHighlight(), childVisible: neighborsOfChild() };
-
   if (state.scope === 'class') renderEdgesClass(edgeLayer);
   else if (state.child != null) renderEdgesChild(edgeLayer);
-
   renderNodes(nodeLayer, ctx);
+}
+
+function termNames() { return CTX ? CTX.terms.map(function (t) { return t.name; }) : []; }
+
+// 学期を並べる：学期ごとに小さな関係図。ラベルを大きくして、縮めても名前が読める大きさにする
+var MINI_VIEWBOX = '125 -4 630 526';   // 円環と名字（17）が収まる範囲だけを切り出す
+// 4回以上の時に並べる回（最大3つ）。初めは最初・1つ前・最新（始まりと直近の変化が見える）。学期・読み直しをまたいで保つ
+var CMP_MAX = 3, PICK = null;
+function cmpTerms() {
+  var ns = termNames();
+  if (ns.length <= CMP_MAX) return CTX.terms;
+  PICK = (PICK || []).filter(function (n) { return ns.indexOf(n) >= 0; });
+  if (!PICK.length) PICK = [ns[0], ns[ns.length - 2], ns[ns.length - 1]];
+  return CTX.terms.filter(function (t) { return PICK.indexOf(t.name) >= 0; });
+}
+function renderPick(box) {
+  var ns = termNames();
+  if (ns.length <= CMP_MAX) return;
+  var bar = document.createElement('div'); bar.id = 'cmpPick'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '並べる学期（3つまで）');
+  ns.forEach(function (n) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.v = n;
+    var on = PICK.indexOf(n) >= 0;
+    b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.disabled = !on && PICK.length >= CMP_MAX;   // 3つ選んでいる時は、外してから選ぶ（どれが外れるかを予測させない置き換えはしない）
+    if (on && PICK.length === 1) b.disabled = true;   // 最後の1つは外せない
+    b.addEventListener('click', function () {
+      var i = PICK.indexOf(n);
+      if (i >= 0) PICK.splice(i, 1); else PICK.push(n);
+      render();
+    });
+    bar.appendChild(b);
+  });
+  var nt = document.createElement('span'); nt.className = 'note'; nt.textContent = '並べる学期を3つまで選ぶ（外すと別の学期を選べる）';
+  bar.appendChild(nt);
+  box.appendChild(bar);
+}
+function renderCompare() {
+  var root = document.getElementById('cmp'), keep = DATA;
+  root.innerHTML = '';
+  var list = cmpTerms();
+  renderPick(root);
+  var box = document.createElement('div'); box.id = 'cmpRow'; root.appendChild(box);
+  list.forEach(function (t) {
+    var cell = document.createElement('div');
+    cell.className = 'sg-mini' + (t.name === CTX.term ? ' cur' : '');
+    cell.dataset.term = t.name;
+    var h = document.createElement('h4'), sm = document.createElement('small');
+    var d = normalize(t.socio);
+    var iso = d.nodes.filter(function (n) { return n.isolate; }).length;
+    h.textContent = t.name;
+    sm.textContent = 'グループ' + d.cliques.length + '・被指名ゼロ ' + iso + '人'
+      + (d.R < d.nodes.length ? '・未回答' + (d.nodes.length - d.R) + '人' : '');
+    h.appendChild(sm); cell.appendChild(h);
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', MINI_VIEWBOX);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svg.setAttribute('class', 'sg-mini-svg');
+    var el = document.createElementNS(SVG_NS, 'g'), nl = document.createElementNS(SVG_NS, 'g');
+    svg.appendChild(el); svg.appendChild(nl); cell.appendChild(svg);
+    useData(d);
+    var sel = state.selected; state.selected = [];
+    LABEL_SIZE = 17;
+    drawInto(el, nl);
+    LABEL_SIZE = 12; state.selected = sel;
+    cell.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('g.nd')) return;   // 丸は児童を選ぶ
+      UI.openTerm(t.name);
+    });
+    box.appendChild(cell);
+  });
+  useData(keep);
+}
+
+function syncMode() {
+  var on = !!CTX;
+  document.getElementById('modeCtl').style.display = on ? '' : 'none';
+  document.getElementById('mOne').className = state.mode === 'one' ? 'on' : '';
+  document.getElementById('mCmp').className = state.mode === 'cmp' ? 'on' : '';
+  document.getElementById('sgRoot').classList.toggle('cmp', cmpOn());
+  var nx = document.getElementById('sgNext');
+  nx.style.display = (on && !cmpOn()) ? '' : 'none';
+  if (on) {
+    var ns = termNames(), i = ns.indexOf(CTX.term), next = ns[(i + 1) % ns.length];
+    nx.innerHTML = '';
+    nx.appendChild(document.createTextNode(CTX.term));
+    var sp2 = document.createElement('span'); sp2.textContent = '▶ ' + next; nx.appendChild(sp2);
+    nx.setAttribute('aria-label', '次の学期へ（' + next + '）');
+  }
+}
+
+function render() {
+  syncMode();
+  if (cmpOn()) renderCompare();
+  else drawInto(document.getElementById('edgeLayer'), document.getElementById('nodeLayer'));
   renderLegend(); renderPanel(); renderStat(); syncChips();
 }
 
@@ -737,6 +912,28 @@ var UI = {
 
   clearSelection: function () { state.selected = []; render(); },
 
+  // 1学期ずつ／並べる。並べる時はグループの選択を外す（番号が学期ごとに別なので）
+  setMode: function (m) {
+    if (!CTX) return;
+    state.mode = m; putMode(m);
+    if (m === 'cmp') state.selected = [];
+    render();
+  },
+
+  // 次の学期へ（最後の次は最初）。学期の切り替えはアプリが行い、mount で戻ってくる
+  nextTerm: function () {
+    if (!CTX) return;
+    var ns = termNames(), i = ns.indexOf(CTX.term);
+    CTX.onTerm(ns[(i + 1) % ns.length]);
+  },
+
+  // 並べた図の1つを押す：その学期を1学期ずつの表示で開く
+  openTerm: function (name) {
+    if (!CTX) return;
+    state.mode = 'one'; putMode('one');
+    if (name === CTX.term) render(); else CTX.onTerm(name);
+  },
+
   // 分析用テキストの表示切替。出力は常に匿名ラベルのみ（氏名・出席番号は含めない）
   toggleExport: function () {
     var box = document.getElementById('exportBox');
@@ -748,7 +945,18 @@ var UI = {
     if (!anonReady()) {
       var lacking = DATA.nodes.filter(function (nd) { return !nd.anon; })
                               .map(function (nd) { return nd.n; });
-      document.getElementById('panel').textContent =
+      var panel = document.getElementById('panel');
+      if (MAKE_ANON) {
+        // アプリ：その場で付ける（付いているラベルは変えないので、前に書き出した文との対応は崩れない）
+        panel.textContent = '匿名ラベルの無い児童がいるため出力できません。\n'
+          + '未設定の出席番号: ' + (lacking.length ? lacking.join(', ') : '(不明)') + '\n'
+          + '（「名簿」に氏名の無い番号には付けられません。先に氏名を書いてください）\n\n';
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = '匿名ラベルを付ける';
+        b.addEventListener('click', function () { b.disabled = true; MAKE_ANON(); });
+        panel.appendChild(b);
+        return;
+      }
+      panel.textContent =
         '匿名ラベルが未設定のため出力できません。\n'
         + '未設定の出席番号: ' + (lacking.length ? lacking.join(', ') : '(不明)') + '\n\n'
         + '対処:\n'
@@ -797,13 +1005,14 @@ function buildChildSelect() {
 
 function $(id) { return document.getElementById(id); }
 
-/* 学期のデータを入れて描き直す。表示の切り替え（相互のみ／グループ／すべて）は学期をまたいで保つ */
-function mount(d) {
-  DATA = normalize(d);
-  nodeByN = {}; DATA.nodes.forEach(function (n) { nodeByN[n.n] = n; });
-  cliqueById = {}; DATA.cliques.forEach(function (c) { cliqueById[c.id] = c; });
+/* 学期のデータを入れて描き直す。表示の切り替え（相互のみ／グループ／すべて・1学期ずつ／並べる）と、
+   選んだ児童は学期をまたいで保つ。ctx（アプリだけが渡す）：{ terms:[{name, socio}], term, onTerm } */
+function mount(d, ctx) {
+  CTX = (ctx && ctx.terms && ctx.terms.length >= 2 && typeof ctx.onTerm === 'function') ? ctx : null;
+  MAKE_ANON = (ctx && typeof ctx.makeAnon === 'function') ? ctx.makeAnon : null;
+  useData(normalize(d));
   var keepChild = (state.child != null && nodeByN[state.child]) ? state.child : null;
-  state = { scope: keepChild != null ? state.scope : 'class', view: state.view, child: keepChild, selected: [] };
+  state = { scope: keepChild != null ? state.scope : 'class', view: state.view, child: keepChild, selected: [], mode: state.mode };
   computeLayout();
   buildChildSelect();
   buildChips();
@@ -832,6 +1041,14 @@ function mount(d) {
       + '\n（Code.gs と SocioView.html の版が一致しているか確認してください）';
   }
 }
+// 1学期ずつの図：余白（丸以外）を押すと次の学期へ。同じ場所を押すだけで順に回す
+document.getElementById('svg').addEventListener('click', function (e) {
+  if (!CTX || cmpOn() || state.mode !== 'one') return;
+  if (e.target.closest && e.target.closest('g.nd')) return;
+  UI.nextTerm();
+});
+document.getElementById('chips').addEventListener('scroll', syncChipFade, { passive: true });
+window.addEventListener('resize', syncChipFade);
 window.SocioGramView = { mount: mount };
 
 })();
