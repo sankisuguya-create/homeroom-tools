@@ -169,8 +169,13 @@
   .ro-prev.warn{color:var(--amber-ink);}
 
   /* 最初の画面：使う人の分析用シートを決める（全員で1つのウェブアプリ。データは各自のドライブ） */
-  .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); overflow:auto; display:flex; justify-content:center; align-items:flex-start; gap:calc(var(--unit)*3); padding:calc(var(--unit)*4) calc(var(--unit)*2);}
-  .ap-setup .gd-list{width:300px; flex:none;}
+  /* 手順は、どの画面でも右の同じ位置・同じ幅（アプリの手順の列と同じ 312px）。画面が替わっても手順が動かない */
+  .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); display:grid; grid-template-columns:minmax(0,1fr) 312px;}
+  .ap-setup > .ap-card{grid-column:1; grid-row:1; justify-self:center; align-self:start; margin:calc(var(--unit)*4) calc(var(--unit)*2); max-height:calc(100% - var(--unit)*8); overflow:auto; box-sizing:border-box;}
+  .ap-setup > .gd-list{grid-column:2; grid-row:1; overflow:auto; background:var(--panel); border-left:1px solid var(--line); box-shadow:-6px 0 18px rgba(27,31,42,.08);
+    padding:calc(var(--unit)*2); box-sizing:border-box; align-content:start;}
+  /* 見出しはアプリの手順の列と同じ「はじめての手順」（高さも同じにして、手順の並ぶ高さをそろえる） */
+  .ap-setup > .gd-list::before{content:'はじめての手順'; display:flex; align-items:center; height:var(--target); font-size:16px; font-weight:700; margin-bottom:calc(var(--unit)*-2);}
   .ap-setup[hidden], .ap-setup [hidden]{display:none;}
   .ap-setup .ap-card{width:min(640px,100%); display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
   .ap-setup h2{font-size:20px; margin:0;}
