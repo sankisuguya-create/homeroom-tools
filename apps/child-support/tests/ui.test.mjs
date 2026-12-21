@@ -1052,6 +1052,24 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(got[0] === '一覧 タロウ' && /一覧町/.test(got[1]) && got[2] === false && got[3] === 77, '一覧表で名前・住所・性別・番号をまとめて直せる');
   await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk'); await p.click(`[data-bks="${ids[0]}"]`); await p.waitForSelector('#mtx');
   ok(true, '一覧表の「兄弟…」で兄弟・備考の窓が開く'); await p.keyboard.press('Escape');
+  { // 直した所がある時の「兄弟…」：断らずに、保存してから開く。名前で先に示し、表は動かさない
+    await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk');
+    const sib = `[data-bks="${ids[0]}"]`, box = () => p.locator(sib).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); });
+    await p.waitForTimeout(400); // 窓の開く動きが終わってから測る
+    const b0 = await box(); await p.fill(`[data-bk="${ids[0]}:name"]`, '一覧 ハナコ');
+    ok(await p.textContent(sib) === '保存して兄弟…' && await box() === b0, '一覧表：直すと「保存して兄弟…」に変わり、位置と幅は動かない');
+    const no = await p.inputValue(`[data-bk="${ids[0]}:no"]`); await p.fill(`[data-bk="${ids[0]}:no"]`, '77'); await p.click(sib);
+    ok(await p.locator('table.bulk').count() === 1 && await p.locator('#mtx').count() === 0, '一覧表：番号が重なっている時は、保存も兄弟の窓もせずに残る');
+    await p.fill(`[data-bk="${ids[0]}:no"]`, no); await p.click(sib); await p.waitForSelector('#mtx');
+    ok(await p.evaluate(i => App.st.data.kids[i].name, ids[0]) === '一覧 ハナコ' && /ハナコ/.test(await p.textContent('.dlg')), '一覧表：「保存して兄弟…」で保存され、直した名前で兄弟の窓が開く');
+    await p.keyboard.press('Escape');
+  }
+  { // 名簿の欄に保存していない変更がある時の「一覧表で直す」：断らずに、保存してから開く
+    const td = p.locator('td.cc[data-k="k1"]').first(); await td.click({ position: { x: 6, y: 6 } });
+    ok(/保存して一覧表で直す…（1件）/.test(await p.textContent('#bulkB')), '名簿の欄を変えると、「保存して一覧表で直す…（1件）」に変わる');
+    await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk');
+    ok(/保存済み/.test(await p.textContent('#rsave')), '保存してから一覧表が開く（変更は残る）'); await p.keyboard.press('Escape');
+  }
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
