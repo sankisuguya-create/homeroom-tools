@@ -58,7 +58,7 @@ export function loadCode({ strip = false, sheets = {}, file = null, webapp = fal
   if (strip) code = stripComments(code);
   const book = {};
   Object.entries(sheets).forEach(([n, rows]) => { book[n] = new FakeSheet(n, rows); });
-  const mkSs = (id, bk) => ({ getSheetByName: (n) => bk[n] || null, setActiveSheet() {}, getId: () => id, getUrl: () => 'https://docs.google.com/spreadsheets/d/' + id,
+  const mkSs = (id, bk, name) => ({ getName: () => name || (central && central.sheetName) || 'ソシオメトリ分析', getSheetByName: (n) => bk[n] || null, setActiveSheet() {}, getId: () => id, getUrl: () => 'https://docs.google.com/spreadsheets/d/' + id,
     insertSheet: (n) => (bk[n] = new FakeSheet(n, [])), getSheets: () => Object.values(bk), deleteSheet: (sh) => { delete bk[sh.name]; },
     getOwner: () => ({ getEmail: () => (central && central.owner) || 'me@example.jp' }) });
   const ss = mkSs('SSID', book);
@@ -71,7 +71,7 @@ export function loadCode({ strip = false, sheets = {}, file = null, webapp = fal
     console,
     SpreadsheetApp: { getActive: () => { calls.getActive++; return (webapp || central) ? null : ss; },
       openById: (id) => { calls.openById++; const c = created.find(x => x.getId() === id); if (c) return c; if (id !== 'SSID') throw new Error('模擬：ID が違う'); return ss; },
-      create: (name) => { const bk = { 'シート1': new FakeSheet('シート1', []) }; const n = mkSs('NEW' + 'x'.repeat(20) + created.length, bk); n.__name = name; n.__book = bk; created.push(n); return n; },
+      create: (name) => { const bk = { 'シート1': new FakeSheet('シート1', []) }; const n = mkSs('NEW' + 'x'.repeat(20) + created.length, bk, name); n.__name = name; n.__book = bk; created.push(n); return n; },
       flush() {}, newDataValidation: () => chain, getUi: () => chain },
     LockService: { getDocumentLock: () => (central ? null : { waitLock() {}, releaseLock() {} }), getUserLock: () => ({ waitLock() {}, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => props(scriptProps), getUserProperties: () => props(userProps) },

@@ -372,8 +372,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
-/* ---------- 全員で1つのウェブアプリ：最初の画面 ---------- */
+/* ---------- 全員で1つのウェブアプリ：最初の画面 → 名簿 → 入力（はじめての手順） ---------- */
 {
+  const noScroll = (pg) => pg.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
   const G = loadCode({ sheets: {}, central: {} });
   let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_(G.errorData_(e)); }
   const file = page('App.html', payload);
@@ -382,7 +383,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
   await p.addInitScript(() => {
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiCreateSheet', 'apiUseSheet', 'apiAnonLabels', 'apiLoad', 'apiSetRoster', 'saveNomination'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
@@ -391,12 +392,42 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.fill('#suUrl', 'https://example.com/'); await p.click('#suUse');
   await p.waitForFunction(() => /できませんでした/.test(document.getElementById('suMsg').textContent));
   ok(/URL を貼って/.test(await p.textContent('#suMsg')), '最初の画面：違う URL は理由を同じ場所に出す');
+  ok(await p.locator('#suGuide .gd-node').count() === 5 && /いま/.test(await p.textContent('#suGuide .gd-node.is-now')) && /シートを作る/.test(await p.textContent('#suGuide .is-now')), '最初の画面：手順（5つ）を縦に並べ、いまの手順を示す');
+  ok(await p.$eval('#suUrl', e => getComputedStyle(e).backgroundColor) === 'rgb(255, 244, 209)', '入力の欄は淡い黄の地');
   await p.click('#suNew');
-  await p.waitForFunction(() => document.getElementById('apSetup').hidden);
-  ok(await p.$eval('#apTerm', s => [...s.options].map(o => o.value).join()) === '1学期,2学期' && /シートを決めました/.test(await p.textContent('#apStatus')), '最初の画面：新しく作ると、そのシートでアプリが始まる');
+  await p.waitForFunction(() => document.getElementById('apSetup').hidden && !document.getElementById('apRoster').hidden);
   ok(G.__created.length === 1 && G.__userProps.SOCIO_SS_ID === G.__created[0].getId(), '最初の画面：作ったシートを使う人の分として覚える');
-  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  ok(/名簿を貼る/.test(await p.textContent('#roGuide .is-now')), '作った後は、すぐに名簿を貼る画面（手順2）');
   fs.copyFileSync(file, path.join(OUT, 'setup-check.html'));
+  await p.screenshot({ path: path.join(OUT, 'roster.png') });
+  ok(await p.locator('#roSave').isDisabled(), '名簿：貼るまでは保存できない');
+  await p.fill('#roText', '番号\t氏名\n1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜');
+  ok(/3人を読み取りました（1〜4番）：1 佐藤 健太、2 鈴木 美咲、4 田中 陽菜/.test(await p.textContent('#roPrev')) && /欠番・転出として除く）：3/.test(await p.textContent('#roPrev')), '名簿：読み取った番号と氏名・欠番を保存の前に見せる');
+  await p.click('#roTerm [data-v="3学期"]');
+  await p.click('#roSave');
+  await p.waitForFunction(() => document.getElementById('apRoster').hidden);
+  ok(await p.$eval('#apTerm', s => [...s.options].map(o => o.value).join()) === '3学期' && await p.locator('#vEntry').isVisible(), '名簿：保存すると選んだ学期だけができ、入力の画面へ');
+  ok(await p.locator('#grid .et-kid').count() === 3 && /名簿を保存しました（3学期・3人）/.test(await p.textContent('#apNotice')), '名簿：入力の画面に3人、知らせの帯に結果');
+  ok(await p.locator('#apGuide').isVisible() && /紙で調査する/.test(await p.textContent('#gdList .is-now')), '手順：右に常に出し、いまは手順3（紙で調査する）');
+  const gw = await p.$eval('#apGuide', g => g.getBoundingClientRect().left), gr = await p.$eval('#next', b => b.getBoundingClientRect().right);
+  ok(gr <= gw && await noScroll(p), '手順：入力の画面（保存して次へ）に重ならない');
+  await p.screenshot({ path: path.join(OUT, 'guide.png') });
+  await p.click('.ap-tabs [data-tab=socio]');
+  ok(await p.locator('#apEmpty').isVisible() && /3学期の指名がまだありません/.test(await p.textContent('#apEmpty')), 'データが無い時：関係図の代わりに案内');
+  await p.click('#emBtn');
+  ok(await p.locator('#vEntry').isVisible(), 'データが無い時：「入力へ」で入力の画面');
+  await p.click('#gdList .is-now button');
+  ok(/指名を入力する/.test(await p.textContent('#gdList .is-now')) && /3学期：0／3人/.test(await p.textContent('#gdList .is-now')), '手順：「紙が集まった」で手順4、進みは 0／3人');
+  await p.click('#grid .et-kid[data-n="2"]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  ok(/3学期：1／3人/.test(await p.textContent('#gdList .is-now')), '手順：保存するたびに進みが増える');
+  await p.click('#seg [data-v=none]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  await p.click('#seg [data-v=absent]'); await p.click('#next'); await p.evaluate(() => window.__entry.queue());
+  await p.waitForFunction(() => document.getElementById('apGuide').hidden);
+  ok(!(await p.evaluate(() => document.body.classList.contains('guide'))) && /最初の入力が終わりました/.test(await p.textContent('#apNotice')), '手順：全員を入れると手順を閉じ、帯で関係図へ誘う');
+  await p.click('#apNotice .ap-btn');
+  await p.waitForFunction(() => !document.getElementById('vSocio').hidden);
+  ok(await p.locator('#apEmpty').isHidden() && await p.locator('#nodeLayer circle.node').count() === 3, '帯の「関係図へ」で結果を見る（保存を待って読み直す）');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }
 

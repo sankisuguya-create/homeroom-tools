@@ -293,7 +293,36 @@ test('中央：新しいシートを作ると、3つのシートを整え、最�
   assert.deepEqual(Object.keys(n.__book).sort(), ['名簿', '指名', '設定'].sort());
   assert.match(n.__name, /^ソシオメトリ分析（\d{4}年度）$/);
   assert.equal(G.__userProps.SOCIO_SS_ID, n.getId());
-  assert.deepEqual(d.terms, ['1学期', '2学期']);
+  assert.deepEqual(d.terms, [], '使わない学期の行を作らない（学期は名簿を貼る時に選ぶ）');
+  assert.equal(d.fy, d.nowFy);
+});
+
+test('名簿を貼る：番号つき・氏名だけ・Excel の列・見出し・全角の番号を読む', () => {
+  const G = loadCode({ strip: true, file: FILE });
+  const p = (t) => j(G.parseRosterText_(t));
+  assert.deepEqual(p('佐藤 健太\n鈴木　美咲\n\n高橋 翔').rows.map(r => r.n + r.name), ['1佐藤 健太', '2鈴木 美咲', '3高橋 翔']);
+  const x = p('番号\t氏名\tふりがな\n1\t佐藤 健太\tさとう\n2\t鈴木 美咲\tすずき\n４\t田中 陽菜\tたなか');
+  assert.deepEqual(x.rows.map(r => r.n + r.name), ['1佐藤 健太', '2鈴木 美咲', '4田中 陽菜']);
+  assert.equal(x.max, 4); assert.deepEqual(x.missing, [3]);
+  assert.deepEqual(p('1. 佐藤 健太\n2 鈴木 美咲').rows.map(r => r.n), [1, 2]);
+  assert.match(p('1 佐藤\n1 鈴木').error, /1番が2回/);
+  assert.match(p('\n').error, /読み取れません/);
+});
+
+test('名簿を貼る：保存すると名簿と選んだ学期の行を置き、同じ番号の表示名・ラベル・性別は残す', () => {
+  const G = loadCode({ strip: true, sheets: {}, file: FILE, central: {} });
+  G.apiCreateSheet();
+  const n = G.__created[0];
+  n.__book['名簿'].getRange(2, 1, 1, 5).setValues([[1, '旧', 'ケン', 'QX', '男']]);
+  const d = j(G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜', '3学期'));
+  assert.deepEqual(d.terms, ['3学期']);
+  assert.deepEqual(n.__book['名簿'].getRange(2, 1, 3, 5).getValues(), [[1, '佐藤 健太', 'ケン', 'QX', '男'], [2, '鈴木 美咲', '', '', ''], [4, '田中 陽菜', '', '', '']]);
+  assert.deepEqual(n.__book['設定'].getRange(2, 1, 1, 3).getValues(), [['3学期', 4, '3']]);
+  assert.equal(d.per['3学期'].entry.kids.length, 3);
+  G.apiSetRoster('佐藤 健太\n鈴木 美咲', '3学期');   // 同じ学期は行を書き換える（増やさない）
+  assert.deepEqual(n.__book['設定'].getRange(2, 1, 2, 3).getValues(), [['3学期', 2, ''], ['', '', '']]);
+  assert.equal(n.__book['名簿'].getRange(4, 2).getValue(), '');
+  assert.throws(() => G.apiSetRoster('1 a\n1 b', '3学期'), /2回/);
 });
 
 test('中央：URL で今のシートを使う。開けない URL は理由を返す', () => {
@@ -306,6 +335,7 @@ test('中央：URL で今のシートを使う。開けない URL は理由を�
   const d = j(G.apiUseSheet('https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=0'));
   assert.equal(G.__userProps.SOCIO_SS_ID, id);
   assert.deepEqual(d.terms, j(made).terms);
+  assert.equal(d.fy, d.nowFy);
 });
 
 test('中央：前の版のスクリプト共通の ID は、持ち主が自分の時だけ引き継ぐ', () => {

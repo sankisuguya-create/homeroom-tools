@@ -110,14 +110,16 @@ function setupSheets() {
 }
 
 // 初期シートを作る・整える（既存のデータは消さない）。メニューとウェブアプリの最初の画面の両方から使う
-function setupCore_(ss) {
+// opts.noTerms：設定に学期の行を置かない（ウェブアプリで作る時。学期は「名簿を貼る」で選んだ1つだけを置く。
+// 使わない学期の行があると、推移・分析で空の学期が1つの学期として数えられる）
+function setupCore_(ss, opts) {
   SS_CACHE_ = ss;   // 下の整える処理（ss_() で読む）も同じシートに書く
 
   let conf = ss.getSheetByName(SHEET_CONF) || ss.insertSheet(SHEET_CONF);
   if (conf.getLastRow() === 0) {
     conf.getRange(1, 1, 1, 3).setValues([['学期', '最大出席番号', '除外番号（欠番・転出／カンマ区切り）']])
       .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
-    conf.getRange(2, 1, 2, 3).setValues([['1学期', 32, ''], ['2学期', 32, '']]);
+    if (!(opts && opts.noTerms)) conf.getRange(2, 1, 2, 3).setValues([['1学期', 32, ''], ['2学期', 32, '']]);
     conf.setColumnWidths(1, 3, 160);
   }
 
@@ -987,10 +989,9 @@ function apiLoad() { checkUser_(); return appData_(); }
 function apiCreateSheet() {
   checkUser_();
   const now = new Date();
-  const fy = now.getFullYear() - (now.getMonth() < 3 ? 1 : 0);   // 年度は4月始まり
-  const ss = SpreadsheetApp.create('ソシオメトリ分析（' + fy + '年度）');
+  const ss = SpreadsheetApp.create('ソシオメトリ分析（' + fiscalYear_(now) + '年度）');
   const first = ss.getSheets()[0];
-  setupCore_(ss);
+  setupCore_(ss, { noTerms: true });
   if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
   return useSheet_(ss);
 }
@@ -1005,6 +1006,68 @@ function apiUseSheet(urlOrId) {
   catch (e) { throw new Error('そのスプレッドシートを開けません。自分が編集できるファイルか確かめてください。'); }
   if (!ss.getSheetByName(SHEET_CONF) || !ss.getSheetByName(SHEET_EDGE) || !ss.getSheetByName(SHEET_ROSTER)) setupCore_(ss);
   return useSheet_(ss);
+}
+
+function fiscalYear_(d) { return d.getFullYear() - (d.getMonth() < 3 ? 1 : 0); }   // 年度は4月始まり
+
+/* 名簿を貼る：校務の名簿からコピーした文を読む。1行1人。
+   「番号<区切り>氏名」なら番号を使い、氏名だけなら上から1番・2番…。見出しの行（番号・氏名）は飛ばす。
+   Excel・スプレッドシートからの貼り付け（タブ区切りで、ふりがな等の列が続く）では、番号の次の最初の文字の列を氏名にする */
+function parseRosterText_(text) {
+  const lines = String(text || '').split(/\r?\n/).map(l => l.replace(/\u3000+$/, '').trim()).filter(l => l);
+  const rows = [], seen = {};
+  let seq = 0;
+  for (const line of lines) {
+    let cells = line.split('\t').map(c => c.trim()).filter(c => c !== '');
+    if (cells.length === 1) {   // タブが無い：「12 佐藤 健太」「12. 佐藤健太」「佐藤 健太」
+      const m = /^([0-9０-９]+)[\s.．、,，:：)）番]+(.+)$/.exec(cells[0]);
+      cells = m ? [m[1], m[2]] : cells;
+    }
+    const num = /^[0-9０-９]+$/.test(cells[0]) ? parseInt(cells[0].replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)), 10) : null;
+    const name = (num == null ? cells[0] : cells.slice(1).find(c => !/^[0-9０-９]+$/.test(c))) || '';
+    if (/^(出席)?番号$|^No\.?$/i.test(cells[0]) || /^(氏名|名前|児童名|なまえ)$/.test(name)) continue;   // 見出し
+    if (!name) continue;
+    const n = num != null ? num : ++seq;
+    if (num != null) seq = num;
+    if (!(n >= 1 && n <= 60)) return { error: n + '番：番号は1〜60で書いてください。' };
+    if (seen[n]) return { error: n + '番が2回あります（' + seen[n] + '・' + name + '）。' };
+    seen[n] = name;
+    rows.push({ n, name: name.replace(/\s+/g, ' ') });
+  }
+  if (!rows.length) return { error: '名前を読み取れませんでした。1行に1人ずつ貼ってください。' };
+  rows.sort((a, b) => a.n - b.n);
+  const max = rows[rows.length - 1].n, missing = [];
+  for (let i = 1; i <= max; i++) if (!seen[i]) missing.push(i);
+  return { rows, max, missing };
+}
+
+// 名簿を貼って保存し、選んだ学期の行（最大番号・除外番号＝名簿に無い番号）を置く。
+// 名簿の表示名・匿名ラベル・性別（C〜E列）は、同じ番号の児童のものを残す
+function apiSetRoster(text, term) {
+  checkUser_();
+  term = String(term || '').trim();
+  if (!term) throw new Error('学期を選んでください。');
+  const r = parseRosterText_(text);
+  if (r.error) throw new Error(r.error);
+  const ss = ss_();
+  if (!ss.getSheetByName(SHEET_ROSTER) || !ss.getSheetByName(SHEET_CONF) || !ss.getSheetByName(SHEET_EDGE)) setupCore_(ss, { noTerms: true });
+  const sh = ss.getSheetByName(SHEET_ROSTER);
+  const last = sh.getLastRow();
+  const old = last >= 2 ? sh.getRange(2, 1, last - 1, 5).getValues() : [];
+  const keep = {};
+  old.forEach(row => { const n = parseInt(row[0], 10); if (n > 0) keep[n] = [row[2], row[3], row[4]]; });
+  const out = r.rows.map(x => [x.n, x.name].concat(keep[x.n] || ['', '', '']));
+  sh.getRange(2, 1, out.length, 5).setValues(out);
+  if (old.length > out.length) sh.getRange(2 + out.length, 1, old.length - out.length, 5).clearContent();
+
+  const conf = ss.getSheetByName(SHEET_CONF);
+  const t = readConfig_().find(x => x.name === term);
+  const vals = [r.max, r.missing.join(', ')];
+  if (t) conf.getRange(t.row, 2, 1, 2).setValues([vals]);
+  else conf.getRange(Math.max(2, conf.getLastRow() + 1), 1, 1, 3).setValues([[term].concat(vals)]);
+  applyTermValidation_();
+  SpreadsheetApp.flush();
+  return appData_();
 }
 
 function useSheet_(ss) {
@@ -1035,6 +1098,9 @@ function appData_() {
     per,
     change: changeData_(terms, nom, roster),
     sheetUrl: ss.getUrl(),
+    // 年度替わりの知らせ用：シートの名前の「○年度」と今の年度
+    fy: (function () { const m = /(\d{4})年度/.exec(ss.getName ? ss.getName() : ''); return m ? parseInt(m[1], 10) : null; })(),
+    nowFy: fiscalYear_(new Date()),
     loadedAt: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d HH:mm'),
   };
 }

@@ -13,7 +13,13 @@
   }
   html,body{margin:0; height:100%; background:var(--ground);}
   body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:15px;
-    display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;}
+    display:grid; grid-template-rows:auto auto minmax(0,1fr); grid-template-columns:minmax(0,1fr); overflow:hidden;}
+  /* 行：上の段・知らせの帯・画面。手順の案内を出す間は、右に列を足す（画面の上に重ねない＝入力のボタンを隠さない） */
+  body > header{grid-row:1; grid-column:1 / -1;}
+  body > #apNotice{grid-row:2; grid-column:1;}
+  body > main{grid-row:3; grid-column:1;}
+  body.guide{grid-template-columns:minmax(0,1fr) 312px;}
+  body > #apGuide{grid-row:2 / 4; grid-column:2;}
   .ap-bar, .ap-bar *, .ap-view, .ap-view *{box-sizing:border-box;}
 
   .ap-bar{display:flex; align-items:center; gap:var(--unit); padding:var(--unit) calc(var(--unit)*2);
@@ -103,15 +109,68 @@
   #qPop{position:fixed; z-index:50; max-width:420px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px;
     box-shadow:0 8px 24px rgba(27,31,42,.16); padding:calc(var(--unit)*1.5) calc(var(--unit)*2); font-size:14px; line-height:1.7; white-space:pre-wrap;}
   #qPop[hidden]{display:none;}
-  body.wide{grid-template-rows:minmax(0,1fr);}
   body.wide .ap-bar{display:none;}
   #apNarrow{position:fixed; right:calc(var(--unit)*2); bottom:calc(var(--unit)*2); z-index:40; display:none; width:auto; padding:0 calc(var(--unit)*2);
     box-shadow:0 4px 12px rgba(27,31,42,.18);}
   body.wide #apNarrow{display:inline-flex;}
   .ap-empty{padding:calc(var(--unit)*4); color:var(--sub); line-height:1.7; white-space:pre-wrap;}
 
+  /* 入力の欄（文字を打つ・貼る所）だけ、淡い黄の地と濃い縁にする。色だけに頼らず、欄の上に「ここに貼る」などの語を置く */
+  :root{--in-fill:#FFF4D1; --in-line:#8A6A1F;}
+  .ap-in{background:var(--in-fill); border:2px solid var(--in-line)!important; color:var(--ink);}
+  .ap-in:focus{outline:3px solid var(--ink); outline-offset:1px;}
+  .ap-in::placeholder{color:#6B5A2E;}
+  .ap-lbl{font-size:14px; font-weight:700; color:var(--ink);}
+
+  /* 知らせの帯（1行。閉じられる）。上の段の右の小さな文では気づかれないため */
+  #apNotice{display:flex; align-items:center; gap:var(--unit); padding:calc(var(--unit)*.5) calc(var(--unit)*2); background:#E6EEF6; border-bottom:1px solid var(--line); font-size:15px; line-height:1.5;}
+  #apNotice[hidden]{display:none;}
+  #apNotice.warn{background:#FBE7D2; color:var(--amber-ink);}
+  #apNotice .txt{flex:1; min-width:0;}
+  #apNotice .ap-btn{width:auto; padding:0 calc(var(--unit)*2);}
+  #apNotice .x{width:var(--target); height:var(--target); border:0; background:none; font-size:20px; color:var(--sub); cursor:pointer;}
+
+  /* 手順の案内：横長の手順を縦に積む。最初の入力が終わるまで、右に常に出す */
+  #apGuide{background:var(--panel); border-left:1px solid var(--line); box-shadow:-6px 0 18px rgba(27,31,42,.08); padding:calc(var(--unit)*2); overflow:auto; display:flex; flex-direction:column; gap:var(--unit); box-sizing:border-box;}
+  #apGuide[hidden]{display:none;}
+  .gd-head{display:flex; align-items:center; justify-content:space-between; gap:var(--unit);}
+  .gd-head h2{font-size:16px; margin:0;}
+  .gd-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:calc(var(--unit)*3);}
+  .gd-node{position:relative; display:grid; grid-template-columns:calc(var(--unit)*4) minmax(0,1fr); column-gap:calc(var(--unit)*1.5); row-gap:var(--unit); align-items:start;
+    border:1px solid var(--line); border-radius:12px; padding:calc(var(--unit)*1.5); background:var(--panel); box-sizing:border-box;}
+  .gd-node + .gd-node::before{content:'↓'; position:absolute; top:calc(var(--unit)*-3); left:0; right:0; height:calc(var(--unit)*3); line-height:calc(var(--unit)*3); text-align:center; color:var(--sub); font-size:14px;}
+  .gd-num{width:calc(var(--unit)*4); height:calc(var(--unit)*4); border-radius:50%; display:grid; place-items:center; font-weight:700; font-size:15px; border:2px solid var(--line); color:var(--sub); box-sizing:border-box;}
+  .gd-body b{display:block; font-size:15px; line-height:1.4;}
+  .gd-sub{display:block; font-size:13px; color:var(--sub); line-height:1.5; margin-top:4px;}
+  .gd-node .ap-btn{grid-column:2; width:100%; height:var(--target);}
+  .gd-node.is-now{border:2px solid var(--ink); box-shadow:0 4px 12px rgba(27,31,42,.12);}
+  .gd-node.is-now .gd-num{background:var(--ink); border-color:var(--ink); color:var(--panel);}
+  .gd-node.is-now .gd-tag{display:inline-block; font-size:12px; font-weight:700; color:var(--panel); background:var(--ink); border-radius:4px; padding:0 4px; margin-left:8px; vertical-align:2px;}
+  .gd-node.is-done{background:var(--ground);}
+  .gd-node.is-done .gd-num{border-color:var(--teal); color:var(--teal);}
+  .gd-node.is-todo .gd-body b{color:var(--sub);}
+  .gd-node .ap-btn.main, .ap-btn.main{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  body.gd-mini .gd-node:not(.is-now){display:none;}
+  body.gd-mini .gd-node + .gd-node::before{display:none;}
+
+  /* データが無い時の案内（画面の上に1枚） */
+  #apEmpty{position:absolute; inset:0; z-index:5; background:var(--ground); display:grid; place-items:start center; padding:calc(var(--unit)*6) calc(var(--unit)*2);}
+  #apEmpty[hidden]{display:none;}
+  #apEmpty .ap-card{width:min(520px,100%); display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
+  #apEmpty h2{font-size:18px; margin:0;}
+  #apEmpty p{margin:0; line-height:1.7;}
+  #apEmpty .ap-btn{width:auto; min-width:calc(var(--target)*3.2); align-self:flex-start;}
+
+  /* 名簿を貼る */
+  .ap-roster .ap-card{width:min(720px,100%);}
+  .ap-roster textarea{width:100%; height:200px; box-sizing:border-box; border-radius:8px; padding:var(--unit) calc(var(--unit)*1.5); font:inherit; font-size:15px; line-height:1.6; resize:vertical;}
+  .ap-roster .ap-seg{grid-template-columns:repeat(3, calc(var(--target)*2));}
+  .ro-prev{font-size:14px; line-height:1.6; color:var(--ink); white-space:pre-wrap; min-height:calc(var(--unit)*6);}
+  .ro-prev.warn{color:var(--amber-ink);}
+
   /* 最初の画面：使う人の分析用シートを決める（全員で1つのウェブアプリ。データは各自のドライブ） */
-  .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); overflow:auto; display:grid; place-items:start center; padding:calc(var(--unit)*6) calc(var(--unit)*2);}
+  .ap-setup{position:fixed; inset:0; z-index:60; background:var(--ground); overflow:auto; display:flex; justify-content:center; align-items:flex-start; gap:calc(var(--unit)*3); padding:calc(var(--unit)*4) calc(var(--unit)*2);}
+  .ap-setup .gd-list{width:300px; flex:none;}
   .ap-setup[hidden], .ap-setup [hidden]{display:none;}
   .ap-setup .ap-card{width:min(640px,100%); display:flex; flex-direction:column; gap:calc(var(--unit)*2); padding:calc(var(--unit)*3);}
   .ap-setup h2{font-size:20px; margin:0;}
@@ -119,7 +178,7 @@
   .ap-setup .ap-btn{width:auto; min-width:calc(var(--target)*3.2); padding:0 calc(var(--unit)*2);}
   .ap-setup .ap-btn.main{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700; font-size:16px;}
   .ap-setup .row{display:flex; gap:var(--unit); align-items:center;}
-  .ap-setup input{flex:1; min-width:0; height:var(--target); padding:0 calc(var(--unit)*1.5); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px;}
+  .ap-setup input{flex:1; min-width:0; height:var(--target); padding:0 calc(var(--unit)*1.5); border-radius:8px; font:inherit; font-size:14px; box-sizing:border-box;}
   .ap-setup hr{border:0; border-top:1px solid var(--line); margin:0; width:100%;}
 
   .ldots{display:inline-block;width:1.6em;text-align:left}
@@ -145,6 +204,7 @@
     <button type="button" id="apWide" class="ap-btn" data-tier="small" style="width:var(--target)" aria-label="画面を広げる（上の段を隠す）" title="画面を広げる">⤢</button>
   </header>
 
+  <div id="apNotice" role="status" hidden><span class="txt" id="ntTxt"></span><span id="ntBtns"></span><button type="button" class="x" id="ntX" aria-label="知らせを閉じる">×</button></div>
   <main>
     <section id="vEntry" class="ap-view" hidden><?!= include_('EntryView') ?></section>
     <section id="vSocio" class="ap-view" hidden><?!= include_('SocioView') ?></section>
@@ -175,12 +235,18 @@
     </section>
     <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
     <section id="vMore" class="ap-view" hidden><?!= include_('Analysis') ?></section>
+    <div id="apEmpty" hidden><div class="ap-card"><h2 id="emTitle"></h2><p id="emText"></p><button type="button" id="emBtn" class="ap-btn main" data-tier="main"></button></div></div>
   </main>
+  <aside id="apGuide" aria-label="はじめての手順" hidden>
+    <div class="gd-head"><h2>はじめての手順</h2><button type="button" id="gdMini" class="ap-btn" data-tier="small" style="width:auto; padding:0 12px">小さくする</button></div>
+    <ol class="gd-list" id="gdList"></ol>
+  </aside>
 
  <button type="button" id="apNarrow" class="ap-btn">⤡ 上の段を出す</button>
   <div id="qPop" role="tooltip" hidden></div>
 
   <div id="apSetup" class="ap-setup" hidden>
+    <ol class="gd-list" id="suGuide" aria-label="はじめての手順"></ol>
     <div class="ap-card">
       <h2>分析用のスプレッドシート</h2>
       <p id="suNote" class="ap-warn"></p>
@@ -188,10 +254,27 @@
       <div class="row"><button type="button" id="suNew" class="ap-btn main" data-tier="main">新しく作る</button></div>
       <hr>
       <p>今あるスプレッドシートを使う（前の版のアプリで作ったシートなど）：</p>
-      <div class="row"><input id="suUrl" type="url" inputmode="url" aria-label="スプレッドシートの URL" placeholder="https://docs.google.com/spreadsheets/d/…">
+      <label class="ap-lbl" for="suUrl">ここに URL を貼る</label>
+      <div class="row"><input id="suUrl" class="ap-in" type="url" inputmode="url" aria-label="スプレッドシートの URL" placeholder="https://docs.google.com/spreadsheets/d/…">
         <button type="button" id="suUse" class="ap-btn" data-tier="std">このシートを使う</button></div>
       <div class="row"><button type="button" id="suClose" class="ap-btn" data-tier="std" hidden>今のシートのまま</button></div>
       <p id="suMsg" class="ap-warn" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="apRoster" class="ap-setup ap-roster" hidden>
+    <ol class="gd-list" id="roGuide" aria-label="はじめての手順"></ol>
+    <div class="ap-card">
+      <h2 id="roTitle">名簿を貼る</h2>
+      <span class="ap-lbl">調査する学期</span>
+      <div id="roTerm" class="ap-seg" role="radiogroup" aria-label="調査する学期">
+        <button type="button" role="radio" data-v="1学期">1学期</button><button type="button" role="radio" data-v="2学期">2学期</button><button type="button" role="radio" data-v="3学期">3学期</button>
+      </div>
+      <label class="ap-lbl" for="roText">ここに貼る：校務の名簿から、番号と氏名の列をコピー（氏名だけでもよい。上から1番、2番…）</label>
+      <textarea id="roText" class="ap-in" spellcheck="false" placeholder="例）&#10;1&#9;佐藤 健太&#10;2&#9;鈴木 美咲&#10;…"></textarea>
+      <div id="roPrev" class="ro-prev" aria-live="polite"></div>
+      <div class="row"><button type="button" id="roSave" class="ap-btn main" data-tier="main">名簿を保存</button><button type="button" id="roClose" class="ap-btn" data-tier="std">閉じる</button></div>
+      <p id="roMsg" class="ap-warn" aria-live="polite"></p>
     </div>
   </div>
 
@@ -396,10 +479,11 @@ function renderChange() {
 var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];
 function draw(t) {
   var p = per();
-  if (t === 'entry' && window.EntryView) EntryView.mount(p ? p.entry : {}, {
-    onSaved: function () { S.dirty = true; },
-    onDone: function () { setStatus('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
-  });
+  if (t === 'entry' && window.EntryView) { S.entryTerm = S.term; EntryView.mount(p ? p.entry : { ver: D.ver, kids: [] }, {
+    onSaved: function () { S.dirty = true; refreshGuide(); },
+    // 最初の入力が終わった時は、手順を閉じた知らせ（関係図へ）を残す
+    onDone: function () { refreshGuide(); if (S.justFinished) S.justFinished = false; else notice('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
+  }); }
   else if (t === 'socio' && window.SocioGramView) SocioGramView.mount(p && p.socio ? p.socio : { ver: D.ver }, socioCtx());
   else if (t === 'rank') renderRank();
   else if (t === 'matrix') renderMatrix();
@@ -417,6 +501,7 @@ function goTerm(t) { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountT
 function mountTerm(all) {
   TERM_VIEWS.concat(all ? ['change'] : []).forEach(function (t) { S.stale[t] = true; });
   draw(S.tab);
+  refreshUI();
 }
 
 function showTab(t) {
@@ -427,6 +512,7 @@ function showTab(t) {
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
   if (S.stale[t] !== false) draw(t);
   syncTerm();
+  refreshUI();
 }
 // 変容と分析の「学級」は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
 function syncTerm() {
@@ -450,7 +536,7 @@ function reload(then) {
     S.busy = false; $('apReload').disabled = false;
     D = d; S.dirty = false;
     if (D.terms.indexOf(S.term) < 0) S.term = D.terms[D.terms.length - 1] || null;
-    buildTerms(); mountTerm(true); stamp();
+    afterData();
     if (then) then();
   }, function (err) {
     S.busy = false; $('apReload').disabled = false;
@@ -469,15 +555,206 @@ function buildTerms() {
 function showSetup() {
   $('apSetup').hidden = false;
   $('suNote').textContent = D.note || '';
-  $('suClose').hidden = !(D.terms && D.terms.length);
+  $('suClose').hidden = !D.sheetUrl;
   $('suMsg').textContent = '';
+  renderGuide($('suGuide'), true);
 }
+function afterData() { buildTerms(); mountTerm(true); stamp(); }
 function setupDone(d) {
   D = d; D.setup = false;
   $('apSetup').hidden = true;
-  if (S.booted) { buildTerms(); mountTerm(true); stamp(); } else boot();
-  setStatus('シートを決めました。「シートを開く」から名簿（出席番号・氏名）と設定（学期・最大番号）を書き、「読み直す」を押してください。');
+  if (S.booted) afterData(); else boot();
+  if (!rosterKids()) { notice('シートを作りました。次は名簿を貼ります。'); openRoster(); }
+  else notice('シートを決めました。');
 }
+
+/* ---------- 知らせの帯（1行。ボタンを添えられる。× で閉じる） ---------- */
+function notice(text, opt) {
+  opt = opt || {};
+  $('ntTxt').textContent = text;
+  var bx = $('ntBtns'); bx.innerHTML = '';
+  (opt.btns || []).forEach(function (b, i) {
+    var el = document.createElement('button'); el.type = 'button'; el.className = 'ap-btn' + (i === 0 ? ' main' : ''); el.textContent = b[0];
+    el.addEventListener('click', function () { $('apNotice').hidden = true; b[1](); });
+    bx.appendChild(el);
+  });
+  $('apNotice').className = opt.warn ? 'warn' : '';
+  $('apNotice').hidden = false;
+}
+$('ntX').addEventListener('click', function () { $('apNotice').hidden = true; });
+
+/* ---------- 入力の進み（手順の案内とデータが無い時の案内が使う） ---------- */
+// 名簿に氏名のある学期の児童（無ければ null）
+function rosterKids() {
+  var out = null;
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (!out && q && q.entry && (q.entry.kids || []).some(function (k) { return k.name; })) out = q.entry.kids; });
+  return out;
+}
+// その学期の「入力済／在籍」。入力の画面で見ている学期は、画面の中の保存の状態で数える（保存するたびに進む）
+function termCount(t) {
+  if (S.entryTerm === t && window.__entry && window.__entry.state) {
+    var sv = window.__entry.state().saved || {}, ks = Object.keys(sv);
+    if (ks.length) return { done: ks.filter(function (k) { return sv[k].status !== 'empty'; }).length, total: ks.length };
+  }
+  var q = (D.per || {})[t], e = q && q.entry;
+  if (!e) return { done: 0, total: 0 };
+  var done = (e.kids || []).filter(function (k) {
+    return (e.nonresp || []).indexOf(k.n) >= 0 || ((e.rows || {})[k.n] || []).length || (e.answered || {})[k.n];
+  }).length;
+  return { done: done, total: (e.kids || []).length };
+}
+function anyInput() { return (D.terms || []).some(function (t) { return termCount(t).done > 0; }); }
+// 最初の入力が終わった＝どれかの学期で、在籍の全員が入力済（欠席・0人を含む）
+function firstDone() { return (D.terms || []).some(function (t) { var c = termCount(t); return c.total > 0 && c.done === c.total; }); }
+function paperKey() { return 'socio.paper.' + (D.sheetUrl || ''); }
+
+function goEntry() { if (S.tab !== 'entry') showTab('entry'); }
+
+/* ---------- はじめての手順（横長の手順を縦に積む。最初の入力が終わるまで右に常に出す） ---------- */
+function guideSteps() {
+  var hasSheet = !!D.sheetUrl, kids = rosterKids(), named = kids ? kids.filter(function (k) { return k.name; }).length : 0;
+  var paper = anyInput() || get(paperKey()) === '1';
+  var c = S.term ? termCount(S.term) : { done: 0, total: 0 };
+  return [
+    { t: '分析用のシートを作る', sub: hasSheet ? '自分のドライブに作りました' : '「新しく作る」を押す（ほかの先生からは見えない）', done: hasSheet },
+    { t: '名簿を貼る', sub: kids ? named + '人・' + (S.term || '') : '校務の名簿から、番号と氏名をコピーして貼る', done: !!kids,
+      act: hasSheet && !kids ? ['名簿を貼る', openRoster] : null },
+    { t: '紙で調査する', sub: '「仲の良い友だち」を紙に書いてもらう（何人書いてもよい・記名）', done: paper,
+      act: kids && !paper ? ['紙が集まった', function () { put(paperKey(), '1'); goEntry(); refreshGuide(); }] : null },
+    { t: '指名を入力する', sub: (S.term ? S.term + '：' + c.done + '／' + c.total + '人' : '') + (S.tab === 'entry' && paper ? '\n紙を番号順に重ね、名前を押して「保存して次へ」。欠席は「欠席」、0人は「0人」' : ''), done: false,
+      act: paper && S.tab !== 'entry' ? ['入力へ', goEntry] : null },
+    { t: '関係図を見る', sub: '全員の入力が終わると、この手順は閉じます', done: false }
+  ];
+}
+function renderGuide(list, compact) {
+  var steps = guideSteps(), now = -1;
+  for (var i = 0; i < steps.length; i++) if (!steps[i].done) { now = i; break; }
+  list.innerHTML = '';
+  steps.forEach(function (st, i) {
+    var li = document.createElement('li');
+    var cls = st.done ? 'is-done' : (i === now ? 'is-now' : 'is-todo');
+    li.className = 'gd-node ' + cls;
+    var num = document.createElement('span'); num.className = 'gd-num'; num.textContent = st.done ? '✓' : String(i + 1);
+    num.setAttribute('aria-hidden', 'true');
+    var body = document.createElement('div'); body.className = 'gd-body';
+    var b = document.createElement('b'); b.textContent = st.t;
+    if (cls === 'is-now') { var tag = document.createElement('span'); tag.className = 'gd-tag'; tag.textContent = 'いま'; b.appendChild(tag); }
+    if (st.done) { var dn = document.createElement('span'); dn.className = 'gd-sub'; }
+    var sub = document.createElement('span'); sub.className = 'gd-sub'; sub.style.whiteSpace = 'pre-wrap';
+    sub.textContent = (st.done ? '済：' : '') + st.sub;
+    body.appendChild(b); body.appendChild(sub);
+    li.setAttribute('aria-label', (i + 1) + '. ' + st.t + (st.done ? '（済）' : i === now ? '（いま）' : ''));
+    li.appendChild(num); li.appendChild(body);
+    if (st.act && i === now && !compact) {
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'ap-btn main'; bt.textContent = st.act[0];
+      bt.addEventListener('click', st.act[1]); li.appendChild(bt);
+    }
+    list.appendChild(li);
+  });
+}
+function refreshGuide() {
+  if (!S.booted) return;
+  var show = !D.error && !firstDone();
+  var was = document.body.classList.contains('guide');
+  document.body.classList.toggle('guide', show);
+  $('apGuide').hidden = !show;
+  if (show) renderGuide($('gdList'));
+  if (!$('apRoster').hidden) renderGuide($('roGuide'), true);
+  if (was !== show) window.dispatchEvent(new Event('resize'));
+  if (was && !show) S.justFinished = true;
+  if (was && !show) notice('最初の入力が終わりました。結果は「関係図」「順位」などで見られます。', { btns: [['関係図へ', function () { leaveEntry(function () { showTab('socio'); }); }]] });
+}
+$('gdMini').addEventListener('click', function () {
+  var on = !document.body.classList.contains('gd-mini');
+  document.body.classList.toggle('gd-mini', on); put('socio.guide.mini', on ? '1' : '');
+  $('gdMini').textContent = on ? 'すべて出す' : '小さくする';
+});
+if (get('socio.guide.mini') === '1') { document.body.classList.add('gd-mini'); $('gdMini').textContent = 'すべて出す'; }
+
+/* ---------- データが無い時の案内（名簿が無い／その学期の指名が無い） ---------- */
+function refreshEmpty() {
+  var t = S.tab, m = null;
+  if (!D.error && !rosterKids() && t !== 'change') {
+    m = { h: '名簿がまだありません', p: '名簿（番号と氏名）を貼ると、入力と結果の画面が使えます。', b: '名簿を貼る', f: openRoster };
+  } else if ((['socio', 'rank', 'matrix'].indexOf(t) >= 0 && S.term && termCount(S.term).done === 0) || (t === 'more' && !anyInput())) {
+    m = { h: (S.term || '') + 'の指名がまだありません', p: '紙の調査を「入力」で入れると、ここに結果が出ます。', b: '入力へ', f: goEntry };
+  }
+  $('apEmpty').hidden = !m;
+  if (!m) return;
+  $('emTitle').textContent = m.h; $('emText').textContent = m.p; $('emBtn').textContent = m.b;
+  $('emBtn').onclick = m.f;
+}
+function refreshUI() { if (!S.booted) return; refreshGuide(); refreshEmpty(); }
+
+/* ---------- 名簿を貼る ---------- */
+// サーバーの parseRosterText_ と同じ読み方（保存の前に、番号と氏名の対応を見せる。保存ではサーバーがもう一度確かめる）
+function parseRoster(text) {
+  var lines = String(text || '').split(/\r?\n/).map(function (l) { return l.replace(/\u3000+$/, '').trim(); }).filter(function (l) { return l; });
+  var rows = [], seen = {}, seq = 0, z = function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); };
+  for (var i = 0; i < lines.length; i++) {
+    var cells = lines[i].split('\t').map(function (c) { return c.trim(); }).filter(function (c) { return c !== ''; });
+    if (cells.length === 1) { var m = /^([0-9０-９]+)[\s.．、,，:：)）番]+(.+)$/.exec(cells[0]); if (m) cells = [m[1], m[2]]; }
+    var isNum = function (c) { return /^[0-9０-９]+$/.test(c); };
+    var num = isNum(cells[0]) ? parseInt(cells[0].replace(/[０-９]/g, z), 10) : null;
+    var name = (num == null ? cells[0] : (cells.slice(1).filter(function (c) { return !isNum(c); })[0])) || '';
+    if (/^(出席)?番号$|^No\.?$/i.test(cells[0]) || /^(氏名|名前|児童名|なまえ)$/.test(name)) continue;
+    if (!name) continue;
+    var n = num != null ? num : ++seq;
+    if (num != null) seq = num;
+    if (!(n >= 1 && n <= 60)) return { error: n + '番：番号は1〜60で書いてください。' };
+    if (seen[n]) return { error: n + '番が2回あります（' + seen[n] + '・' + name + '）。' };
+    seen[n] = name; rows.push({ n: n, name: name.replace(/\s+/g, ' ') });
+  }
+  if (!rows.length) return { error: '' };
+  rows.sort(function (a, b) { return a.n - b.n; });
+  var max = rows[rows.length - 1].n, missing = [];
+  for (var k = 1; k <= max; k++) if (!seen[k]) missing.push(k);
+  return { rows: rows, max: max, missing: missing };
+}
+function termByMonth() { var mo = new Date().getMonth() + 1; return mo <= 3 ? '3学期' : mo <= 8 ? '1学期' : '2学期'; }
+function roTerm(v) {
+  var bs = $('roTerm').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === v ? 'true' : 'false');
+  S.roTerm = v;
+}
+function roPreview() {
+  var r = parseRoster($('roText').value), el = $('roPrev');
+  el.className = 'ro-prev' + (r.error ? ' warn' : '');
+  if (r.error != null) { el.textContent = r.error || '貼ると、ここに読み取った番号と氏名が出ます。'; $('roSave').disabled = true; return; }
+  var show = r.rows.length <= 6 ? r.rows : r.rows.slice(0, 3).concat([null]).concat(r.rows.slice(-2));
+  el.textContent = r.rows.length + '人を読み取りました（1〜' + r.max + '番）：'
+    + show.map(function (x) { return x ? x.n + ' ' + x.name : '…'; }).join('、')
+    + (r.missing.length ? '\n名簿に無い番号（欠番・転出として除く）：' + r.missing.join('、') : '');
+  $('roSave').disabled = false;
+}
+function openRoster() {
+  var kids = rosterKids();
+  $('roTitle').textContent = kids ? '名簿を直す' : '名簿を貼る';
+  roTerm(S.term && ['1学期', '2学期', '3学期'].indexOf(S.term) >= 0 ? S.term : termByMonth());
+  $('roText').value = kids ? kids.filter(function (k) { return k.name; }).map(function (k) { return k.n + '\t' + k.name; }).join('\n') : '';
+  $('roMsg').textContent = '';
+  $('apRoster').hidden = false;
+  renderGuide($('roGuide'), true);
+  roPreview();
+  $('roText').focus();
+}
+$('roTerm').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) roTerm(b.dataset.v); });
+$('roText').addEventListener('input', roPreview);
+$('roClose').addEventListener('click', function () { $('apRoster').hidden = true; });
+$('roSave').addEventListener('click', function () {
+  var term = S.roTerm, btn = $('roSave');
+  btn.disabled = true; $('roMsg').innerHTML = '保存しています<span class="ldots" aria-hidden="true"></span>';
+  call('apiSetRoster', [$('roText').value, term]).then(function (d) {
+    D = d; S.term = term; put(KEY_TERM, term);
+    $('apRoster').hidden = true; btn.disabled = false;
+    afterData();
+    var c = termCount(term);
+    notice('名簿を保存しました（' + term + '・' + c.total + '人）。紙の調査が済んだら、入力で1人ずつ入れます。');
+  }, function (err) {
+    btn.disabled = false;
+    $('roMsg').textContent = '保存できませんでした：' + (err && err.message ? err.message : err);
+  });
+});
 function setupRun(name, args) {
   var bs = document.querySelectorAll('#apSetup button');
   for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
@@ -494,12 +771,12 @@ $('suClose').addEventListener('click', function () { $('apSetup').hidden = true;
 // 関係図の「分析用」：匿名ラベルの無い児童にだけ付けて読み直す
 function makeAnon() {
   setStatus('匿名ラベルを付けています<span class="ldots" aria-hidden="true"></span>');
-  return call('apiAnonLabels').then(function (d) { D = d; buildTerms(); mountTerm(true); stamp(); },
+  return call('apiAnonLabels').then(function (d) { D = d; afterData(); },
     function (err) { setStatus('匿名ラベルを付けられませんでした：' + esc(err && err.message ? err.message : err), true); });
 }
 
 function boot() {
-  if (D.setup && !(D.terms && D.terms.length)) { showSetup(); return; }
+  if (D.setup && !D.sheetUrl) { showSetup(); return; }
   if (D.error) {
     document.querySelector('main').innerHTML = '<div class="ap-empty">開けませんでした：' + esc(D.error)
       + '\n\n確かめること：\n(1) 「設定」「指名」「名簿」シートがあるか（スプレッドシートのメニュー「初期シートを作成／整える」。または、このページのURLの末尾に ?setup=1 を付けて開き、「このシートを使う」）\n(2) 前の版でシートから使っていた時は、スプレッドシートを開き、メニュー「ソシオメトリ分析 → 操作パネルを開く」を1回実行したか</div>';
@@ -513,11 +790,26 @@ function boot() {
   S.sort = get(KEY_SORT) === 'n' ? 'n' : 'rate';
   var tb = get(KEY_TAB);
   S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more'].indexOf(tb) >= 0 ? tb : 'socio';
+  if (!anyInput()) S.tab = 'entry';   // まだ何も入れていない時は、入力の画面から始める
+  S.booted = true;
   buildTerms();
   showTab(S.tab);
   stamp();
-  S.booted = true;
   if (D.setup) showSetup();   // ?setup=1：シートはあるが、替える画面を先に出す
+  // 年度替わり：シートの名前の年度が今の年度より前なら、新しいシートを作るか聞く（「このまま使う」はその年度のあいだ覚える）
+  if (D.fy && D.nowFy && D.fy < D.nowFy && get('socio.fy.keep') !== String(D.nowFy) && !D.setup) {
+    notice('このシートは' + D.fy + '年度のものです。新しい学級なら、新しい年度のシートを作ります。', { btns: [
+      ['新しいシートを作る', showSetup], ['このまま使う', function () { put('socio.fy.keep', String(D.nowFy)); }]] });
+  }
+  // シートを開いて戻ってきたら読み直す（シートで名簿・設定を直した後に「読み直す」を押し忘れないように）
+  $('apSheet').addEventListener('click', function () { S.sheetOut = true; });
+  var back = function () {
+    if (document.hidden || !S.sheetOut) return;
+    S.sheetOut = false;
+    if (S.tab === 'entry' && window.EntryView) EntryView.flush().then(function () { reload(); }); else reload();
+  };
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('focus', back);
 
   $('apTerm').addEventListener('change', function (e) {
     var t = e.target.value;
