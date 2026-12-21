@@ -10,6 +10,7 @@
     --target:50px; --unit:8px;
     --ink:#1B1F2A; --sub:#5B6472; --line:#E2E6EC; --panel:#FFFFFF; --ground:#F6F7F9;
     --teal:#1F7A8C; --amber:#B45309; --amber-ink:#92400E; --teal-ink:#13525E; --iso:#FBE7D2; --non:#F1F3F5; --oneway:#DCEBEE; --head:#EDF0F3;
+    --fill-a:#D7E8F8; --fill-b:#FBE3B4;
   }
   html,body{margin:0; height:100%; background:var(--ground);}
   body{font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; color:var(--ink); font-size:15px;
@@ -24,14 +25,41 @@
 
   .ap-bar{display:flex; align-items:center; gap:var(--unit); padding:var(--unit) calc(var(--unit)*2);
     background:var(--panel); border-bottom:1px solid var(--line);}
+  /* 学期：見るタブと同じく1本につなぎ、縦線で区切る（1つ 80px）。全学期をまとめて見る画面では全部を押せなくし、選んだ印も消す */
+  .ap-termseg{display:grid; grid-auto-flow:column; grid-auto-columns:calc(var(--unit)*10);}
+  .ap-termseg button{height:var(--target); border:1px solid var(--line); border-radius:0; background:var(--panel);
+    font:inherit; font-size:16px; color:var(--sub); cursor:pointer; padding:0; transition:transform .1s;}
+  .ap-termseg button + button{border-left:0;}
+  .ap-termseg button:first-child{border-radius:8px 0 0 8px;}
+  .ap-termseg button:last-child{border-radius:0 8px 8px 0;}
+  .ap-termseg button:only-child{border-radius:8px;}
+  .ap-termseg button:active{transform:scale(.97);}
+  .ap-termseg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  .ap-termseg button:disabled, .ap-termseg button:disabled[aria-checked=true]{background:var(--ground); border-color:var(--line); color:var(--sub); font-weight:400; cursor:default; transform:none;}
   .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
-  .ap-tabs{display:grid; grid-template-columns:repeat(7, calc(var(--target)*2)); column-gap:var(--unit);}
+  /* 入力・設定（操作のタブ）は 100px、その間の見るタブ（関係図〜分析）は一律に 80px（100÷1.25。段の差と分かる最小の比） */
+  /* 見る5つのタブは1本につなぎ、縦線で区切る（同じ種類＝結果を見る、を1つのかたまりで示す）。操作の2つ（入力・設定）は離して両端に置く */
+  .ap-tabs{display:grid; grid-template-columns:calc(var(--target)*2) var(--unit) repeat(5, calc(var(--unit)*10)) var(--unit) calc(var(--target)*2);}
+  .ap-tabs [data-tab=socio]{grid-column:3;}
+  .ap-tabs [data-tab=setting]{grid-column:9;}
+  .ap-tabs [data-tier=small]{border-radius:0;}
+  .ap-tabs [data-tier=small] + [data-tier=small]{border-left:0;}
+  .ap-tabs [data-tab=socio]{border-radius:8px 0 0 8px;}
+  .ap-tabs [data-tab=more]{border-radius:0 8px 8px 0;}
   .ap-tabs button, .ap-btn{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel);
     font:inherit; color:var(--sub); cursor:pointer; padding:0 var(--unit); transition:transform .1s;}
   .ap-tabs button:active, .ap-btn:active{transform:scale(.97);}
   .ap-tabs button[aria-selected=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
+  /* 入力と設定は、タブとページの地を同じ色にする（利用者の指定：入力＝薄い青、設定＝薄い黄）。
+     色は color-coding の塗りの2色（--fill-a・--fill-b）。ほかのタブは白。タブには名前があるので、色は名前を二重にするだけ。
+     選んでいるタブは、ほかのタブと同じく濃い地（今いる所の印は全タブで1つの形にそろえる） */
+  .ap-tabs button[data-tab=entry]:not([aria-selected=true]){background:var(--fill-a);}
+  .ap-tabs button[data-tab=setting]:not([aria-selected=true]){background:var(--fill-b);}
+  #vEntry .et{--ground:var(--fill-a);}
+  #vEntry .et-msg.warn{color:var(--amber-ink);}   /* 青の地で 4.5:1 を保つ（#B45309 は 4.0:1） */
+  #vSetting{background:var(--fill-b);}
   .ap-btn{width:calc(var(--target)*2.4); white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; text-decoration:none;}
   .ap-btn:disabled{opacity:.45; cursor:default; transform:none;}
   .ap-status{flex:1; text-align:right; font-size:13px; color:var(--sub); line-height:1.4; white-space:pre-wrap;}
@@ -219,15 +247,15 @@
 </head>
 <body>
   <header class="ap-bar">
-    <select id="apTerm" class="ap-term" aria-label="学期"></select>
+    <div id="apTerm" class="ap-termseg" role="radiogroup" aria-label="学期"></div>
     <div class="ap-tabs" role="tablist" aria-label="画面">
-      <button type="button" role="tab" data-tab="entry"  aria-controls="vEntry">入力</button>
-      <button type="button" role="tab" data-tab="socio"  aria-controls="vSocio">関係図</button>
-      <button type="button" role="tab" data-tab="rank"   aria-controls="vRank">順位</button>
-      <button type="button" role="tab" data-tab="matrix" aria-controls="vMatrix">行列</button>
-      <button type="button" role="tab" data-tab="change" aria-controls="vChange">推移</button>
-      <button type="button" role="tab" data-tab="more"   aria-controls="vMore">分析</button>
-      <button type="button" role="tab" data-tab="setting" aria-controls="vSetting">設定</button>
+      <button type="button" role="tab" data-tab="entry"  data-tier="std" aria-controls="vEntry">入力</button>
+      <button type="button" role="tab" data-tab="socio"  data-tier="small" aria-controls="vSocio">関係図</button>
+      <button type="button" role="tab" data-tab="rank"   data-tier="small" aria-controls="vRank">順位</button>
+      <button type="button" role="tab" data-tab="matrix" data-tier="small" aria-controls="vMatrix">行列</button>
+      <button type="button" role="tab" data-tab="change" data-tier="small" aria-controls="vChange">推移</button>
+      <button type="button" role="tab" data-tab="more"   data-tier="small" aria-controls="vMore">分析</button>
+      <button type="button" role="tab" data-tab="setting" data-tier="std" aria-controls="vSetting">設定</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
     <button type="button" id="apReload" class="ap-btn" data-tier="std">読み直す</button>
@@ -572,7 +600,7 @@ function socioCtx() {
     .filter(function (x) { return x.socio && x.socio.nodes && x.socio.nodes.length; });
   return { terms: terms, term: S.term, onTerm: goTerm, makeAnon: makeAnon };
 }
-function goTerm(t) { S.term = t; put(KEY_TERM, t); $('apTerm').value = t; mountTerm(); }
+function goTerm(t) { S.term = t; put(KEY_TERM, t); markTerm(t); mountTerm(); }
 function mountTerm(all) {
   TERM_VIEWS.concat(all ? ['change', 'setting'] : []).forEach(function (t) { S.stale[t] = true; });
   draw(S.tab);
@@ -592,7 +620,8 @@ function showTab(t) {
 // 変容と分析の「学級」は全学期をまとめて見るので、学期は選べない（選んでも何も変わらない部品を押させない）
 function syncTerm() {
   var all = S.tab === 'change' || S.tab === 'setting' || (S.tab === 'more' && window.AnalysisView && !AnalysisView.usesTerm());
-  $('apTerm').disabled = all;
+  var tb = $('apTerm').querySelectorAll('button');
+  for (var i = 0; i < tb.length; i++) tb[i].disabled = all;
   $('apTerm').title = all ? (S.tab === 'setting' ? '設定は学期によりません（転入・転出の学期は下で選ぶ）' : 'この画面は全学期をまとめて見ます') : '';
 }
 
@@ -619,10 +648,17 @@ function reload(then) {
   });
 }
 
+function markTerm(t) {
+  var bs = $('apTerm').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === t ? 'true' : 'false');
+}
 function buildTerms() {
-  var sel = $('apTerm'); sel.innerHTML = '';
-  (D.terms || []).forEach(function (t) { var o = document.createElement('option'); o.value = t; o.textContent = t; sel.appendChild(o); });
-  sel.value = S.term;
+  var seg = $('apTerm'); seg.innerHTML = '';
+  (D.terms || []).forEach(function (t) {
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = t; b.textContent = t; seg.appendChild(b);
+  });
+  markTerm(S.term);
+  if (S.booted) syncTerm();
   if (D.sheetUrl) $('apSheet').href = D.sheetUrl;
 }
 
@@ -1027,10 +1063,11 @@ function boot() {
   document.addEventListener('visibilitychange', back);
   window.addEventListener('focus', back);
 
-  $('apTerm').addEventListener('change', function (e) {
-    var t = e.target.value;
-    $('apTerm').value = S.term;   // 保存を待つ間は元の学期のまま見せる
-    leaveEntry(function () { goTerm(t); });
+  $('apTerm').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var t = b.dataset.v;
+    if (t === S.term) return;
+    leaveEntry(function () { goTerm(t); });   // 保存を待つ間は元の学期のまま見せる（印は移ってから付け替える）
   });
   var tabs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < tabs.length; i++) tabs[i].addEventListener('click', function (e) {
