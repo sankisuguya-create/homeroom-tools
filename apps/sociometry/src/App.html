@@ -33,8 +33,10 @@
   .ap-termseg button{flex:none; width:calc(var(--unit)*10); height:100%; margin:0; padding:0; border:0; border-left:1.5px solid var(--sub);
     transform:skewX(-20deg); background:transparent; font:inherit; font-size:16px; color:var(--sub); cursor:pointer;}
   .ap-termseg button > span{display:inline-block; transform:skewX(20deg);}
-  .ap-termseg button:first-child{border-left:0; margin-left:calc(var(--sk)*-1); width:calc(var(--unit)*10 + var(--sk)); padding-left:var(--sk);}
-  .ap-termseg button:last-child{margin-right:calc(var(--sk)*-1); width:calc(var(--unit)*10 + var(--sk)); padding-right:var(--sk);}
+  /* どのボタンも同じ幅（80＋傾きの分）。両端は外へずらしてピルの丸みで切る（測った幅がそろう＝寸法の段を作らない） */
+  .ap-termseg > button{width:calc(var(--unit)*10 + var(--sk));}
+  .ap-termseg button:first-child{border-left:0; margin-left:calc(var(--sk)*-1); padding-left:var(--sk);}
+  .ap-termseg button:last-child{margin-right:calc(var(--sk)*-1); padding-right:var(--sk);}
   .ap-termseg button:only-child{width:calc(var(--unit)*10 + var(--sk)*2); padding:0 var(--sk);}
   .ap-termseg button:active{background:var(--head);}
   .ap-termseg button[aria-checked=true]{background:var(--ink); color:var(--panel); font-weight:700;}
@@ -42,6 +44,17 @@
   .ap-termseg:has(button:disabled){outline-color:var(--line); background:var(--ground);}
   .ap-termseg:has(button:disabled) button{border-left-color:var(--sub);}
   .ap-termseg button:disabled, .ap-termseg button:disabled[aria-checked=true]{background:transparent; color:var(--sub); font-weight:400; cursor:default;}
+  /* 4回以上：同じピルの中に ◀ 今の回 ▾ ▶（◀▶ は前後の回へ1つずつ、中央は全回の一覧）。幅は 50＋100＋50 で、3回の時（240px）より狭い */
+  .ap-termseg.many button.st{width:calc(var(--target) + var(--sk)); font-size:20px; color:var(--ink);}
+  .ap-termseg.many .mid{position:relative; flex:none; width:calc(var(--target)*2); height:100%; border-left:1.5px solid var(--sub); transform:skewX(-20deg);
+    background:var(--ink); color:var(--panel); font-size:16px; font-weight:700; display:flex; align-items:center; justify-content:center;}
+  .ap-termseg.many .mid > span{transform:skewX(20deg); pointer-events:none;}
+  .ap-termseg.many .mid select{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; transform:skewX(20deg);}
+  .ap-termseg.many button.st + .mid, .ap-termseg.many .mid + button.st{border-left-color:var(--ink);}
+  .ap-termseg.many button.st:disabled{color:var(--line); cursor:default;}
+  .ap-termseg.many.off .mid{background:transparent; color:var(--sub); font-weight:400; border-left-color:var(--sub);}
+  .ap-termseg.many.off .mid + button.st{border-left-color:var(--sub);}
+  .ap-termseg.many.off button.st:disabled{color:var(--sub);}
   .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
@@ -204,6 +217,12 @@
   .ro-pane{display:flex; flex-direction:column; gap:calc(var(--unit)*2);}
   .ro-pane[hidden], .ro-log[hidden]{display:none;}
   .ro-terms{grid-template-columns:repeat(var(--n,3), calc(var(--target)*2));}
+  /* 月（12）：1つ 80px・6列で2段に折り返す（カードの幅 640px に収める） */
+  .ro-terms.months, .ap-roster .ap-seg.months{grid-template-columns:repeat(6, calc(var(--unit)*10)); row-gap:var(--unit);}
+  .ro-terms.months button small, .ap-roster .ap-seg.months button small{font-size:11px;}
+  .st-rounds{display:flex; flex-wrap:wrap; gap:var(--unit); margin:0; padding:0; list-style:none;}
+  .st-rounds li{font-size:14px; line-height:1.4; padding:calc(var(--unit)*.5) var(--unit); border:1px solid var(--line); border-radius:8px; background:var(--panel);}
+  .st-rounds li b{margin-right:4px;}
   .ro-log{border-top:1px solid var(--line); padding-top:calc(var(--unit)*2); display:flex; flex-direction:column; gap:var(--unit);}
   .ro-log h3{font-size:14px; margin:0;}
   .ro-log .it{display:flex; align-items:center; gap:calc(var(--unit)*2); font-size:14px;}
@@ -327,6 +346,21 @@
           <div id="roLog" class="ro-log" hidden></div>
         </div>
         <div class="st-side">
+          <div class="ap-card st-card" id="stRound">
+            <h2>調査の回</h2>
+            <span class="ap-lbl">区切り</span>
+            <div id="stUnit" class="ap-seg" role="radiogroup" aria-label="調査の区切り" data-nolabel>
+              <button type="button" role="radio" data-v="学期">学期ごと</button><button type="button" role="radio" data-v="月">月ごと</button>
+            </div>
+            <p id="stUnitNote" class="ap-note" data-nolabel></p>
+            <ul id="stRounds" class="st-rounds" aria-label="今ある回"></ul>
+            <div id="stAddBox">
+              <span class="ap-lbl">足す回（在籍は直前の回から引き継ぐ。名簿は貼り直さなくてよい）</span>
+              <div id="stAdd" class="ap-seg ro-terms" role="radiogroup" aria-label="足す回" style="margin-top:8px"></div>
+              <div class="row" style="margin-top:16px"><button type="button" id="stAddBtn" class="ap-btn main" data-tier="main">回を足す</button></div>
+            </div>
+            <p id="stRoundMsg" class="ap-warn" aria-live="polite"></p>
+          </div>
           <div class="ap-card st-card">
             <h2>名簿</h2>
             <p id="stRoster" class="ap-note"></p>
@@ -373,9 +407,7 @@
       <h2 id="roTitle">名簿を貼る</h2>
       <div id="roPaste" class="ro-pane">
       <span class="ap-lbl">調査する学期</span>
-      <div id="roTerm" class="ap-seg" role="radiogroup" aria-label="調査する学期">
-        <button type="button" role="radio" data-v="1学期">1学期</button><button type="button" role="radio" data-v="2学期">2学期</button><button type="button" role="radio" data-v="3学期">3学期</button>
-      </div>
+      <div id="roTerm" class="ap-seg" role="radiogroup" aria-label="調査する学期"></div>
       <label class="ap-lbl" for="roText">ここに貼る：校務の名簿から、番号と氏名の列をコピー（氏名だけでもよい。上から1番、2番…）</label>
       <textarea id="roText" class="ap-in" spellcheck="false" placeholder="例）&#10;1&#9;佐藤 健太&#10;2&#9;鈴木 美咲&#10;…"></textarea>
       <div id="roPrev" class="ro-prev" aria-live="polite"></div>
@@ -628,6 +660,8 @@ function syncTerm() {
   var all = S.tab === 'change' || S.tab === 'setting' || (S.tab === 'more' && window.AnalysisView && !AnalysisView.usesTerm());
   var tb = $('apTerm').querySelectorAll('button');
   for (var i = 0; i < tb.length; i++) tb[i].disabled = all;
+  $('apTerm').classList.toggle('off', all);
+  syncStep();
   $('apTerm').title = all ? (S.tab === 'setting' ? '設定は学期によりません（転入・転出の学期は下で選ぶ）' : 'この画面は全学期をまとめて見ます') : '';
 }
 
@@ -654,15 +688,40 @@ function reload(then) {
   });
 }
 
+// 3回まで：回を並べたピル。4回以上：◀ 今の回 ▾ ▶（全回は中央の一覧から）
+function manyTerms() { return (D.terms || []).length > 3; }
 function markTerm(t) {
-  var bs = $('apTerm').querySelectorAll('button');
-  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === t ? 'true' : 'false');
+  var seg = $('apTerm');
+  if (seg.classList.contains('many')) {
+    var ts = D.terms || [], i = ts.indexOf(t);
+    $('tmSel').value = t; $('tmCur').textContent = t + ' ▾';
+    $('tmPrev').dataset.v = ts[i - 1] || ''; $('tmNext').dataset.v = ts[i + 1] || '';
+    $('tmPrev').setAttribute('aria-label', i > 0 ? '前の回（' + ts[i - 1] + '）' : '前の回はありません');
+    $('tmNext').setAttribute('aria-label', i < ts.length - 1 ? '次の回（' + ts[i + 1] + '）' : '次の回はありません');
+    syncStep();
+    return;
+  }
+  var bs = seg.querySelectorAll('button');
+  for (var k = 0; k < bs.length; k++) bs[k].setAttribute('aria-checked', bs[k].dataset.v === t ? 'true' : 'false');
+}
+// ◀▶ は端で押せない（最後の次に最初へ戻すと、どこにいるか分からなくなる）。全回をまとめて見る画面では全部押せない
+function syncStep() {
+  var seg = $('apTerm'); if (!seg.classList.contains('many')) return;
+  var off = seg.classList.contains('off');
+  $('tmPrev').disabled = off || !$('tmPrev').dataset.v; $('tmNext').disabled = off || !$('tmNext').dataset.v; $('tmSel').disabled = off;
 }
 function buildTerms() {
   var seg = $('apTerm'); seg.innerHTML = '';
-  (D.terms || []).forEach(function (t) {
+  seg.classList.toggle('many', manyTerms());
+  if (manyTerms()) {
+    seg.innerHTML = '<button type="button" class="st" id="tmPrev"><span>◀</span></button>'
+      + '<label class="mid"><span id="tmCur"></span><select id="tmSel" aria-label="学期の一覧">'
+      + D.terms.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') + '</select></label>'
+      + '<button type="button" class="st" id="tmNext"><span>▶</span></button>';
+  } else (D.terms || []).forEach(function (t) {
     var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = t; b.setAttribute('aria-label', t); b.innerHTML = '<span>' + esc(t) + '</span>'; seg.appendChild(b);
   });
+  seg.setAttribute('role', manyTerms() ? 'group' : 'radiogroup');
   markTerm(S.term);
   if (S.booted) syncTerm();
   if (D.sheetUrl) $('apSheet').href = D.sheetUrl;
@@ -676,7 +735,7 @@ function showSetup() {
   $('suMsg').textContent = '';
   renderGuide($('suGuide'), true);
 }
-function afterData() { buildTerms(); mountTerm(true); stamp(); }
+function afterData() { buildTerms(); mountTerm(true); stamp(); syncLabels(); }
 function setupDone(d) {
   D = d; D.setup = false;
   $('apSetup').hidden = true;
@@ -835,7 +894,52 @@ function parseRoster(text) {
   for (var k = 1; k <= max; k++) if (!seen[k]) missing.push(k);
   return { rows: rows, max: max, missing: missing };
 }
-function termByMonth() { var mo = new Date().getMonth() + 1; return mo <= 3 ? '3学期' : mo <= 8 ? '1学期' : '2学期'; }
+var UNIT_TERMS = { '学期': ['1学期', '2学期', '3学期'], '月': ['4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月'] };
+function unit() { return D && D.unit === '月' ? '月' : '学期'; }
+function unitTerms() { return UNIT_TERMS[unit()]; }
+function termRank(t) { var a = UNIT_TERMS['学期'].indexOf(t); if (a >= 0) return a; var b = UNIT_TERMS['月'].indexOf(t); return b >= 0 ? b : Infinity; }
+function termByMonth() { var mo = new Date().getMonth() + 1; return unit() === '月' ? mo + '月' : mo <= 3 ? '3学期' : mo <= 8 ? '1学期' : '2学期'; }
+// 学期・月を選ぶ区切り（名簿を貼る・転入・転出・回を足す）。月は 6列×2段
+function fillTermSeg(el, ops, value) {
+  el.classList.toggle('months', ops.length > 3);
+  el.style.setProperty('--n', Math.min(ops.length, 6));
+  el.innerHTML = ops.map(function (t) {
+    return '<button type="button" role="radio" data-v="' + esc(t) + '" aria-checked="' + (t === value) + '">' + esc(t)
+      + ((D.terms || []).indexOf(t) < 0 && el.id !== 'roTerm' && el.id !== 'stAdd' ? '<br><small>まだ無い</small>' : '') + '</button>';
+  }).join('');
+}
+/* 月ごとの時は、画面の「学期」という語を「回」に読み替える（項目名・説明・？の文）。月の名前に「学期」は入らないので、
+   語だけが替わる。data-nolabel の中（区切りを選ぶ所）は替えない。学期ごとに戻した時は元の文に戻す */
+var LABEL_ATTRS = ['aria-label', 'title', 'data-tip', 'placeholder'], ORIG_TEXT = new WeakMap(), labelObs = null;
+function relabelTree(root, on) {
+  var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), n;
+  while ((n = w.nextNode())) {
+    if (on) { if (n.nodeValue.indexOf('学期') >= 0 && !(n.parentNode && n.parentNode.closest && n.parentNode.closest('[data-nolabel]'))) { if (!ORIG_TEXT.has(n)) ORIG_TEXT.set(n, n.nodeValue); n.nodeValue = n.nodeValue.replace(/学期/g, '回'); } }
+    else if (ORIG_TEXT.has(n)) { n.nodeValue = ORIG_TEXT.get(n); ORIG_TEXT.delete(n); }
+  }
+  var els = root.querySelectorAll ? root.querySelectorAll('[aria-label],[title],[data-tip],[placeholder]') : [];
+  for (var i = 0; i < els.length; i++) LABEL_ATTRS.forEach(function (a) {
+    var e = els[i], v = e.getAttribute(a); if (v == null) return;
+    if (on && v.indexOf('学期') >= 0 && !e.closest('[data-nolabel]')) { e.setAttribute('data-o-' + a, v); e.setAttribute(a, v.replace(/学期/g, '回')); }
+    else if (!on && e.hasAttribute('data-o-' + a)) { e.setAttribute(a, e.getAttribute('data-o-' + a)); e.removeAttribute('data-o-' + a); }
+  });
+}
+function syncLabels() {
+  var on = unit() === '月';
+  if (labelObs) { labelObs.disconnect(); labelObs = null; }
+  relabelTree(document.body, on);
+  if (!on) return;
+  labelObs = new MutationObserver(function (ms) {
+    labelObs.disconnect();
+    ms.forEach(function (m) {
+      if (m.type === 'characterData') relabelTree(m.target.parentNode || document.body, true);
+      else if (m.type === 'attributes') relabelTree(m.target.parentNode || document.body, true);
+      else for (var i = 0; i < m.addedNodes.length; i++) { var a = m.addedNodes[i]; if (a.nodeType === 3) relabelTree(a.parentNode || document.body, true); else if (a.nodeType === 1) relabelTree(a, true); }
+    });
+    labelObs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: LABEL_ATTRS });
+  });
+  labelObs.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: LABEL_ATTRS });
+}
 function roTerm(v) {
   var bs = $('roTerm').querySelectorAll('button');
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === v ? 'true' : 'false');
@@ -853,21 +957,17 @@ function roPreview() {
 }
 /* ---------- 転入・転出 ----------
    児童ごとに「どの学期から」を記録する（名簿の K・L 列）。設定の除外番号は書き換えない */
-var STD_TERMS = ['1学期', '2学期', '3学期'];
 // 選べる学期：今ある学期と、まだ無い標準の学期（1〜3学期の学校なら順に並べる）
 // まだ無い学期は「今ある学期より後」だけ（サーバーは設定に無い学期を次の学期とみなす。前の学期を選ばせない）
 function termOptions() {
   var ts = (D.terms || []).slice(), last = -1;
-  ts.forEach(function (t) { last = Math.max(last, STD_TERMS.indexOf(t)); });
-  STD_TERMS.slice(last + 1).forEach(function (t) { if (ts.indexOf(t) < 0) ts.push(t); });
+  var std = unitTerms();
+  ts.forEach(function (t) { last = Math.max(last, std.indexOf(t)); });
+  std.slice(last + 1).forEach(function (t) { if (ts.indexOf(t) < 0) ts.push(t); });
   return ts;
 }
 function termSeg(el, key, value, after) {
-  var ops = termOptions();
-  el.style.setProperty('--n', ops.length);
-  el.innerHTML = ops.map(function (t) {
-    return '<button type="button" role="radio" data-v="' + esc(t) + '" aria-checked="' + (t === value) + '">' + esc(t) + ((D.terms || []).indexOf(t) < 0 ? '<br><small>まだ無い</small>' : '') + '</button>';
-  }).join('');
+  fillTermSeg(el, termOptions(), value);
   S[key] = value;
   el.onclick = function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -933,7 +1033,55 @@ function stMode(m) {
   }
 }
 // 設定のタブ：名簿の人数、転入・転出（名簿があってから）、出入りの記録
+// 調査の回：区切り（学期／月。指名を入れる前だけ替えられる）・今ある回・回を足す
+function anyNomination() { return (D.terms || []).some(function (t) { var e = ((D.per || {})[t] || {}).entry || {}; return Object.keys(e.answered || {}).length || Object.keys(e.rows || {}).some(function (k) { return (e.rows[k] || []).length; }) || (e.nonresp || []).length; }); }
+function renderRounds() {
+  var u = unit(), locked = anyNomination();
+  var bs = $('stUnit').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) { bs[i].setAttribute('aria-checked', bs[i].dataset.v === u ? 'true' : 'false'); bs[i].disabled = locked && bs[i].dataset.v !== u; }
+  $('stUnitNote').textContent = locked ? '指名を入れた後は替えられません（学期と月が混ざると、回の順が決まらないため）。'
+    : u === '月' ? '4月〜3月の好きな月に、年に何回でも調査できます。' : '月ごと（年に何回でも）にもできます。指名を入れる前だけ替えられます。';
+  $('stRounds').innerHTML = (D.terms || []).map(function (t) { var c = termCount(t); return '<li><b>' + esc(t) + '</b>' + c.done + '／' + c.total + '人</li>'; }).join('')
+    || '<li>まだありません（名簿を貼ると最初の回ができます）</li>';
+  var left = unitTerms().filter(function (t) { return (D.terms || []).indexOf(t) < 0; });
+  $('stAddBox').hidden = !rosterKids() || !left.length;
+  if (!left.length || !rosterKids()) return;
+  var cur = left.indexOf(termByMonth()) >= 0 ? termByMonth() : left.filter(function (t) { return termRank(t) > termRank((D.terms || []).slice(-1)[0]); })[0] || left[0];
+  fillTermSeg($('stAdd'), left, cur);
+  S.stAdd = cur; $('stAddBtn').textContent = cur + 'を足す'; $('stAddBtn').disabled = false;
+}
+$('stAdd').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  S.stAdd = b.dataset.v;
+  var bs = $('stAdd').querySelectorAll('button');
+  for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i] === b ? 'true' : 'false');
+  $('stAddBtn').textContent = S.stAdd + 'を足す';
+});
+function roundSend(name, args, then) {
+  var bs = document.querySelectorAll('#stRound button');
+  for (var i = 0; i < bs.length; i++) bs[i].disabled = true;
+  $('stRoundMsg').innerHTML = '保存しています<span class="ldots" aria-hidden="true"></span>';
+  call(name, args).then(function (d) {
+    D = d; then(); afterData(); $('stRoundMsg').textContent = '';
+  }, function (err) {
+    renderRounds();
+    $('stRoundMsg').textContent = '保存できませんでした：' + (err && err.message ? err.message : err);
+  });
+}
+$('stAddBtn').addEventListener('click', function () {
+  var t = S.stAdd;
+  roundSend('apiAddTerm', [t], function () { S.term = t; put(KEY_TERM, t); notice(t + 'を足しました。紙の調査が済んだら、入力で1人ずつ入れます。'); });
+});
+$('stUnit').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b || b.disabled || b.dataset.v === unit()) return;
+  var u = b.dataset.v, mo = new Date().getMonth() + 1, now = u === '月' ? mo + '月' : (mo <= 3 ? '3学期' : mo <= 8 ? '1学期' : '2学期');
+  roundSend('apiSetUnit', [u, now], function () {
+    if ((D.terms || []).indexOf(S.term) < 0) { S.term = (D.terms || []).slice(-1)[0] || null; put(KEY_TERM, S.term); }
+    notice('調査の区切りを「' + (u === '月' ? '月ごと' : '学期ごと') + '」にしました。');
+  });
+});
 function renderSetting() {
+  renderRounds();
   var kids = rosterKids(), last = null;
   (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (q && q.entry && (q.entry.kids || []).some(function (k) { return k.name; })) last = t; });
   $('stRoster').textContent = kids ? last + '：' + kids.length + '人。番号・氏名を直す時は貼り直します（転入・転出の記録は消えません）。'
@@ -988,7 +1136,8 @@ function syncRoGuide() {
 function openRoster() {
   var kids = rosterKids();
   $('roTitle').textContent = kids ? '名簿を直す' : '名簿を貼る';
-  roTerm(S.term && ['1学期', '2学期', '3学期'].indexOf(S.term) >= 0 ? S.term : termByMonth());
+  fillTermSeg($('roTerm'), unitTerms(), null);
+  roTerm(S.term && unitTerms().indexOf(S.term) >= 0 ? S.term : termByMonth());
   $('roText').value = kids ? kids.filter(function (k) { return k.name; }).map(function (k) { return k.n + '\t' + k.name; }).join('\n') : '';
   $('roMsg').textContent = '';
   $('apRoster').hidden = false;
@@ -1051,6 +1200,7 @@ function boot() {
   if (!anyInput()) S.tab = 'entry';   // まだ何も入れていない時は、入力の画面から始める
   S.booted = true;
   buildTerms();
+  syncLabels();
   showTab(S.tab);
   stamp();
   if (D.setup) showSetup();   // ?setup=1：シートはあるが、替える画面を先に出す
@@ -1069,10 +1219,16 @@ function boot() {
   document.addEventListener('visibilitychange', back);
   window.addEventListener('focus', back);
 
+  $('apTerm').addEventListener('change', function (e) {
+    if (e.target.id !== 'tmSel') return;
+    var t = e.target.value;
+    e.target.value = S.term;   // 保存を待つ間は元の回のまま見せる
+    if (t !== S.term) leaveEntry(function () { goTerm(t); });
+  });
   $('apTerm').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var t = b.dataset.v;
-    if (t === S.term) return;
+    if (!t || t === S.term) return;
     leaveEntry(function () { goTerm(t); });   // 保存を待つ間は元の学期のまま見せる（印は移ってから付け替える）
   });
   var tabs = document.querySelectorAll('.ap-tabs button');

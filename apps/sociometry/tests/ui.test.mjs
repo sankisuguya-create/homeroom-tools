@@ -461,6 +461,66 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 月ごとの調査：区切りを替える・回を足す・10回でも画面が成り立つ ---------- */
+{
+  const noScroll = (pg) => pg.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  G.apiSetRoster(SEI.map((s, i) => (i + 1) + '\t' + s + ' ' + MEI[i % 10]).join('\n'), '1学期');
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    localStorage.clear();
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiLoad', 'apiSetRoster', 'saveNomination', 'apiAddTerm', 'apiSetUnit', 'apiTransferIn', 'apiTransferOut', 'apiTransferUndo'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.$eval('#stUnit [aria-checked=true]', b => b.dataset.v) === '学期' && !(await p.$eval('#stUnit [data-v="月"]', b => b.disabled)), '区切り：既定は学期。指名を入れる前は月ごとに替えられる');
+  await p.click('#stUnit [data-v="月"]');
+  await p.waitForFunction(() => /月ごと/.test(document.getElementById('ntTxt').textContent));
+  const mo = (new Date().getMonth() + 1) + '月';
+  ok(await p.$$eval('#apTerm button', b => b.map(x => x.dataset.v).join()) === mo, '月ごとにすると、今ある回は今の月1つになる');
+  ok(/どの回から在籍するか/.test(await p.textContent('#roIn')) && /学期ごと/.test(await p.textContent('#stUnit')), '月ごとの時は「学期」の語を「回」に読み替える（区切りを選ぶ所は替えない）');
+  ok(await p.locator('#stAdd button').count() === 11 && await p.$eval('#stAdd', e => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 6, '回を足す：残りの11か月を6列で選ぶ');
+  const months = ['4月', '5月', '6月', '7月', '9月', '10月', '11月', '12月', '1月', '2月'].filter(m => m !== mo);
+  for (const m of months.slice(0, 2)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  ok(await p.$$eval('#apTerm button', b => b.length) === 3 && !(await p.$eval('#apTerm', e => e.classList.contains('many'))), '3回までは回を並べたピル');
+  for (const m of months.slice(2, 9)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  const terms = await p.$$eval('#tmSel option', o => o.map(x => x.value));
+  ok(terms.length === 10 && await p.$eval('#apTerm', e => e.classList.contains('many')), '4回以上は ◀ 今の回 ▾ ▶（10回）');
+  const order = ['4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月'];
+  ok(terms.every((t, i) => !i || order.indexOf(terms[i - 1]) < order.indexOf(t)), '回は暦の順に並ぶ（足した順ではない）');
+  ok(await p.$eval('#tmSel', e => e.disabled), '設定のタブでは回を選べない');
+  await p.click('.ap-tabs [data-tab=rank]');
+  const last = terms[terms.length - 1];
+  ok(await p.textContent('#tmCur') === last + ' ▾' && await p.$eval('#tmNext', b => b.disabled) && !(await p.$eval('#tmPrev', b => b.disabled)), '最後の回では ▶ を押せない（最初に戻さない）');
+  await p.click('#tmPrev');
+  ok(await p.textContent('#tmCur') === terms[8] + ' ▾', '◀ で1つ前の回');
+  await p.selectOption('#tmSel', terms[0]);
+  ok(await p.textContent('#tmCur') === terms[0] + ' ▾' && await p.$eval('#tmPrev', b => b.disabled), '中央の一覧から離れた回へ1回で移る');
+  // 指名を入れて、並べる画面を見る
+  terms.forEach(t => [[1, [2, 3]], [2, [1]], [3, [1, 4]]].forEach(([a, l]) => G.saveNomination(t, a, 'named', l)));
+  await p.click('#apReload'); await p.waitForFunction(() => !document.getElementById('apReload').disabled);
+  await p.click('.ap-tabs [data-tab=socio]'); await p.click('#mCmp');
+  ok(await p.$$eval('#cmpPick button.on', b => b.map(x => x.dataset.v).join()) === [terms[0], terms[8], terms[9]].join() && await p.locator('#cmpRow .sg-mini').count() === 3, '並べる：初めは最初・1つ前・最新の3つ');
+  ok(await p.$eval(`#cmpPick [data-v="${terms[3]}"]`, b => b.disabled), '並べる：3つ選んでいる時は、ほかを押せない（外してから選ぶ）');
+  await p.click(`#cmpPick [data-v="${terms[8]}"]`); await p.click(`#cmpPick [data-v="${terms[3]}"]`);
+  ok(await p.$$eval('#cmpRow .sg-mini h4', h => h.map(x => x.firstChild.textContent).join()) === [terms[0], terms[3], terms[9]].join(), '並べる：選んだ回を暦の順に並べる');
+  ok(await noScroll(p), '並べる（10回）：画面からはみ出さない');
+  await p.click('#mOne');
+  await p.click('.ap-tabs [data-tab=more]'); await p.click('#anSub [data-v=child]');
+  ok(await p.locator('.an-terms .an-card').count() === 3 && await p.locator('.an-pick button').count() === 10, '分析・児童：カードは選んだ3回、表は10回');
+  await p.click('.ap-tabs [data-tab=setting]');
+  ok(await p.$eval('#stUnit [data-v="学期"]', b => b.disabled), '指名を入れた後は、区切りを替えられない');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok', '（画面の写し：' + OUT + '）');
 process.exit(fails ? 1 : 0);

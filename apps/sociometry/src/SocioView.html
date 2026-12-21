@@ -28,8 +28,15 @@
   /* 学期を並べる：右の説明を畳み、学期ごとの小さな関係図を横に並べる（位置は全学期で同じ） */
   .sg.cmp{grid-template-columns:minmax(0,1fr);}
   .sg.cmp .sg-side{display:none;}
-  .sg #cmp{display:none; width:100%; height:100%; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--unit);}
-  .sg.cmp #cmp{display:grid;}
+  .sg #cmp{display:none; width:100%; height:100%; flex-direction:column; gap:var(--unit);}
+  .sg.cmp #cmp{display:flex;}
+  .sg #cmpRow{flex:1 1 0; min-height:0; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:var(--unit);}
+  /* 4回以上：並べる回を最大3つ選ぶ（図の大きさを3つ並べた時のまま保つ） */
+  .sg #cmpPick{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center;}
+  .sg #cmpPick button{min-width:calc(var(--unit)*10); font-size:14px;}
+  .sg #cmpPick button.on::before{content:'✓ ';}
+  .sg #cmpPick button:disabled{opacity:.45; cursor:default;}
+  .sg #cmpPick .note{font-size:13px; color:var(--sub);}
   .sg.cmp #svg, .sg.cmp #sgNext{display:none;}
   .sg .sg-mini{min-width:0; min-height:0; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:12px; cursor:pointer;}
   .sg .sg-mini.cur{outline:2px solid var(--ink); outline-offset:-1px;}
@@ -780,10 +787,43 @@ function termNames() { return CTX ? CTX.terms.map(function (t) { return t.name; 
 
 // 学期を並べる：学期ごとに小さな関係図。ラベルを大きくして、縮めても名前が読める大きさにする
 var MINI_VIEWBOX = '125 -4 630 526';   // 円環と名字（17）が収まる範囲だけを切り出す
+// 4回以上の時に並べる回（最大3つ）。初めは最初・1つ前・最新（始まりと直近の変化が見える）。学期・読み直しをまたいで保つ
+var CMP_MAX = 3, PICK = null;
+function cmpTerms() {
+  var ns = termNames();
+  if (ns.length <= CMP_MAX) return CTX.terms;
+  PICK = (PICK || []).filter(function (n) { return ns.indexOf(n) >= 0; });
+  if (!PICK.length) PICK = [ns[0], ns[ns.length - 2], ns[ns.length - 1]];
+  return CTX.terms.filter(function (t) { return PICK.indexOf(t.name) >= 0; });
+}
+function renderPick(box) {
+  var ns = termNames();
+  if (ns.length <= CMP_MAX) return;
+  var bar = document.createElement('div'); bar.id = 'cmpPick'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', '並べる学期（3つまで）');
+  ns.forEach(function (n) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.v = n;
+    var on = PICK.indexOf(n) >= 0;
+    b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.disabled = !on && PICK.length >= CMP_MAX;   // 3つ選んでいる時は、外してから選ぶ（どれが外れるかを予測させない置き換えはしない）
+    if (on && PICK.length === 1) b.disabled = true;   // 最後の1つは外せない
+    b.addEventListener('click', function () {
+      var i = PICK.indexOf(n);
+      if (i >= 0) PICK.splice(i, 1); else PICK.push(n);
+      render();
+    });
+    bar.appendChild(b);
+  });
+  var nt = document.createElement('span'); nt.className = 'note'; nt.textContent = '並べる学期を3つまで選ぶ（外すと別の学期を選べる）';
+  bar.appendChild(nt);
+  box.appendChild(bar);
+}
 function renderCompare() {
-  var box = document.getElementById('cmp'), keep = DATA;
-  box.innerHTML = '';
-  CTX.terms.forEach(function (t) {
+  var root = document.getElementById('cmp'), keep = DATA;
+  root.innerHTML = '';
+  var list = cmpTerms();
+  renderPick(root);
+  var box = document.createElement('div'); box.id = 'cmpRow'; root.appendChild(box);
+  list.forEach(function (t) {
     var cell = document.createElement('div');
     cell.className = 'sg-mini' + (t.name === CTX.term ? ' cur' : '');
     cell.dataset.term = t.name;

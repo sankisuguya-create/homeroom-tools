@@ -201,6 +201,89 @@ function parseNums_(v) {
   return String(v == null ? '' : v).split(/[,\s、，]+/).map(x => parseInt(x, 10)).filter(x => x > 0);
 }
 
+/* ---------- 調査の区切り（学期・月） ----------
+   既定は学期。月ごと（4月〜3月の好きな月に、年に何回でも）にもできる。設定シートの F2 に「学期」「月」を置く。
+   回の名前はそのまま集計の鍵になる（指名シートの A列）。並びは設定シートの行の順で、足す時は暦の順に並べ直す */
+const TERM_UNIT_COL = 6;
+const UNIT_TERMS_ = { '学期': ['1学期', '2学期', '3学期'], '月': ['4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月'] };
+function termRank_(name) {
+  const a = UNIT_TERMS_['学期'].indexOf(name); if (a >= 0) return a;
+  const b = UNIT_TERMS_['月'].indexOf(name); if (b >= 0) return b;
+  return Infinity;
+}
+function readUnit_(conf) { return conf ? unitFromVals_(conf.getDataRange().getValues()) : '学期'; }
+// 設定シートの値（getDataRange）から。F2 が無いシート（前の版）は、回の名前から推す
+function unitFromVals_(vals) {
+  const v = String((vals[1] || [])[TERM_UNIT_COL - 1] == null ? '' : vals[1][TERM_UNIT_COL - 1]).trim();
+  if (v === '月' || v === '学期') return v;
+  const names = vals.slice(1).map(r => String(r[0]).trim()).filter(String);
+  return names.length && names.every(n => /^\d{1,2}月$/.test(n)) ? '月' : '学期';
+}
+// 設定の回の行（A〜D）を読み、足し、暦の順に並べ直して書き戻す（E列より右は触れない）
+function writeTermRows_(conf, rows) {
+  const last = conf.getLastRow();
+  const sorted = rows.every(r => termRank_(r[0]) !== Infinity) ? rows.slice().sort((a, b) => termRank_(a[0]) - termRank_(b[0])) : rows;
+  if (last > 1) conf.getRange(2, 1, last - 1, 4).clearContent();
+  if (sorted.length) conf.getRange(2, 1, sorted.length, 4).setValues(sorted);
+}
+function readTermRows_(conf) {
+  const last = conf.getLastRow();
+  if (last < 2) return [];
+  return conf.getRange(2, 1, last - 1, 4).getValues().filter(r => String(r[0]).trim() !== '').map(r => [String(r[0]).trim(), r[1], r[2], r[3]]);
+}
+function upsertTermRow_(conf, name, maxNum, absent) {
+  const rows = readTermRows_(conf);
+  const hit = rows.find(r => r[0] === name);
+  if (hit) { hit[1] = maxNum; hit[2] = absent; } else rows.push([name, maxNum, absent, '']);
+  writeTermRows_(conf, rows);
+}
+// 回を足す：在籍（最大番号・除外番号）は、暦で直前の回（無ければいちばん近い回）から引き継ぐ。名簿は貼り直さなくてよい
+function apiAddTerm(name) {
+  checkUser_();
+  name = String(name || '').trim();
+  const conf = ss_().getSheetByName(SHEET_CONF);
+  if (!conf) throw new Error('「設定」シートがありません。');
+  const unit = readUnit_(conf);
+  if (UNIT_TERMS_[unit].indexOf(name) < 0) throw new Error(name + 'は選べません（' + (unit === '月' ? '4月〜3月' : '1〜3学期') + '）。');
+  const rows = readTermRows_(conf);
+  if (rows.some(r => r[0] === name)) throw new Error(name + 'はもうあります。');
+  if (!rows.length) throw new Error('先に名簿を貼ってください。');
+  const r = termRank_(name);
+  const before = rows.filter(x => termRank_(x[0]) < r);
+  const src = before.length ? before[before.length - 1] : rows[0];
+  rows.push([name, src[1], src[2], '']);
+  writeTermRows_(conf, rows);
+  applyTermValidation_();
+  SpreadsheetApp.flush();
+  return appData_();
+}
+// 区切りを替える：指名を1件も入れていない時だけ（学期と月が混ざると回の順が決まらない）。
+// 今ある回の行は、新しい区切りの今の回1つにまとめる（在籍は最後の回から引き継ぐ）。転入・転出の回も付け替える
+function apiSetUnit(unit, nowName) {
+  checkUser_();
+  if (!UNIT_TERMS_[unit]) throw new Error('区切りは「学期」か「月」です。');
+  const conf = ss_().getSheetByName(SHEET_CONF);
+  if (!conf) throw new Error('「設定」シートがありません。');
+  const nom = readNominations_();
+  if (Object.keys(nom.answered).some(t => Object.keys(nom.answered[t]).length)) throw new Error('指名を入れた後は、区切りを替えられません。');
+  conf.getRange(1, TERM_UNIT_COL, 2, 1).setValues([['調査の区切り（学期／月）'], [unit]]);
+  const rows = readTermRows_(conf);
+  if (rows.length && !rows.every(r => UNIT_TERMS_[unit].indexOf(r[0]) >= 0)) {
+    nowName = UNIT_TERMS_[unit].indexOf(nowName) >= 0 ? nowName : UNIT_TERMS_[unit][0];
+    const src = rows[rows.length - 1], old = rows.map(r => r[0]);
+    writeTermRows_(conf, [[nowName, src[1], src[2], '']]);
+    const sh = ss_().getSheetByName(SHEET_ROSTER);
+    if (sh) {
+      const rr = readRosterRows_(sh);
+      rr.forEach(x => { if (old.indexOf(x.tin) >= 0) x.tin = nowName; if (old.indexOf(x.tout) >= 0) x.tout = nowName; });
+      writeRosterRows_(sh, rr, rr.length);
+    }
+  }
+  applyTermValidation_();
+  SpreadsheetApp.flush();
+  return appData_();
+}
+
 function readConfig_() {
   const sh = ss_().getSheetByName(SHEET_CONF);
   if (!sh) throw new Error('「設定」シートがありません。メニューから初期シートを作成してください。');
@@ -214,6 +297,7 @@ function readConfig_() {
     const nonresp = parseNums_(vals[i][3]);
     terms.push({ name, maxNum, absent, nonresp, row: i + 1 });
   }
+  terms.unit = unitFromVals_(vals);   // 読み出しを増やさない（appData_ が使う）
   return applyTransfers_(terms, readRoster_());
 }
 
@@ -270,7 +354,14 @@ function readRoster_() {
    転入：その学期から在籍。前の学期では除外。最大番号より大きい番号なら、在籍する学期の最大番号を広げる
    転出：その学期から除外。前の学期の結果は残る */
 function applyTransfers_(terms, roster) {
-  const pos = name => { const i = terms.findIndex(t => t.name === name); return i >= 0 ? i : Infinity; };
+  // 設定に無い学期・月は、並びの順（termRank_）で今ある回の間に置く（月ごとの調査で、まだ作っていない月を選んだ時）。
+  // 順の分からない名前は、今ある回より後とみなす
+  const pos = name => {
+    const i = terms.findIndex(t => t.name === name);
+    if (i >= 0) return i;
+    const r = termRank_(name);
+    return r === Infinity ? Infinity : terms.filter(t => termRank_(t.name) < r).length - 0.5;
+  };
   const inside = (r, i) => (r.tin ? i >= pos(r.tin) : true) && (r.tout ? i < pos(r.tout) : true);
   const moved = Object.keys(roster).map(Number).filter(n => roster[n].tin || roster[n].tout);
   if (!moved.length) return terms;
@@ -1088,10 +1179,7 @@ function apiSetRoster(text, term) {
   writeRosterRows_(sh, Object.keys(by).map(Number).sort((a, b) => a - b).map(n => by[n]), old.length);
 
   const conf = ss.getSheetByName(SHEET_CONF);
-  const t = readConfig_().find(x => x.name === term);
-  const vals = [r.max, r.missing.join(', ')];
-  if (t) conf.getRange(t.row, 2, 1, 2).setValues([vals]);
-  else conf.getRange(Math.max(2, conf.getLastRow() + 1), 1, 1, 3).setValues([[term].concat(vals)]);
+  upsertTermRow_(conf, term, r.max, r.missing.join(', '));   // 新しい回は暦の順の位置に入る
   applyTermValidation_();
   SpreadsheetApp.flush();
   return appData_();
@@ -1198,6 +1286,7 @@ function appData_() {
   return {
     ver: SOCIO_VER,
     terms: terms.map(t => t.name),
+    unit: terms.unit || '学期',
     per,
     change: changeData_(terms, nom, roster),
     sheetUrl: ss.getUrl(),

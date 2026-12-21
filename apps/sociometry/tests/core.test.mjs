@@ -418,3 +418,50 @@ test('転入：いちばん後ろの次の番号。その学期から在籍し�
   assert.equal(d.roster.map(r => r.n).join(), '1,2,3,4,5', '指名の無い転入は名簿から消せる');
   assert.throws(() => G.apiTransferIn('', '2学期'), /氏名/);
 });
+
+/* ---------- 調査の区切り（学期・月）と回を足す ---------- */
+const MBOOK = () => ({
+  '設定': [['学期', '最大出席番号', '除外番号', '未回答']],
+  '名簿': [['出席番号', '氏名', '表示名', '匿名', '性別'], [1, '佐藤 健太', '', '', ''], [2, '鈴木 美咲', '', '', ''], [3, '高橋 翔', '', '', ''], [4, '田中 陽菜', '', '', '']],
+  '指名': [['学期', 'A', 'B']],
+});
+test('区切り：既定は学期。月ごとに替えると、今ある回を今の月1つにまとめ、転入・転出の回も付け替える', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  let d = j(G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n4\t田中 陽菜', '2学期'));
+  assert.equal(d.unit, '学期');
+  G.apiTransferOut(2, '2学期');
+  d = j(G.apiSetUnit('月', '9月'));
+  assert.equal(d.unit, '月');
+  assert.deepEqual(d.terms, ['9月']);
+  assert.equal(kidsOf(d, '9月'), '1,4', '除外（3番）と転出（2番）を引き継ぐ');
+  assert.equal(G.__book['名簿'].getRange(3, 12).getValue(), '9月');
+  assert.equal(G.__book['設定'].getRange(2, 6).getValue(), '月');
+});
+test('回を足す：暦の順に並べ、在籍は直前の回から引き継ぐ。月ごとで10回でも組み立てられる', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔\n4\t田中 陽菜', '1学期');
+  G.apiSetUnit('月', '5月');
+  G.apiAddTerm('9月');
+  let d = j(G.apiAddTerm('7月'));
+  assert.deepEqual(d.terms, ['5月', '7月', '9月'], '後から足した7月は5月と9月の間');
+  assert.throws(() => G.apiAddTerm('7月'), /もうあります/);
+  assert.throws(() => G.apiAddTerm('2学期'), /選べません/);
+  G.saveNomination('5月', 1, 'named', [2]);
+  assert.throws(() => G.apiSetUnit('学期', '1学期'), /替えられません/);
+  ['6月', '10月', '11月', '12月', '1月', '2月', '3月'].forEach(m => G.apiAddTerm(m));
+  d = j(G.apiLoad());
+  assert.equal(d.terms.length, 10);
+  assert.deepEqual(d.terms, ['5月', '6月', '7月', '9月', '10月', '11月', '12月', '1月', '2月', '3月']);
+  assert.equal(d.change.terms.length, 10, '推移も10回');
+});
+test('転入・転出：まだ無い月を選ぶと、暦の順で今ある回の間に効く', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔\n4\t田中 陽菜', '1学期');
+  G.apiSetUnit('月', '4月');
+  G.apiAddTerm('9月');
+  let d = j(G.apiTransferOut(2, '6月'));   // 6月は無い：4月には在籍、9月からは外れる
+  assert.equal(kidsOf(d, '4月'), '1,2,3,4');
+  assert.equal(kidsOf(d, '9月'), '1,3,4');
+  d = j(G.apiAddTerm('6月'));
+  assert.equal(kidsOf(d, '6月'), '1,3,4', '足した6月から外れる');
+});
