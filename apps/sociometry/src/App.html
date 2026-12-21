@@ -25,17 +25,23 @@
 
   .ap-bar{display:flex; align-items:center; gap:var(--unit); padding:var(--unit) calc(var(--unit)*2);
     background:var(--panel); border-bottom:1px solid var(--line);}
-  /* 学期：見るタブと同じく1本につなぎ、縦線で区切る（1つ 80px）。全学期をまとめて見る画面では全部を押せなくし、選んだ印も消す */
-  .ap-termseg{display:grid; grid-auto-flow:column; grid-auto-columns:calc(var(--unit)*10);}
-  .ap-termseg button{height:var(--target); border:1px solid var(--line); border-radius:0; background:var(--panel);
-    font:inherit; font-size:16px; color:var(--sub); cursor:pointer; padding:0; transition:transform .1s;}
-  .ap-termseg button + button{border-left:0;}
-  .ap-termseg button:first-child{border-radius:8px 0 0 8px;}
-  .ap-termseg button:last-child{border-radius:0 8px 8px 0;}
-  .ap-termseg button:only-child{border-radius:8px;}
-  .ap-termseg button:active{transform:scale(.97);}
-  .ap-termseg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
-  .ap-termseg button:disabled, .ap-termseg button:disabled[aria-checked=true]{background:var(--ground); border-color:var(--line); color:var(--sub); font-weight:400; cursor:default; transform:none;}
+  /* 学期：ピル型の1本にまとめ、区切りは斜めの線（ボタンを斜めに傾け、文字だけ戻す）。
+     見るタブ（角の四角・縦の区切り）と形を変え、全画面に効く操作であることを示す（利用者の指定）。縁は濃い 2px（内側に描く outline。ボタンの高さ 50px を削らない）。
+     両端のボタンは傾いた分だけ外へ伸ばし、ピルの丸みで切る（見える幅は 1つ 80px）。
+     全学期をまとめて見る画面では全部を押せなくし、選んだ印も消す */
+  .ap-termseg{--sk:12px; display:flex; height:var(--target); border-radius:999px; overflow:hidden; background:var(--panel); outline:2px solid var(--ink); outline-offset:-2px;}
+  .ap-termseg button{flex:none; width:calc(var(--unit)*10); height:100%; margin:0; padding:0; border:0; border-left:1.5px solid var(--sub);
+    transform:skewX(-20deg); background:transparent; font:inherit; font-size:16px; color:var(--sub); cursor:pointer;}
+  .ap-termseg button > span{display:inline-block; transform:skewX(20deg);}
+  .ap-termseg button:first-child{border-left:0; margin-left:calc(var(--sk)*-1); width:calc(var(--unit)*10 + var(--sk)); padding-left:var(--sk);}
+  .ap-termseg button:last-child{margin-right:calc(var(--sk)*-1); width:calc(var(--unit)*10 + var(--sk)); padding-right:var(--sk);}
+  .ap-termseg button:only-child{width:calc(var(--unit)*10 + var(--sk)*2); padding:0 var(--sk);}
+  .ap-termseg button:active{background:var(--head);}
+  .ap-termseg button[aria-checked=true]{background:var(--ink); color:var(--panel); font-weight:700;}
+  .ap-termseg button[aria-checked=true] + button{border-left-color:var(--ink);}
+  .ap-termseg:has(button:disabled){outline-color:var(--line); background:var(--ground);}
+  .ap-termseg:has(button:disabled) button{border-left-color:var(--sub);}
+  .ap-termseg button:disabled, .ap-termseg button:disabled[aria-checked=true]{background:transparent; color:var(--sub); font-weight:400; cursor:default;}
   .ap-term:disabled{color:var(--sub); background:var(--ground); cursor:default;}
   .ap-term{height:var(--target); width:calc(var(--target)*3); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
@@ -655,7 +661,7 @@ function markTerm(t) {
 function buildTerms() {
   var seg = $('apTerm'); seg.innerHTML = '';
   (D.terms || []).forEach(function (t) {
-    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = t; b.textContent = t; seg.appendChild(b);
+    var b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.v = t; b.setAttribute('aria-label', t); b.innerHTML = '<span>' + esc(t) + '</span>'; seg.appendChild(b);
   });
   markTerm(S.term);
   if (S.booted) syncTerm();
