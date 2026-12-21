@@ -944,6 +944,51 @@ ok("児童は代理入力の保存を呼べない", "apiSaveAsUnit('算数','九
 as("sensei@example.ed.jp");
 clockReal();
 
+console.log("■ まとめて採用は、個別に決めた評定を消さない");
+{
+  as("sensei@example.ed.jp");
+  const rows = ev("apiTermTable('算数',1,true)").rows.filter(r => r.rank);
+  const one = rows[0], other = one.rank === "B" ? "A" : "B";
+  const finalOf = () => ev("apiTermTable('算数',1,true)").rows.filter(r => r.id === one.id)[0].final;
+  ev("apiSetRank('算数',1,'" + one.id + "','" + other + "')");
+  ev("apiAdoptRanks('算数',1,true)");
+  ok("残りだけを埋める（個別の評定が残る）", finalOf() === other);
+  ok("仮評定のある全員が確定する", ev("apiTermTable('算数',1,true)").rows.every(r => !r.rank || r.final));
+  ev("apiAdoptRanks('算数',1,false)");
+  ok("揃え直すと仮評定に戻る", finalOf() === one.rank);
+}
+
+console.log("■ 操作の記録（Usage.gs）");
+{
+  const T0 = new RealDate("2026-12-01T10:00:00+09:00").getTime();
+  const e = (sec, lap, stage, name, strong, value, work) =>
+    [T0 + sec * 1000, work || "w1", lap, "算数", 2, stage, name, strong === undefined ? "" : strong, value || 0];
+  sandbox.EV1 = [
+    e(0,1,1,"段階"), e(9,1,1,"採用へ進む",1), e(9,1,2,"段階"),
+    e(12,1,2,"押せない物","",3),
+    e(15,1,1,"段階"), e(20,1,2,"段階"),                       /* 段階1を見ただけで戻った */
+    e(22,1,2,"採用",0,2), e(25,1,2,"出力へ進む",1), e(25,1,3,"段階"), e(27,1,3,"縦コピー",1),
+    e(40,2,1,"段階"), e(41,2,1,"採用へ進む",1), e(41,2,2,"段階"), e(43,2,2,"個別変更",0),
+    e(45,2,1,"段階"), e(47,2,1,"説明",0), e(48,2,2,"段階"), e(50,2,2,"採用",1,0)
+  ];
+  sandbox.EV2 = [e(86400 * 40,1,1,"段階","",0,"w2"), e(86400 * 40 + 5,1,1,"採用へ進む",1,0,"w2")];
+  as("sakura@example.ed.jp");
+  ok("児童は書けない", "apiUsageLog(EV1).ok === false");
+  as("sensei@example.ed.jp");
+  ok("書ける", "apiUsageLog(EV1).put === EV1.length && apiUsageLog(EV2).put === 2");
+  ok("知らない出来事・知らない教科は捨てる",
+     "apiUsageLog([[Date.now(),'w1',1,'算数',2,1,'=HYPERLINK(1)',1,0],[Date.now(),'w1',1,'さくら',2,1,'採用',1,0]]).put === 0");
+  const flat = JSON.stringify(SHEETS["操作記録"]);
+  ok("メール・児童の名前・児童IDが入らない", !/@|さくら|あおい|s0\d/.test(flat) && flat.indexOf("教師1") > 0);
+  const m = ev("Usage.measure(Usage.rows())");
+  ok("見ただけの往復 2・2周目以降の行き来 1・押せない物 1",
+     m[0].peek === 2 && m[0].back === 1 && m[0].dead === 1);
+  ok("強調以外を先に押したのは 3/7", m[0].firstSub === 3 && m[0].first === 7);
+  ok("未確認のまま採用 1・2周・最初の操作まで中央値1秒", m[0].adoptBlind === 1 && m[0].laps === 2 && m[0].wait === 1);
+  ok("前回からの間隔 40日", m[0].gap === null && m[1].gap === 40);
+  ok("まとめが読める", "showUsage().join('').indexOf('前回から40日') > 0");
+}
+
 console.log("■ シートの用意");
 ev("setupSheets()");
 ok("setupSheets が走る（既にあるので何もしない）", alerts.length >= 1, "alerts.length");

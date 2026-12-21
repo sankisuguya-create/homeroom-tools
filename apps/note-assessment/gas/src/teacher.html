@@ -37,7 +37,7 @@ input.txt.num{font-family:var(--font-mono);width:76px;text-align:center}
 .btn{appearance:none;font-family:inherit;font-size:13px;font-weight:600;border-radius:7px;
   padding:6px 14px;cursor:pointer;border:1px solid var(--open);background:var(--open);color:#fff}
 .btn.ghost{background:var(--sheet);color:var(--ink-soft);border-color:var(--rule)}
-.btn:disabled{opacity:.45;cursor:default}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.45;cursor:default}
 .said{font-size:12.5px;color:var(--ok);font-weight:600}
 .said.bad{color:var(--warn)}
 h2{margin:0;font-size:13.5px;font-weight:700;letter-spacing:.06em;color:var(--ink-soft);
@@ -197,9 +197,9 @@ td.num.not-ready{color:var(--warn);font-weight:700;text-decoration:underline dot
   border-radius:10px;background:var(--paper);color:var(--ink);padding:9px 12px;cursor:pointer;
   display:flex;flex-direction:column;justify-content:space-between;gap:5px;min-height:62px;
   transition:border-color .12s,background .12s}
-.tnode:hover:not(:disabled){border-color:var(--ink-soft)}
+.tnode:hover:not([aria-disabled="true"]){border-color:var(--ink-soft)}
 .tnode.active{border-color:var(--open);background:var(--sheet);box-shadow:0 0 0 1px var(--open)}
-.tnode:disabled{opacity:.48;cursor:not-allowed}
+.tnode[aria-disabled="true"]{opacity:.48;cursor:not-allowed}
 .tnode-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;font-size:13px;font-weight:700}
 .tnode-ttl{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .tnode-no{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;
@@ -358,12 +358,12 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
         </button>
         <button type="button" class="tnode" id="termStep2" data-tstep="2">
           <span class="tnode-hd">
-            <span class="tnode-ttl"><span class="tnode-no">2</span>採用とボーダー調整</span>
+            <span class="tnode-ttl"><span class="tnode-no">2</span>ボーダー確認と採用</span>
             <span class="tnode-tag" id="termTag2"></span>
           </span>
           <span class="tnode-sum" id="termSum2">—</span>
         </button>
-        <button type="button" class="tnode" id="termStep3" data-tstep="3" disabled>
+        <button type="button" class="tnode" id="termStep3" data-tstep="3" aria-disabled="true">
           <span class="tnode-hd">
             <span class="tnode-ttl"><span class="tnode-no">3</span>校務・通知表へ出力</span>
             <span class="tnode-tag" id="termTag3"></span>
@@ -410,13 +410,12 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
           <div class="twork-row">
             <div class="actions">
               <strong id="termAdoptSummary" style="font-size:13px"></strong>
-              <label class="note" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px">
-                <input type="checkbox" id="borderOnly"> <span id="borderCountTxt">ボーダー層のみ表示</span>
-              </label>
             </div>
+            <!-- 3つとも同じ場所に置いたまま、強調だけを 確かめる → 採用 → 出力 と移す -->
             <div class="actions">
-              <button type="button" class="btn" id="adoptRanks">仮評定をまとめて採用</button>
-              <button type="button" class="btn hidden" id="goTermStep3">出力へ進む →</button>
+              <button type="button" class="btn" id="reviewBorder" style="min-width:11em">ボーダーを確認</button>
+              <button type="button" class="btn ghost" id="adoptRanks" style="min-width:17em">仮評定をまとめて採用</button>
+              <button type="button" class="btn off" id="goTermStep3">出力へ進む →</button>
             </div>
           </div>
         </div>
@@ -542,6 +541,8 @@ let termData = null;                         // 直近の apiTermTable 応答
 let termStage = 1;                           // 期末評定の選択段階 1:基準 | 2:採用 | 3:出力
 let termSimOpen = false;                     // 段階1の試算バー開閉
 let termStageKey = "";                       // "教科|学期" の初回段階導出用
+let borderOnly = false;                      // 評定表をボーダー層だけにしているか
+const termReviewed = {};                     // "教科|学期" → ボーダー層を一度開いて見た
 const termOpened3 = {};                      // "教科|学期" → 一度開通した段階3は畳み直さない
 let dashData = null;                         // 直近の apiDashboard 応答
 let carteId = null;                          // 個人カルテで選択中の児童ID
@@ -1359,12 +1360,12 @@ function loadTerm(forceRefresh){
 function summarizeTermState(t){
   const evals = t.rows.map(r => rowEval(r, t.rule));
   const dist = {A:0, B:0, C:0};
-  let borderCnt = 0, eligibleCnt = 0, adoptedCnt = 0, unadoptedCnt = 0, changedCnt = 0;
+  let borderCnt = 0, pendingCnt = 0, eligibleCnt = 0, adoptedCnt = 0, unadoptedCnt = 0, changedCnt = 0;
   t.rows.forEach((r, i) => {
     const ev = evals[i];
     const k = r.final || ev.rank;
     if(k && dist[k] !== undefined) dist[k]++;
-    if(ev.border) borderCnt++;
+    if(ev.border){ borderCnt++; if(!r.final) pendingCnt++; }
     if(ev.rank || r.final) eligibleCnt++;
     if(r.final){
       adoptedCnt++;
@@ -1373,7 +1374,8 @@ function summarizeTermState(t){
       unadoptedCnt++;
     }
   });
-  return {evals, dist, borderCnt, eligibleCnt, adoptedCnt, unadoptedCnt, changedCnt, n: t.rows.length};
+  if(termReviewed[subject + "|" + term]) pendingCnt = 0;   // 個別に決めた児童も「確かめた」に数える
+  return {evals, dist, borderCnt, pendingCnt, eligibleCnt, adoptedCnt, unadoptedCnt, changedCnt, n: t.rows.length};
 }
 
 /* 上部の3段階ノード・分布・選択中ワークスペースのみを更新する（表DOMは壊さない）。 */
@@ -1401,11 +1403,11 @@ function updateTermFlow(){
   $("termTag1").className = "tnode-tag" + (t.simulated ? " sim" : "");
   $("termStep1").classList.toggle("active", termStage === 1);
 
-  $("termSum2").textContent = "確定 " + s.adoptedCnt + "/" + s.n + "名 ｜ ボーダー " + s.borderCnt + "名"
-    + (s.changedCnt ? "・調整" + s.changedCnt : "");
+  /* 項目を増減させない（狭い幅で1行と2行を行き来すると、下の評定表が跳ぶ）。 */
+  $("termSum2").textContent = "確定" + s.adoptedCnt + "/" + s.n + "・ボーダー" + s.borderCnt + "・未確認" + s.pendingCnt;
   $("termTag2").textContent = t.simulated ? "基準待ち" : (allDone ? "確定済" : (termStage === 1 ? "次の一手" : "作業中"));
   $("termTag2").className = "tnode-tag" + (!t.simulated && !allDone && termStage === 1 ? " next" : "");
-  $("termStep2").disabled = !canStep2;
+  $("termStep2").setAttribute("aria-disabled", String(!canStep2));
   $("termStep2").classList.toggle("active", termStage === 2);
 
   $("termSum3").textContent = canStep3
@@ -1413,7 +1415,7 @@ function updateTermFlow(){
     : (t.simulated ? "試算の決着後に開通" : (s.eligibleCnt === 0 ? "評価対象なし" : "残り" + s.unadoptedCnt + "名の採用で開通"));
   $("termTag3").textContent = canStep3 ? (termStage === 2 && allDone ? "次の一手" : "出力可") : "未開通";
   $("termTag3").className = "tnode-tag" + (canStep3 && termStage === 2 && allDone ? " next" : "");
-  $("termStep3").disabled = !canStep3;
+  $("termStep3").setAttribute("aria-disabled", String(!canStep3));
   $("termStep3").classList.toggle("active", termStage === 3);
 
   /* 分布バー */
@@ -1449,28 +1451,31 @@ function updateTermFlow(){
   /* 段階2のボタン制御（主操作は常に高々1つ） */
   $("termAdoptSummary").textContent = "確定 " + s.adoptedCnt + " / " + s.n + "名"
     + (s.changedCnt ? "（個別調整 " + s.changedCnt + "名）" : "");
-  $("borderCountTxt").textContent = "ボーダー層のみ表示（" + s.borderCnt + "名）";
+  /* 評定は教師が考えて決めるものなので、未確認のボーダーが残る間は
+     「採用」ではなく「確かめる」を強く示す。採用はいつでも押せる。 */
+  const rb = $("reviewBorder");
+  rb.textContent = borderOnly ? "全員を表示" : "ボーダー" + s.borderCnt + "名を確認";
+  rb.className = "btn" + (s.pendingCnt && !borderOnly ? "" : " ghost");
+  rb.setAttribute("aria-disabled", String(!s.borderCnt && !borderOnly));
   const ab = $("adoptRanks");
+  ab.setAttribute("aria-disabled", String(s.eligibleCnt === 0));
+  $("goTermStep3").classList.toggle("off", !allDone);
   if(s.eligibleCnt === 0){
-    ab.disabled = true;
     ab.className = "btn ghost";
-    ab.textContent = "採用できる仮評定がまだありません";
-    $("goTermStep3").classList.add("hidden");
+    ab.textContent = "採用できる仮評定がありません";
   }else if(!allDone){
-    ab.disabled = false;
-    ab.className = "btn";
-    ab.textContent = "仮評定をまとめて採用（" + s.eligibleCnt + "名）";
-    $("goTermStep3").classList.add("hidden");
+    ab.className = "btn" + (s.pendingCnt ? " ghost" : "");
+    ab.textContent = "残り" + s.unadoptedCnt + "名を仮評定で採用";
   }else{
-    ab.disabled = false;
     ab.className = "btn ghost";
-    ab.textContent = "仮評定で揃え直す";
-    $("goTermStep3").classList.remove("hidden");
+    ab.textContent = "全員を仮評定で揃え直す";
   }
 
   /* 段階3の要約 */
   $("termOutSummary").textContent = "出力対象：A " + s.dist.A + "名・B " + s.dist.B + "名・C " + s.dist.C + "名"
     + (s.changedCnt ? "（個別調整 " + s.changedCnt + "名）" : "");
+
+  if(uStage !== termStage){ uLog("段階", "", uStage); }
 }
 
 /* 児童ごとの評定テーブルのみを描画する。 */
@@ -1478,7 +1483,6 @@ function renderTermTable(){
   const t = termData;
   if(!t) return;
   const evals = t.rows.map(r => rowEval(r, t.rule));
-  const borderOnly = $("borderOnly").checked;
   const reasons = t.reasons || {};
   let h = '<thead><tr><th>児童</th>' + t.units.map(u => '<th>' + esc(u) + '</th>').join("") +
           '<th>まとめ</th><th>仮評定</th><th>採用・メモ</th></tr></thead><tbody>';
@@ -1519,6 +1523,8 @@ function drawTerm(t){
   if(termStageKey !== key){
     termStageKey = key;
     termSimOpen = false;
+    borderOnly = false;
+    uLap++; uStage = 0;
     const s = summarizeTermState(t);
     if(!t.simulated && s.eligibleCnt > 0 && s.unadoptedCnt === 0){
       termOpened3[key] = true;
@@ -1531,9 +1537,10 @@ function drawTerm(t){
   renderTermView();
 }
 
+const isOff = id => $(id).getAttribute("aria-disabled") === "true";
 ["termStep1","termStep2","termStep3"].forEach(id => {
   $(id).addEventListener("click", ()=>{
-    if($(id).disabled) return;
+    if(isOff(id)) return;
     termStage = Number($(id).dataset.tstep);
     updateTermFlow();
   });
@@ -1556,11 +1563,66 @@ $("simCommit").onclick = ()=>{
     B.rule = r.rule;
     simRule = null;
     termSimOpen = false;
+    Object.keys(termReviewed).forEach(k => delete termReviewed[k]);   // 基準が変わるとボーダーも変わる
     termStage = 2;
     say("評定の基準を保存した");
     loadTerm(false);
   });
 };
+
+/* ---- 操作の記録（Usage.gs）。段階の切り替えと押したボタンだけを残し、
+   児童・評定は送らない。送れなくても画面には何も出さず、次の回に送り直す。 ---- */
+let uQ = [], uWork = "", uLast = 0, uLap = 0, uStage = 0, uTimer = 0, uBusy = false;
+const U_IDLE = 30 * 60 * 1000;
+const U_NAMES = {termHelpBtn:"説明", toggleSimBtn:"試算の開閉", simReset:"基準を戻す", simCommit:"基準を保存",
+  goTermStep2:"採用へ進む", goTermStep3:"出力へ進む",
+  copyRanks:"縦コピー", exportBtn:"通知表の表", exportAllBtn:"全教科一覧"};
+function uLog(name, primary, value){
+  const now = Date.now();
+  if(!uWork || now - uLast > U_IDLE){
+    uWork = "w" + now.toString(36) + Math.random().toString(36).slice(2, 5);
+    uLap = 1; uStage = 0;
+    if(name !== "段階"){ uLast = now; uLog("段階", "", 0); }
+  }
+  uLast = now;
+  if(name === "段階"){ uStage = termStage; }
+  uQ.push([now, uWork, uLap, subject, term, termStage, name, primary, value || 0]);
+  if(!uTimer) uTimer = setTimeout(uSend, 15000);
+}
+function uSend(){
+  clearTimeout(uTimer); uTimer = 0;
+  if(uBusy || !uQ.length) return;
+  const list = uQ.splice(0, 300);
+  uBusy = true;
+  const back = ()=>{
+    uBusy = false;
+    uQ = list.concat(uQ).slice(-600);
+    if(!uTimer) uTimer = setTimeout(uSend, 60000);
+  };
+  google.script.run
+    .withSuccessHandler(r => { if(r && r.ok) uBusy = false; else back(); })
+    .withFailureHandler(back)
+    .apiUsageLog(list);
+}
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") uSend(); });
+/* 各ボタンの処理が見た目を変える前（capture）に、押した時の強調を読む。 */
+$("pane-term").addEventListener("click", e=>{
+  const b = e.target.closest && e.target.closest("button");
+  if(!b || !termData) return;
+  if(b.getAttribute("aria-disabled") === "true"){ uLog("押せない物", "", Number(b.dataset.tstep) || 0); return; }
+  if(b.dataset.treason){ uLog("調整理由", 0); return; }
+  const strong = b.classList.contains("ghost") || b.classList.contains("qbtn") ? 0 : 1;
+  if(b.id === "reviewBorder") uLog(borderOnly ? "全員を表示" : "ボーダーを確認", strong);
+  else if(b.id === "adoptRanks"){
+    const s = summarizeTermState(termData);
+    uLog(s.unadoptedCnt ? "採用" : "揃え直し", strong, s.pendingCnt);
+  }else if(U_NAMES[b.id]) uLog(U_NAMES[b.id], strong);
+}, true);
+$("pane-term").addEventListener("change", e=>{
+  if(!termData) return;
+  if(e.target.matches("select.final")) uLog("個別変更", 0);
+  else if(/^sim(A|C|Stat)$/.test(e.target.id)) uLog("試算", 0);
+}, true);
 
 ["simA","simC","simStat"].forEach(id => {
   $(id).addEventListener("change", ()=>{
@@ -1569,7 +1631,12 @@ $("simCommit").onclick = ()=>{
     requestTerm(simRule, false);
   });
 });
-$("borderOnly").addEventListener("change", renderTermTable);
+$("reviewBorder").onclick = ()=>{
+  if(!termData || isOff("reviewBorder")) return;
+  borderOnly = !borderOnly;
+  if(borderOnly) termReviewed[subject + "|" + term] = true;
+  renderTermView();
+};
 $("simReset").onclick = ()=>{
   if(!termData) return;
   simRule = null;
@@ -1645,12 +1712,16 @@ document.addEventListener("click", e=>{
     $("termHelpBtn").setAttribute("aria-expanded", "false");
   }
 });
+/* 残りがあるうちは、個別に決めた評定に触らず残りだけを埋める。
+   全員が確定したあとの「揃え直す」だけが上書きする。 */
 $("adoptRanks").onclick = ()=>{
-  if(!termData || termData.simulated) return;
+  if(!termData || termData.simulated || isOff("adoptRanks")) return;
   const s = summarizeTermState(termData);
-  if(s.changedCnt > 0 && !confirm("個別に変更した評定（" + s.changedCnt + "名）も仮評定で上書きされます。よろしいですか？")) return;
-  call("apiAdoptRanks", [subject, term], r=>{
+  const fill = s.unadoptedCnt > 0;
+  if(!fill && s.changedCnt > 0 && !confirm("個別に変更した評定（" + s.changedCnt + "名）も仮評定で上書きされます。よろしいですか？")) return;
+  call("apiAdoptRanks", [subject, term, fill], r=>{
     termOpened3[subject + "|" + term] = true;
+    borderOnly = false;                      // 採用の結果が全員ぶん見えるように戻す
     say(r.put + "人ぶん採用した");
     loadTerm();
   });
