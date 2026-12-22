@@ -186,6 +186,40 @@
   // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
   CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
+  // 家庭：在校の児童（1〜6年）を、兄弟の欄でつないで1家庭にまとめる。家庭数は、いちばん下の学年の児童（rep）で1と数える（画面とサーバーで同じ規則）
+  // list：[{ id, name, grade, cls, no, sib }]。片方の欄だけに書いてあってもつながる。名簿にいない兄弟（転出した児童など）は数えない
+  // check：1〜6年の兄弟と書いてあるのに、名簿の児童と結び付かない欄（{ id, g, n }）。人が確かめる
+  CONFIG.families = function (list) {
+    var at = {}, par = {}, byG = {}, byN = {}, check = [], rep = {}, root = {}, best = {};
+    var norm = function (s) { return String(s || '').replace(/[\s　]/g, ''); }, sur = function (s) { return String(s || '').trim().split(/[\s　]+/)[0]; };
+    var find = function (x) { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    var join = function (a, b) { par[find(a)] = find(b); };
+    list.forEach(function (k) {
+      if (!(k.grade >= 1 && k.grade <= 6)) return;
+      at[k.id] = k; par[k.id] = k.id;
+      var n = norm(k.name); (byG[k.grade + ':' + n] = byG[k.grade + ':' + n] || []).push(k.id); (byN[n] = byN[n] || []).push(k.id);
+    });
+    Object.keys(at).forEach(function (id) {
+      var k = at[id];
+      (k.sib || []).forEach(function (s) {
+        if (s.id === id) return;
+        if (s.id && at[s.id]) { join(id, s.id); return; }
+        if (s.id && !CONFIG.isTempId(s.id)) return; // 結び付いていた児童が今の名簿にいない＝転出した
+        var n = norm(s.n), hit = [];
+        if (n) hit = s.id ? byN[n] || [] : byG[s.g + ':' + n] || byG[s.g + ':' + norm(sur(k.name)) + n] || []; // 仮の番号だった兄弟は、学年が進んでいても名前で探す。名だけの記入は本人の姓を付けて探す
+        hit = hit.filter(function (x) { return x !== id; });
+        if (hit.length === 1) join(id, hit[0]);
+        else if (!s.id && s.g >= 1 && s.g <= 6) check.push({ id: id, g: s.g, n: s.n || '' });
+      });
+    });
+    var pos = function (k) { return -k.grade * 1e6 + (k.cls + 1) * 1e3 + (+k.no || 0); }; // 学年が下の児童。同じ学年（双子）は組・番号が後の児童
+    Object.keys(at).forEach(function (id) { var r = find(id); if (!best[r] || pos(at[id]) > pos(at[best[r]])) best[r] = id; });
+    Object.keys(at).forEach(function (id) { root[id] = best[find(id)]; });
+    Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
+    return { rep: rep, root: root, check: check };
+  };
+  // 転出入の予約を動かす時（1日2回、混まない時間）。時刻のきっかけは指定の時（じ）の中のどこかで動く
+  CONFIG.RESERVE_SLOTS = { am: { h: '05', label: '朝（5時台）' }, pm: { h: '20', label: '夜（20時台）' } };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
   CONFIG.familyWords = function (memo) {
     var grp = CONFIG.MEMO_PICKS.filter(function (gp) { return gp.label === '家庭環境'; })[0], m = String(memo || '');
@@ -1197,7 +1231,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_5de6a351189a';
+var SERVER_BUILD = 'BUILD_060ce014490f';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1412,6 +1446,7 @@ function setup() {
   SS_ = ss;
   if (relabelAttrSheets_(attrLogicMap_(), true)) { tryBackup_('見出しを項目名に移す前'); withLock_(function () { relabelAttrSheets_(attrLogicMap_()); }); }
   ensureWeeklyTrigger_();
+  try { ensureReserveTriggers_(); } catch (e) { /* 予約を入れた時・selfTest で作り直す */ }
   try { ensureWarmTrigger_(); } catch (e) { /* selfTest で作り直せる */ }
   try { ensureIcon_(); } catch (e) { /* アイコンは selfTest で確かめる */ }
   return ss.getUrl();
@@ -1430,7 +1465,10 @@ var TABLES_ = [
   // 目安箱：アプリへの意見。送った人は残さない（at・開いていた画面・本文だけ）
   { name: 'suggestions', head: ['at', 'screen', 'text'] },
   // 転出児童：出戻りに備えて残す（転出した年度・その時の学年と組）。年度替わりの削除で消える
-  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth'] }
+  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth'] },
+  // 転出入の予約：1人1行。gid＝一緒に予約した家庭、kind＝in・out、when＝動かす日時（2027-01-08T05:00）、grade・cls＝その日の学年と組（1〜。0＝未定）、
+  // sib＝在校の兄弟の児童ID、status＝空（待ち）・done・err。済んだら生年月日・住所・兄弟を空にし、60日で行を消す
+  { name: 'reserve', head: ['rid', 'gid', 'kind', 'when', 'id8', 'grade', 'cls', 'name', 'kana', 'sex', 'birth', 'addr', 'sib', 'by', 'made', 'status', 'msg', 'done_at'] }
 ];
 // side の項目（ア・身・通）は内容の文字も持つ（列名は k5_t など）
 function attrsHead_() {
@@ -1665,7 +1703,7 @@ function ensureCols_(name, head) {
 function rowOf_(head, o) { return head.map(function (h) { return o[h] === undefined ? '' : o[h]; }); }
 // 児童IDの列（と生年月日）は「書式なしテキスト」にしてから書く。スプレッドシートは数字だけの文字を数値に変え、先頭の0を落とす（0012 → 12）。
 // 落ちると次の取り込みで別の児童として二重に足される。書く列ごとに書式を当てる（古い表にも効く）
-var TEXT_COLS_ = { id8: 1, a: 1, b: 1, birth: 1 };
+var TEXT_COLS_ = { id8: 1, a: 1, b: 1, birth: 1, when: 1, done_at: 1, rid: 1, gid: 1 };
 function textCols_(sh, cols, r0, n) {
   cols.forEach(function (c, i) { if (TEXT_COLS_[c]) sh.getRange(r0, i + 1, n, 1).setNumberFormat('@'); });
 }
@@ -1818,9 +1856,9 @@ function listGrades_(fy0) {
 // メニューを開く時の3つ（学年の一覧・設定・年度の一覧）を1回で返す（問い合わせの数を減らす）。確認と覚えの読み出しも1回
 var apiMenu_ = api_('apiMenu', function (fy0) {
   var FY = CONFIG.fiscalYear(), fy = +fy0 || FY;
-  want_(['roster_' + fy, 'decisions'], ['_sheets'].concat(CONFIG.GRADES.map(function (g) { return 'set:ncls_' + fy + '_' + g; })));
+  want_(['roster_' + fy, 'decisions', 'reserve'], ['_sheets'].concat(CONFIG.GRADES.map(function (g) { return 'set:ncls_' + fy + '_' + g; })));
   var email = requireTeacher_();
-  return { grades: listGrades_(fy0 || 0), settings: settingsOf_(email), years: rosterYears_() };
+  return { grades: listGrades_(fy0 || 0), settings: settingsOf_(email), years: rosterYears_(), reserve: reserveSum_() };
 });
 // メニューで選べる年度：名簿のある年度と、今年度・来年度
 var apiRosterYears_ = api_('apiRosterYears', function () { requireTeacher_(); return rosterYears_(); });
@@ -1848,6 +1886,8 @@ var apiBoot_ = api_('apiBoot', function (grade) {
       return { id: r.id, cls: r.cls, no: r.no, a: am[r.id] || emptyAttrs_() };
     }) });
   }
+  // 家庭数に数える児童（全校の兄弟をつないだ、いちばん下の児童）の印
+  years.forEach(function (y) { if (!(y.grade >= 1 && y.grade <= 6)) return; var rep = CONFIG.families(schoolList_(y.fy)).rep; y.rows.forEach(function (r) { r.fam = rep[r.id] ? 1 : 0; }); });
   // 兄弟の学年：結び付いた兄弟の児童は、今年度の名簿の学年を使う（年度が替われば自動で上がる）。名前も名簿のものに
   var nowG = {}; rosterRows_(FY).forEach(function (r) { nowG[r.id] = r; });
   years.forEach(function (y) { y.rows.forEach(function (r) { (r.a.sib || []).forEach(function (s) { var k = s.id && nowG[s.id]; if (k) { s.g = k.grade + (y.fy - FY); s.n = String(k.name).replace(/[<>&"'`]/g, '').slice(0, 20); } }); }); });
@@ -1893,7 +1933,7 @@ var apiAddTransfer_ = api_('apiAddTransfer', function (grade, x) {
     if (decisionOf_(FY, grade)) throw userError_('決定済みです。決定を取り消してから足してください');
     var used = {};
     rosterRows_(FY).concat(rosterRows_(FY + 1)).forEach(function (r) { used[r.id] = 1; });
-    read_('transfers').rows.forEach(function (r) { used[String(r.id8)] = 1; });
+    read_('transfers').rows.concat(read_('reserve').rows).forEach(function (r) { used[String(r.id8)] = 1; });
     if (id && used[id]) throw userError_('その児童IDはもう使われています');
     if (!id) { var n = 1; while (used['T' + FY + ('00' + n).slice(-3)]) n++; id = 'T' + FY + ('00' + n).slice(-3); }
     append_('transfers', TABLES_[6].head, [{ fy: FY, grade: grade, id8: id, name: plainText_(name), kana: plainText_(kana), sex: x.male ? '男' : '女', by: by, at: new Date().toISOString() }]);
@@ -2063,7 +2103,22 @@ function replaceIds_(fy, map) {
     var t = read_(name); if (!t.sh) return;
     t.rows.forEach(function (r) { cols.forEach(function (c) { var v = String(r[c]); if (map[v]) writeCell_(t, r, c, map[v]); }); });
   };
-  sw('roster_' + fy, ['id8']); sw('attrs_' + fy, ['id8']); sw('pairs_carry', ['a', 'b']); sw('incident_kids', ['id8']);
+  // 決定の後の転入は今年度と来年度の両方の名簿にいるので、両方を付け替える（もう一方に本来の番号の児童がもういれば、そちらは触らない）
+  var FY = CONFIG.fiscalYear();
+  [fy].concat([FY, FY + 1].filter(function (y) { return y !== fy; })).forEach(function (y) {
+    var ids = {}; read_('roster_' + y).rows.forEach(function (r) { ids[String(r.id8)] = 1; });
+    if (y !== fy && Object.keys(map).some(function (k) { return ids[map[k]]; })) return;
+    sw('roster_' + y, ['id8']); sw('attrs_' + y, ['id8']);
+    // 兄弟の欄に入っている番号も
+    var t = read_('attrs_' + y); if (!t.sh) return;
+    t.rows.forEach(function (r) {
+      if (!r.sib) return;
+      var sb = CONFIG.normSibs(String(r.sib)), ch = false;
+      sb.forEach(function (s) { if (s.id && map[s.id]) { s.id = map[s.id]; ch = true; } });
+      if (ch) writeCell_(t, r, 'sib', JSON.stringify(sb));
+    });
+  });
+  sw('pairs_carry', ['a', 'b']); sw('incident_kids', ['id8']); sw('reserve', ['id8']);
 }
 
 // 名簿から外す：転出した児童（配慮項目・経緯は過年度の記録として残し、年度替わりで消す）と、誤って登録した児童（その年度の配慮項目も消す）。
@@ -2122,11 +2177,249 @@ var apiRestoreKid_ = api_('apiRestoreKid', function (fy, grade, id, cls) {
       var src = read_('attrs_' + (+lr.fy)).rows.filter(function (r) { return String(r.id8) === id; })[0];
       if (src) { var o = {}; attrsHead_().forEach(function (h) { if (src[h] !== undefined && src[h] !== '') o[h] = src[h]; }); o.id8 = id; append_('attrs_' + fy, attrsHead_(), [o]); }
     }
+    // 決定の後に予約で転出した児童は、今年度の名簿からも外れている。今年度にも元の組・番号で戻す
+    if (fy === FY + 1 && +lr.fy === FY && !read_('roster_' + FY).rows.some(function (r) { return String(r.id8) === id; })) {
+      append_('roster_' + FY, ROSTER_HEAD, [{ id8: id, name: String(lr.name), kana: String(lr.kana), sex: String(lr.sex), grade: +lr.grade, 'class': +lr.cls, no: +lr.no, addr: String(lr.addr || ''), area: String(lr.area || ''), birth: dateText_(lr.birth) }]);
+    }
     removeRows_('left', function (r) { return String(r.id8) === id; });
     log_(by, 'restoreKid', 1);
     return { cls: cls, no: max + 1 };
   });
 });
+
+// ===== 全校の家庭数 =====
+// その年度の全校の児童（1〜6年）と兄弟の欄。来年度は、決定していない学年を今年度の名簿から1つ上げて足す（決定した学年だけでは兄弟がつながらない）
+function schoolList_(fy) {
+  var FY = CONFIG.fiscalYear(), am = attrsMap_(fy), have = {}, out = [];
+  var push = function (r, grade, cls, no, a, sib) { out.push({ id: r.id, name: r.name, kana: r.kana, male: r.male, grade: grade, cls: cls, no: no, sp: a.sp ? 1 : 0, sib: sib }); };
+  rosterRows_(fy).forEach(function (r) { have[r.id] = 1; if (r.grade >= 1 && r.grade <= 6) push(r, r.grade, r.cls, r.no, am[r.id] || {}, (am[r.id] || {}).sib || []); });
+  if (fy === FY + 1) {
+    var a0 = attrsMap_(FY);
+    rosterRows_(FY).forEach(function (r) { if (r.grade > 5 || have[r.id] || decisionOf_(FY, r.grade)) return; var a = a0[r.id] || {}; push(r, r.grade + 1, -1, 0, a, CONFIG.nextSibs(a.sib || [])); });
+  }
+  return out;
+}
+// 学年ごとの組の数（名簿の児童の組と、名簿の帯で決めた組の数の多いほう）
+function classCounts_(fy) {
+  var nc = {};
+  rosterRows_(fy).forEach(function (r) { nc[r.grade] = Math.max(nc[r.grade] || 0, r.cls + 1); });
+  CONFIG.GRADES.forEach(function (g) { nc[g] = Math.max(nc[g] || 0, +getSetting_('ncls_' + fy + '_' + g, 0) || 0); });
+  return nc;
+}
+// 全校の在籍と家庭数（今年度）。fam＝家庭数に数える児童、check＝兄弟の欄が名簿と結び付かない児童
+var apiFamilies_ = api_('apiFamilies', function () {
+  var FY = CONFIG.fiscalYear();
+  want_(['roster_' + FY, 'attrs_' + FY]);
+  readLog_('families', 0);
+  requireTeacher_();
+  var list = schoolList_(FY), F = CONFIG.families(list);
+  return { fy: FY, nc: classCounts_(FY), check: F.check, kids: list.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) };
+});
+
+// ===== 転出入の予約 =====
+// 1日2回（5時台・20時台）のきっかけが、日時の来た予約を名簿に反映する。登録・取り消しは利用者なら誰でも（今の転入・転出と同じ）
+function nowJst_() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16); }
+function whenOf_(r) { return r.when instanceof Date ? new Date(r.when.getTime() + 9 * 3600000).toISOString().slice(0, 16) : String(r.when || ''); }
+function reserveRow_(r) {
+  var sib; try { sib = JSON.parse(String(r.sib || '[]')); } catch (e) { sib = []; }
+  return { rid: String(r.rid), gid: String(r.gid), kind: String(r.kind), when: whenOf_(r), id: String(r.id8), grade: +r.grade, cls: (+r.cls || 0) - 1, name: String(r.name), kana: String(r.kana || ''), male: String(r.sex) === '男',
+    birth: dateText_(r.birth), addr: String(r.addr || ''), sib: sib.map(String), by: String(r.by), status: String(r.status || ''), msg: String(r.msg || ''), doneAt: r.done_at instanceof Date ? r.done_at.toISOString() : String(r.done_at || '') };
+}
+function reserves_() { return read_('reserve').rows.filter(function (r) { return String(r.rid || ''); }).map(reserveRow_); }
+// 予約の時刻から2時間たっても待ちのままなら、きっかけが動いていない
+function isLate_(x) { return !x.status && x.when < new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 16); }
+// メニューに出す分：待ちの人数・遅れ・できなかった予約と、14日以内に反映した予約
+function reserveSum_() {
+  var l = reserves_(), from = new Date(Date.now() - 14 * 86400000).toISOString();
+  return { n: l.filter(function (x) { return !x.status; }).length, late: l.filter(isLate_).length, err: l.filter(function (x) { return x.status === 'err'; }).length,
+    done: l.filter(function (x) { return x.status === 'done' && x.doneAt > from; }).map(function (x) { return { kind: x.kind, when: x.when, name: x.name, grade: x.grade, cls: x.cls, at: x.doneAt, msg: x.msg }; }) };
+}
+var apiReserveList_ = api_('apiReserveList', function () {
+  var FY = CONFIG.fiscalYear();
+  want_(['reserve', 'decisions', 'roster_' + FY, 'roster_' + (FY + 1), 'attrs_' + FY]);
+  readLog_('reserveList', 0);
+  requireTeacher_();
+  var list = schoolList_(FY), F = CONFIG.families(list), dec = {}, nc = {};
+  CONFIG.GRADES.forEach(function (g) { if (decisionOf_(FY, g)) dec[g] = 1; });
+  nc[FY] = classCounts_(FY); nc[FY + 1] = classCounts_(FY + 1);
+  return { fy: FY, now: nowJst_(), dec: dec, nc: nc, items: reserves_().map(function (x) { x.late = isLate_(x) ? 1 : 0; return x; }),
+    kids: list.map(function (k) { return { id: k.id, name: k.name, kana: k.kana, grade: k.grade, cls: k.cls, no: k.no, root: F.root[k.id] }; }) };
+});
+// 予約を入れる・直す（gid があれば、その家庭の予約を置き換える）。x：{ gid, kind, day, slot, kids, sib }
+var apiReserveSave_ = api_('apiReserveSave', function (x) {
+  var by = requireTeacher_();
+  x = x || {};
+  var FY = CONFIG.fiscalYear(), slot = CONFIG.RESERVE_SLOTS[x.slot], day = String(x.day || ''), kind = x.kind === 'in' ? 'in' : x.kind === 'out' ? 'out' : '';
+  if (!kind || !slot) throw userError_('予約の内容が違います');
+  var dt = new Date(day + 'T00:00:00Z');
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== day) throw userError_('日付を入れてください');
+  var when = day + 'T' + slot.h + ':00', wfy = CONFIG.fiscalYearOfIso(day);
+  if (when <= nowJst_()) throw userError_('もう過ぎた日時です。すぐに反映する時は、名簿の「児童登録/削除」を使ってください');
+  if (wfy > FY + 1) throw userError_('来年度の終わりまでの日付にしてください');
+  var kids = x.kids || [];
+  if (!kids.length || kids.length > 8) throw userError_('児童を1〜8人にしてください');
+  var res = withLock_(function () {
+    ensureCols_('reserve', TABLES_[9].head);
+    var gid = String(x.gid || ''), all = reserves_(), mine = all.filter(function (r) { return r.gid === gid && r.status !== 'done'; }), rest = all.filter(function (r) { return !r.status && r.gid !== gid; });
+    if (gid && !mine.length) throw userError_('この予約は、もう反映されたか取り消されています。開き直してください');
+    var cur = {}; rosterRows_(FY + 1).concat(rosterRows_(FY)).forEach(function (r) { cur[r.id] = r; }); // 両方にいる児童は今年度の行
+    var used = {}, made = new Date().toISOString(), rows = [], trs = [];
+    Object.keys(cur).forEach(function (id) { used[id] = 1; });
+    read_('transfers').rows.concat(read_('left').rows).forEach(function (r) { used[String(r.id8)] = 1; });
+    all.forEach(function (r) { used[r.id] = 1; });
+    if (!gid) gid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var base = function (i) { return { rid: gid + '-' + (i + 1), gid: gid, kind: kind, when: when, by: by, made: made, status: '' }; };
+    if (kind === 'out') {
+      var seen = {};
+      kids.forEach(function (k, i) {
+        var r = cur[String(k.id)];
+        if (!r) throw userError_('名簿にいない児童が入っています');
+        if (seen[r.id]) return; seen[r.id] = 1;
+        if (wfy > FY && cur[r.id].grade === 6 && rosterRows_(FY).some(function (q) { return q.id === r.id; })) throw userError_(r.name + ' は3月に卒業するので、4月以降の転出は予約できません');
+        if (rest.some(function (q) { return q.kind === 'out' && q.id === r.id; })) throw userError_(r.name + ' は、もう転出の予約があります');
+        rows.push(Object.assign(base(i), { id8: r.id, grade: r.grade, cls: r.cls + 1, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女' }));
+      });
+    } else {
+      var sib = (x.sib || []).map(String).filter(function (id, i, a) { return cur[id] && a.indexOf(id) === i; }), nc = classCounts_(wfy);
+      kids.forEach(function (k, i) {
+        var name = String(k.name || '').trim(), grade = Math.floor(+k.grade), cls = Math.floor(+k.cls), cohort = grade - (wfy - FY), id = String(k.id || '');
+        if (!name) throw userError_('名前を入れてください');
+        if (!(grade >= 1 && grade <= 6)) throw userError_('学年を選んでください');
+        var open = wfy > FY && !decisionOf_(FY, cohort); // 来年度の組がまだ無い
+        if (open || !(cls >= 0)) cls = -1;
+        if (cls >= 0 && cls >= (nc[grade] || 0)) throw userError_(grade + '年に' + (cls + 1) + '組はありません');
+        if (rest.some(function (q) { return q.kind === 'in' && q.grade === grade && normName_(q.name) === normName_(name); })) throw userError_(name + ' は、もう転入の予約があります');
+        // 児童IDは予約の時に決める（反映が途中で止まってやり直しても、二重に足さない）
+        if (!mine.some(function (q) { return q.id === id; })) { var n = 1; while (used['T' + FY + ('00' + n).slice(-3)]) n++; id = 'T' + FY + ('00' + n).slice(-3); }
+        used[id] = 1;
+        rows.push(Object.assign(base(i), { id8: id, grade: grade, cls: cls + 1, name: plainText_(name, 40), kana: plainText_(String(k.kana || '').trim(), 60), sex: k.male ? '男' : '女', birth: plainText_(String(k.birth || '').trim(), 20), addr: plainText_(String(k.addr || '').trim(), 200), sib: JSON.stringify(sib) }));
+        // 4月の転入で、クラス替えが決まっていない学年：クラス分けの転入予定に入れ、組を一緒に決める
+        if (open && +day.slice(5, 7) === 4) trs.push({ fy: FY, grade: cohort, id8: id, name: plainText_(name, 40), kana: plainText_(String(k.kana || '').trim(), 60), sex: k.male ? '男' : '女', by: by, at: made });
+      });
+    }
+    var keep = {}; rows.forEach(function (r) { keep[r.id8] = 1; });
+    dropTransfers_(mine);
+    removeRows_('reserve', function (r) { return String(r.gid) === gid && String(r.status) !== 'done'; });
+    append_('reserve', TABLES_[9].head, rows);
+    append_('transfers', TABLES_[6].head, trs);
+    log_(by, 'reserveSave', rows.length);
+    return { gid: gid, n: rows.length, split: trs.length, stay: stayNext_(mine.filter(function (r) { return !keep[r.id]; })) };
+  });
+  // きっかけは、予約を入れた時に無ければ作る（ウェブアプリは所有者の権限で動く）
+  try { ensureReserveTriggers_(); } catch (e) { res.trigger = String(e && e.message || e).slice(0, 120); }
+  return res;
+});
+// 予約に合わせて入れた転入予定を外す（決定した学年は、来年度の名簿がもうあるので触らない）
+function dropTransfers_(list) {
+  var FY = CONFIG.fiscalYear(), ids = {}; list.forEach(function (r) { if (r.kind === 'in') ids[r.id] = 1; });
+  if (Object.keys(ids).length) removeRows_('transfers', function (r) { return ids[String(r.id8)] && +r.fy === FY && !decisionOf_(FY, +r.grade); });
+}
+// やめた転入のうち、クラス替えの決定で来年度の名簿にもう入っている児童の名前（人が名簿から外す）
+function stayNext_(list) {
+  var ids = {}; list.forEach(function (r) { if (r.kind === 'in') ids[r.id] = 1; });
+  return rosterRows_(CONFIG.fiscalYear() + 1).filter(function (r) { return ids[r.id]; }).map(function (r) { return r.name; });
+}
+var apiReserveCancel_ = api_('apiReserveCancel', function (gid) {
+  var by = requireTeacher_(); gid = String(gid || '');
+  return withLock_(function () {
+    var mine = reserves_().filter(function (r) { return r.gid === gid && r.status !== 'done'; });
+    if (!mine.length) throw userError_('この予約は、もう反映されたか取り消されています。開き直してください');
+    dropTransfers_(mine);
+    removeRows_('reserve', function (r) { return String(r.gid) === gid && String(r.status) !== 'done'; });
+    log_(by, 'reserveCancel', mine.length);
+    return { n: mine.length, stay: stayNext_(mine) };
+  });
+});
+// 遅れている予約を今すぐ反映する（きっかけが動かなかった時の備え）
+var apiReserveRun_ = api_('apiReserveRun', function () { return runReserve_(requireTeacher_()); });
+function reserveMorning() { editorOnly_(); resetCall_(); return JSON.stringify(runReserve_('自動')); }
+function reserveNight() { editorOnly_(); resetCall_(); return JSON.stringify(runReserve_('自動')); }
+function ensureReserveTriggers_() {
+  var has = ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
+  [['reserveMorning', 'am'], ['reserveNight', 'pm']].forEach(function (q) { if (has.indexOf(q[0]) < 0) ScriptApp.newTrigger(q[0]).timeBased().everyDays(1).atHour(+CONFIG.RESERVE_SLOTS[q[1]].h).create(); });
+}
+// 日時の来た予約を、古い順に1人ずつ反映する。1人が失敗しても、ほかは進める（失敗は理由を残し、直すまでやり直さない）
+function runReserve_(by) {
+  var due = function () { var now = nowJst_(); return reserves_().filter(function (x) { return !x.status && x.when <= now; }); };
+  if (!due().length) return { n: 0, err: 0 };
+  var bkErr = tryBackup_('転出入の予約の前');
+  return withLock_(function () {
+    var out = { n: 0, err: 0, backupError: bkErr }, todo = {}, group = {};
+    due().forEach(function (x) { todo[x.rid] = 1; });
+    var t = read_('reserve'), rows = t.rows.filter(function (r) { return todo[String(r.rid)]; }).sort(function (a, b) { return whenOf_(a) < whenOf_(b) ? -1 : whenOf_(a) > whenOf_(b) ? 1 : a._r - b._r; });
+    rows.forEach(function (r) { var x = reserveRow_(r); if (x.kind === 'in') (group[x.gid] = group[x.gid] || []).push(x); });
+    rows.forEach(function (r) {
+      var x = reserveRow_(r), msg = '', st = 'done';
+      try { msg = x.kind === 'in' ? reserveIn_(x, group[x.gid]) : reserveOut_(x, by); out.n++; }
+      catch (e) { st = 'err'; msg = String(e && e.message || e).replace(/^USER:/, '').slice(0, 200); out.err++; }
+      writeCell_(t, r, 'msg', plainText_(msg)); writeCell_(t, r, 'done_at', new Date().toISOString());
+      if (st === 'done') ['birth', 'addr', 'sib'].forEach(function (c) { if (r[c] !== '') writeCell_(t, r, c, ''); }); // 名簿に入ったので、予約の側の個人情報は空にする
+      writeCell_(t, r, 'status', st);
+    });
+    log_(by, 'reserveRun', out.n);
+    return out;
+  });
+}
+// 転出：今年度と（決定していれば）来年度の両方の名簿から外し、転出児童の一覧に残す
+function reserveOut_(x, by) {
+  var FY = CONFIG.fiscalYear(), hit = null, id = x.id;
+  [FY + 1, FY].forEach(function (fy) { rosterRows_(fy).forEach(function (r) { if (r.id === id) hit = { fy: fy, r: r }; }); });
+  if (!hit) {
+    if (read_('left').rows.some(function (r) { return String(r.id8) === id; })) return 'すでに転出の処理がされていました';
+    throw userError_('名簿にいないため、転出にできませんでした');
+  }
+  var r = hit.r;
+  ensureCols_('left', TABLES_[8].head);
+  removeRows_('left', function (q) { return String(q.id8) === id; });
+  append_('left', TABLES_[8].head, [{ fy: hit.fy, grade: r.grade, id8: id, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女', cls: r.cls + 1, no: r.no, addr: plainText_(r.addr, 200), area: plainText_(r.area, 40), at: new Date().toISOString(), by: by, birth: plainText_(r.birth, 20) }]);
+  [FY, FY + 1].forEach(function (fy) { if (rosterRows_(fy).some(function (q) { return q.id === id; })) removeRows_('roster_' + fy, function (q) { return String(q.id8) === id; }); });
+  if (hit.fy === FY && read_('pairs_' + FY + '_' + r.grade).sh) removeRows_('pairs_' + FY + '_' + r.grade, function (q) { return String(q.a) === id || String(q.b) === id; });
+  return '';
+}
+// 転入：今年度の名簿の組の最後に足す。決定した後なら、来年度の名簿にもクラスなしで足す。兄弟の欄はお互いに書く
+function reserveIn_(x, group) {
+  var FY = CONFIG.fiscalYear(), grade = x.grade + (FY - CONFIG.fiscalYearOfIso(x.when.slice(0, 10))), note = [];
+  if (grade > 6) throw userError_('卒業した学年のため、足せませんでした');
+  var plan = [{ fy: FY, grade: grade, cls: x.cls }];
+  if (grade < 6 && decisionOf_(FY, grade)) plan.push({ fy: FY + 1, grade: grade + 1, cls: -1 });
+  var kin = {}; // 兄弟：在校の児童と、一緒に転入する児童（学年は今年度のもの）
+  rosterRows_(FY).forEach(function (r) { if (x.sib.indexOf(r.id) >= 0) kin[r.id] = { id: r.id, name: r.name, male: r.male, grade: r.grade }; });
+  group.forEach(function (q) { if (q.id !== x.id) kin[q.id] = { id: q.id, name: q.name, male: q.male, grade: grade + (q.grade - x.grade) }; });
+  plan.forEach(function (p) {
+    var name = 'roster_' + p.fy, up = p.fy - FY;
+    ensureCols_(name, ROSTER_HEAD);
+    var t = read_(name), row = null, max = 0, cls = p.cls;
+    if (cls >= 0 && cls >= (classCounts_(p.fy)[p.grade] || 0)) { note.push((cls + 1) + '組が無いため、クラスなしに入れました'); cls = -1; }
+    t.rows.forEach(function (r) { if (String(r.id8) === x.id) row = r; else if (+r.grade === p.grade && +r['class'] === cls + 1 && +r.no > max) max = +r.no; });
+    if (row) { ['birth', 'addr'].forEach(function (c) { if (x[c] && !String(row[c] || '')) writeCell_(t, row, c, plainText_(x[c], 200)); }); } // クラス分けで先に来年度の名簿に入った児童
+    else append_(name, ROSTER_HEAD, [{ id8: x.id, name: plainText_(x.name, 40), kana: plainText_(x.kana, 60), sex: x.male ? '男' : '女', grade: p.grade, 'class': cls + 1, no: max + 1, addr: plainText_(x.addr, 200), area: '', birth: plainText_(x.birth, 20) }]);
+    var here = {}; rosterRows_(p.fy).forEach(function (r) { here[r.id] = 1; });
+    var ent = function (own, o) { return { r: o.grade < own ? (o.male ? '弟' : '妹') : (o.male ? '兄' : '姉'), g: Math.min(10, o.grade + up), n: o.name, id: o.id }; };
+    addSibs_(p.fy, x.id, Object.keys(kin).map(function (id) { return ent(grade, kin[id]); }));
+    Object.keys(kin).forEach(function (id) { if (here[id]) addSibs_(p.fy, id, [ent(kin[id].grade, { id: x.id, name: x.name, male: x.male, grade: grade })]); });
+  });
+  return note.join('。');
+}
+// 兄弟の欄に、まだ無い兄弟を足す
+function addSibs_(fy, id, add) {
+  if (!add.length) return;
+  ensureCols_('attrs_' + fy, attrsHead_());
+  var t = read_('attrs_' + fy), row = null; t.rows.forEach(function (r) { if (String(r.id8) === id) row = r; });
+  var cur = CONFIG.normSibs(String(row && row.sib || '')), n0 = cur.length;
+  add.forEach(function (s) {
+    var hit = cur.filter(function (c) { return c.id === s.id || (!c.id && c.g === s.g && c.n && normName_(s.n).slice(-normName_(c.n).length) === normName_(c.n)); })[0]; // 先に手で書いてあった兄弟には、番号だけを付ける
+    if (hit) { if (!hit.id) { hit.id = s.id; n0 = -1; } } else cur.push(s);
+  });
+  if (cur.length === n0) return;
+  var val = JSON.stringify(CONFIG.normSibs(cur));
+  if (row) writeCell_(t, row, 'sib', val); else append_('attrs_' + fy, attrsHead_(), [{ id8: id, sib: val }]);
+}
+// 反映した予約は60日で消す（毎週の控えのついで）
+function pruneReserve_() {
+  var lim = new Date(Date.now() - 60 * 86400000).toISOString(), old = function (x) { return x.status === 'done' && x.doneAt < lim; };
+  if (!reserves_().some(old)) return 0;
+  return withLock_(function () { return removeRows_('reserve', function (r) { return String(r.rid || '') && old(reserveRow_(r)); }); });
+}
 
 // 名前・よみ・組・番号を直す（名簿の画面の ✎）。直せる年度だけ。児童IDは変えない
 // 1人分を直す（呼ぶ側でロックを取る）
@@ -2835,7 +3128,7 @@ function removeRows_(name, pred) {
 function allRosterNames_() {
   var out = [];
   rosterSheets_().forEach(function (fy) { rosterRows_(fy).forEach(function (r) { out.push(r.name); }); });
-  read_('transfers').rows.forEach(function (r) { if (r.name) out.push(String(r.name)); });
+  read_('transfers').rows.concat(read_('reserve').rows).forEach(function (r) { if (r.name) out.push(String(r.name)); });
   return out;
 }
 function allRosterIds_() { var out = []; rosterSheets_().forEach(function (fy) { rosterRows_(fy).forEach(function (r) { out.push(r.id); }); }); return out; }
@@ -2913,6 +3206,7 @@ function selfTest() {
   t('控え（ドライブにフォルダを作り、複製する）', function () { backup_('動作確認'); PropertiesService.getScriptProperties().setProperty('BACKUP_ERR', ''); return BACKUP_FOLDER; });
   t('タブのアイコン（ドライブに置いた画像）', function () { return ensureIcon_(); });
   t('毎週の控えのきっかけ', function () { ensureWeeklyTrigger_(); return ''; });
+  t('転出入の予約のきっかけ（毎日5時台と20時台）', function () { ensureReserveTriggers_(); return ''; });
   t('覚えを先に作るきっかけ（平日の昼間、30分ごと）', function () { ensureWarmTrigger_(); var r = warm_(); return '表 ' + r.tables + '・値 ' + r.values + '・' + (r.ms / 1000).toFixed(1) + '秒'; });
   t('共有の状態の読み取り', function () { var s = sharedWith_(DriveApp.getFileById(PropertiesService.getScriptProperties().getProperty(DB_PROP))); return s.length ? '所有者以外にも見えます：' + s.join('、') : '所有者だけ'; });
   var msg = out.join('\n');
@@ -2922,7 +3216,7 @@ function selfTest() {
 // ===== 覚えを先に作る =====
 // 朝一番・会議の前など、覚えが空の時に全員が一斉に開くと、全員がスプレッドシートを読みに行き、1回の処理が長くなって同時に動ける数（30）を超える。
 // 平日の昼間は30分ごとに、学年を開く・メニューを開くのに要る表と値を読み直して覚え直す（覚えは1時間で切れるので、切れる前に置き直す）
-var WARM_TABS_ = /^(roster|attrs)_\d{4}$|^pairs_\d{4}_-?\d+$|^(settings|incidents|incident_kids|decisions|pairs_carry|transfers)$/;
+var WARM_TABS_ = /^(roster|attrs)_\d{4}$|^pairs_\d{4}_-?\d+$|^(settings|incidents|incident_kids|decisions|pairs_carry|transfers|reserve)$/;
 function warm_() {
   var t0 = Date.now(), FY = CONFIG.fiscalYear();
   resetCall_();
@@ -2954,7 +3248,7 @@ var apiWarm_ = api_('apiWarm', function () { requireAdmin_(); return warm_(); })
 var apiProbeCold_ = api_('apiProbeCold', function () { requireAdmin_(); dirty_(); return { ok: true }; });
 
 // 毎週の控え（setup が時刻のきっかけを作る）
-function weeklyBackup() { editorOnly_(); tryBackup_('毎週'); try { pruneLog_(); } catch (e) { /* 控えは取れたので止めない */ } }
+function weeklyBackup() { editorOnly_(); tryBackup_('毎週'); try { pruneLog_(); } catch (e) { /* 控えは取れたので止めない */ } try { pruneReserve_(); } catch (e) { /* 同じ */ } }
 function ensureWeeklyTrigger_() {
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'weeklyBackup'; });
   if (!has) ScriptApp.newTrigger('weeklyBackup').timeBased().everyWeeks(1).onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(3).create();
@@ -3187,6 +3481,7 @@ var apiPurge_ = api_('apiPurge', function (ids) {
     removeRows_('incident_kids', function (r) { return set[String(r.id8)]; });
     removeRows_('transfers', function (r) { return set[String(r.id8)]; });
     removeRows_('left', function (r) { return set[String(r.id8)]; });
+    removeRows_('reserve', function (r) { return set[String(r.id8)]; });
     var left = {};
     read_('incident_kids').rows.forEach(function (r) { left[r.inc_id] = 1; });
     var t = readNow_('incidents', true), touched = []; // 関係図・報告書の本文も直すので、本文の列まで読む
@@ -3277,6 +3572,11 @@ function apiLoadDraft() { return apiLoadDraft_.apply(null, arguments); }
 function apiAllIncidents() { return apiAllIncidents_.apply(null, arguments); }
 function apiIncident() { return apiIncident_.apply(null, arguments); }
 function apiSearchIncidents() { return apiSearchIncidents_.apply(null, arguments); }
+function apiFamilies() { return apiFamilies_.apply(null, arguments); }
+function apiReserveList() { return apiReserveList_.apply(null, arguments); }
+function apiReserveSave() { return apiReserveSave_.apply(null, arguments); }
+function apiReserveCancel() { return apiReserveCancel_.apply(null, arguments); }
+function apiReserveRun() { return apiReserveRun_.apply(null, arguments); }
 function apiSchoolKids() { return apiSchoolKids_.apply(null, arguments); }
 function apiSchoolIncidents() { return apiSchoolIncidents_.apply(null, arguments); }
 function apiDecide() { return apiDecide_.apply(null, arguments); }

@@ -182,6 +182,40 @@
   // 対の種類の名前（離す・離したい・つける・つけたい・組に固定）
   CONFIG.pairName = function (p) { var n = CONFIG.PAIR_NAMES[p.t] || ['', '']; return n[p.t !== 'fix' && (p.lv | 0) ? 1 : 0]; };
   CONFIG.nextSibs = function (list) { return CONFIG.normSibs(list).map(function (x) { var o = { r: x.r, g: x.g > 0 ? Math.min(10, x.g + 1) : 0, n: x.n }; if (x.id) o.id = x.id; return o; }); };
+  // 家庭：在校の児童（1〜6年）を、兄弟の欄でつないで1家庭にまとめる。家庭数は、いちばん下の学年の児童（rep）で1と数える（画面とサーバーで同じ規則）
+  // list：[{ id, name, grade, cls, no, sib }]。片方の欄だけに書いてあってもつながる。名簿にいない兄弟（転出した児童など）は数えない
+  // check：1〜6年の兄弟と書いてあるのに、名簿の児童と結び付かない欄（{ id, g, n }）。人が確かめる
+  CONFIG.families = function (list) {
+    var at = {}, par = {}, byG = {}, byN = {}, check = [], rep = {}, root = {}, best = {};
+    var norm = function (s) { return String(s || '').replace(/[\s　]/g, ''); }, sur = function (s) { return String(s || '').trim().split(/[\s　]+/)[0]; };
+    var find = function (x) { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    var join = function (a, b) { par[find(a)] = find(b); };
+    list.forEach(function (k) {
+      if (!(k.grade >= 1 && k.grade <= 6)) return;
+      at[k.id] = k; par[k.id] = k.id;
+      var n = norm(k.name); (byG[k.grade + ':' + n] = byG[k.grade + ':' + n] || []).push(k.id); (byN[n] = byN[n] || []).push(k.id);
+    });
+    Object.keys(at).forEach(function (id) {
+      var k = at[id];
+      (k.sib || []).forEach(function (s) {
+        if (s.id === id) return;
+        if (s.id && at[s.id]) { join(id, s.id); return; }
+        if (s.id && !CONFIG.isTempId(s.id)) return; // 結び付いていた児童が今の名簿にいない＝転出した
+        var n = norm(s.n), hit = [];
+        if (n) hit = s.id ? byN[n] || [] : byG[s.g + ':' + n] || byG[s.g + ':' + norm(sur(k.name)) + n] || []; // 仮の番号だった兄弟は、学年が進んでいても名前で探す。名だけの記入は本人の姓を付けて探す
+        hit = hit.filter(function (x) { return x !== id; });
+        if (hit.length === 1) join(id, hit[0]);
+        else if (!s.id && s.g >= 1 && s.g <= 6) check.push({ id: id, g: s.g, n: s.n || '' });
+      });
+    });
+    var pos = function (k) { return -k.grade * 1e6 + (k.cls + 1) * 1e3 + (+k.no || 0); }; // 学年が下の児童。同じ学年（双子）は組・番号が後の児童
+    Object.keys(at).forEach(function (id) { var r = find(id); if (!best[r] || pos(at[id]) > pos(at[best[r]])) best[r] = id; });
+    Object.keys(at).forEach(function (id) { root[id] = best[find(id)]; });
+    Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
+    return { rep: rep, root: root, check: check };
+  };
+  // 転出入の予約を動かす時（1日2回、混まない時間）。時刻のきっかけは指定の時（じ）の中のどこかで動く
+  CONFIG.RESERVE_SLOTS = { am: { h: '05', label: '朝（5時台）' }, pm: { h: '20', label: '夜（20時台）' } };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
   CONFIG.familyWords = function (memo) {
     var grp = CONFIG.MEMO_PICKS.filter(function (gp) { return gp.label === '家庭環境'; })[0], m = String(memo || '');

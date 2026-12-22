@@ -9,7 +9,7 @@
     var st = App.st;
     App.$('toptools').innerHTML = ''; // 画面ごとの上部の道具（名簿のロックなど）は、その画面が入れる
     App.$('crumb').innerHTML = st.screen === 'menu' ? '' :
-      '<button data-go="menu">メニュー</button> ＞ ' + (st.screen === 'settings' || st.screen === 'suggest' ? '' : App.viewLabel() + ' ＞ ') + (st.screen === 'roster' ? '名簿' : st.screen === 'incidents' ? '事案管理' : st.screen === 'settings' ? '設定' : st.screen === 'suggest' ? '目安箱' : 'クラス分け');
+      '<button data-go="menu">メニュー</button> ＞ ' + (st.screen === 'settings' || st.screen === 'suggest' || st.screen === 'families' ? '' : App.viewLabel() + ' ＞ ') + (st.screen === 'roster' ? '名簿' : st.screen === 'incidents' ? '事案管理' : st.screen === 'settings' ? '設定' : st.screen === 'suggest' ? '目安箱' : st.screen === 'families' ? '全校の家庭数' : 'クラス分け');
   }
 
   // 画面を移る。学年のデータはここで1回だけ読む（以後の操作はサーバーを待たない）
@@ -33,7 +33,7 @@
       // 一度読んだ学年の一覧があれば、背景と同時にすぐメニューを出し、届いた新しい一覧で描き直す（戻る時に背景だけ先に変わらない）
       var quick = st.grades && st.gradesFy === vfy && App.me;
       var offM = quick ? function () {} : App.busyOn('移動中'); if (quick) App.screens.menu.render();
-      var q = App.pf().menu ? App.pf().menu(vfy).then(function (m) { return [m.grades, m.settings, m.years]; }) : Promise.all([App.pf().listGrades(vfy), App.pf().settings(), App.pf().rosterYears ? App.pf().rosterYears() : Promise.resolve([FY0])]);
+      var q = App.pf().menu ? App.pf().menu(vfy).then(function (m) { st.reserve = m.reserve || null; return [m.grades, m.settings, m.years]; }) : Promise.all([App.pf().listGrades(vfy), App.pf().settings(), App.pf().rosterYears ? App.pf().rosterYears() : Promise.resolve([FY0])]);
       return q.then(function (r) {
         offM();
         if (App.st.screen !== 'menu') return; // 待つ間にほかの画面へ移っていたら描かない
@@ -49,6 +49,7 @@
       }, function (e) { offM(); loadFailed(e); });
     }
     if (screen === 'settings') { App.screens.settings.enter(); return Promise.resolve(); }
+    if (screen === 'families') return App.screens.families.enter();
     if (screen === 'suggest') { App.screens.suggest.enter(); return Promise.resolve(); }
     if (from !== screen) App.$('main').innerHTML = '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>'; // 同じ画面の読み直しは、今の画面を残して「読み込み中」を重ねる
     var offL = App.busyOn('読み込み中');
@@ -118,7 +119,7 @@
       return;
     }
     var go = t.closest('[data-go]');
-    if (go) { if (go.dataset.paste) App.st.openPaste = true; if (go.dataset.school) App.st.openSchool = true; App.go(go.dataset.go); return; } // data-paste：名簿の画面で貼る窓をすぐ開く
+    if (go) { if (go.dataset.paste) App.st.openPaste = true; if (go.dataset.school) App.st.openSchool = true; if (go.dataset.resv) App.st.openReserve = true; App.go(go.dataset.go); return; } // data-paste：名簿の画面で貼る窓をすぐ開く
     if (scr && scr.click) scr.click(t, e);
   });
   document.addEventListener('dblclick', function (e) { var scr = App.screens[App.st.screen]; if (!App.dlg && scr && scr.dblclick) scr.dblclick(e.target); });

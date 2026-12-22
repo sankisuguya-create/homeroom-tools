@@ -1126,16 +1126,16 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok((await p.textContent('#mfull')) === 'CSS（児童理解支援システム）', 'メニューの下に正式な名前');
   // メニュー：3つのボタンに件数、下に最近の記録。表示は先生ごとに切り替える
   await p.click('[data-g="5"]'); await p.waitForSelector('.mrecent .mrow');
-  ok(await p.locator('.bigs3 > .big').count() === 3 && await p.locator('.bigs3 .big span:not(.mchips)').count() === 0, '3つのボタンに説明文は無い');
+  ok(await p.locator('.bigs3 .big').count() === 3 && await p.locator('.bigs3 .big span:not(.mchips)').count() === 0, '3つのボタンに説明文は無い');
   ok(/対応中 \d+件/.test(await p.locator('[data-go="incidents"] .mchips').textContent()), '事案のボタンに対応中の件数');
-  const bx = await p.locator('.bigs3 > .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(Math.abs(bx[0].width - bx[2].width) < 2 && bx[1].left >= bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは均等割りで同じ高さ');
-  const w5 = (await p.locator('.bigs3 [data-go="roster"]').boundingBox()).width;
-  await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' }); await p.waitForSelector('.bigs3 [data-go="roster"]'); // 描き直しの途中で測らない
-  const w6 = await p.waitForFunction(() => { const e = document.querySelector('.bigs3 [data-go="roster"]'); return e && e.getBoundingClientRect().width; }).then(h => h.jsonValue()); // 描き直しで一瞬消えても、出てから測る
+  const bx = await p.locator('.bigs3 .big').evaluateAll(es => es.map(e => e.getBoundingClientRect())); ok(Math.abs(bx[0].width - bx[2].width) < 2 && bx[1].left >= bx[0].right && Math.abs(bx[0].height - bx[2].height) < 1, '3つは均等割りで同じ高さ');
+  const w5 = (await p.locator('.bigs3 .big[data-go="roster"]').boundingBox()).width;
+  await p.click('[data-g="6"]'); await p.waitForSelector('.bigs3 .bslot', { state: 'attached' }); await p.waitForSelector('.bigs3 .big[data-go="roster"]'); // 描き直しの途中で測らない
+  const w6 = await p.waitForFunction(() => { const e = document.querySelector('.bigs3 .big[data-go="roster"]'); return e && e.getBoundingClientRect().width; }).then(h => h.jsonValue()); // 描き直しで一瞬消えても、出てから測る
   ok(await p.locator('.bigs3 [data-go="split"]').count() === 0 && Math.abs(w6 - w5) < 1, '6年はクラス分けの場所を空け、名簿のボタンの幅は変えない');
   { const hs = await p.locator('.bigs3 > *').evaluateAll(es => es.map(e => e.getBoundingClientRect().height)); ok(hs.every(h => Math.abs(h - bx[0].height) < 1), '6年でもボタンの高さは5年と同じ（' + hs.map(Math.round).join('・') + '）'); }
   await p.click('[data-g="5"]'); await p.waitForSelector('.mrecent .mrow');
-  { const ys = await p.locator('.bigs3 > .big b').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().top))); ok(new Set(ys).size === 1, '札のあるなしで機能の名前の高さが変わらない（' + ys.join('・') + '）'); }
+  { const ys = await p.locator('.bigs3 .big b').evaluateAll(es => es.map(e => Math.round(e.getBoundingClientRect().top))); ok(new Set(ys).size === 1, '札のあるなしで機能の名前の高さが変わらない（' + ys.join('・') + '）'); }
   { const xs = await p.locator('.mrow').evaluateAll(es => es.map(e => { const r = document.createRange(); r.selectNodeContents(e.querySelector('.md').childNodes[1]); return Math.round(r.getBoundingClientRect().left) + ':' + Math.round(e.querySelector('.mt').getBoundingClientRect().left); }));
     const t0 = await p.locator('.mrow .mt').first().textContent();
     ok(new Set(xs).size === 1 && !/^\d+月\d+日/.test(t0), '最近の記録は日付の / と題名の1文字目が縦に揃い、題名の頭の「〇月〇日」は省く（' + xs[0] + '）'); }
@@ -1191,6 +1191,34 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('#printbox .pc-jy').count() > 0 && /^\d年\d+/.test(await p.locator('#printbox .pc-jy').first().textContent()), '個人票に、学年ごとの事案の件数が出る');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
+}
+// 全校の家庭数と転出入の予約
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  await p.goto('file://' + DIST); await p.waitForSelector('.rvgo');
+  await p.waitForSelector('.mchip');
+  ok(!/配慮あり/.test(await p.textContent('.menu')) && await p.evaluate(() => { const a = document.querySelector('.bcell .big b').getBoundingClientRect(), b = document.querySelector('.rvgo').getBoundingClientRect(), c = document.querySelector('.bcell').getBoundingClientRect(); return a.bottom <= b.top && b.bottom < c.bottom && b.height >= 32; }), 'メニューに配慮ありの人数は出さず、予約のボタンが名簿の名前に重ならない');
+  await p.click('[data-go="families"]'); await p.waitForSelector('.ftab');
+  const t = await p.evaluate(() => [...document.querySelectorAll('.ftab tbody tr')].map(r => [...r.querySelectorAll('.fcell b')].map(x => +x.textContent)));
+  ok(t.length === 6 && t.every(r => r.slice(0, -1).reduce((a, b) => a + b, 0) === r.at(-1)) && t.reduce((a, r) => a + r.at(-1), 0) === +(await p.textContent('#fall')), '組の合計＝学年計、学年計の合計＝全校の家庭数');
+  await p.click('[data-fc="3:0"]'); ok(await p.locator('.fkids li').count() === t[2][0], '数字を押すと、その数の児童の名前が出る'); await p.keyboard.press('Escape');
+  await p.click('#fchk'); await p.locator('[data-fgo]').first().click(); await p.waitForSelector('.kidpop'); ok(true, '要確認の児童を名簿で開ける'); await p.keyboard.press('Escape');
+  await toMenu(p); await p.waitForSelector('.gbtn'); await p.click('[data-g="3"]'); await p.click('.big[data-go="roster"]'); await p.waitForSelector('.hfam');
+  ok((await p.textContent('.hfam')).includes('家庭数 ' + t[2][0]), '名簿の見出しの家庭数と、全校の表の数が同じ');
+  await mclick(p, '#resvB'); await p.waitForSelector('.rvdlg .rvg');
+  const kin = await p.evaluate(() => { const d = App.st.data, y = d.years.find(y => y.fy === d.fy), r = y.rows.find(r => (r.a.sib || []).some(s => s.id)); return [d.kids[r.id].name, r.id, r.a.sib.find(s => s.id).id]; });
+  await p.click('[data-rvnew="out"]'); await p.click('#rvsave'); ok(await p.locator('#rvsave').count() === 1, '日付が無いと予約しない');
+  await p.fill('#rvday', await p.evaluate(() => { const t = new Date(Date.now() + 3 * 864e5); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }));
+  await p.fill('#fQ', kin[0]); await p.click('#rvh [data-rvadd="' + kin[1] + '"]'); await p.click('.notebox [data-rvadd="' + kin[2] + '"]');
+  ok(await p.locator('.rvs').count() === 2, '児童を選ぶと在校の兄弟が候補に出て、一緒に選べる');
+  await p.click('#rvsave'); await p.waitForFunction(() => document.querySelectorAll('.rvg').length === 2);
+  ok(/夜（20時台）/.test(await p.textContent('.rvg:has(.rvk.out)')), '転出の予約が夜の反映で一覧に入る');
+  await p.click('.rvg:has(.rvk.out) [data-rvdel]'); await p.waitForFunction(() => document.querySelectorAll('.rvg').length === 1); ok(true, '予約を取り消せる');
+  await p.click('[data-rvnew="in"]'); await p.fill('#rvday', (await p.evaluate(() => App.st.data.fy + 1)) + '-04-08'); await p.fill('[data-rvf="0:name"]', '転入 予定');
+  ok(await p.locator('[data-rvc]').count() === 0 && /転入予定に入れて/.test(await p.textContent('.rvkid')), 'クラス替えの前の4月の転入は、組を選ばせずクラス分けに入れる');
+  await p.click('#rvmore'); ok(await p.inputValue('[data-rvf="1:name"]') === '転入 ' && await p.inputValue('[data-rvf="0:name"]') === '転入 予定', '兄弟を足すと姓が入る');
+  await p.click('#rvsave'); await p.waitForFunction(() => document.querySelectorAll('.rvg').length === 2);
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
 }
 await browser.close();
 console.log(fails ? `\n${fails}件 NG` : '\nすべて ok');

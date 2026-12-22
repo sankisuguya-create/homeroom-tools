@@ -1,0 +1,50 @@
+/* 全校の在籍と家庭数・転出入の予約 */
+.fam{max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px}
+.fhead h2{margin:0;font-size:1.3rem}
+.fchk{min-height:48px;border-color:var(--alert);color:var(--alert)}
+.ftab{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--panel)}
+.ftab th,.ftab td{border:1px solid var(--line);padding:0;text-align:center}
+.ftab th{padding:8px 4px;font-weight:700;color:var(--sub)}
+.ftab thead th:first-child{width:4em}
+.ftab .ft{background:var(--soft)}
+.ftab .fz{color:var(--mute)}
+.fcell{width:100%;min-height:56px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px}
+.fcell:hover{background:var(--fill)}
+.fcell:active{background:var(--line)}
+.fcell b{font-size:1.45rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.fcell small{color:var(--sub);font-size:.8rem;white-space:nowrap}
+.fall{display:flex;align-items:baseline;justify-content:flex-end;gap:8px}
+.fall b{font-size:2.2rem;line-height:1;font-variant-numeric:tabular-nums}
+.fall small{color:var(--sub);font-size:1rem;margin-left:8px}
+.fkids{list-style:none;margin:0;padding:0;columns:3;column-gap:24px}
+.fkids li{padding:4px 0;break-inside:avoid;border-bottom:1px solid var(--soft)}
+.fkids .no{display:inline-block;min-width:2em;text-align:right;margin-right:8px;color:var(--sub);font-variant-numeric:tabular-nums}
+.r td.l{text-align:left}
+/* メニューの「名簿を見る」の中の、転出入の予約への入口 */
+.bcell{position:relative;display:grid;min-width:0}
+.bcell>.rvgo{position:absolute;left:22px;bottom:25px;min-height:32px;font-size:.9rem} /* 札の場所に置く。カードの高さと名前の位置は、ほかの2つと同じまま */
+/* 予約の窓 */
+.rvdlg .btn,.rvdlg .lv,.rvdlg input{min-height:48px;box-sizing:border-box}
+.rvdlg .lv{min-width:56px}
+.rvw .lv{width:184px}
+.rvnew{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rvl{list-style:none;margin:0;padding:0}
+.rvg{display:flex;align-items:center;gap:16px;padding:8px 0;border-top:1px solid var(--line)}
+.rvb{flex:1;min-width:0}
+.rvo{display:flex;gap:8px;flex:none}
+.rvo .btn{width:7em}
+.rvk{flex:none;width:4em;text-align:center;border:1.5px solid var(--link);color:var(--link);border-radius:4px;padding:2px 0;font-weight:700}
+.rvk.out{border-style:dashed;border-color:var(--sub);color:var(--sub)}
+.rve{color:var(--alert);font-weight:700}
+.rvw{display:flex;flex-wrap:wrap;align-items:end;gap:8px 24px}
+.rvw input{font:inherit;padding:0 8px;border:1px solid var(--line);border-radius:4px}
+.rvh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rvh .note{grid-column:1/-1}
+.rvsel{display:flex;flex-wrap:wrap;gap:8px}
+.rvsel:empty,.rvh:empty{display:none}
+.rvdlg .rbar{border:0;padding:0}
+.rvdlg .rbar .lab{min-width:3em}
+.rvs{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--link);background:var(--fill);border-radius:6px;padding-left:12px;font-weight:700}
+.rvkid{border:1px solid var(--line);border-radius:8px;padding:8px 16px 16px;margin:0;min-width:0}
+.rvkid legend{font-weight:700;padding:0 8px}
