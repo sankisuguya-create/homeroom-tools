@@ -2928,6 +2928,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         var dg3 = { nodes: t3.map(function (id, i) { return { id: id, x: 110 + i * 200, y: 110 + (i % 2) * 70 }; }), groups: [], edges: [{ f: 'k:' + t3[0], t: 'k:' + t3[1] }, { f: 'k:' + t3[0], t: 'k:' + t3[2] }] };
         var rp3 = demoReport('いじめ', iso3, dg3, function () { return .2; }, pick2);
         rp3.level = 'f2'; // 被害の児童が2人で、様式Ⅱを児童ごとに作る見本
+        rp3.status = 'open'; rp3.reported = ''; // 必ず「対応中」にする。乱数に任せると、日がたつと対応中が1件も無い学年ができる（乱数の回数は変えないので、ほかの見本は変わらない）
         var x3 = demoIncident({ date: iso3, type: 'いじめ', title: '', url: '', ids: t3, diagram: dg3, report: rp3 });
         x3.id = S.nextInc++; incFy[x3.id] = FY; x3.by = 'sato@' + C.TEACHER_DOMAIN; S.inc.push(x3);
       }
