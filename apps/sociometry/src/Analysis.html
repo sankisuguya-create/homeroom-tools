@@ -12,6 +12,8 @@
   .an-btn{min-width:var(--target);}
   .an-sel{height:var(--target); width:calc(var(--target)*4); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:16px; font-weight:700; padding:0 var(--unit); background:var(--panel); color:var(--ink);}
   .an-sw{display:inline-flex; align-items:center; gap:var(--unit); height:var(--target); border:0; background:none; font:inherit; color:var(--ink); cursor:pointer; padding:0;}
+  .an-sw:disabled{color:var(--sub); cursor:default; opacity:.6;}
+  #anTrail{width:calc(var(--unit)*32); justify-content:flex-start;}   /* 文の長さ（学期名）で横の？を動かさない */
   .an-sw i{width:calc(var(--unit)*5); height:calc(var(--unit)*3); border-radius:12px; background:var(--line); position:relative; flex:none;}
   .an-sw i::after{content:''; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:var(--panel); transition:transform .1s;}
   .an-sw[aria-checked=true] i{background:var(--teal);}
@@ -54,6 +56,16 @@
   .an-tbl td.who{white-space:nowrap;}
   .an-two{display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:calc(var(--unit)*2); align-items:start;}
   .an-col{display:grid; gap:calc(var(--unit)*2);}
+  /* つながり：カードの位置と大きさを中身の長さで変えない。左は1枚で縦いっぱい、右は3枚を同じ高さに分け、はみ出す分はカードの中で動かす */
+  .an-two.fix{height:100%; align-items:stretch; grid-template-rows:minmax(0,1fr);}
+  .an-two.fix > .an-col{min-height:0;}
+  .an-two.fix > .an-col:first-child{grid-template-rows:minmax(0,1fr);}
+  .an-two.fix > .an-col:last-child{grid-template-rows:repeat(3, minmax(0,1fr));}
+  .an-two.fix .an-card{min-height:0; overflow:auto; box-sizing:border-box;}
+  #anOff{height:3em; overflow:auto; margin:0;}   /* 図に無い児童の行は、有無にかかわらず2行分（図の大きさを変えない） */
+  #anChildTbl td.num, #anChildTbl th.num{width:5.5em;}
+  #anChildTbl td:nth-child(7), #anChildTbl th:nth-child(7){width:7em;}
+  #anChildTbl td:nth-child(8), #anChildTbl th:nth-child(8){width:9em;}
   @media (prefers-reduced-motion:reduce){.an *{transition-duration:0s!important}}
 </style>
 
@@ -149,7 +161,7 @@ function viewChild() {
   $('anNext').onclick = function () { if (i < list.length - 1) go(list[i + 1]); };
 
   var n = S.child;
-  var h = '<div class="an-card"><table class="an-tbl"><thead><tr><th>学期</th><th class="num">被指名</th><th class="num">被指名率</th><th class="num">指名</th><th class="num">相互</th>'
+  var h = '<div class="an-card"><table class="an-tbl" id="anChildTbl"><thead><tr><th>学期</th><th class="num">被指名</th><th class="num">被指名率</th><th class="num">指名</th><th class="num">相互</th>'
         + '<th class="num">相互率</th><th>グループ</th><th>状態</th></tr></thead><tbody>';
   D.terms.forEach(function (tm) {
     var t = T(tm), nd = t && t.by[n];
@@ -239,11 +251,12 @@ function viewPlot() {
   var tm = term(), t = T(tm), pv = prevTerm(tm), p = pv ? T(pv) : null;
   $('anTools').innerHTML = '<span class="an-note">縦の軸</span><div id="anY" class="an-seg" role="radiogroup" aria-label="縦の軸">'
     + '<button type="button" role="radio" data-v="out">指名数</button><button type="button" role="radio" data-v="recip">相互率</button></div>'
-    + (p ? '<button type="button" id="anTrail" class="an-sw" data-tier="std" role="switch" aria-checked="' + S.trail + '"><i></i>' + esc(pv) + 'からの動き（全員）</button>' : '')
+    // 前の学期が無い時も同じ場所に置き、押せなくする（？の位置を学期で動かさない）
+    + '<button type="button" id="anTrail" class="an-sw" data-tier="std" role="switch" aria-checked="' + (!!p && S.trail) + '"' + (p ? '' : ' disabled') + '><i></i>' + (p ? esc(pv) + 'からの動き（全員）' : '前の学期からの動き（全員）') + '</button>'
     + qb('点線＝中央値。橙の点＝被指名ゼロ。\n指名数は「何人書いてもよい」調査なので、書き方の癖が混ざる。相互率（挙げた相手から挙げ返された割合）で見ると癖が減る。\n点を押すと値と前の学期の位置（白い点）を出す。', '散布図の説明');
   var ys = $('anY').querySelectorAll('button');
   for (var i = 0; i < ys.length; i++) { ys[i].setAttribute('aria-checked', ys[i].dataset.v === S.y ? 'true' : 'false'); ys[i].onclick = function (e) { S.y = e.currentTarget.dataset.v; save(); render(); }; }
-  if ($('anTrail')) $('anTrail').onclick = function () { S.trail = !S.trail; save(); render(); };
+  if (p) $('anTrail').onclick = function () { S.trail = !S.trail; save(); render(); };
   $('anBody').style.overflow = 'hidden';
   if (!t || !t.nodes.length) { $('anBody').innerHTML = '<p class="an-note">在籍の児童がいません。</p>'; return; }
   $('anBody').innerHTML = '<div class="an-plot"><p id="anPtInfo" class="an-info"></p><svg id="anSvg"></svg><p id="anOff" class="an-note"></p></div>';
@@ -449,8 +462,9 @@ function viewLink() {
   R2 += keep.length ? '<p style="margin:0;font-size:14px;line-height:1.6">' + keep.map(esc).join('<br>') + '</p>' : '<p class="an-note">2学期以上続いた相互はありません。</p>';
   R2 += '</div>';
 
-  var R3 = '<div class="an-card"><h3>グループの入れ替わり' + (p ? '（' + esc(pv) + '→' + esc(tm) + '）' : '') + qb('数字は出席番号。前の学期で最も重なるグループと比べる。', 'グループの入れ替わりの説明') + '</h3>';
-  if (!p) R3 += '<p class="an-note">前の学期がありません。</p>';
+  var R3 = '<div class="an-card"><h3>グループの入れ替わり' + qb('数字は出席番号。前の学期で最も重なるグループと比べる。', 'グループの入れ替わりの説明') + '</h3>';
+  R3 += '<p class="an-note" style="margin:0 0 8px">' + (p ? esc(pv) + ' → ' + esc(tm) : '前の学期がありません。') + '</p>';   // 見出しは学期によらず同じ（？を動かさない）
+  if (!p) { /* 前の学期が無い：上の1行だけ */ }
   else if (!t.cliques.length) R3 += '<p class="an-note">' + esc(tm) + 'にグループ（3人以上の相互の輪）はありません。</p>';
   else {
     R3 += '<dl class="an-list">';
@@ -468,7 +482,8 @@ function viewLink() {
     R3 += '</dl>';
   }
   R3 += '</div>';
-  $('anBody').innerHTML = '<div class="an-two"><div class="an-col">' + L + '</div><div class="an-col">' + R1 + R2 + R3 + '</div></div>';
+  $('anBody').innerHTML = '<div class="an-two fix"><div class="an-col">' + L + '</div><div class="an-col">' + R1 + R2 + R3 + '</div></div>';
+  $('anBody').style.overflow = 'hidden';
 }
 
 $('anSub').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.dataset.v !== S.sub) setSub(b.dataset.v); });

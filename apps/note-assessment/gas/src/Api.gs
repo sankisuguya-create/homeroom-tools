@@ -551,12 +551,15 @@ function apiSetRank(subject, term, studentId, rank){
   return Final.set(subject, studentId, "学期", term, rank);
 }
 
-function apiAdoptRanks(subject, term){
+/* keepFinal を渡すと、確定済みの児童には触らず残りだけを埋める。
+   ボーダーの児童を先に確かめて個別に決めた評定が、まとめて採用で消えないように。 */
+function apiAdoptRanks(subject, term, keepFinal){
   const bad = teacherOnly_(); if(bad) return bad;
   const t = apiTermTable(subject, term, false);
   if(!t.ok) return t;
   const items = [];
   t.rows.forEach(r => {
+    if(keepFinal && r.final) return;
     if(r.rank) items.push({subject: subject, studentId: r.id, kind: "学期", target: term, value: r.rank});
   });
   if(items.length){

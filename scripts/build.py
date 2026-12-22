@@ -81,7 +81,7 @@ def external_refs(text: str):
 
 GAS_ORDER = ["Scale.gs", "Config.gs", "Roster.gs", "Master.gs", "Lock.gs", "Hours.gs",
              "Store.gs", "Aggregate.gs", "Api.gs", "Export.gs", "Code.gs", "Setup.gs",
-             "Year.gs"]
+             "Year.gs", "Usage.gs"]
 INCLUDE_HTML = re.compile(r"<\?!= include\('(\w+)'\) \?>")
 INCLUDE = re.compile(r'^[ \t]*/\* @include ([\w.\-/]+) \*/[ \t]*$', re.M)
 

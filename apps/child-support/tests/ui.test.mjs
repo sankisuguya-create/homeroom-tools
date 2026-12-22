@@ -627,12 +627,15 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(Math.abs(await wOf('#rtab th.pr') - pr1) <= 2, '画面を開き直しても幅が残る');
   await p.dblclick('#rtab th.pr .cwh');
   ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '取っ手を2回続けて押すと元の幅');
-  // 備考：1行目に文、2行目に兄弟の札。カーソルで上に大きな字の窓。見本の並びは日付で変わるので、文のある備考を選ぶ（兄弟の札だけの備考は、窓を出さないのが正しい）
+  // 備考：1行目に文、2行目に兄弟の札。カーソルで上に大きな字の窓
+  // 見本の児童の並びは日付とブラウザの版で変わる。本文のある欄を選び（兄弟だけの欄は拡大を出さない決まり）、
+  // 先に画面の中へ出してから当てる（当てた後にスクロールが起きると、説明は決まりどおり消える）
+  const hov = async (c, o) => { await c.scrollIntoViewIfNeeded(); await p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await c.hover(o); };
   const cell = p.locator('#rtab td.memo[data-mtip]:not([data-mtip=""])').first();
   ok(await cell.locator('.mt').count() === 1, '備考の1行目は文');
   const sibCell = p.locator('#rtab td.memo:has(.spill)').first();
   ok(await sibCell.count() === 1, '兄弟は2行目に丸い札で出る');
-  await cell.hover(); await p.waitForFunction(() => { const t = document.querySelector('.tip.big'); return t && !t.hidden; });
+  await hov(cell); await p.waitForFunction(() => { const t = document.querySelector('.tip.big'); return t && !t.hidden; });
   const g = await p.evaluate(() => { const t = document.querySelector('.tip.big').getBoundingClientRect(), c = document.querySelector('#rtab td.memo[data-mtip]:not([data-mtip=""])').getBoundingClientRect(); return { above: t.bottom <= c.top + 1, fs: parseFloat(getComputedStyle(document.querySelector('.tip.big')).fontSize) }; });
   ok(g.above, '備考の全文はセルの上に出る');
   ok(g.fs >= 18, '備考の全文は大きな字 ' + g.fs);
@@ -642,7 +645,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     ok(await tipHidden(), '備考の説明はメニューの画面へ持ち越さない');
     await p.evaluate(() => App.go('roster')); await p.waitForSelector('#rtab td.memo[data-mtip]:not([data-mtip=""])');
     const c2 = p.locator('#rtab td.memo[data-mtip]:not([data-mtip=""])').first();
-    await c2.hover({ position: { x: 6, y: 6 } }); await p.waitForFunction(() => !document.querySelector('.tip').hidden);
+    await hov(c2, { position: { x: 6, y: 6 } }); await p.waitForFunction(() => !document.querySelector('.tip').hidden);
     await p.evaluate(() => App.openDlg({ html: () => '<div class="pop" data-close="1"><div class="dlg">x</div></div>' }));
     ok(await tipHidden(), '窓を開くと、後ろの画面の説明は消える');
     await p.evaluate(() => { App.closeDlg(); document.querySelector('#rtab td.memo[data-mtip]:not([data-mtip=""])').dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
@@ -1052,6 +1055,24 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(got[0] === '一覧 タロウ' && /一覧町/.test(got[1]) && got[2] === false && got[3] === 77, '一覧表で名前・住所・性別・番号をまとめて直せる');
   await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk'); await p.click(`[data-bks="${ids[0]}"]`); await p.waitForSelector('#mtx');
   ok(true, '一覧表の「兄弟…」で兄弟・備考の窓が開く'); await p.keyboard.press('Escape');
+  { // 直した所がある時の「兄弟…」：断らずに、保存してから開く。名前で先に示し、表は動かさない
+    await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk');
+    const sib = `[data-bks="${ids[0]}"]`, box = () => p.locator(sib).evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); });
+    await p.waitForTimeout(400); // 窓の開く動きが終わってから測る
+    const b0 = await box(); await p.fill(`[data-bk="${ids[0]}:name"]`, '一覧 ハナコ');
+    ok(await p.textContent(sib) === '保存して兄弟…' && await box() === b0, '一覧表：直すと「保存して兄弟…」に変わり、位置と幅は動かない');
+    const no = await p.inputValue(`[data-bk="${ids[0]}:no"]`); await p.fill(`[data-bk="${ids[0]}:no"]`, '77'); await p.click(sib);
+    ok(await p.locator('table.bulk').count() === 1 && await p.locator('#mtx').count() === 0, '一覧表：番号が重なっている時は、保存も兄弟の窓もせずに残る');
+    await p.fill(`[data-bk="${ids[0]}:no"]`, no); await p.click(sib); await p.waitForSelector('#mtx');
+    ok(await p.evaluate(i => App.st.data.kids[i].name, ids[0]) === '一覧 ハナコ' && /ハナコ/.test(await p.textContent('.dlg')), '一覧表：「保存して兄弟…」で保存され、直した名前で兄弟の窓が開く');
+    await p.keyboard.press('Escape');
+  }
+  { // 名簿の欄に保存していない変更がある時の「一覧表で直す」：断らずに、保存してから開く
+    const td = p.locator('td.cc[data-k="k1"]').first(); await td.click({ position: { x: 6, y: 6 } });
+    ok(/保存して一覧表で直す…（1件）/.test(await p.textContent('#bulkB')), '名簿の欄を変えると、「保存して一覧表で直す…（1件）」に変わる');
+    await mclick(p, '#bulkB'); await p.waitForSelector('table.bulk');
+    ok(/保存済み/.test(await p.textContent('#rsave')), '保存してから一覧表が開く（変更は残る）'); await p.keyboard.press('Escape');
+  }
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
