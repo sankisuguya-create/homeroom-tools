@@ -463,59 +463,51 @@ function renderEdgesClass(layer) {
   });
 }
 
-/* 6種の変化。色＝どの段の間の移りか（なし↔一方向＝灰、一方向↔相互＝青、なし↔相互＝橙。color-coding の印の色で、3色とも色覚の型を越えて見分けられる）。
-   線の形＝増えたか減ったか：減った＝中腹で破線の間が開く（つながりが中ほどから切れていく）、増えた＝中腹がふくらむ実線（つながりが中ほどから太る）。
-   色を取り去っても、形（増減）と矢印（一方向が絡むか）で6種が分かれる。初めは一方向だけの出入り（なし↔一方向）を消しておく（揺れが多いため） */
+/* 6種の変化（なし・一方向・相互の段の移り）。描き方は「向きごとの2本の車線」：指名は向きのあるデータ（AがBを書いた）なので、
+   組の関係を a→b と b→a の2本に分け、各車線を 続いている（灰の実線）／新しくできた（青の実線）／なくなった（橙の破線）の3つだけで描く。
+   6種はこの組み合わせで決まる（例：相互→一方向＝灰1本＋橙の破線1本）。矢印＝その向き（誰が書いた・書かなくなったか）。
+   色は color-coding の印の色（#7A7F86・#0F5EA8・#C86A00、check-palette で全項目クリア）。色を取り去っても、実線・破線と太さで残る。
+   初めは一方向だけの出入り（なし↔一方向）を消しておく（揺れが多いため） */
 var TR = [
-  { id:'01', label:'なし→一方向', color:'#7A7F86', up:true,  arrow:true,  on:false },
-  { id:'10', label:'一方向→なし', color:'#7A7F86', up:false, arrow:true,  on:false },
-  { id:'12', label:'一方向→相互', color:'#0F5EA8', up:true,  arrow:true,  on:true },
-  { id:'21', label:'相互→一方向', color:'#0F5EA8', up:false, arrow:true,  on:true },
-  { id:'20', label:'相互→なし',   color:'#C86A00', up:false, arrow:false, on:true },
-  { id:'02', label:'なし→相互',   color:'#C86A00', up:true,  arrow:false, on:true }
+  { id:'01', label:'なし→一方向', on:false },
+  { id:'10', label:'一方向→なし', on:false },
+  { id:'12', label:'一方向→相互', on:true },
+  { id:'21', label:'相互→一方向', on:true },
+  { id:'20', label:'相互→なし',   on:true },
+  { id:'02', label:'なし→相互',   on:true }
 ];
 var TRBY = {}; TR.forEach(function (k) { TRBY[k.id] = k; });
+var LANE = { kept:{ c:'#7A7F86', w:2 }, add:{ c:'#0F5EA8', w:3.5 }, lost:{ c:'#C86A00', w:3, d:'6 5' } };
 var KEY_SHOW = 'socio.sg.diffShow';
 var SHOW = (function () {
   var o = {}; TR.forEach(function (k) { o[k.id] = k.on; });
   try { var v = JSON.parse(localStorage.getItem(KEY_SHOW) || 'null'); if (v) TR.forEach(function (k) { if (typeof v[k.id] === 'boolean') o[k.id] = v[k.id]; }); } catch (e) {}
   return o;
 })();
-var KEPT = '#C9D1DA';   // 変わらない相互（細い淡い灰。比べる手がかりとして常に出す）
+var KEPT = '#C9D1DA';   // 変わらない相互（変化ではない背景。細い淡い線で、比べる手がかりとしてだけ出す）
 
 function svgEl(tag, at) { var e = document.createElementNS(SVG_NS, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
-// A→B に、増えた（ふくらむ実線）か減った（中腹で間が開く破線）の線を描く。ra・rb は両端で空ける長さ
-function trShape(g, A, B, k, ra, rb, scale) {
-  scale = scale || 1;
-  var dx = B.x - A.x, dy = B.y - A.y, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
-  var S = { x: A.x + ux * ra, y: A.y + uy * ra }, len = L - ra - rb;
-  if (len <= 2) return;
-  var at = function (d) { return { x: S.x + ux * d, y: S.y + uy * d }; };
-  if (k.up) {
-    var w0 = 2 * scale, w1 = 7 * scale, pts = [], back = [], n = 24;
-    for (var i = 0; i <= n; i++) {
-      var t = i / n, w = (w0 + (w1 - w0) * Math.sin(Math.PI * t)) / 2, p = at(len * t);
-      pts.push((p.x + nx * w).toFixed(1) + ',' + (p.y + ny * w).toFixed(1));
-      back.unshift((p.x - nx * w).toFixed(1) + ',' + (p.y - ny * w).toFixed(1));
-    }
-    g.appendChild(svgEl('polygon', { points: pts.concat(back).join(' '), fill: k.color }));
-  } else {
-    var d = '', pos0 = 0, dash = 6 * scale;
-    while (pos0 < len) {
-      var e = Math.min(pos0 + dash, len), p1 = at(pos0), p2 = at(e);
-      d += 'M' + p1.x.toFixed(1) + ',' + p1.y.toFixed(1) + 'L' + p2.x.toFixed(1) + ',' + p2.y.toFixed(1);
-      var t2 = Math.min(1, (e + 2) / len);
-      pos0 = e + (2.5 + 14 * Math.sin(Math.PI * t2)) * scale;   // 中腹ほど間が開く
-    }
-    g.appendChild(svgEl('path', { d: d, stroke: k.color, 'stroke-width': 3.5 * scale, fill: 'none' }));
-  }
+// 1本の車線：A→B の向き。off＝進む向きの右側へずらす量（2本ある時に重ならないように）。ra・rb＝両端で空ける長さ
+function lane(g, A, B, kind, off, ra, rb, sc) {
+  sc = sc || 1;
+  var st = LANE[kind], dx = B.x - A.x, dy = B.y - A.y, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L, nx = -uy * off, ny = ux * off;
+  var al = 9 * sc, aw = 4.5 * sc;
+  if (L - ra - rb - al <= 2) return;
+  var s0 = { x: A.x + ux * ra + nx, y: A.y + uy * ra + ny }, tip = { x: B.x - ux * rb + nx, y: B.y - uy * rb + ny };
+  var e0 = { x: tip.x - ux * al, y: tip.y - uy * al };
+  var at = { x1: s0.x.toFixed(1), y1: s0.y.toFixed(1), x2: e0.x.toFixed(1), y2: e0.y.toFixed(1), stroke: st.c, 'stroke-width': st.w * sc, 'data-lane': kind };
+  if (st.d) at['stroke-dasharray'] = st.d.split(' ').map(function (v) { return v * sc; }).join(' ');
+  g.appendChild(svgEl('line', at));
+  g.appendChild(svgEl('polygon', { points: [tip.x + ',' + tip.y, (e0.x - uy * aw) + ',' + (e0.y + ux * aw), (e0.x + uy * aw) + ',' + (e0.y - ux * aw)].join(' '), fill: st.c }));
 }
-function arrowHead(g, A, B, rb, color, scale) {
-  scale = scale || 1;
-  var dx = B.x - A.x, dy = B.y - A.y, L = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / L, uy = dy / L;
-  var tip = { x: B.x - ux * rb, y: B.y - uy * rb }, bl = 10 * scale, bw = 5 * scale;
-  var bx = tip.x - ux * bl, by = tip.y - uy * bl;
-  g.appendChild(svgEl('polygon', { points: [tip.x + ',' + tip.y, (bx - uy * bw) + ',' + (by + ux * bw), (bx + uy * bw) + ',' + (by - ux * bw)].join(' '), fill: color }));
+// 組の2本の車線の種類（無い向きは null）
+function lanesOf(D, a, b) {
+  var k = function (x, y) { var w = !!D.pDir[x + '>' + y], n = !!D.cDir[x + '>' + y]; return w && n ? 'kept' : n ? 'add' : w ? 'lost' : null; };
+  return [[a, b, k(a, b)], [b, a, k(b, a)]].filter(function (l) { return l[2]; });
+}
+function drawPair(g, a, A, B, ls, ra, rb, sc) {   // A＝a の位置、B＝相手の位置
+  var off = ls.length === 2 ? 3.5 * (sc || 1) : 0;
+  ls.forEach(function (l) { var fwd = l[0] === a; lane(g, fwd ? A : B, fwd ? B : A, l[2], off, fwd ? ra : rb, fwd ? rb : ra, sc); });
 }
 function nodeR(n) { var nd = nodeByN[n]; return (nd ? radiusOf(nd) : 6) + 3; }
 function trVisible(x) {
@@ -530,14 +522,11 @@ function renderEdgesDiff(layer) {
     if (t != null && ab[0] !== t && ab[1] !== t) return;
     var pa = pos[ab[0]], pb = pos[ab[1]]; if (pa && pb) drawLine(layer, pa, pb, { stroke:KEPT, width:2, opacity:1 });
   });
-  // 減った線を下、増えた線を上に（同じ所を通る時、増えた方が読める）
-  DIFF.tr.filter(trVisible).sort(function (x, y) { return TRBY[x.id].up - TRBY[y.id].up; }).forEach(function (x) {
-    var k = TRBY[x.id], a = x.dir ? x.dir[0] : x.a, b = x.dir ? x.dir[1] : x.b, A = pos[a], B = pos[b];
+  DIFF.tr.filter(trVisible).forEach(function (x) {
+    var A = pos[x.a], B = pos[x.b];
     if (!A || !B) return;
-    var g = svgEl('g', { 'class': 'tr', 'data-tr': x.id, opacity: 0.95 });
-    var rb = nodeR(b) + (k.arrow ? 8 : 0);
-    trShape(g, A, B, k, nodeR(a), rb, 1);
-    if (k.arrow) arrowHead(g, A, B, nodeR(b), k.color, 1);
+    var g = svgEl('g', { 'class': 'tr', 'data-tr': x.id });
+    drawPair(g, x.a, A, B, lanesOf(DIFF, x.a, x.b), nodeR(x.a), nodeR(x.b), 1);
     layer.appendChild(g);
   });
 }
@@ -552,9 +541,10 @@ function renderDiffKeys() {
     b.type = 'button'; b.dataset.tr = k.id; b.setAttribute('data-tier', 'key');
     b.setAttribute('aria-pressed', SHOW[k.id] ? 'true' : 'false');
     b.setAttribute('aria-label', k.label + '（' + n + '件）を' + (SHOW[k.id] ? '消す' : '出す'));
-    var sv = svgEl('svg', { viewBox: '0 0 56 16', 'aria-hidden': 'true' });   // 中腹で間が開く・ふくらむが見える長さ
-    trShape(sv, { x: 0, y: 8 }, { x: 56, y: 8 }, k, 0, k.arrow ? 7 : 0, 0.7);
-    if (k.arrow) arrowHead(sv, { x: 0, y: 8 }, { x: 56, y: 8 }, 0, k.color, 0.7);
+    var sv = svgEl('svg', { viewBox: '0 0 56 16', 'aria-hidden': 'true' });
+    var f = +k.id[0], t = +k.id[1], ab = function (lv) { return lv >= 1; }, ba = function (lv) { return lv === 2; };
+    var fake = { pDir: { '1>2': ab(f), '2>1': ba(f) }, cDir: { '1>2': ab(t), '2>1': ba(t) } };   // 見本：一方向は 1→2 の向き
+    drawPair(sv, 1, { x: 1, y: 8 }, { x: 55, y: 8 }, lanesOf(fake, 1, 2), 0, 0, 0.75);
     b.appendChild(sv);
     var sp = document.createElement('span'); sp.textContent = k.label; b.appendChild(sp);
     var c = document.createElement('b'); c.textContent = n; b.appendChild(c);
@@ -762,9 +752,9 @@ function renderLegend() {
     html = sp('前回との差：' + (DIFF ? DIFF.prev + ' → ' + DIFF.cur : '前の学期がありません'))
          + sp('丸の位置は全学期で同じ（出席番号順）')
          + sp('左の6つ＝組の変化（なし・一方向・相互の間の移り）。押すと出す・消す。数は件数')
-         + sp('線の形：中腹がふくらむ実線＝増えた／中腹で破線の間が開く＝減った')
-         + sp('線の色：灰＝なし↔一方向、青＝一方向↔相互、橙＝なし↔相互')
-         + sp('矢印＝一方向だった向き（前か今）')
+         + sp('組の関係を、向きごとの2本の線（車線）で描く。矢印＝その向き（だれがだれを書いたか）')
+         + sp('━ 灰の実線＝続いている向き／━ 青の実線＝新しくできた向き／┅ 橙の破線＝なくなった向き')
+         + sp('例：相互→一方向＝灰1本と橙の破線1本（破線の矢印の向きの児童が、書かなくなった）')
          + sp('細い淡い灰の線＝変わらない相互')
          + sp('太い黒の縁＝新しく被指名ゼロ・相互ゼロになった、またはグループから抜けた児童')
          + sp('変化の無い児童は薄くする')

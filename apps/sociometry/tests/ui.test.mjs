@@ -562,6 +562,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#diffKeys [data-tr="02"]');
   ok(await trs() === '10,21' && await p.$eval('#diffKeys [data-tr="02"]', b => b.getAttribute('aria-pressed')) === 'false', '差：もう一度押すと消す（なし→相互）');
   await p.click('#diffKeys [data-tr="02"]'); await p.click('#diffKeys [data-tr="10"]');
+  const lanes = await p.$$eval('#edgeLayer g.tr', g => g.map(x => x.dataset.tr + ':' + [...x.querySelectorAll('line')].map(l => l.dataset.lane).sort().join('+')).sort().join(' '));
+  ok(lanes === '02:add+add 21:kept+lost', '差：向きごとの車線（なし→相互＝できた2本、相互→一方向＝続く1本＋なくなった1本）：' + lanes);
   ok(await p.locator('#nodeLayer circle.alert').count() === 2, '差：判断を変える変化の児童（3・4）に太い縁');
   ok(await p.$eval('#vAll', b => getComputedStyle(b).visibility) === 'hidden', '差：相互のみ／グループ／すべては隠す（場所は残す）');
   await p.click('#nodeLayer g.nd:nth-child(3) circle.node');
