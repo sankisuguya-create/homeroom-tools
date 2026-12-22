@@ -329,7 +329,7 @@
 
   function memoDialog(Y, r) {
     var s = D().kids[r.id], fy = R.fy, grade = Y.grade, esc = App.esc;
-    var SB = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
+    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
     var sibRows = function () {
       return SB.map(function (x, i) {
         return '<div class="sibrow"><select data-sbr="' + i + '">' + C.SIB_REL.map(function (q) { return '<option' + (q === x.r ? ' selected' : '') + '>' + q + '</option>'; }).join('') + '</select>' +
@@ -347,6 +347,7 @@
           // 定型の言葉：選ぶと、入力欄のカーソルの位置に「、」で区切って入る
           '<div class="mpicks">' + C.MEMO_PICKS.map(function (g, i) { return '<select data-mpick="' + i + '"><option value="">' + App.esc(g.label) + ' ▾</option>' + g.items.map(function (w) { return '<option>' + App.esc(w) + '</option>'; }).join('') + '</select>'; }).join('') + '</div>' +
           '<div class="lab" style="margin-top:10px">兄弟（この学校にいない兄弟も）</div><div id="sibs">' + sibRows() + '</div>' +
+          (SB.some(function (x) { return x.id && x.g === grade; }) ? '<div class="note" id="twnote">同じ学年の兄弟（双子）：転入の予約で入った時は、よみの早い方を仮に兄・姉にしています。ここで直すと、相手の欄もそろいます。</div>' : '') +
           '<button type="button" class="btn" data-sbadd="1">＋兄弟を足す</button>' +
           '<div class="note">学年の先生全員が見られます。クラス替えを決定すると、来年度の名簿にも写ります（兄弟の学年は1つ上がります）。個人票の印刷では、備考の欄の下に家庭環境と兄弟をまとめて出します。</div>' +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">保存する<kbd>Ctrl+Enter</kbd></button></div></div></div>';
@@ -374,6 +375,14 @@
         App.closeDlg(); render();
         stage(fy, grade, r.id, 'memo', text ? 1 : 0, text);
         if (changedSib) stage(fy, grade, r.id, 'sib', sb.length ? 1 : 0, JSON.stringify(sb));
+        // 双子の上下を直したら、相手の欄の続柄も逆にそろえる（続柄を変えた相手だけ）
+        sb.forEach(function (x) {
+          if (!x.id || x.g !== grade || !SB0.some(function (o) { return o.id === x.id && o.r !== x.r; })) return;
+          var q = Y.rows.filter(function (y) { return y.id === x.id; })[0]; if (!q) return;
+          var qs = C.normSibs(q.a.sib || []), me = qs.filter(function (o) { return o.id === r.id; })[0], rel = C.sibRel(/[弟妹]/.test(x.r), s.male);
+          if (!me || me.r === rel) return;
+          me.r = rel; q.a.sib = qs; stage(fy, grade, q.id, 'sib', 1, JSON.stringify(qs));
+        });
         savePending();
       }
     });

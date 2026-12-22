@@ -218,6 +218,14 @@
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 双子の上下が分からない時（転入したばかり）の仮の決め方：よみのあいうえお順で早い方を兄・姉とする。a が上なら true。{ id, name, kana }
+  CONFIG.twinOlder = function (a, b) {
+    var f = function (s) { return String(s || '').replace(/[\s　]/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var k = f(a.kana) && f(b.kana) ? 'kana' : 'name', x = f(a[k]), y = f(b[k]); // どちらかによみが無ければ名前で比べる
+    return x === y ? String(a.id) < String(b.id) : x.localeCompare(y, 'ja') < 0;
+  };
+  // 続柄だけを上・下に替える（性別はそのまま）
+  CONFIG.sibRel = function (older, male) { return older ? (male ? '兄' : '姉') : (male ? '弟' : '妹'); };
   // 転出入の予約を動かす時（1日2回、混まない時間）。時刻のきっかけは指定の時（じ）の中のどこかで動く
   CONFIG.RESERVE_SLOTS = { am: { h: '05', label: '朝（5時台）' }, pm: { h: '20', label: '夜（20時台）' } };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
@@ -1231,7 +1239,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_060ce014490f';
+var SERVER_BUILD = 'BUILD_dfb9c84e8350';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2044,12 +2052,15 @@ var apiImportRoster_ = api_('apiImportRoster', function (fy, grade, rows, opt) {
       var atS = read_('attrs_' + fy), arS = {}, newS = [];
       atS.rows.forEach(function (r) { arS[String(r.id8)] = r; });
       sibRows.forEach(function (x) {
+        var r0 = arS[String(x.id)], tw = {}; // 双子の上下は貼る表に載っていないので、名簿にある続柄を残す
+        CONFIG.normSibs(String(r0 && r0.sib || '')).forEach(function (s) { if (s.id && s.g === grade) tw[s.id] = s.r; });
         var list = CONFIG.normSibs(x.sib.map(function (s) {
-          var r = s.r;
+          var r = s.r, sid = s.id || id0[s.g + '-' + s.cls + '-' + s.no] || '';
           if (r === '?') { var sx = at0[s.g + '-' + s.cls + '-' + s.no], older = +s.g >= grade; r = sx === '女' ? (older ? '姉' : '妹') : (older ? '兄' : '弟'); } // 分からなければ兄・弟（画面で直せる）
-          return { r: r, g: s.g, n: s.n, id: s.id || id0[s.g + '-' + s.cls + '-' + s.no] || '' }; // 兄弟の児童に結び付ける（学年は名簿から読む）
+          if (+s.g === grade && tw[sid]) r = CONFIG.sibRel(/[兄姉]/.test(tw[sid]), /[兄弟]/.test(r));
+          return { r: r, g: s.g, n: s.n, id: sid }; // 兄弟の児童に結び付ける（学年は名簿から読む）
         }));
-        var val = JSON.stringify(list), r0 = arS[String(x.id)];
+        var val = JSON.stringify(list);
         if (r0) { if (String(r0.sib || '') !== val) writeCell_(atS, r0, 'sib', val); }
         else newS.push({ id8: String(x.id), sib: val });
       });
@@ -2383,8 +2394,9 @@ function reserveIn_(x, group) {
   var plan = [{ fy: FY, grade: grade, cls: x.cls }];
   if (grade < 6 && decisionOf_(FY, grade)) plan.push({ fy: FY + 1, grade: grade + 1, cls: -1 });
   var kin = {}; // 兄弟：在校の児童と、一緒に転入する児童（学年は今年度のもの）
-  rosterRows_(FY).forEach(function (r) { if (x.sib.indexOf(r.id) >= 0) kin[r.id] = { id: r.id, name: r.name, male: r.male, grade: r.grade }; });
-  group.forEach(function (q) { if (q.id !== x.id) kin[q.id] = { id: q.id, name: q.name, male: q.male, grade: grade + (q.grade - x.grade) }; });
+  rosterRows_(FY).forEach(function (r) { if (x.sib.indexOf(r.id) >= 0) kin[r.id] = { id: r.id, name: r.name, kana: r.kana, male: r.male, grade: r.grade }; });
+  group.forEach(function (q) { if (q.id !== x.id) kin[q.id] = { id: q.id, name: q.name, kana: q.kana, male: q.male, grade: grade + (q.grade - x.grade) }; });
+  var self = { id: x.id, name: x.name, kana: x.kana, male: x.male, grade: grade };
   plan.forEach(function (p) {
     var name = 'roster_' + p.fy, up = p.fy - FY;
     ensureCols_(name, ROSTER_HEAD);
@@ -2394,9 +2406,10 @@ function reserveIn_(x, group) {
     if (row) { ['birth', 'addr'].forEach(function (c) { if (x[c] && !String(row[c] || '')) writeCell_(t, row, c, plainText_(x[c], 200)); }); } // クラス分けで先に来年度の名簿に入った児童
     else append_(name, ROSTER_HEAD, [{ id8: x.id, name: plainText_(x.name, 40), kana: plainText_(x.kana, 60), sex: x.male ? '男' : '女', grade: p.grade, 'class': cls + 1, no: max + 1, addr: plainText_(x.addr, 200), area: '', birth: plainText_(x.birth, 20) }]);
     var here = {}; rosterRows_(p.fy).forEach(function (r) { here[r.id] = 1; });
-    var ent = function (own, o) { return { r: o.grade < own ? (o.male ? '弟' : '妹') : (o.male ? '兄' : '姉'), g: Math.min(10, o.grade + up), n: o.name, id: o.id }; };
-    addSibs_(p.fy, x.id, Object.keys(kin).map(function (id) { return ent(grade, kin[id]); }));
-    Object.keys(kin).forEach(function (id) { if (here[id]) addSibs_(p.fy, id, [ent(kin[id].grade, { id: x.id, name: x.name, male: x.male, grade: grade })]); });
+    var ent = function (own, o) { return { r: CONFIG.sibRel(o.grade === own.grade ? CONFIG.twinOlder(o, own) : o.grade > own.grade, o.male), // 双子はよみの順で仮に決める（名簿の備考の窓で直せる）
+      g: Math.min(10, o.grade + up), n: o.name, id: o.id }; };
+    addSibs_(p.fy, x.id, Object.keys(kin).map(function (id) { return ent(self, kin[id]); }));
+    Object.keys(kin).forEach(function (id) { if (here[id]) addSibs_(p.fy, id, [ent(kin[id], self)]); });
   });
   return note.join('。');
 }
