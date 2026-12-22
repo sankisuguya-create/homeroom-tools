@@ -550,8 +550,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(/新しく被指名ゼロ（1人）\n  3 /.test(panel), '差：新しく被指名ゼロは 3（8 は挙げていた 7 が未回答なので数えない）');
   ok(/相互ゼロになった（2人）\n  3 \S+ \S+、4 /.test(panel), '差：相互ゼロになったのは 3・4');
   ok(/比べられない（どちらかの学期で未回答）\n  7 /.test(panel), '差：未回答の 7 は比べない');
-  ok(await p.locator('#edgeLayer line[stroke-dasharray="9 6"]').count() === 1 && await p.locator('#edgeLayer line[stroke="#1F7A8C"]').count() === 1,
-    '差：切れた相互＝破線1本、できた相互＝青緑1本（一方向は描かない）');
+  const trs = () => p.$$eval('#edgeLayer g.tr', g => g.map(x => x.dataset.tr).sort().join());
+  ok(await trs() === '02,21', '差：初めは 相互→一方向（3↔4）と なし→相互（5↔6）を描き、なし↔一方向は消してある：' + await trs());
+  ok(await p.locator('#diffKeys button').count() === 6 && await p.$eval('#diffKeys [data-tr="10"] b', b => b.textContent) === '1',
+    '差：左に6つの切り替え（一方向→なし は 5→1 の1件）');
+  const keyBox = await p.$eval('#diffKeys', e => { const r = e.getBoundingClientRect(); return { r: r.right, b: r.bottom }; });
+  const ring = await p.$eval('#nodeLayer', e => { const r = e.getBoundingClientRect(); return r.left; });
+  ok(keyBox.r < ring, '差：切り替えは図の左の余白に収まり、円に重ならない');
+  await p.click('#diffKeys [data-tr="10"]');
+  ok(await trs() === '02,10,21', '差：押すと出す（一方向→なし）');
+  await p.click('#diffKeys [data-tr="02"]');
+  ok(await trs() === '10,21' && await p.$eval('#diffKeys [data-tr="02"]', b => b.getAttribute('aria-pressed')) === 'false', '差：もう一度押すと消す（なし→相互）');
+  await p.click('#diffKeys [data-tr="02"]'); await p.click('#diffKeys [data-tr="10"]');
   ok(await p.locator('#nodeLayer circle.alert').count() === 2, '差：判断を変える変化の児童（3・4）に太い縁');
   ok(await p.$eval('#vAll', b => getComputedStyle(b).visibility) === 'hidden', '差：相互のみ／グループ／すべては隠す（場所は残す）');
   await p.click('#nodeLayer g.nd:nth-child(3) circle.node');
@@ -562,7 +572,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#apTerm [data-v="1学期"]');
   ok(/前の学期がありません/.test(await p.textContent('#panel')), '差：最初の学期は「前の学期がありません」');
   await p.reload(); await p.click('.ap-tabs [data-tab=socio]');
+  await p.waitForFunction(() => document.getElementById('mDiff').className === 'on', null, { timeout: 3000 }).catch(() => {});   // 描き終わるのを待つ
   ok(await p.$eval('#mDiff', b => b.className === 'on'), '差：開き直しても差のまま（端末に保存）');
+  await p.click('#apTerm [data-v="2学期"]');
+  await p.click('#diffKeys [data-tr="01"]'); await p.reload(); await p.click('.ap-tabs [data-tab=socio]'); await p.click('#apTerm [data-v="2学期"]');
+  ok(await p.$eval('#diffKeys [data-tr="01"]', b => b.getAttribute('aria-pressed')) === 'true', '差：出す・消すの選択も端末に保存');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }
