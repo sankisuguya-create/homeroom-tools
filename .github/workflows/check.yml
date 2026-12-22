@@ -58,6 +58,7 @@ jobs:
           npx -y playwright@1.56.1 install --with-deps chromium
       - name: 画面のテスト
         run: |
+          node apps/note-assessment/gas/scripts/flowcheck.js
           node apps/child-support/tests/ui.test.mjs
           node --test apps/child-support/tests/gas-ui.test.mjs
           node apps/classroom-clock/tests/ui.test.mjs

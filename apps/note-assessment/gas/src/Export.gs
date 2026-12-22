@@ -123,6 +123,7 @@ function onOpen(){
     .addItem("いまの状態を見る（diagnose）", "diagnose")
     .addItem("シートを作る（setup）", "setupSheets")
     .addItem("キャッシュを消す", "clearAllCache")
+    .addItem("期末評定の使われ方を見る（操作記録）", "showUsage")
     .addSeparator()
     .addItem("上端の記号を置き換える（1回だけ）", "migrateSymbols")
     .addSeparator()
