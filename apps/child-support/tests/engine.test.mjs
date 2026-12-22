@@ -448,3 +448,14 @@ test('離す候補：双子（同じ学年の兄弟）を、児童IDか、学年
   assert.deepEqual(E.twinCands(kids, 3, [{ t: 'far', a: 'b', b: 'a' }]), [{ a: 'c', b: 'd' }]);
   assert.deepEqual(E.twinCands(kids, 4, []), [{ a: 'a', b: 'b' }]); // 名前で結ぶのは学年が同じ時だけ
 });
+test('いじめの解消の確認：止んで3か月・まだ続ける・止んだ日が未記入', () => {
+  const X = (o, type = 'いじめ', date = '2026-05-10') => ({ type, date, sum: { status: 'watch', stopped: '', again: '', ...o } });
+  assert.equal(RP.addMonths('2026-11-30', 3), '2027-02-28', '無い日は月末にする'); assert.equal(RP.addMonths('2026-12-22', 1), '2027-01-22');
+  assert.equal(RP.closeDue(X({ stopped: '2026-05-20' }), '2026-08-19'), false); assert.equal(RP.closeDue(X({ stopped: '2026-05-20' }), '2026-08-20'), true);
+  assert.equal(RP.closeDue(X({ stopped: '2026-05-20', again: '2026-09-20' }), '2026-09-19'), false, 'まだ続ける：次の日まで知らせない');
+  assert.deepEqual(RP.closeCheck(X({})), { at: '2026-08-10', none: true }, '未記入は発生から3か月');
+  assert.equal(RP.closeCheck(X({}, 'いじめ', '2026-03-31')), null, '前の年度の未記入は知らせない');
+  assert.equal(RP.closeCheck(X({ status: 'open' })), null); assert.equal(RP.closeCheck(X({ status: 'closed', stopped: '2026-05-20' })), null); assert.equal(RP.closeCheck(X({ stopped: '2026-05-20' }, '対人')), null);
+  assert.equal(RP.closeDue(X({ stopped: '2026-05-20' }, 'いじめ・物損'), '2026-12-01'), true, '種別が複数でも知らせる');
+  const n = RP.norm({ stopped: '2026-05-20', again: 'x' }); assert.deepEqual([n.stopped, n.again], ['2026-05-20', '']);
+});

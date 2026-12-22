@@ -49,3 +49,19 @@
 .pc.f .pc-name{color:#C8102E}
 /* 事案の学年ごとの件数（合計の下に小さく） */
 .pc-jy{font-size:7pt;text-align:center;color:#000;line-height:1.2}
+/* 引き継ぎ資料：A4 横（用紙の向きは handover.js が資料の中の style で指定する。名前つきの @page は、先頭に縦の白紙が出て幅も縦のままになった）。画面では紙の幅で見せ、印刷では組ごとに改ページする */
+.hop{width:273mm;box-sizing:content-box;padding:10mm 12mm;background:#fff;font-size:10pt;line-height:1.35}
+.hop[hidden]{display:none}
+.hop h2{font-size:14pt;margin:0 0 3mm}
+.hop table{width:100%;border-collapse:collapse;table-layout:fixed}
+.hop th,.hop td{border:.2mm solid #888;padding:1.2mm 1.6mm;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.hop th{background:#EEE;font-weight:700}
+.hop th:nth-child(1){width:5%}.hop th:nth-child(2){width:11%}.hop th:nth-child(3){width:28%}.hop th:nth-child(4){width:15%}.hop th:nth-child(5){width:23%}
+.hop .ho-k small{display:block;font-size:8pt}
+.hop .ho-s{display:block;font-size:9pt}
+.hop p{margin:3mm 0 0}
+@media print{
+  .hop{width:auto;padding:0;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hop:last-child{break-after:auto}
+  .hop tr{break-inside:avoid}
+}

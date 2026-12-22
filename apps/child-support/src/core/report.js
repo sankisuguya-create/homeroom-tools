@@ -9,7 +9,7 @@
   var SECTIONS2 = { sd: '指導の経過', vi: '被害児童・保護者の様子', ha: '加害児童・保護者の様子' };
 
   function emptyReport() {
-    return { light: false, level: '', status: 'open', reported: '', found: '', modes: C.MODES.map(function () { return false; }), other: '', s1: { hk: [], kk: [], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' }, s2v: {} };
+    return { light: false, level: '', status: 'open', stopped: '', again: '', reported: '', found: '', modes: C.MODES.map(function () { return false; }), other: '', s1: { hk: [], kk: [], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' }, s2v: {} };
   }
   function norm(r) {
     var e = emptyReport(); r = r || {};
@@ -17,6 +17,7 @@
     e.level = C.BULLY_LEVELS.some(function (x) { return x.k === r.level; }) ? r.level : '';
     e.status = r.status === 'done' ? 'watch' : C.STATUS.some(function (x) { return x.k === r.status; }) ? r.status : 'open';
     e.reported = /^\d{4}-\d{2}-\d{2}$/.test(String(r.reported || '')) ? String(r.reported) : ''; // 市教委（生徒指導担当）へ報告した日。空＝未報告
+    ['stopped', 'again'].forEach(function (k) { e[k] = /^\d{4}-\d{2}-\d{2}$/.test(String(r[k] || '')) ? String(r[k]) : ''; }); // 行為が止んだ日・次に解消を確かめる日（「まだ続ける」を選んだ時）
     e.light = !!r.light; e.found = String(r.found || ''); e.other = String(r.other || '');
     e.modes = C.MODES.map(function (m, i) { return !!(r.modes && r.modes[i]); });
     ['hk', 'kk', 'sd'].forEach(function (k) { e.s1[k] = rows(r.s1 && r.s1[k]); });
@@ -50,6 +51,21 @@
     t.setDate(t.getDate() + n);
     return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
   }
+  // n か月後の同じ日（無い日は月末。11/30 の3か月後＝2月末）
+  function addMonths(d, n) {
+    var x = String(d).split('-').map(Number), last = new Date(x[0], x[1] - 1 + n + 1, 0);
+    return ymd(new Date(last.getFullYear(), last.getMonth(), Math.min(x[2], last.getDate())));
+  }
+  // 解消を確かめる日：いじめで「経過観察」の事案だけ。{ at: その日から知らせる, none: 止んだ日が無い }。知らせない事案は null
+  // x：事案（本文のある形でも、一覧の要約の形でもよい）
+  function closeCheck(x) {
+    var r = x.report || x.sum || {};
+    if (r.status !== 'watch' || String(x.type || '').split('・').indexOf('いじめ') < 0) return null;
+    if (r.again) return { at: r.again, none: !r.stopped };
+    if (r.stopped) return { at: addMonths(r.stopped, C.CLOSE_MONTHS), none: false };
+    return x.date >= C.CLOSE_FROM ? { at: addMonths(x.date, C.CLOSE_MONTHS), none: true } : null;
+  }
+  function closeDue(x, today) { var c = closeCheck(x); return !!c && c.at <= today; }
   // ===== 国民の祝日（内閣府の祝日法の決まりから計算する。2000年以降） =====
   // 固定の日・ハッピーマンデー・春分と秋分（近似式）・振替休日・国民の休日（祝日に挟まれた平日）
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
@@ -252,6 +268,6 @@
   }
   function untab(sheetXml, on) { sheetXml = sheetXml.replace(/\s+tabSelected="\d"/g, ''); return on ? sheetXml.replace(/<sheetView\b/, '<sheetView tabSelected="1"') : sheetXml; }
 
-  g.Report = { addDays: addDays, isHoliday: isHoliday, nextSchoolDay: nextSchoolDay, tidy: tidy, slots: slots, nextSlot: nextSlot, SECTIONS: SECTIONS, SECTIONS2: SECTIONS2, emptyReport: emptyReport, norm: norm, lines: lines, md: md, cells: cells, allowedCells: allowedCells,
+  g.Report = { addMonths: addMonths, closeCheck: closeCheck, closeDue: closeDue, addDays: addDays, isHoliday: isHoliday, nextSchoolDay: nextSchoolDay, tidy: tidy, slots: slots, nextSlot: nextSlot, SECTIONS: SECTIONS, SECTIONS2: SECTIONS2, emptyReport: emptyReport, norm: norm, lines: lines, md: md, cells: cells, allowedCells: allowedCells,
     setCell: setCell, fillSheet: fillSheet, sheetPath: sheetPath, activate: activate, untab: untab };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

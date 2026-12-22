@@ -171,6 +171,7 @@
 
   /* @include screens/split/board.js */
   /* @include screens/split/dialogs.js */
+  /* @include screens/split/handover.js */
   /* @include screens/split/pairs.js */
   /* @include screens/split/actions.js */
   /* @include screens/split/zoom.js */
@@ -178,7 +179,7 @@
   /* @include screens/split/tree.js */
 
   // 名簿の画面から個人票を印刷する：その年度の今の組で並べる（クラスなしの児童は最後の「クラスなし」の頁）。クラス分けの状態は元に戻す
-  App.printRosterCards = function (fy, onlyCls) {
+  function withRoster(fy, onlyCls, run) {
     var keep = S, d = App.st.data, Y = d.years.filter(function (y) { return y.fy === fy; })[0];
     if (!Y || !Y.rows.length) { App.toast('印刷する児童がいません'); return; }
     build(fy);
@@ -187,10 +188,13 @@
     var noneIdx = nc, asg = new Int8Array(S.P.kids.length);
     S.P.kids.forEach(function (s, i) { asg[i] = s.tr ? -2 : s.old < 0 ? noneIdx : s.old; }); // 転入予定の児童は名簿にいないので刷らない
     try {
-      printCards({ asg: asg, nc: nc + (none ? 1 : 0), only: onlyCls == null ? null : onlyCls < 0 ? noneIdx : onlyCls,
+      run({ asg: asg, nc: nc + (none ? 1 : 0), only: onlyCls == null ? null : onlyCls < 0 ? noneIdx : onlyCls,
         name: function (k) { return k === noneIdx ? 'クラスなし' : (k + 1) + '組'; }, head: fy + '年度 ' + C.gradeLabel(Y.grade) });
     } finally { S = keep; }
-  };
+  }
+  App.printRosterCards = function (fy, onlyCls) { withRoster(fy, onlyCls, printCards); };
+  // 名簿の画面・本決定の後：その年度の名簿の組で引き継ぎ資料を出す
+  App.handover = function (fy, onlyCls) { withRoster(fy, onlyCls, handover); };
 
   App.screens.split = {
     enter: function () {

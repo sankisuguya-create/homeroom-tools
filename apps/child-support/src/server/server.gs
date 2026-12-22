@@ -1396,13 +1396,13 @@ function incObj_(r, km, meta, full) {
     if (r.diagram) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
     if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
     o.diagram = dg; o.report = rp;
-  } else if (meta) { o.lite = 1; o.sum = { status: meta.status, reported: meta.reported, level: meta.level, nodes: meta.nodes }; }
+  } else if (meta) { o.lite = 1; o.sum = { status: meta.status, reported: meta.reported, level: meta.level, nodes: meta.nodes, stopped: meta.stopped || '', again: meta.again || '' }; }
   return o;
 }
 // 要約を作る。rev：作った時の事案の版（ほかの版の画面が meta を書かずに直したら、版が合わないので作り直す）
 function incMetaOf_(rp, dg, at) {
   var lv = rp ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v || {}).length ? 'f2' : 'f1') : '';
-  return { rev: revOf_(at), status: rp ? rp.status : '', reported: rp ? rp.reported : '', level: lv, nodes: dg && dg.nodes ? dg.nodes.map(function (n) { return String(n.id); }) : [] };
+  return { rev: revOf_(at), status: rp ? rp.status : '', reported: rp ? rp.reported : '', stopped: rp ? rp.stopped : '', again: rp ? rp.again : '', level: lv, nodes: dg && dg.nodes ? dg.nodes.map(function (n) { return String(n.id); }) : [] };
 }
 function incMetaRow_(r) {
   var rp = null, dg = null;

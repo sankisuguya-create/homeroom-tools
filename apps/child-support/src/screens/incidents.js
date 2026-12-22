@@ -107,6 +107,7 @@
       if (f && f.edit != null && incOf(f.edit) && !incOf(f.edit).lite) editForm(incOf(f.edit));
       else if (f && f.edit != null && incOf(f.edit)) I.sel = f.edit; // 本文を読んでから直す（見る画面で読み、「直す」を押す）
       else if (f && f.sel != null && incOf(f.sel)) I.sel = f.sel;
+      else if (f && f.due) { I.sel = null; I.q = ''; HOME.grades = []; HOME.types = []; HOME.levels = []; HOME.rep = []; HOME.status = ['due']; saveHome(); } // メニューの「解消の確認」から
       else if (f && f.add) newForm(f.kid || null);
       else if (I.sel != null && !incOf(I.sel)) I.sel = null;
       mergeSchool();
@@ -135,14 +136,21 @@
         App.save(function () { return App.pf().trashIncident(tx.id); }).then(function () { I.sel = null; return App.reload(); }).then(function () { App.toast('ゴミ箱へ移しました（事案の一覧の「ゴミ箱を見る」から戻せます）'); });
         return true;
       }
+      if (t.closest('#iclose')) { closeDialog(incOf(I.sel)); return true; }
       if (t.closest('#itrashbox')) { trashDialog(); return true; }
       if (t.closest('#iadd2nd')) { newForm(null); render(); refocus('fQ'); return true; }
       if ((x = t.closest('[data-ist],[data-ilv],[data-irep]'))) {
         var xi = incOf(I.sel), rp0 = Rp.norm(xi.report);
-        if (x.dataset.ist) rp0.status = x.dataset.ist; else if (x.dataset.irep) rp0.reported = rp0.reported ? '' : today(); else rp0.level = x.dataset.ilv;
-        App.save(function () { return App.pf().updateIncident(xi.id, body(xi, { rep: rp0 })); }).then(function (inc) {
-          var list = D().incidents, i = list.map(function (y) { return y.id; }).indexOf(inc.id); if (i >= 0) list[i] = inc; render();
-        });
+        var st1 = x.dataset.ist, msg1 = '';
+        if (st1 && isBully(xi.type)) { // いじめ：解消は窓で確かめてから。経過観察にした日を、行為が止んだ日の初めの値にする
+          if (st1 === rp0.status) return true;
+          if (st1 === 'closed') { closeDialog(xi); return true; }
+          if (st1 === 'open' && rp0.stopped) { if (!confirm('対応中に戻すと、行為が止んだ日（' + Rp.md(rp0.stopped) + '）の記録を消します。よろしいですか？')) return true; rp0.stopped = ''; }
+          rp0.again = '';
+          if (st1 === 'watch' && !rp0.stopped) { rp0.stopped = today(); msg1 = '行為が止んだ日を今日にしました。違う時は「日付を直す…」で直してください'; }
+        }
+        if (st1) rp0.status = st1; else if (x.dataset.irep) rp0.reported = rp0.reported ? '' : today(); else rp0.level = x.dataset.ilv;
+        saveRep(xi, rp0, msg1);
         return true;
       }
       if (t.closest('#idrGo')) { restoreDraft(); render(); return true; }
