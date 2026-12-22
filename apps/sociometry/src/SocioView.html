@@ -57,7 +57,8 @@
     .sg-plot{display:block;}
     .sg-side{overflow:visible;}
   }
-  .sg .stat{font-size:13px; color:var(--sub); line-height:1.5;}
+  .sg .stat{font-size:13px; color:var(--sub); line-height:1.5; height:1.5em; flex:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}   /* 1行（縮めない）。被指名ゼロの名前は下の説明へ */
+  .sg #childSel{width:calc(var(--target)*4); text-overflow:ellipsis;}   /* 名前の長さで横のボタンを動かさない */
   .sg .grp{display:inline-flex; gap:var(--unit); align-items:flex-start;}
   .sg button{height:var(--target); min-width:calc(var(--target)*1.8); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px;
     background:var(--panel); font:inherit; font-size:13px; cursor:pointer; color:var(--sub); transition:transform .1s;}
@@ -598,7 +599,9 @@ function panelChild() {
 }
 
 function panelClass() {
-  var s = '■ グループ（3名以上・全ペアが相互）\n';
+  var iso = DATA.nodes.filter(function (n) { return n.isolate; }).map(function (n) { return n.n; });
+  var s = '■ 被指名ゼロ（' + iso.length + '人）\n  ' + labList(iso) + '\n';
+  s += '■ グループ（3名以上・全ペアが相互）\n';
   if (!DATA.cliques.length) s += '  検出なし\n';
   DATA.cliques.forEach(function (c) {
     s += '  G' + c.id + '（' + c.size + '名）: ' + labList(c.members) + '\n';
@@ -644,7 +647,7 @@ function renderStat() {
     DATA.term + '／在籍' + DATA.nodes.length
     + (DATA.R < DATA.nodes.length ? '（未回答' + (DATA.nodes.length - DATA.R) + '）' : '')
     + '・グループ' + DATA.cliques.length
-    + '・被指名ゼロ ' + labList(iso);
+    + '・被指名ゼロ ' + iso.length + '人';
 }
 
 /* ---------- 分析用テキスト（匿名） ----------
