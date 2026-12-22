@@ -622,7 +622,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.waitForFunction(() => document.querySelector('#rsave').disabled); ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
-// 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・「列の幅を元に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
+// 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・設定の「すべて元の幅に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
 {
   const p = await newPage({ viewport: { width: 1366, height: 900 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -642,6 +642,13 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(Math.abs(await wOf('#rtab th.pr') - pr1) <= 2, '画面を開き直しても幅が残る');
   await p.dblclick('#rtab th.pr .cwh');
   ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '取っ手を2回続けて押すと元の幅');
+  // すべて戻すのは「設定」の「表示」。名簿の下に凡例は出さない
+  ok(await p.locator('.legend').count() === 0 && await p.locator('#cwReset').count() === 0, '名簿に凡例と「列の幅を元に戻す」は出さない');
+  await p.evaluate(() => App.saveMyView({ cw: { pr: 200, memo: 400 } })); await p.evaluate(() => App.go('settings')); await p.waitForSelector('[data-stab="view"]'); await p.click('[data-stab="view"]');
+  ok(/（2列）/.test(await p.textContent('#cwReset')), '設定の「表示」に、変えた列の数'); await p.click('#cwReset');
+  ok(await p.locator('#cwReset').isDisabled(), '戻したら押せなくなる');
+  await p.evaluate(() => App.go('roster')); await p.waitForSelector('#rtab th.pr');
+  ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '設定の「表示」で、すべての列が元の幅に戻る');
   // 備考：1行目に文、2行目に兄弟の札。カーソルで上に大きな字の窓
   // 見本の児童の並びは日付とブラウザの版で変わる。本文のある欄を選び（兄弟だけの欄は拡大を出さない決まり）、
   // 先に画面の中へ出してから当てる（当てた後にスクロールが起きると、説明は決まりどおり消える）

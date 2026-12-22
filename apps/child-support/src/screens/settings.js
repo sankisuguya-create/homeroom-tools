@@ -37,8 +37,8 @@
     view: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'
   };
   function ico(k) { return '<svg class="sxi" viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>'; }
-  // 目的ごとの帯（上から：毎年見直すきまり → 人と端末 → 年に1回と点検 → この端末だけ）
-  var NAV = [['学校のきまり', ['attrs', 'types', 'names']], ['人と端末', ['teachers', 'devices']], ['年に1回・点検', ['year', 'log', 'sugg']], ['この端末だけ', ['view']]];
+  // 目的ごとの帯（上から：毎年見直すきまり → 人と端末 → 年に1回と点検 → 自分の画面だけ）
+  var NAV = [['学校のきまり', ['attrs', 'types', 'names']], ['人と端末', ['teachers', 'devices']], ['年に1回・点検', ['year', 'log', 'sugg']], ['自分の画面だけ', ['view']]];
   var NAME = { attrs: '配慮項目', types: '事案と報告書', names: '名前と外字', teachers: '利用者と担任', devices: '端末', year: '年度替わり', log: '記録', sugg: '目安箱', view: '表示' };
   var EDIT = { attrs: 1, types: 1, names: 1, teachers: 1, year: 1 }; // 右下の帯で保存する項目（ほかは押した時にすぐ効く操作だけ）
   // 左の列の2行目：開かなくても分かる今の状態。注意が要る時だけ赤
@@ -159,14 +159,16 @@
         '<details class="sxmore"><summary>登録した置き換えをまとめて見る・直す</summary><textarea id="gaiji" rows="4" placeholder="（外字）=髙">' + esc(Object.keys(s.gaiji || {}).map(function (k) { return k + '=' + s.gaiji[k]; }).join('\n')) + '</textarea><p class="note">外字=字 を1行に1つ。</p></details>',
         'Excel の名簿の外字は、画面では〓になります。一覧は、今年度・来年度の名簿に出てくる外字と、使っている児童です。右の欄に画面に出す字を入れて保存してください。元の字はそのまま残り、Excel に書き出すと元の外字に戻ります。異体字は、何もしなくても普通の字で出ます。');
   }
-  // 表示（この端末だけ）：押すとすぐ変わり、この端末にだけ覚える。保存は要らない
+  // 表示（自分の画面だけ）：押すとすぐ変わる。保存は要らない。アイコンの大きさはこの端末に、列の幅は先生ごとに覚える
   function viewTab(admin) {
     var cur = App.iconScale();
-    return head('この端末の画面だけに効きます。押すとすぐ変わります。') +
+    var cwn = Object.keys((App.me && App.me.view && App.me.view.cw) || {}).length;
+    return head('自分の画面だけに効きます。押すとすぐ変わります。') +
       (admin ? '' : '<p class="note">学校の設定は、管理者だけが変えられます。変えたい時は管理者に頼んでください。</p>') +
       box('vi', 'クラス分けの盤面のアイコンの大きさ', '<div class="lvs">' + App.ICON_SCALES.map(function (x) {
         return '<button class="lv" data-isz="' + x.v + '" aria-pressed="' + (x.v === cur) + '">' + x.label + '</button>';
-      }).join('') + '</div>', 'ほかの先生の画面は変わりません。「標準」は、＋のアイコンが隣に重ならない範囲でいちばん大きい大きさです。大きくすると、＋のアイコンや＋の印が隣に重なることがあります。');
+      }).join('') + '</div>', 'この端末だけに効きます。「標準」は、＋のアイコンが隣に重ならない範囲でいちばん大きい大きさです。大きくすると、＋のアイコンや＋の印が隣に重なることがあります。') +
+      box('cw', '名簿の列の幅', '<button class="btn" id="cwReset"' + (cwn ? '' : ' disabled') + '>' + (cwn ? 'すべて元の幅に戻す（' + cwn + '列）' : 'すべて元の幅です') + '</button>', '名簿の見出しの右端で変えた幅です。どの端末で開いても同じ幅になります。1列だけ戻す時は、見出しの右端を2回続けて押します。');
   }
 
   // 記録：誰がいつ何をしたか（開いた学年・書き込み・書き出し）。新しい順に200件
@@ -380,6 +382,7 @@
       if ((x = t.closest('[data-aopen]'))) { T.open[x.dataset.aopen] = !T.open[x.dataset.aopen]; render(); return true; }
       if ((x = t.closest('[data-trole]'))) { var tr = x.dataset.trole.split(':'); set(function () { s.teachers[+tr[0]].admin = tr[1] === '1'; }); render(); return true; }
       if (t.closest('#sundo')) { T.s = clone(T.orig); render(); App.toast('保存していない変更を元に戻しました'); return true; }
+      if (t.closest('#cwReset')) { App.saveMyView({ cw: {} }); render(); App.toast('列の幅を元に戻しました'); return true; }
       if ((x = t.closest('[data-isz]'))) { App.setIconScale(+x.dataset.isz); render(); App.toast('アイコンの大きさを「' + x.textContent + '」にしました'); return true; }
       if ((x = t.closest('[data-aw]'))) { var p = x.dataset.aw.split(':'); set(function () { s.attrs[p[0]].w = +p[1]; }); render(); if (+p[1] === C.MUST) App.toast(C.MUST_WARN); return true; }
       if (t.closest('#tadd')) { set(function () { s.teachers.push({ email: '', grade: 0, cls: 0, admin: false }); }); render(); return true; }
