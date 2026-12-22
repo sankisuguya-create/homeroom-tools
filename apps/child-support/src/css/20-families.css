@@ -48,3 +48,15 @@
 .rvs{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--link);background:var(--fill);border-radius:6px;padding-left:12px;font-weight:700}
 .rvkid{border:1px solid var(--line);border-radius:8px;padding:8px 16px 16px;margin:0;min-width:0}
 .rvkid legend{font-weight:700;padding:0 8px}
+/* いじめの解消の確認：メニューの見出しの行の右・事案を見る画面 */
+.mh2{display:flex;align-items:center;min-height:32px}
+.mdue{margin-left:auto;min-height:32px;border-color:var(--alert);color:var(--alert);font-weight:700}
+.ist.st-due{border-color:var(--alert);color:var(--alert);font-weight:700}
+.iclose{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0}
+.iclose.due{border:2px solid var(--alert);border-radius:8px;padding:8px 12px}
+.iclose .btn{margin-left:auto}
+.bad{color:var(--alert)}
+.icdlg{gap:8px}
+.icdlg p,.icdlg .lab,.icdlg h2{margin:0}
+.icdlg .setrow{flex-direction:row;align-items:center;gap:8px;margin:4px 0 0}
+.icdlg #icd{width:auto;flex:none}

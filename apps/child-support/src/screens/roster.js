@@ -410,6 +410,8 @@
     App.openDlg({ noEnter: true, html: function () {
       return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="名簿の使い方" style="max-width:640px"><h2>名簿の使い方</h2><div class="note">' +
         '配慮項目のマスの真ん中を押す：空→アイコン→＋→空。マスの右下の灰色の角を押すか、マスを長押しする：説明・経緯・事案などの窓（文字を書く窓は「保存」で保存）。<br>' +
+        'アイコンの＋は、担任の負担が明確に増えるという印です。アイコンにカーソルを合わせると意味が出ます。点線の数字は、その年度の事案の件数です。<br>' +
+        '見出しの右端を動かすと列の幅が変わります。2回続けて押すとその列が元の幅に戻ります（すべて戻すのは「設定」の「表示」）。<br>' +
         '見出しを押した順に並べ替えの優先になります（もう一度で逆、3回目で外す）。<br>' +
         'つける・離すの欄の右下を押すと、その児童のつける・離す（経緯・理由・何年生から）の窓が開きます。学年全体の一覧はクラス分けの画面の「つける離す」でも同じものを直せます。<br>' +
         '直せるのは' + editableFy() + '年度だけです（' + (d.decision ? '決定の後は今年度を凍結' : '決定前は今年度') + '）。</div>' +
@@ -467,11 +469,8 @@
       (edit ? App.ddItem('bulkB', bulkLabel(), '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
-      App.ddItem('cwReset', '列の幅を元に戻す', '見出しの右端で変えた列の幅を、すべて元に戻す（先生ごとに覚えている）', !Object.keys(cwOf()).length) +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
-    h += '<div class="legend">' + C.ATTRS.map(function (at) { return '<span class="c">' + App.mark(at, 1) + at.label + '</span>'; }).join('') +
-      '<span>＋＝負担が明確に増える（アイコンにカーソルで説明）　点線の数字＝その年度の事案の件数</span></div>';
     App.$('main').innerHTML = h;
     // ロックのボタンは、いちばん上の「メニュー ＞ 4年 ＞ 名簿」の右に置く
     var yrs = d.years.map(function (y) { return y.fy; }).sort(function (a, b) { return b - a; });
@@ -1239,7 +1238,6 @@
       if (t.closest('#trB')) { moveDialog('in', -1); return true; } // 転入児童：今年度の組にも、来年度の転入予定にも
       if (t.closest('#rhelp')) { helpDialog(); return true; }
       if (t.closest('#acadB')) { App.acadDialog(); return true; }
-      if (t.closest('#cwReset')) { saveCw(null); render(); App.toast('列の幅を元に戻しました'); return true; }
       if (t.closest('#unorder')) { SORT = []; saveSort(); render(); return true; }
       if (t.closest('[data-rpair],[data-memo]')) return true; // 文字や相手の入力は角から
       // 事案の登録・直すは事案管理の画面で行う（開いていた児童を入れておく）

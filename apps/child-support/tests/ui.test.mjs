@@ -622,7 +622,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.waitForFunction(() => document.querySelector('#rsave').disabled); ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
-// 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・「列の幅を元に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
+// 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・設定の「すべて元の幅に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
 {
   const p = await newPage({ viewport: { width: 1366, height: 900 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -642,6 +642,13 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(Math.abs(await wOf('#rtab th.pr') - pr1) <= 2, '画面を開き直しても幅が残る');
   await p.dblclick('#rtab th.pr .cwh');
   ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '取っ手を2回続けて押すと元の幅');
+  // すべて戻すのは「設定」の「表示」。名簿の下に凡例は出さない
+  ok(await p.locator('.legend').count() === 0 && await p.locator('#cwReset').count() === 0, '名簿に凡例と「列の幅を元に戻す」は出さない');
+  await p.evaluate(() => App.saveMyView({ cw: { pr: 200, memo: 400 } })); await p.evaluate(() => App.go('settings')); await p.waitForSelector('[data-stab="view"]'); await p.click('[data-stab="view"]');
+  ok(/（2列）/.test(await p.textContent('#cwReset')), '設定の「表示」に、変えた列の数'); await p.click('#cwReset');
+  ok(await p.locator('#cwReset').isDisabled(), '戻したら押せなくなる');
+  await p.evaluate(() => App.go('roster')); await p.waitForSelector('#rtab th.pr');
+  ok(Math.abs(await wOf('#rtab th.pr') - pr0) <= 2, '設定の「表示」で、すべての列が元の幅に戻る');
   // 備考：1行目に文、2行目に兄弟の札。カーソルで上に大きな字の窓
   // 見本の児童の並びは日付とブラウザの版で変わる。本文のある欄を選び（兄弟だけの欄は拡大を出さない決まり）、
   // 先に画面の中へ出してから当てる（当てた後にスクロールが起きると、説明は決まりどおり消える）
@@ -1233,6 +1240,30 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(await p.locator('[data-rvc]').count() === 0 && /転入予定に入れて/.test(await p.textContent('.rvkid')), 'クラス替えの前の4月の転入は、組を選ばせずクラス分けに入れる');
   await p.click('#rvmore'); ok(await p.inputValue('[data-rvf="1:name"]') === '転入 ' && await p.inputValue('[data-rvf="0:name"]') === '転入 予定', '兄弟を足すと姓が入る');
   await p.click('#rvsave'); await p.waitForFunction(() => document.querySelectorAll('.rvg').length === 2);
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
+}
+// いじめの解消の確認：メニューの知らせ →「まだ続ける」→「解消にする」
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn'); await p.click('[data-g="4"]'); await p.waitForFunction(() => App.bootCached(4));
+  const X = await p.evaluate(async () => {
+    const Rp = globalThis.Report, t = new Date(), td = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    const d = App.bootCached(4), ids = d.years.find(y => y.fy === d.fy).rows.slice(0, 2).map(r => r.id);
+    const rp = Object.assign(Rp.emptyReport(), { status: 'watch', stopped: Rp.addDays(td, -100), level: 'light' });
+    const x = await App.save(() => App.pf().addIncident({ url: '', title: '解消の試し', date: Rp.addDays(td, -120), type: 'いじめ', ids, diagram: null, report: rp }));
+    return { id: x.id, ids, td, again: Rp.addMonths(td, 1) };
+  });
+  await p.evaluate(() => App.go('menu')); await p.waitForSelector('#mdue');
+  const n0 = +(await p.textContent('#mdue')).match(/(\d+)件/)[1];
+  await p.click('#mdue'); await p.waitForSelector('.icard'); ok(await p.locator('.icard').count() === n0 && await p.locator('.st-due').count() === n0, 'メニューの件数と、開いた一覧の件数が同じ ' + n0);
+  await p.click('[data-isel="' + X.id + '"]'); await p.click('#iclose'); await p.click('#icok'); ok(await p.locator('.icdlg').count() === 1, '本人の様子が無いと解消にしない');
+  await p.fill('#ict0', 'まだ不安がある'); await p.click('#icmore'); await p.waitForSelector('.icdlg', { state: 'detached' }); await p.waitForSelector('.iclose:not(.due)');
+  let r = await p.evaluate(id => App.pf().incident(id).then(x => x.report), X.id);
+  ok(r.status === 'watch' && r.again === X.again && r.s2.vi[0].t === 'まだ不安がある' && r.level === 'light', 'まだ続ける：1か月後にまた知らせ、様子が残り、報告の段階は変わらない');
+  await p.click('[data-ist="closed"]'); await p.fill('#ict0', '苦痛は感じていない'); await p.click('#icok'); await p.waitForFunction(() => document.querySelector('[data-ist="closed"]').getAttribute('aria-pressed') === 'true');
+  await p.click('[data-ist="open"]'); await p.waitForFunction(() => document.querySelector('[data-ist="open"]').getAttribute('aria-pressed') === 'true');
+  await p.click('[data-ist="watch"]'); await p.waitForFunction(() => document.querySelector('[data-ist="watch"]').getAttribute('aria-pressed') === 'true');
+  r = await p.evaluate(id => App.pf().incident(id).then(x => x.report), X.id); ok(r.stopped === X.td && !r.again && r.s2.vi.length === 2, '経過観察にした日が、止んだ日の初めの値になる');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
 }
 await browser.close();

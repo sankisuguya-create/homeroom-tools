@@ -109,6 +109,9 @@
     SD_STEPS: ['複数の教員で、関係する児童から個別に聴き取りをした', '管理職に報告した', 'いじめ対応チームを招集し、対応を協議した', '被害児童の保護者に、事実と学校の対応を電話で伝えた', '加害児童の保護者に、事実と指導の内容を伝えた'],
     // 事案の対応の状況（事案カードの右に出す）。既定は「対応中」
     STATUS: [{ k: 'open', label: '対応中' }, { k: 'watch', label: '経過観察' }, { k: 'closed', label: '解消' }], // 「指導済み」（done）はやめた。以前の値は経過観察として読む（report.js）
+    // いじめの解消を確かめる時期：行為が止んで3か月（国の基本方針の目安）。「まだ続ける」を選んだら1か月後にまた知らせる。
+    // 止んだ日が無い「経過観察」は、発生がこの日より後の事案だけを知らせる（それより前の古い事案を一度に並べない。利用者の判断 2026-12-22）
+    CLOSE_MONTHS: 3, CLOSE_AGAIN: 1, CLOSE_FROM: '2026-04-01',
     // いじめの報告の段階。簡易→様式Ⅰ→様式Ⅱ→重大事態の順に、同じ色相で濃くする（文字でも段階を書く）
     BULLY_LEVELS: [
       { k: 'light', label: '簡易', c: '#F6D3CC', t: '#5A1A10' },
@@ -987,7 +990,7 @@
   var SECTIONS2 = { sd: '指導の経過', vi: '被害児童・保護者の様子', ha: '加害児童・保護者の様子' };
 
   function emptyReport() {
-    return { light: false, level: '', status: 'open', reported: '', found: '', modes: C.MODES.map(function () { return false; }), other: '', s1: { hk: [], kk: [], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' }, s2v: {} };
+    return { light: false, level: '', status: 'open', stopped: '', again: '', reported: '', found: '', modes: C.MODES.map(function () { return false; }), other: '', s1: { hk: [], kk: [], sd: [] }, s2: { sd: [], vi: [], ha: [], kikan: '' }, s2v: {} };
   }
   function norm(r) {
     var e = emptyReport(); r = r || {};
@@ -995,6 +998,7 @@
     e.level = C.BULLY_LEVELS.some(function (x) { return x.k === r.level; }) ? r.level : '';
     e.status = r.status === 'done' ? 'watch' : C.STATUS.some(function (x) { return x.k === r.status; }) ? r.status : 'open';
     e.reported = /^\d{4}-\d{2}-\d{2}$/.test(String(r.reported || '')) ? String(r.reported) : ''; // 市教委（生徒指導担当）へ報告した日。空＝未報告
+    ['stopped', 'again'].forEach(function (k) { e[k] = /^\d{4}-\d{2}-\d{2}$/.test(String(r[k] || '')) ? String(r[k]) : ''; }); // 行為が止んだ日・次に解消を確かめる日（「まだ続ける」を選んだ時）
     e.light = !!r.light; e.found = String(r.found || ''); e.other = String(r.other || '');
     e.modes = C.MODES.map(function (m, i) { return !!(r.modes && r.modes[i]); });
     ['hk', 'kk', 'sd'].forEach(function (k) { e.s1[k] = rows(r.s1 && r.s1[k]); });
@@ -1028,6 +1032,21 @@
     t.setDate(t.getDate() + n);
     return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
   }
+  // n か月後の同じ日（無い日は月末。11/30 の3か月後＝2月末）
+  function addMonths(d, n) {
+    var x = String(d).split('-').map(Number), last = new Date(x[0], x[1] - 1 + n + 1, 0);
+    return ymd(new Date(last.getFullYear(), last.getMonth(), Math.min(x[2], last.getDate())));
+  }
+  // 解消を確かめる日：いじめで「経過観察」の事案だけ。{ at: その日から知らせる, none: 止んだ日が無い }。知らせない事案は null
+  // x：事案（本文のある形でも、一覧の要約の形でもよい）
+  function closeCheck(x) {
+    var r = x.report || x.sum || {};
+    if (r.status !== 'watch' || String(x.type || '').split('・').indexOf('いじめ') < 0) return null;
+    if (r.again) return { at: r.again, none: !r.stopped };
+    if (r.stopped) return { at: addMonths(r.stopped, C.CLOSE_MONTHS), none: false };
+    return x.date >= C.CLOSE_FROM ? { at: addMonths(x.date, C.CLOSE_MONTHS), none: true } : null;
+  }
+  function closeDue(x, today) { var c = closeCheck(x); return !!c && c.at <= today; }
   // ===== 国民の祝日（内閣府の祝日法の決まりから計算する。2000年以降） =====
   // 固定の日・ハッピーマンデー・春分と秋分（近似式）・振替休日・国民の休日（祝日に挟まれた平日）
   function ymd(t) { return t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); }
@@ -1230,7 +1249,7 @@
   }
   function untab(sheetXml, on) { sheetXml = sheetXml.replace(/\s+tabSelected="\d"/g, ''); return on ? sheetXml.replace(/<sheetView\b/, '<sheetView tabSelected="1"') : sheetXml; }
 
-  g.Report = { addDays: addDays, isHoliday: isHoliday, nextSchoolDay: nextSchoolDay, tidy: tidy, slots: slots, nextSlot: nextSlot, SECTIONS: SECTIONS, SECTIONS2: SECTIONS2, emptyReport: emptyReport, norm: norm, lines: lines, md: md, cells: cells, allowedCells: allowedCells,
+  g.Report = { addMonths: addMonths, closeCheck: closeCheck, closeDue: closeDue, addDays: addDays, isHoliday: isHoliday, nextSchoolDay: nextSchoolDay, tidy: tidy, slots: slots, nextSlot: nextSlot, SECTIONS: SECTIONS, SECTIONS2: SECTIONS2, emptyReport: emptyReport, norm: norm, lines: lines, md: md, cells: cells, allowedCells: allowedCells,
     setCell: setCell, fillSheet: fillSheet, sheetPath: sheetPath, activate: activate, untab: untab };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -1239,7 +1258,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_dfb9c84e8350';
+var SERVER_BUILD = 'BUILD_a4a0696293d6';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2633,13 +2652,13 @@ function incObj_(r, km, meta, full) {
     if (r.diagram) { try { dg = Engine.normDiagram(JSON.parse(String(r.diagram))); } catch (e) { dg = null; } }
     if (r.report) { try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { rp = null; } }
     o.diagram = dg; o.report = rp;
-  } else if (meta) { o.lite = 1; o.sum = { status: meta.status, reported: meta.reported, level: meta.level, nodes: meta.nodes }; }
+  } else if (meta) { o.lite = 1; o.sum = { status: meta.status, reported: meta.reported, level: meta.level, nodes: meta.nodes, stopped: meta.stopped || '', again: meta.again || '' }; }
   return o;
 }
 // 要約を作る。rev：作った時の事案の版（ほかの版の画面が meta を書かずに直したら、版が合わないので作り直す）
 function incMetaOf_(rp, dg, at) {
   var lv = rp ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v || {}).length ? 'f2' : 'f1') : '';
-  return { rev: revOf_(at), status: rp ? rp.status : '', reported: rp ? rp.reported : '', level: lv, nodes: dg && dg.nodes ? dg.nodes.map(function (n) { return String(n.id); }) : [] };
+  return { rev: revOf_(at), status: rp ? rp.status : '', reported: rp ? rp.reported : '', stopped: rp ? rp.stopped : '', again: rp ? rp.again : '', level: lv, nodes: dg && dg.nodes ? dg.nodes.map(function (n) { return String(n.id); }) : [] };
 }
 function incMetaRow_(r) {
   var rp = null, dg = null;

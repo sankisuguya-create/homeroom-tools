@@ -29,7 +29,8 @@
       items.push({ at: x.at, h: '<button class="mrow" data-go="roster" data-resv="1"><span class="tg t1">' + (x.kind === 'in' ? '転入' : '転出') + '</span>' + md(x.when.slice(0, 10)) + '<span class="mt">' + esc(App.gaijiDisp(x.name)) + '（' + x.grade + '年' + (x.cls < 0 ? 'クラスなし' : (x.cls + 1) + '組') + '）を名簿に反映した' + (x.msg ? '。' + esc(x.msg) : '') + '</span><span class="note">' + esc(day(x.when)) + ' 自動</span></button>' });
     });
     items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
-    return { chips: chips, recent: items.slice(0, 5).map(function (x) { return x.h; }) };
+    var t0 = new Date(), td = t0.getFullYear() + '-' + ('0' + (t0.getMonth() + 1)).slice(-2) + '-' + ('0' + t0.getDate()).slice(-2);
+    return { due: (d.incidents || []).filter(function (x) { return g.Report.closeDue(x, td); }).length, chips: chips, recent: items.slice(0, 5).map(function (x) { return x.h; }) };
   };
   App.screens.menu = {
     render: function () {
@@ -52,7 +53,7 @@
         '<section><h2>学年を選ぶ ' + yearSel + '</h2>' + (now ? '' : '<p class="note">' + vfy + '年度の名簿を見ています。' + (off > 0 ? 'クラス替えを決定した学年だけが入っています。' : '') + 'クラス分けは今年度だけです。</p>') + '<div class="grades">' + st.grades.map(function (x) {
           return '<button class="gbtn" data-g="' + x.grade + '" aria-pressed="' + (x.grade === dg) + '">' + g.CONFIG.gradeLabel(x.grade) + '<small>' + (x.count ? x.count + '人' + (x.grade === 0 ? '' : '・' + x.classes + '学級') : '名簿なし') + (x.decided ? '・決定済み' : '') + '</small></button>';
         }).join('') + '</div></section>' +
-        '<section><h2>' + App.viewLabel() + 'で</h2><div class="bigs bigs3">' +
+        '<section><h2 class="mh2">' + App.viewLabel() + 'で' + (sm && sm.due ? '<button class="btn mdue" id="mdue" title="行為が止んで3か月たった、いじめの事案">いじめの解消の確認 ' + sm.due + '件</button>' : '') + '</h2><div class="bigs bigs3">' +
         // 名簿が0人の学年は、名簿を貼る入口を先頭に出す（名簿の画面を開くと、すぐ貼る窓が開く）
         (cur && !cur.count && now ? '<button class="big" data-go="roster" data-paste="1"><b>名簿を貼る</b><span class="mchips"></span></button>'
           : '<div class="bcell"><button class="big" data-go="roster"><b>名簿を見る</b>' + NOCHIP + '</button>' + (now ? '<button class="btn rvgo" data-go="roster" data-resv="1">転出入の予約' + (rv.n ? '（' + rv.n + '人）' : '') + '</button>' : '') + '</div>') +
@@ -78,6 +79,7 @@
       var mv = t.closest('[id^="mv-"]');
       if (mv) { var k = mv.id.slice(3), vv = App.myView(); vv[k] = !vv[k]; App.saveMyView(vv); App.screens.menu.render(); return true; }
       var ri = t.closest('[data-rinc]');
+      if (t.closest('#mdue')) { App.st.incFocus = { due: true }; App.go('incidents'); return true; }
       if (ri) { App.st.incFocus = { sel: +ri.dataset.rinc }; App.go('incidents'); return true; }
       if (gb) { var cg = +gb.dataset.g - App.viewOff(); App.preload(cg); App.st.grade = cg; App.st.gradeChosen = true; App.screens.menu.render(); return true; } // 見ている年度の学年を、今年度の学年に直して持つ
       return false;

@@ -210,6 +210,8 @@
     rp.status = age < 14 ? pick(['open', 'open', 'watch']) : age < 90 ? pick(['watch', 'watch', 'watch', 'open']) : pick(['closed', 'closed', 'closed', 'watch']);
     // 報告済み：いじめで、1週間より前の事案で、対応中でないもの（乱数は使わない＝ほかの見本の値を変えない）
     if (/いじめ/.test(type) && age >= 7 && rp.status !== 'open') rp.reported = Rp.addDays(date, 7);
+    // 行為が止んだ日：今年度の「経過観察」のいじめは事案の3日後。日の1の位が5の事案は未記入の見本（乱数は使わない）
+    if (/いじめ/.test(type) && rp.status === 'watch' && date >= FY + '-04-01' && !/5$/.test(date)) rp.stopped = Rp.addDays(date, 3);
     rp.s1.hk.push(row(pick(P.hk)));
     rp.s1.kk.push(row(lead + pick(P.kk.slice(0, 11))));
     if (R() < .5) rp.s1.kk.push(row(pick(P.kk.slice(11))));
@@ -244,7 +246,7 @@
     var rp = g.Report.norm(x.report), o = {};
     Object.keys(x).forEach(function (k) { if (k !== 'report' && k !== 'diagram') o[k] = x[k]; });
     o.lite = 1;
-    o.sum = { status: x.report ? rp.status : '', reported: rp.reported, level: x.report ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v).length ? 'f2' : 'f1') : '', nodes: x.diagram ? x.diagram.nodes.map(function (n) { return String(n.id); }) : [] };
+    o.sum = { status: x.report ? rp.status : '', reported: rp.reported, stopped: rp.stopped, again: rp.again, level: x.report ? rp.level || (rp.s2.sd.length || rp.s2.vi.length || rp.s2.ha.length || Object.keys(rp.s2v).length ? 'f2' : 'f1') : '', nodes: x.diagram ? x.diagram.nodes.map(function (n) { return String(n.id); }) : [] };
     return o;
   }
   function later(v) { return new Promise(function (res) { setTimeout(function () { res(clone(v)); }, 30); }); }

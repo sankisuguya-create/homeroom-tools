@@ -187,6 +187,11 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.ok(ri.ok, ri.err);
     const sum = call('apiBoot', 4).v.incidents.find(x => x.id === ri.v.id).sum;
     assert.deepEqual([sum.status, sum.reported, sum.level], ['open', '', 'f1'], '要約：対応の状況・報告・いじめの段階');
+    { // いじめの解消の確認：止んだ日と次に確かめる日が、本文と一覧の要約の両方に残る
+      const w = call('apiAddIncident', { url: '', title: '', date: '2026-10-03', type: 'いじめ', diagram: dg, report: { ...rp, s1: {}, status: 'watch', stopped: '2026-10-05', again: '2027-02-05' } }); assert.ok(w.ok, w.err);
+      const s1 = call('apiBoot', 4).v.incidents.find(x => x.id === w.v.id).sum; assert.deepEqual([s1.status, s1.stopped, s1.again], ['watch', '2026-10-05', '2027-02-05']);
+      assert.equal(one(w.v.id).report.stopped, '2026-10-05'); assert.ok(call('apiTrashIncident', w.v.id).ok && call('apiEmptyTrash', [w.v.id]).ok);
+    }
     got = one(ri.v.id);
     assert.equal(got.url, ''); assert.equal(got.report.found, '本人からの訴え'); assert.equal(got.report.s1.hk[0].p, '朝休み');
     assert.equal(got.report.s1.kk[0].d, '', '日付でない値は空にする'); assert.equal(got.report.s1.kk[0].t.length, 3000, '1行の文字数で切らない');

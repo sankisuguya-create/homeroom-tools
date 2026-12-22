@@ -54,7 +54,8 @@
   var ST_IC = {
     open: SVG('<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'),
     watch: SVG('<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>'),
-    closed: SVG('<circle cx="12" cy="12" r="8"/><path d="M8 12l3 3 5-6"/>')
+    closed: SVG('<circle cx="12" cy="12" r="8"/><path d="M8 12l3 3 5-6"/>'),
+    due: SVG('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M8 13l3 3 5-5"/>')
   };
   // 報告済み：書類に✓の印（見る画面の報告のボタン）
   var REP_IC = SVG('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 14l2.5 2.5L16 11"/>');
@@ -86,6 +87,7 @@
     });
     var st = C.STATUS.filter(function (s0) { return s0.k === rp.status; })[0] || C.STATUS[0];
     h += '<span class="itg ist st-' + st.k + '">' + ST_IC[st.k] + esc(st.label) + '</span>';
+    if (isDue(x)) h += '<span class="itg ist st-due">' + ST_IC.due + '解消の確認</span>';
     return h + '</div>';
   }
   // 言葉ごとに、題名・種別・児童名など（手元）か、記録の本文（サーバーで探した結果）のどちらかに含まれていれば合う
@@ -160,6 +162,61 @@
     });
   };
   App.photoBig = function (fid) { if (!PHOTO[fid]) return; App.openDlg({ html: function () { return '<div class="pop" data-close="1"><div class="dlg phbig" role="dialog" aria-modal="true" aria-label="写真"><img id="phbigimg" alt="写真"><div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>'; } }); var el = App.$('phbigimg'); if (el) el.src = PHOTO[fid]; };
+  // 解消の確認：止んだ日と、確かめる日。時期が来たら枠で知らせる
+  function closeLine(x, rp) {
+    if (rp.status === 'open') return '';
+    var c = Rp.closeCheck(x), due = isDue(x), st = '行為が止んだ日：' + (rp.stopped ? esc(Rp.md(rp.stopped)) : '未記入');
+    if (rp.status === 'closed') return rp.stopped ? '<div class="note iclose">' + st + '</div>' : '';
+    return '<div class="iclose' + (due ? ' due' : '') + '"><span>' + (due ? '<b>解消を確かめる時期です。</b>' : '') + st + (c && !due ? '　' + esc(Rp.md(c.at)) + 'から、解消の確認を知らせます' : '') + '</span>' +
+      '<button class="btn' + (due ? ' primary' : '') + '" id="iclose">' + (due ? '確かめる…' : '日付を直す…') + '</button></div>';
+  }
+  // 解消を確かめる窓：止んだ日、被害の児童ごとの様子 →「解消にする」「まだ続ける」。様子は「被害児童・保護者の様子」（様式Ⅱ）の行として残す
+  function closeDialog(x) {
+    var rp = Rp.norm(x.report), vs = realVictims(x), who = vs.length > 1 ? vs : [''], V = { d: rp.stopped, t: who.map(function () { return ''; }) };
+    var months = function () { return V.d ? Rp.addMonths(V.d, C.CLOSE_MONTHS) : ''; };
+    var againAt = function () { var a = Rp.addMonths(today(), C.CLOSE_AGAIN), m = months(); return m > a ? m : a; };
+    var state = function () { return !V.d ? '止んだ日を入れてください。' : months() > today() ? '<b class="bad">止んでから3か月たっていません（' + esc(Rp.md(months())) + 'で3か月）。</b>' : '止んでから3か月たちました。'; };
+    var okDate = function () {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(V.d) || V.d > today() || V.d < x.date) { App.toast('行為が止んだ日は、事案の日から今日までの日付を入れてください'); refocus('icd'); return false; }
+      return true;
+    };
+    var save = function (status, again, msg) {
+      var lv = levelOf(x); rp.level = lv; // 様子の行を足しても、報告の段階が自動で変わらないようにする
+      rp.stopped = V.d; rp.status = status; rp.again = again;
+      who.forEach(function (id, i) { var t = V.t[i].trim(); if (!t) return; var row = { d: today(), p: '', t: t }; if (id) (rp.s2v[id] = rp.s2v[id] || []).push(row); else rp.s2.vi.push(row); });
+      App.closeDlg(); saveRep(x, rp, msg);
+    };
+    App.openDlg({
+      focus: V.d ? 'ict0' : 'icd', noEnter: true,
+      html: function () {
+        return '<div class="pop" data-close="1"><div class="dlg icdlg" role="dialog" aria-modal="true" aria-label="解消の確認" style="max-width:620px"><h2>解消の確認</h2><p class="note">' + esc(titleOf(x)) + '（' + esc(App.span(x)) + '）</p>' +
+          '<label class="setrow"><b>行為が止んだ日</b> <input type="date" id="icd" value="' + esc(V.d) + '" min="' + esc(x.date) + '" max="' + today() + '"></label><p id="ics">' + state() + '</p>' +
+          who.map(function (id, i) { return '<label class="lab" for="ict' + i + '">' + (id ? esc(kidName(id)) + 'の様子' : '被害児童の様子') + '（本人・保護者から聞いたこと）</label><textarea id="ict' + i + '" data-ict="' + i + '" rows="2" maxlength="1000" style="width:100%;box-sizing:border-box;font:inherit;padding:6px" placeholder="例：心身の苦痛は感じていないと話している">' + esc(V.t[i]) + '</textarea>'; }).join('') +
+          '<p class="note">解消の目安は、行為が止んで少なくとも3か月たっていることと、本人が心身の苦痛を感じていないことの2つです。書いた様子は、様式Ⅱの「被害児童・保護者の様子」に今日の日付で残ります。</p>' +
+          '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn" id="icdate">日付だけ保存</button><button class="btn" id="icmore">まだ続ける</button><button class="btn primary" id="icok">解消にする</button></div></div></div>';
+      },
+      input: function (t) {
+        if (t.id === 'icd') { V.d = t.value; App.$('ics').innerHTML = state(); }
+        else if (t.dataset.ict != null) V.t[+t.dataset.ict] = t.value;
+      },
+      click: function (t) {
+        if (t.closest('#icdate')) { if (okDate()) { V.t = who.map(function () { return ''; }); save(rp.status === 'closed' ? 'closed' : 'watch', '', '止んだ日を保存しました'); } return true; }
+        if (t.closest('#icmore')) { if (okDate()) save('watch', againAt(), Rp.md(againAt()) + 'に、もう一度知らせます'); return true; }
+        if (t.closest('#icok')) {
+          if (!okDate()) return true;
+          var e = V.t.findIndex(function (s) { return !s.trim(); }); if (e >= 0) { App.toast('本人の様子を書いてください'); refocus('ict' + e); return true; }
+          if (months() > today() && !confirm('止んでから3か月たっていません。解消にしてよろしいですか？')) return true;
+          save('closed', '', '解消にしました'); return true;
+        }
+        return false;
+      }
+    });
+  }
+  function saveRep(x, rp, msg) {
+    return App.save(function () { return App.pf().updateIncident(x.id, body(x, { rep: rp })); }).then(function (inc) {
+      [D().incidents, ALLINC || []].forEach(function (l) { l.forEach(function (y, i) { if (y.id === inc.id) l[i] = inc; }); }); render(); if (msg) App.toast(msg);
+    });
+  }
   function viewHtml(x) {
     var rp = x.report || Rp.emptyReport(), b = isBully(x.type);
     var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
@@ -168,7 +225,7 @@
       // 対応の状況と、いじめの報告の段階（押すとすぐ保存）
       '<div class="istat"><span class="lab">対応</span>' + C.STATUS.map(function (s0) { return '<button class="lv ib st-' + s0.k + '" data-ist="' + s0.k + '" aria-pressed="' + (rp.status === s0.k) + '">' + ST_IC[s0.k] + esc(s0.label) + '</button>'; }).join('') +
       '<span class="lab">報告</span><button class="lv ib irpb" data-irep="1" aria-pressed="' + !!rp.reported + '">' + REP_IC + (rp.reported ? esc(Rp.md(rp.reported)) + 'に報告済み' : '未報告') + '</button>' +
-      (b ? C.BULLY_LEVELS.map(function (lv) { return '<button class="lv" data-ilv="' + lv.k + '" aria-pressed="' + (levelOf(x) === lv.k) + '"' + (levelOf(x) === lv.k ? ' style="background:' + lv.c + ';color:' + lv.t + ';border-color:' + lv.c + '"' : '') + '>' + esc(lv.label) + '</button>'; }).join('') : '') + '</div>';
+      (b ? C.BULLY_LEVELS.map(function (lv) { return '<button class="lv" data-ilv="' + lv.k + '" aria-pressed="' + (levelOf(x) === lv.k) + '"' + (levelOf(x) === lv.k ? ' style="background:' + lv.c + ';color:' + lv.t + ';border-color:' + lv.c + '"' : '') + '>' + esc(lv.label) + '</button>'; }).join('') : '') + '</div>' + (b ? closeLine(x, rp) : '');
     h += x.diagram && x.diagram.nodes.length ? '<section><h3>関係図</h3><div id="vDg" class="dg ro"></div></section>' :
       '<section><h3>関係する児童</h3><div>' + x.ids.map(function (id) { var r = x.roles && x.roles[id]; return esc(kidName(id)) + (r ? '（' + E.ROLE_NAMES[r] + '）' : ''); }).join('、') + '</div></section>';
     if (b) h += '<section><h3>いじめの項目</h3><table class="irv"><tr><th>発見のきっかけ</th><td>' + esc(rp.found || '（未選択）') + '</td></tr><tr><th>態様</th><td>' +

@@ -9,7 +9,7 @@ body[data-screen="roster"] table.r :is(th,td):last-child{border-right:0}
 
 /* 高コントラスト配色（変更前の黒枠＋高彩度カード） */
 body.vivid[data-screen="split"],body.vivid[data-screen="roster"]{background:#111;color:#ECECEC;--sub:#ECECEC}
-body.vivid[data-screen="split"] :is(.top,.bar,.legend),body.vivid[data-screen="roster"] :is(.top,.rbar,.legend){--sub:#ECECEC}
+body.vivid[data-screen="split"] :is(.top,.bar,.legend),body.vivid[data-screen="roster"] :is(.top,.rbar){--sub:#ECECEC}
 body.vivid[data-screen="split"] .top,body.vivid[data-screen="roster"] .top{background:#111;border-bottom-color:#333}
 body.vivid[data-screen="split"] .crumb button,body.vivid[data-screen="roster"] .crumb button{color:#79C0FF}
 body.vivid[data-screen="split"] .crumb button:hover,body.vivid[data-screen="roster"] .crumb button:hover{background:#212830}
@@ -24,4 +24,4 @@ body.vivid[data-screen="split"] .bar .tab[aria-selected="true"]{background:#D7E8
 body.vivid[data-screen="split"] .cmpwrap>.note{color:#ECECEC}
 body.vivid .col{background:#F7F8FA}
 body.vivid .col.nc1{background:#D9DFE6}
-body.vivid[data-screen="split"] .legend .b,body.vivid[data-screen="roster"] .legend .b{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff)}
+body.vivid[data-screen="split"] .legend .b{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 .5px #fff)}
