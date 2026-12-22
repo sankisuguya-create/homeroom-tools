@@ -22,6 +22,48 @@
         '<div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>';
     } });
   }
+  // 双子かもしれない児童（同じ学年・別の組・同じ姓）：上の子を押すと双子、「双子でない」を押すと確認済み。押した分をためて、まとめて保存する
+  // V[まとまりの番号]：{ t: [上, 下] } か { no: 1 }
+  function twinDialog() {
+    var by = {}, V = {}, esc = App.esc, L = F.twin; F.kids.forEach(function (k) { by[k.id] = k; });
+    var n = function () { return Object.keys(V).filter(function (i) { return V[i].no || V[i].t.length === 2; }).length; };
+    var row = function (x, i) {
+      var v = V[i] || {}, t = v.t || [];
+      return '<div class="twh"><b>' + x.g + '年 ' + esc(App.gaijiDisp(x.sur)) + '</b></div><div class="twk">' + x.ids.map(function (id) {
+        var k = by[id], at = t.indexOf(id), rel = at < 0 ? '' : C.sibRel(at === 0, k.male);
+        return '<button class="btn twb" data-twk="' + i + ':' + esc(id) + '" aria-pressed="' + (at >= 0) + '"><span>' + clsName(k.cls) + ' ' + esc(App.gaijiDisp(k.name)) + '</span><small>' + (rel ? '双子の' + rel : x.same.indexOf(id) >= 0 ? '同じ住所' : '&nbsp;') + '</small></button>';
+      }).join('') + '</div><button class="btn twn" data-twn="' + i + '" aria-pressed="' + !!v.no + '">双子でない<small>（ただの同姓）</small></button>';
+    };
+    var paint = function (i) { document.querySelector('[data-twr="' + i + '"]').innerHTML = row(L[i], i); var b = App.$('twsave'); b.disabled = !n(); b.textContent = '保存する（' + n() + '件）'; App.dlgDirty = !!Object.keys(V).length; };
+    App.openDlg({ noEnter: true, html: function () {
+      return '<div class="pop" data-close="1"><div class="dlg twdlg" role="dialog" aria-modal="true" aria-label="双子の確認" style="max-width:900px"><h2>双子の確認 ' + L.length + '件</h2>' +
+        '<p class="note">同じ学年の別の組にいる、同じ姓の児童です。双子なら、上の子（兄・姉）を押してください。3人以上いる時は、続けて下の子を押します。' + (L.some(function (x) { return x.same.length; }) ? '同じ住所の児童がいるものから並べています。' : '') + '</p>' +
+        '<div class="twl">' + L.map(function (x, i) { return '<div class="twr" data-twr="' + i + '">' + row(x, i) + '</div>'; }).join('') + '</div>' +
+        '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" id="twsave" disabled>保存する（0件）</button></div></div></div>';
+    }, click: function (t) {
+      var b, i;
+      if ((b = t.closest('[data-twn]'))) { i = +b.dataset.twn; if (V[i] && V[i].no) delete V[i]; else V[i] = { no: 1 }; paint(i); document.querySelector('[data-twn="' + i + '"]').focus(); return true; }
+      if ((b = t.closest('[data-twk]'))) {
+        var key = b.dataset.twk, c = key.indexOf(':'), id = key.slice(c + 1), ids; i = +key.slice(0, c); ids = L[i].ids;
+        var s = (V[i] && V[i].t) || [], at = s.indexOf(id);
+        if (ids.length === 2) s = at === 0 ? [] : [id, ids[0] === id ? ids[1] : ids[0]]; // 2人なら、もう1人が下の子。もう一度押すと取り消し
+        else if (at >= 0) s = s.filter(function (q) { return q !== id; });
+        else s = s.length === 1 ? [s[0], id] : [id];
+        if (s.length) V[i] = { t: s }; else delete V[i];
+        paint(i); Array.prototype.forEach.call(document.querySelectorAll('[data-twk]'), function (q) { if (q.dataset.twk === key) q.focus(); });
+        return true;
+      }
+      if (t.closest('#twsave')) {
+        var x = { twins: [], not: [] }; Object.keys(V).forEach(function (q) { if (V[q].no) x.not.push(L[q].ids); else if (V[q].t.length === 2) x.twins.push(V[q].t); });
+        App.save(function () { return App.pf().twinSave(x); }).then(function (d) {
+          F = d; App.closeDlg(); if (App.st.screen === 'families') App.screens.families.render();
+          App.toast('双子を' + x.twins.length + '組登録し、' + x.not.length + '件を双子でないと確かめました');
+        });
+        return true;
+      }
+      return false;
+    } });
+  }
   // 兄弟の欄に1〜6年の兄弟が書いてあるのに、名簿の児童と結び付かない：別の家庭として数えているので、多く出ている可能性がある
   function checkDialog() {
     var by = {}; F.kids.forEach(function (k) { by[k.id] = k; });
@@ -51,7 +93,7 @@
       var nc = 0, none = F.kids.some(function (k) { return k.cls < 0; }), all = sum(F.kids), nk = {};
       for (var gr = 1; gr <= 6; gr++) nc = Math.max(nc, F.nc[gr] || 0);
       F.check.forEach(function (x) { nk[x.id] = 1; }); nk = Object.keys(nk).length;
-      var h = '<div class="fam"><div class="fhead"><h2>全校の在籍と家庭数（' + F.fy + '年度）</h2>' + (nk ? '<button class="btn fchk" id="fchk">兄弟の要確認 ' + nk + '人</button>' : '') + '</div>';
+      var h = '<div class="fam"><div class="fhead"><h2>全校の在籍と家庭数（' + F.fy + '年度）</h2>' + '<span class="fchks">' + (F.twin.length ? '<button class="btn fchk" id="ftwin">双子の要確認 ' + F.twin.length + '件</button>' : '') + (nk ? '<button class="btn fchk" id="fchk">兄弟の要確認 ' + nk + '人</button>' : '') + '</span>' + '</div>';
       if (!F.kids.length) h += '<div class="empty">今年度の名簿がまだありません</div></div>';
       else {
         h += '<table class="ftab"><thead><tr><th></th>';
@@ -69,6 +111,7 @@
     },
     click: function (t) {
       var b = t.closest('[data-fc]'); if (b) { kidsDialog(b.dataset.fc); return true; }
+      if (t.closest('#ftwin')) { twinDialog(); return true; }
       if (t.closest('#fchk')) { checkDialog(); return true; }
       return false;
     }

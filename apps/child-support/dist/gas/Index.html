@@ -527,6 +527,12 @@ table.h td.gcn .no{width:1.4em;text-align:right}
 body[data-screen="roster"] table.r :is(th,td).sxc{width:3.6em;min-width:3.6em;max-width:3.6em;padding:0 2px;text-align:center}
 .sibrow{display:flex;gap:6px;align-items:center;margin:4px 0}
 .sibrow input{flex:1;min-width:0;font:inherit;padding:3px 6px}
+/* 兄弟の候補：名前の欄の下に3列。長い名前は折り返し、同じ住所の印は名前の下 */
+.sibc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.sibc:empty{display:none}
+.sibc .note{grid-column:1/-1}
+.sibp{min-height:48px;white-space:normal;text-align:left;display:flex;flex-direction:column;justify-content:center;line-height:1.3}
+.sibp small{color:var(--sub);font-size:.8rem}
 /* 見出しは2段に収める（head2 で改行を入れる）。小さめの字で、折り返さない */
 body[data-screen="roster"] table.r th{font-size:13px;line-height:1.2;vertical-align:bottom}
 .hcnt .cm{color:#1A62D6;font-weight:700}.hcnt .cf{color:#D11F3A;font-weight:700;margin-left:2px}
@@ -1325,6 +1331,18 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px}
 .fhead h2{margin:0;font-size:1.3rem}
 .fchk{min-height:48px;border-color:var(--alert);color:var(--alert)}
+.fchks{display:flex;gap:8px;flex:none}
+/* 双子の確認：1まとまり1行。学年と姓／児童／双子でない の3列を縦にそろえる */
+.twl{display:flex;flex-direction:column}
+.twr{display:grid;grid-template-columns:7em minmax(0,1fr) 9em;gap:8px 16px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.twk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.twb,.twn{min-height:56px;white-space:normal;line-height:1.3;display:flex;flex-direction:column;justify-content:center}
+.twb{text-align:left}
+.twn{align-items:center}
+.twb small,.twn small{font-size:.8rem;color:var(--sub)}
+.twr [aria-pressed="true"]{outline:2px solid var(--link);background:var(--fill);font-weight:700}
+.twr [aria-pressed="true"] small{color:var(--ink)}
+.twdlg .acts{position:sticky;bottom:-18px;background:var(--panel);padding:8px 0}
 .ftab{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--panel)}
 .ftab th,.ftab td{border:1px solid var(--line);padding:0;text-align:center}
 .ftab th{padding:8px 4px;font-weight:700;color:var(--sub)}
@@ -1610,6 +1628,54 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     Object.keys(at).forEach(function (id) { root[id] = best[find(id)]; });
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
+  };
+  // 住所の比べ方：全角・半角、空白、横棒の種類、「丁目・番地・番・号」の違いをそろえる
+  CONFIG.addrKey = function (s) {
+    return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[‐-―−ー]/g, '-').replace(/(\d)(?:丁目|番地の?|番|号|の)(?=\d)/g, '$1-').replace(/(\d)(?:番地|番|号)(?!\d)/g, '$1');
+  };
+  // 兄弟の候補（名簿の備考の窓）：全校の児童 [{ id, name, kana, male, grade, cls, addr }]。住所そのものは渡さず、同じ住所の児童に同じ番号 h を付ける。番地（数字）の無い住所は比べない
+  CONFIG.sibKids = function (list) {
+    var n = {}, no = {}, c = 0, key = list.map(function (k) { var a = CONFIG.addrKey(k.addr); return /\d/.test(a) ? a : ''; });
+    key.forEach(function (a) { if (a) n[a] = (n[a] || 0) + 1; });
+    return list.map(function (k, i) {
+      var o = { id: k.id, name: k.name, kana: k.kana, male: k.male, grade: k.grade, cls: k.cls }, a = key[i];
+      if (a && n[a] > 1) o.h = no[a] = no[a] || ++c;
+      return o;
+    });
+  };
+  // 候補を選ぶ：打っていない時は同じ住所の児童、いなければ同じ姓の児童。打った時は名前・よみの一部で全校から探し、同じ住所・同じ姓を先に。
+  // self：{ id, name }、skip：もう兄弟に入れた児童ID、disp：外字を画面の字に直す関数。返り値の same は同じ住所の印
+  CONFIG.sibHits = function (list, self, q, skip, disp) {
+    var norm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var sur = function (s) { var p = String(s || '').trim().split(/\s+/); return p.length > 1 ? norm(p[0]) : ''; };
+    var me = list.filter(function (k) { return k.id === self.id; })[0] || {}, my = sur(disp(self.name)), t = norm(q);
+    var l = list.filter(function (k) { return k.id !== self.id; }).map(function (k) { return { k: k, same: !!me.h && k.h === me.h, sur: !!my && sur(disp(k.name)) === my }; });
+    if (t) l = l.filter(function (x) { return norm(disp(x.k.name)).indexOf(t) >= 0 || norm(x.k.kana).indexOf(t) >= 0; });
+    else { var home = l.filter(function (x) { return x.same; }); l = home.length ? home : l.filter(function (x) { return x.sur; }); }
+    var rank = function (x) { return (x.same ? 0 : 2) + (x.sur ? 0 : 1); };
+    return l.filter(function (x) { return skip.indexOf(x.k.id) < 0; }).sort(function (a, b) { return rank(a) - rank(b) || a.k.grade - b.k.grade || a.k.cls - b.k.cls || (a.k.kana || '').localeCompare(b.k.kana || '', 'ja'); });
+  };
+  CONFIG.pairKey = function (a, b) { return [String(a), String(b)].sort().join(':'); };
+  // 双子かもしれない児童：同じ学年・別の組・同じ姓で、まだ兄弟としてつながっていない児童を、学年と姓でまとめる（校務システムの名簿には双子が載らないため、人が確かめる）
+  // list：[{ id, name, grade, cls, no, addr }]、root：families の root、done：「双子でない」と確かめた2人の印 { 'id:id': 1 }
+  // 返り値：[{ g, sur, ids, same }]。same＝まとまりの中のほかの児童と同じ住所の児童。同じ住所のいるまとまりを先に
+  CONFIG.twinChecks = function (list, root, done) {
+    var by = {}, h = {}, out = [];
+    CONFIG.sibKids(list).forEach(function (k) { if (k.h) h[k.id] = k.h; });
+    list.forEach(function (k) {
+      var p = String(k.name || '').trim().split(/[\s　]+/); if (p.length < 2 || !(k.grade >= 1 && k.grade <= 6)) return; // 姓と名が分かれていない名前は、姓が決まらない
+      var key = k.grade + ':' + p[0].normalize('NFKC'); (by[key] = by[key] || { g: k.grade, sur: p[0], l: [] }).l.push(k);
+    });
+    Object.keys(by).forEach(function (key) {
+      var b = by[key], open = {}, same = {};
+      b.l.forEach(function (x, i) { b.l.slice(i + 1).forEach(function (y) {
+        if (x.cls === y.cls || root[x.id] === root[y.id] || done[CONFIG.pairKey(x.id, y.id)]) return;
+        open[x.id] = open[y.id] = 1; if (h[x.id] && h[x.id] === h[y.id]) same[x.id] = same[y.id] = 1;
+      }); });
+      var ids = b.l.filter(function (k) { return open[k.id]; }).sort(function (p, q) { return p.cls - q.cls || p.no - q.no; }).map(function (k) { return k.id; });
+      if (ids.length) out.push({ g: b.g, sur: b.sur, ids: ids, same: ids.filter(function (id) { return same[id]; }) });
+    });
+    return out.sort(function (a, b) { return !!b.same.length - !!a.same.length || a.g - b.g || a.sur.localeCompare(b.sur, 'ja'); });
   };
   // 双子の上下が分からない時（転入したばかり）の仮の決め方：よみのあいうえお順で早い方を兄・姉とする。a が上なら true。{ id, name, kana }
   CONFIG.twinOlder = function (a, b) {
@@ -3039,7 +3105,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       if (!r.a.sib) return;
       var sn = S.kids[r.id].name.split(' ')[0], o = yearRows(FY, gs + 2).filter(function (q) { return !usedSib[q.id] && S.kids[q.id].name.split(' ')[0] === sn; })[0];
       if (!o) return;
-      usedSib[o.id] = 1; r.a.sib[0] = { r: S.kids[o.id].male ? '兄' : '姉', g: gs + 2, n: S.kids[o.id].name, id: o.id };
+      usedSib[o.id] = 1; S.kids[o.id].addr = S.kids[r.id].addr; r.a.sib[0] = { r: S.kids[o.id].male ? '兄' : '姉', g: gs + 2, n: S.kids[o.id].name, id: o.id };
     });
     // 4年の1人は今年度に転出した（今年度の名簿にいない）
     var g4 = yearRows(FY, 4); g4.splice(0, 1);
@@ -3140,6 +3206,11 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     return out;
   }
   function demoNc(fy) { var nc = {}; C.GRADES.forEach(function (gr) { nc[gr] = (S.ncls || {})[fy + '_' + gr] | 0; yearRows(fy, gr).forEach(function (r) { nc[gr] = Math.max(nc[gr], r.cls + 1); }); }); return nc; }
+  function demoFam() {
+    var l = demoSchool(FY), F = C.families(l);
+    return { fy: FY, nc: demoNc(FY), check: F.check, twin: C.twinChecks(l.map(function (k) { return Object.assign({ addr: S.kids[k.id].addr }, k); }), F.root, S.notTwin || {}),
+      kids: l.map(function (k) { return { id: k.id, name: k.name, male: k.male, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) };
+  }
   // 予約の見本：転入1件（きょうだい2人）
   function demoResv() {
     if (S.resv) return S.resv;
@@ -3161,7 +3232,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     fiscalYear: FY,
     rosterYears: function () { gen(); var ys = {}; ys[FY] = 1; ys[FY + 1] = 1; Object.keys(S.years).forEach(function (y) { if (Object.keys(S.years[y]).some(function (g) { return S.years[y][g].length; })) ys[y] = 1; }); return later(Object.keys(ys).map(Number).sort()); },
     menu: function (fy) { var self = this; return Promise.all([self.listGrades(fy), self.settings(), self.rosterYears ? self.rosterYears() : Promise.resolve([FY])]).then(function (r) { return { grades: r[0], settings: r[1], years: r[2], reserve: { n: demoResv().length, late: 0, err: 0, done: [] } }; }); },
-    families: function () { gen(); var l = demoSchool(FY), F = C.families(l); return later({ fy: FY, nc: demoNc(FY), check: F.check, kids: l.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) }); },
+    families: function () { gen(); return later(demoFam()); },
+    twinSave: function (x) { gen();
+      var at = {}; for (var gr = 1; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { at[r.id] = { r: r, g: gr }; });
+      var put = function (own, o, older) { var a = at[own].r.a, k = S.kids[o], l = C.normSibs(a.sib || []).filter(function (s) { return s.id !== o; }); l.push({ r: C.sibRel(older, k.male), g: at[o].g, n: k.name, id: o }); a.sib = C.normSibs(l); };
+      x.twins.forEach(function (t) { put(t[0], t[1], false); put(t[1], t[0], true); });
+      S.notTwin = S.notTwin || {}; x.not.forEach(function (l) { l.forEach(function (p, i) { l.slice(i + 1).forEach(function (q) { S.notTwin[C.pairKey(p, q)] = 1; }); }); });
+      return later(demoFam());
+    },
     reserveList: function () { gen();
       var l = demoSchool(FY), F = C.families(l), nc = {}, dec = {}; nc[FY] = demoNc(FY); nc[FY + 1] = demoNc(FY + 1);
       Object.keys(S.decisions).forEach(function (k) { dec[k] = 1; });
@@ -3308,6 +3386,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       for (var gr = 1; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { var s = S.kids[r.id]; var a = {}; C.ATTRS.forEach(function (at) { if (r.a[at.k]) a[at.k] = r.a[at.k]; }); out.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: r.cls, a: a }); });
       return later(out);
     },
+    sibKids: function () { gen();
+      var l = []; for (var gr = 0; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { var s = S.kids[r.id]; l.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: r.cls, addr: s.addr }); });
+      return later(C.sibKids(l));
+    },
     schoolIncidents: function () { gen();
       var out = {};
       for (var grade = 1; grade <= 6; grade++) yearRows(FY, grade).forEach(function (r) { out[r.id] = { grade: grade, cls: r.cls, no: r.no }; });
@@ -3433,7 +3515,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_a4a0696293d6';
+  var PAGE_BUILD = 'BUILD_18605aa213e7';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3457,7 +3539,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // 一斉に開いた時：GAS は所有者1人あたり同時に動ける数に上限があり、超えた呼び出しは中身が動かずに失敗する。
   // その失敗と「ほかの人が保存中（鍵が取れなかった＝中身は動いていない）」は、少し待ってやり直す（1〜3秒・ずらして・3回まで）。
   // 読み出しの処理は、スプレッドシートの込み合いで途中で失敗した時もやり直す（書き込みは二重にならないよう、やり直さない）
-  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Families|ReserveList|Suggestions|Photo|LoadDraft|FetchTitle)$/;
+  var READ_API = /^api(Menu|Boot|ListGrades|RosterYears|Perf|ReadLog|AdminStatus|AllIncidents|SchoolKids|SibKids|SchoolIncidents|Settings|Devices|TrashList|LeftKids|LeaveCandidates|Families|ReserveList|Suggestions|Photo|LoadDraft|FetchTitle)$/;
   var BUSY = /too many simultaneous|simultaneous invocations|invoked too many times|同時に実行|同時実行|ほかの人が保存中/i;
   var TRANSIENT = /service unavailable|internal error|サーバー エラー|サーバーエラー|server error|timed out|タイムアウト|try again|もう一度お試し/i;
   function call() { return callSt(null, Array.prototype.slice.call(arguments)); }
@@ -3567,7 +3649,9 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     },
     build: PAGE_BUILD,
     schoolKids: function () { return call('apiSchoolKids'); },
+    sibKids: function () { return call('apiSibKids'); }, // 兄弟の候補
     families: function () { return call('apiFamilies'); }, // 全校の在籍と家庭数
+    twinSave: function (x) { return call('apiTwinSave', x); }, // 双子の確認
     reserveList: function () { return call('apiReserveList'); },
     reserveSave: function (x) { return call('apiReserveSave', x); },
     reserveCancel: function (gid) { return call('apiReserveCancel', gid); },
@@ -4528,15 +4612,38 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     dlg.onClose = function () { Object.keys(H).forEach(function (k) { layer.removeEventListener(k, H[k]); }); if (prevClose) prevClose(); };
   }
 
+  // 兄弟の候補に使う全校の児童。兄弟を足す時に初めて読む。何か保存した後は、前の一覧を出したまま裏で読み直す（試行と本番は分ける）
+  var SK = { pf: null, gen: -1, list: null, wait: false };
+  function loadSibKids(paint) {
+    var pf = App.pf();
+    if (SK.pf !== pf) SK = { pf: pf, gen: -1, list: null, wait: false };
+    var k = SK, gen = App.saveGen; if (k.wait || (k.list && k.gen === gen)) return;
+    k.wait = true; k.err = false;
+    pf.sibKids().then(function (l) { k.list = l; k.gen = gen; }, function () { k.err = true; }).then(function () { k.wait = false; if (SK === k) paint(); });
+  }
+
   function memoDialog(Y, r) {
     var s = D().kids[r.id], fy = R.fy, grade = Y.grade, esc = App.esc;
-    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
+    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '', act = -1; // act：名前を入れている兄弟の行（その下に候補を出す）
+    // 兄弟の候補：同じ住所の児童（いなければ同じ姓）を先に出し、名前・よみを打つと全校から絞る。名簿の児童と結び付いた行には出さない
+    var up = fy - D().fy; // 候補の学年は今年度のもの。来年度の名簿では1つ上げる
+    var sibCand = function () {
+      var x = SB[act]; if (!x || x.id) return '';
+      if (!SK.list) return SK.err ? '<span class="note">候補を読み込めませんでした。名前は手で入れられます。</span>' : '<span class="note">候補を読み込み中<span class="ldots" aria-hidden="true"></span></span>';
+      var l = C.sibHits(SK.list, s, x.n, SB.map(function (o) { return o.id; }), App.gaijiDisp);
+      if (!l.length) return '<span class="note">' + (x.n.trim() ? '全校の名簿に見つかりません。この学校にいない兄弟は、このまま保存できます。' : '同じ住所・同じ姓の児童はいません。名前かよみを打つと、全校から探します。') + '</span>';
+      return l.slice(0, 12).map(function (h) { var k = h.k; return '<button type="button" class="btn sibp" data-sbp="' + esc(k.id) + '"><span>' + (k.grade ? k.grade + '年' + (k.cls < 0 ? '' : (k.cls + 1) + '組') : '新1年') + ' ' + esc(App.gaijiDisp(k.name)) + '</span>' + (h.same ? '<small>同じ住所</small>' : '') + '</button>'; }).join('') +
+        (l.length > 12 ? '<span class="note">ほか' + (l.length - 12) + '人。名前かよみを打つと絞れます。</span>' : '');
+    };
+    var paintCand = function () { var b = App.$('sibc'); if (b && SB[act]) b.innerHTML = sibCand(); };
+    var paintSibs = function () { App.$('sibs').innerHTML = sibRows(); };
+    var openCand = function (i) { act = i; loadSibKids(paintCand); };
     var sibRows = function () {
       return SB.map(function (x, i) {
         return '<div class="sibrow"><select data-sbr="' + i + '">' + C.SIB_REL.map(function (q) { return '<option' + (q === x.r ? ' selected' : '') + '>' + q + '</option>'; }).join('') + '</select>' +
           '<select data-sbg="' + i + '">' + C.SIB_GRADES.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === x.g ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>' +
-          '<input data-sbn="' + i + '" value="' + esc(x.n) + '" maxlength="20" placeholder="名前（なくてよい）">' +
-          '<button type="button" class="btn ib" data-sbdel="' + i + '" aria-label="この兄弟を消す">✕</button></div>';
+          '<input data-sbn="' + i + '" value="' + esc(x.n) + '" maxlength="20" placeholder="名前かよみの一部（空でもよい）" autocomplete="off" aria-label="兄弟の名前">' +
+          '<button type="button" class="btn ib" data-sbdel="' + i + '" aria-label="この兄弟を消す">✕</button></div>' + (i === act ? '<div class="sibc" id="sibc">' + sibCand() + '</div>' : '');
       }).join('') || '<div class="note">兄弟はいません（いれば「＋兄弟を足す」）</div>';
     };
     App.openDlg({
@@ -4555,14 +4662,31 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       },
       click: function (t) {
         var b;
-        if (t.closest('[data-sbadd]')) { memoNow = App.$('mtx').value; SB.push({ r: '兄', g: Math.min(10, grade + 1), n: '' }); App.refreshDlg(); return true; }
-        if ((b = t.closest('[data-sbdel]'))) { memoNow = App.$('mtx').value; SB.splice(+b.dataset.sbdel, 1); App.refreshDlg(); return true; }
+        if (t.closest('[data-sbadd]')) {
+          if (SB.length >= 8) { App.toast('兄弟は8人までです'); return true; }
+          SB.push({ r: '兄', g: Math.min(10, grade + 1), n: '' }); openCand(SB.length - 1); paintSibs();
+          var nf = document.querySelector('[data-sbn="' + act + '"]'); nf.focus(); nf.scrollIntoView({ block: 'nearest' }); App.$('sibc').scrollIntoView({ block: 'nearest' }); return true;
+        }
+        if ((b = t.closest('[data-sbp]'))) { // 候補を選ぶ：学年・続柄・名前を入れ、名簿の児童と結び付ける
+          var k = SK.list.filter(function (q) { return q.id === b.dataset.sbp; })[0], g0 = k.grade + up;
+          SB[act] = { r: C.sibRel(g0 === grade ? C.twinOlder(k, s) : g0 > grade, k.male), g: Math.min(10, g0), n: k.name, id: k.id };
+          act = -1; App.dlgDirty = true; paintSibs(); document.querySelector('[data-sbadd]').focus(); return true;
+        }
+        if ((b = t.closest('[data-sbn]'))) { // 名前の欄を押したら、その行の候補を出す（欄は描き直さない）
+          if (act !== +b.dataset.sbn) { var o = App.$('sibc'); if (o) o.remove(); openCand(+b.dataset.sbn); b.closest('.sibrow').insertAdjacentHTML('afterend', '<div class="sibc" id="sibc">' + sibCand() + '</div>'); }
+          return true;
+        }
+        if ((b = t.closest('[data-sbdel]'))) { SB.splice(+b.dataset.sbdel, 1); act = -1; App.dlgDirty = true; paintSibs(); return true; }
         return false;
       },
       input: function (t) {
         if (t.dataset.sbr != null) { SB[+t.dataset.sbr].r = t.value; return; }
         if (t.dataset.sbg != null) { SB[+t.dataset.sbg].g = +t.value; return; }
-        if (t.dataset.sbn != null) { SB[+t.dataset.sbn].n = t.value; return; }
+        if (t.dataset.sbn != null) { // 選んだ後に名前を書き直したら、別の児童なので結び付けを外す（残すと、次に開いた時に元の児童の名前へ戻る）
+          var i = +t.dataset.sbn; SB[i].n = t.value; delete SB[i].id;
+          if (act !== i) t.click(); else paintCand();
+          return;
+        }
         if (!t.dataset.mpick || !t.value) return;
         var ta = App.$('mtx'), w = t.value, a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
         var before = v.slice(0, a), after = v.slice(b), sep = before && !/[、。\s]$/.test(before) ? '、' : '';
@@ -5621,6 +5745,48 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         '<div class="acts"><button class="btn" data-act="close">閉じる<kbd>Esc</kbd></button></div></div></div>';
     } });
   }
+  // 双子かもしれない児童（同じ学年・別の組・同じ姓）：上の子を押すと双子、「双子でない」を押すと確認済み。押した分をためて、まとめて保存する
+  // V[まとまりの番号]：{ t: [上, 下] } か { no: 1 }
+  function twinDialog() {
+    var by = {}, V = {}, esc = App.esc, L = F.twin; F.kids.forEach(function (k) { by[k.id] = k; });
+    var n = function () { return Object.keys(V).filter(function (i) { return V[i].no || V[i].t.length === 2; }).length; };
+    var row = function (x, i) {
+      var v = V[i] || {}, t = v.t || [];
+      return '<div class="twh"><b>' + x.g + '年 ' + esc(App.gaijiDisp(x.sur)) + '</b></div><div class="twk">' + x.ids.map(function (id) {
+        var k = by[id], at = t.indexOf(id), rel = at < 0 ? '' : C.sibRel(at === 0, k.male);
+        return '<button class="btn twb" data-twk="' + i + ':' + esc(id) + '" aria-pressed="' + (at >= 0) + '"><span>' + clsName(k.cls) + ' ' + esc(App.gaijiDisp(k.name)) + '</span><small>' + (rel ? '双子の' + rel : x.same.indexOf(id) >= 0 ? '同じ住所' : '&nbsp;') + '</small></button>';
+      }).join('') + '</div><button class="btn twn" data-twn="' + i + '" aria-pressed="' + !!v.no + '">双子でない<small>（ただの同姓）</small></button>';
+    };
+    var paint = function (i) { document.querySelector('[data-twr="' + i + '"]').innerHTML = row(L[i], i); var b = App.$('twsave'); b.disabled = !n(); b.textContent = '保存する（' + n() + '件）'; App.dlgDirty = !!Object.keys(V).length; };
+    App.openDlg({ noEnter: true, html: function () {
+      return '<div class="pop" data-close="1"><div class="dlg twdlg" role="dialog" aria-modal="true" aria-label="双子の確認" style="max-width:900px"><h2>双子の確認 ' + L.length + '件</h2>' +
+        '<p class="note">同じ学年の別の組にいる、同じ姓の児童です。双子なら、上の子（兄・姉）を押してください。3人以上いる時は、続けて下の子を押します。' + (L.some(function (x) { return x.same.length; }) ? '同じ住所の児童がいるものから並べています。' : '') + '</p>' +
+        '<div class="twl">' + L.map(function (x, i) { return '<div class="twr" data-twr="' + i + '">' + row(x, i) + '</div>'; }).join('') + '</div>' +
+        '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" id="twsave" disabled>保存する（0件）</button></div></div></div>';
+    }, click: function (t) {
+      var b, i;
+      if ((b = t.closest('[data-twn]'))) { i = +b.dataset.twn; if (V[i] && V[i].no) delete V[i]; else V[i] = { no: 1 }; paint(i); document.querySelector('[data-twn="' + i + '"]').focus(); return true; }
+      if ((b = t.closest('[data-twk]'))) {
+        var key = b.dataset.twk, c = key.indexOf(':'), id = key.slice(c + 1), ids; i = +key.slice(0, c); ids = L[i].ids;
+        var s = (V[i] && V[i].t) || [], at = s.indexOf(id);
+        if (ids.length === 2) s = at === 0 ? [] : [id, ids[0] === id ? ids[1] : ids[0]]; // 2人なら、もう1人が下の子。もう一度押すと取り消し
+        else if (at >= 0) s = s.filter(function (q) { return q !== id; });
+        else s = s.length === 1 ? [s[0], id] : [id];
+        if (s.length) V[i] = { t: s }; else delete V[i];
+        paint(i); Array.prototype.forEach.call(document.querySelectorAll('[data-twk]'), function (q) { if (q.dataset.twk === key) q.focus(); });
+        return true;
+      }
+      if (t.closest('#twsave')) {
+        var x = { twins: [], not: [] }; Object.keys(V).forEach(function (q) { if (V[q].no) x.not.push(L[q].ids); else if (V[q].t.length === 2) x.twins.push(V[q].t); });
+        App.save(function () { return App.pf().twinSave(x); }).then(function (d) {
+          F = d; App.closeDlg(); if (App.st.screen === 'families') App.screens.families.render();
+          App.toast('双子を' + x.twins.length + '組登録し、' + x.not.length + '件を双子でないと確かめました');
+        });
+        return true;
+      }
+      return false;
+    } });
+  }
   // 兄弟の欄に1〜6年の兄弟が書いてあるのに、名簿の児童と結び付かない：別の家庭として数えているので、多く出ている可能性がある
   function checkDialog() {
     var by = {}; F.kids.forEach(function (k) { by[k.id] = k; });
@@ -5650,7 +5816,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var nc = 0, none = F.kids.some(function (k) { return k.cls < 0; }), all = sum(F.kids), nk = {};
       for (var gr = 1; gr <= 6; gr++) nc = Math.max(nc, F.nc[gr] || 0);
       F.check.forEach(function (x) { nk[x.id] = 1; }); nk = Object.keys(nk).length;
-      var h = '<div class="fam"><div class="fhead"><h2>全校の在籍と家庭数（' + F.fy + '年度）</h2>' + (nk ? '<button class="btn fchk" id="fchk">兄弟の要確認 ' + nk + '人</button>' : '') + '</div>';
+      var h = '<div class="fam"><div class="fhead"><h2>全校の在籍と家庭数（' + F.fy + '年度）</h2>' + '<span class="fchks">' + (F.twin.length ? '<button class="btn fchk" id="ftwin">双子の要確認 ' + F.twin.length + '件</button>' : '') + (nk ? '<button class="btn fchk" id="fchk">兄弟の要確認 ' + nk + '人</button>' : '') + '</span>' + '</div>';
       if (!F.kids.length) h += '<div class="empty">今年度の名簿がまだありません</div></div>';
       else {
         h += '<table class="ftab"><thead><tr><th></th>';
@@ -5668,6 +5834,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     },
     click: function (t) {
       var b = t.closest('[data-fc]'); if (b) { kidsDialog(b.dataset.fc); return true; }
+      if (t.closest('#ftwin')) { twinDialog(); return true; }
       if (t.closest('#fchk')) { checkDialog(); return true; }
       return false;
     }
@@ -8980,7 +9147,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   }
 
   // 記録：誰がいつ何をしたか（開いた学年・書き込み・書き出し）。新しい順に200件
-  var LOG_NAMES = { boot: '開いた（学年）', schoolKids: '全校の児童を見た', schoolIncidents: '全校の事案を見た', allIncidents: '事案の一覧を見た', exportReport: '報告書を書き出した（事案）', importRoster: '名簿を取り込んだ（人数）', saveSettings: '設定を保存した', purge: '記録を消した（人数）', addIncident: '事案を登録した（児童の数）', updateIncident: '事案を直した（児童の数）', decide: 'クラス替えを決めた（人数）', undoDecide: '決定を取り消した', pruneLog: '古い記録を消した（件数）', clearSuggestions: '目安箱の意見を消した（件数）', addUserByWindow: '受付で一般ユーザーに登録された', addAdminByWindow: '受付で管理者に登録された', openAdminWindow: '管理者の受付を開いた（分）', classNames: '組の番号を決めた', registerDevice: '端末を登録した（台数）', openDeviceWindow: '端末の登録の受付を開いた（分）', closeDeviceWindow: '端末の登録の受付を閉じた', revokeDevice: '端末の登録を取り消した（残りの台数）', resetDevices: '端末の登録をすべて消した' };
+  var LOG_NAMES = { boot: '開いた（学年）', schoolKids: '全校の児童を見た', sibKids: '兄弟の候補を見た（全校）', schoolIncidents: '全校の事案を見た', allIncidents: '事案の一覧を見た', exportReport: '報告書を書き出した（事案）', importRoster: '名簿を取り込んだ（人数）', saveSettings: '設定を保存した', purge: '記録を消した（人数）', twinSave: '双子を確かめた（組）', addIncident: '事案を登録した（児童の数）', updateIncident: '事案を直した（児童の数）', decide: 'クラス替えを決めた（人数）', undoDecide: '決定を取り消した', pruneLog: '古い記録を消した（件数）', clearSuggestions: '目安箱の意見を消した（件数）', addUserByWindow: '受付で一般ユーザーに登録された', addAdminByWindow: '受付で管理者に登録された', openAdminWindow: '管理者の受付を開いた（分）', classNames: '組の番号を決めた', registerDevice: '端末を登録した（台数）', openDeviceWindow: '端末の登録の受付を開いた（分）', closeDeviceWindow: '端末の登録の受付を閉じた', revokeDevice: '端末の登録を取り消した（残りの台数）', resetDevices: '端末の登録をすべて消した' };
   // サーバーの処理時間（操作ごと・直近6時間）。遅い操作から直すための手がかり
   var PERF_LABEL = { apiMenu: 'メニューを開く', apiBoot: '学年を開く', apiSetAttrs: '名簿の保存', apiSavePlans: '案の保存', apiUpdateKids: '一覧表の保存', apiSettings: '設定を読む', apiListGrades: '学年の一覧', apiAddIncident: '事案の登録', apiUpdateIncident: '事案の更新', apiSavePairs: 'つける・離すの保存', apiDecide: '決定' };
   function perfBox() {

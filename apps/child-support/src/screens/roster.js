@@ -327,15 +327,38 @@
     dlg.onClose = function () { Object.keys(H).forEach(function (k) { layer.removeEventListener(k, H[k]); }); if (prevClose) prevClose(); };
   }
 
+  // 兄弟の候補に使う全校の児童。兄弟を足す時に初めて読む。何か保存した後は、前の一覧を出したまま裏で読み直す（試行と本番は分ける）
+  var SK = { pf: null, gen: -1, list: null, wait: false };
+  function loadSibKids(paint) {
+    var pf = App.pf();
+    if (SK.pf !== pf) SK = { pf: pf, gen: -1, list: null, wait: false };
+    var k = SK, gen = App.saveGen; if (k.wait || (k.list && k.gen === gen)) return;
+    k.wait = true; k.err = false;
+    pf.sibKids().then(function (l) { k.list = l; k.gen = gen; }, function () { k.err = true; }).then(function () { k.wait = false; if (SK === k) paint(); });
+  }
+
   function memoDialog(Y, r) {
     var s = D().kids[r.id], fy = R.fy, grade = Y.grade, esc = App.esc;
-    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
+    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '', act = -1; // act：名前を入れている兄弟の行（その下に候補を出す）
+    // 兄弟の候補：同じ住所の児童（いなければ同じ姓）を先に出し、名前・よみを打つと全校から絞る。名簿の児童と結び付いた行には出さない
+    var up = fy - D().fy; // 候補の学年は今年度のもの。来年度の名簿では1つ上げる
+    var sibCand = function () {
+      var x = SB[act]; if (!x || x.id) return '';
+      if (!SK.list) return SK.err ? '<span class="note">候補を読み込めませんでした。名前は手で入れられます。</span>' : '<span class="note">候補を読み込み中<span class="ldots" aria-hidden="true"></span></span>';
+      var l = C.sibHits(SK.list, s, x.n, SB.map(function (o) { return o.id; }), App.gaijiDisp);
+      if (!l.length) return '<span class="note">' + (x.n.trim() ? '全校の名簿に見つかりません。この学校にいない兄弟は、このまま保存できます。' : '同じ住所・同じ姓の児童はいません。名前かよみを打つと、全校から探します。') + '</span>';
+      return l.slice(0, 12).map(function (h) { var k = h.k; return '<button type="button" class="btn sibp" data-sbp="' + esc(k.id) + '"><span>' + (k.grade ? k.grade + '年' + (k.cls < 0 ? '' : (k.cls + 1) + '組') : '新1年') + ' ' + esc(App.gaijiDisp(k.name)) + '</span>' + (h.same ? '<small>同じ住所</small>' : '') + '</button>'; }).join('') +
+        (l.length > 12 ? '<span class="note">ほか' + (l.length - 12) + '人。名前かよみを打つと絞れます。</span>' : '');
+    };
+    var paintCand = function () { var b = App.$('sibc'); if (b && SB[act]) b.innerHTML = sibCand(); };
+    var paintSibs = function () { App.$('sibs').innerHTML = sibRows(); };
+    var openCand = function (i) { act = i; loadSibKids(paintCand); };
     var sibRows = function () {
       return SB.map(function (x, i) {
         return '<div class="sibrow"><select data-sbr="' + i + '">' + C.SIB_REL.map(function (q) { return '<option' + (q === x.r ? ' selected' : '') + '>' + q + '</option>'; }).join('') + '</select>' +
           '<select data-sbg="' + i + '">' + C.SIB_GRADES.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === x.g ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select>' +
-          '<input data-sbn="' + i + '" value="' + esc(x.n) + '" maxlength="20" placeholder="名前（なくてよい）">' +
-          '<button type="button" class="btn ib" data-sbdel="' + i + '" aria-label="この兄弟を消す">✕</button></div>';
+          '<input data-sbn="' + i + '" value="' + esc(x.n) + '" maxlength="20" placeholder="名前かよみの一部（空でもよい）" autocomplete="off" aria-label="兄弟の名前">' +
+          '<button type="button" class="btn ib" data-sbdel="' + i + '" aria-label="この兄弟を消す">✕</button></div>' + (i === act ? '<div class="sibc" id="sibc">' + sibCand() + '</div>' : '');
       }).join('') || '<div class="note">兄弟はいません（いれば「＋兄弟を足す」）</div>';
     };
     App.openDlg({
@@ -354,14 +377,31 @@
       },
       click: function (t) {
         var b;
-        if (t.closest('[data-sbadd]')) { memoNow = App.$('mtx').value; SB.push({ r: '兄', g: Math.min(10, grade + 1), n: '' }); App.refreshDlg(); return true; }
-        if ((b = t.closest('[data-sbdel]'))) { memoNow = App.$('mtx').value; SB.splice(+b.dataset.sbdel, 1); App.refreshDlg(); return true; }
+        if (t.closest('[data-sbadd]')) {
+          if (SB.length >= 8) { App.toast('兄弟は8人までです'); return true; }
+          SB.push({ r: '兄', g: Math.min(10, grade + 1), n: '' }); openCand(SB.length - 1); paintSibs();
+          var nf = document.querySelector('[data-sbn="' + act + '"]'); nf.focus(); nf.scrollIntoView({ block: 'nearest' }); App.$('sibc').scrollIntoView({ block: 'nearest' }); return true;
+        }
+        if ((b = t.closest('[data-sbp]'))) { // 候補を選ぶ：学年・続柄・名前を入れ、名簿の児童と結び付ける
+          var k = SK.list.filter(function (q) { return q.id === b.dataset.sbp; })[0], g0 = k.grade + up;
+          SB[act] = { r: C.sibRel(g0 === grade ? C.twinOlder(k, s) : g0 > grade, k.male), g: Math.min(10, g0), n: k.name, id: k.id };
+          act = -1; App.dlgDirty = true; paintSibs(); document.querySelector('[data-sbadd]').focus(); return true;
+        }
+        if ((b = t.closest('[data-sbn]'))) { // 名前の欄を押したら、その行の候補を出す（欄は描き直さない）
+          if (act !== +b.dataset.sbn) { var o = App.$('sibc'); if (o) o.remove(); openCand(+b.dataset.sbn); b.closest('.sibrow').insertAdjacentHTML('afterend', '<div class="sibc" id="sibc">' + sibCand() + '</div>'); }
+          return true;
+        }
+        if ((b = t.closest('[data-sbdel]'))) { SB.splice(+b.dataset.sbdel, 1); act = -1; App.dlgDirty = true; paintSibs(); return true; }
         return false;
       },
       input: function (t) {
         if (t.dataset.sbr != null) { SB[+t.dataset.sbr].r = t.value; return; }
         if (t.dataset.sbg != null) { SB[+t.dataset.sbg].g = +t.value; return; }
-        if (t.dataset.sbn != null) { SB[+t.dataset.sbn].n = t.value; return; }
+        if (t.dataset.sbn != null) { // 選んだ後に名前を書き直したら、別の児童なので結び付けを外す（残すと、次に開いた時に元の児童の名前へ戻る）
+          var i = +t.dataset.sbn; SB[i].n = t.value; delete SB[i].id;
+          if (act !== i) t.click(); else paintCand();
+          return;
+        }
         if (!t.dataset.mpick || !t.value) return;
         var ta = App.$('mtx'), w = t.value, a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
         var before = v.slice(0, a), after = v.slice(b), sep = before && !/[、。\s]$/.test(before) ? '、' : '';

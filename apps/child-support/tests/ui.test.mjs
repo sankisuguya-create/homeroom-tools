@@ -607,6 +607,40 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
+// 兄弟の候補：同じ住所の児童を先に出し、よみで全校から絞る。選ぶと学年・続柄・名前が入り、児童IDで結び付く
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.memo.cc');
+  const id = await p.locator('td.memo.cc').nth(1).getAttribute('data-memo');
+  // 5年の女子1人を同じ住所・別の姓にする
+  const sib = await p.evaluate(async id => {
+    const pf = App.pf(), put = async (g, id, x) => { const b = await pf.boot(g), r = b.years.find(y => y.fy === b.fy).rows.find(r => r.id === id); await pf.updateKid(b.fy, g, id, { ...b.kids[id], cls: r.cls, no: r.no, ...x }); };
+    const b = await pf.boot(5), k = b.years.find(y => y.fy === b.fy).rows.map(r => b.kids[r.id]).find(k => !k.male);
+    await put(5, k.id, { name: '別姓 ハナコ', kana: 'べっせい はなこ', addr: '見本市９丁目9番地9号' }); await put(3, id, { addr: '見本市9-9-9' }); return k.id;
+  }, id);
+  const sibOf = () => p.evaluate(id => { const d = App.st.data; return d.years.find(y => y.fy === d.fy).rows.find(r => r.id === id).a.sib; }, id);
+  const open = async () => { await p.locator('td.memo.cc').nth(1).click(); await p.waitForSelector('#mtx'); };
+  await open(); await p.evaluate(() => { document.querySelectorAll('[data-sbdel]').forEach(() => document.querySelector('[data-sbdel]').click()); });
+  await p.fill('#mtx', '書きかけ'); await p.click('[data-sbadd]'); await p.waitForSelector('[data-sbp]');
+  ok(await p.evaluate(() => document.activeElement.dataset.sbn === '0'), '兄弟を足すと、名前の欄にすぐ打てる');
+  ok(await p.locator('[data-sbp]').count() === 1 && await p.locator('[data-sbp="' + sib + '"] small').textContent() === '同じ住所', '打つ前に、同じ住所の児童が候補に出る（書き方の違いをそろえる）');
+  await p.locator('[data-sbn="0"]').pressSequentially('ベッセイ'); ok(await p.locator('[data-sbp]').count() === 1, 'よみの一部で絞れる（カタカナでも）');
+  await p.fill('[data-sbn="0"]', 'いない人'); ok(/このまま保存できます/.test(await p.textContent('#sibc')), '名簿にいない名前は、このまま保存できると出す');
+  await p.fill('[data-sbn="0"]', 'はなこ');
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+  await p.click('[data-sbp="' + sib + '"]');
+  ok(await p.inputValue('#mtx') === '書きかけ', '候補を選んでも備考の書きかけは残る');
+  await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => !document.getElementById('mtx'));
+  const s1 = await sibOf(); ok(s1.length === 1 && s1[0].id === sib && s1[0].g === 5 && s1[0].r === '姉' && s1[0].n === '別姓 ハナコ', '候補から選ぶと、学年・続柄・名前が入って名簿の児童と結び付く ' + JSON.stringify(s1));
+  await p.waitForFunction(() => document.querySelector('#rsave').disabled); await open();
+  await p.click('[data-sbn="0"]'); ok(await p.locator('[data-sbp]').count() === 0, '結び付いた行には候補を出さない');
+  await p.fill('[data-sbn="0"]', '別の人'); await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => !document.getElementById('mtx'));
+  ok(!(await sibOf())[0].id, '名前を書き直すと、結び付けが外れる');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
 // 双子の上下：備考の窓で片方の続柄を直すと、相手の欄も逆にそろう
 {
   const p = await newPage({ viewport: { width: 1366, height: 900 } });
@@ -1224,6 +1258,17 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const t = await p.evaluate(() => [...document.querySelectorAll('.ftab tbody tr')].map(r => [...r.querySelectorAll('.fcell b')].map(x => +x.textContent)));
   ok(t.length === 6 && t.every(r => r.slice(0, -1).reduce((a, b) => a + b, 0) === r.at(-1)) && t.reduce((a, r) => a + r.at(-1), 0) === +(await p.textContent('#fall')), '組の合計＝学年計、学年計の合計＝全校の家庭数');
   await p.click('[data-fc="3:0"]'); ok(await p.locator('.fkids li').count() === t[2][0], '数字を押すと、その数の児童の名前が出る'); await p.keyboard.press('Escape');
+  { const cnt = async () => +(await p.textContent('#ftwin')).match(/(\d+)件/)[1], n0 = await cnt(), f0 = +(await p.textContent('#fall'));
+    // 2人だけのまとまりを1つ作る（見本は同じ姓が多い）
+    const two = await p.evaluate(async () => { const pf = App.pf(), b = await pf.boot(4), y = b.years.find(y => y.fy === b.fy), out = []; for (const c of [0, 1]) { const r = y.rows.find(r => r.cls === c && !(r.a.sib || []).length); await pf.updateKid(b.fy, 4, r.id, { ...b.kids[r.id], cls: c, no: r.no, name: '双葉 ' + 'アイ'[c], addr: '見本市8-8-8' }); out.push(r.id); } return out; });
+    await toMenu(p); await p.click('[data-go="families"]'); await p.waitForSelector('#ftwin'); const n1 = await cnt();
+    await p.click('#ftwin'); const up = p.locator('[data-twk$=":' + two[1] + '"]'); ok(await p.locator('#twsave').isDisabled() && /同じ住所/.test(await up.textContent()), '双子の要確認に、同じ学年・別の組・同じ姓の児童が出る ' + n0);
+    await up.click(); ok(/双子の(弟|妹)/.test(await p.textContent('[data-twk$=":' + two[0] + '"]')) && /双子の(兄|姉)/.test(await up.textContent()), '2人なら、上の子を押すと残りが下の子になる');
+    const other = p.locator('[data-twn]:not([data-twn="' + (await up.getAttribute('data-twk')).split(':')[0] + '"])').first(); await other.click(); await other.click(); await other.click();
+    if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2 });
+    ok(/2件/.test(await p.textContent('#twsave')), '「双子でない」はもう一度押すと取り消せ、押した分の数がボタンに出る');
+    await p.click('#twsave'); await p.waitForFunction(() => !document.querySelector('.twdlg'));
+    ok(await cnt() === n1 - 2 && +(await p.textContent('#fall')) === f0 - 1, '保存すると要確認から消え、双子は1家庭になる'); t.length = 0; t.push(...await p.evaluate(() => [...document.querySelectorAll('.ftab tbody tr')].map(r => [...r.querySelectorAll('.fcell b')].map(x => +x.textContent)))); }
   await p.click('#fchk'); await p.locator('[data-fgo]').first().click(); await p.waitForSelector('.kidpop'); ok(true, '要確認の児童を名簿で開ける'); await p.keyboard.press('Escape');
   await toMenu(p); await p.waitForSelector('.gbtn'); await p.click('[data-g="3"]'); await p.click('.big[data-go="roster"]'); await p.waitForSelector('.hfam');
   ok((await p.textContent('.hfam')).includes('家庭数 ' + t[2][0]), '名簿の見出しの家庭数と、全校の表の数が同じ');
