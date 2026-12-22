@@ -375,13 +375,12 @@
       h += '<h3>' + (k === 'k' ? '仮決定' : '本決定') + '：案' + esc(kl) + '</h3>';
       if (k === 'k') {
         h += '<p class="note">仮決めの案です。学年で確かめてから本決定にします。</p><button class="pb" id="tkopen">案' + esc(kl) + 'を開く</button>' +
-          '<button class="pb" id="thand">引き継ぎ資料<small>伝えることがある児童だけを、新しい組ごとに出す</small></button>' +
+          '<button class="pb" id="thand">引き継ぎ資料を作る<small>新しい担任へ渡す資料（準備中）</small></button>' +
           (dl ? '' : '<button class="pb" id="tkoff">仮決めをやめる</button>');
       } else {
         h += '<p class="note">本決定しました（' + esc(String(S.decision.at).slice(0, 10)) + '）。</p>' +
           '<button class="pb p" id="tcn"' + (adm0 ? '' : ' disabled') + '>組の番号を決める' + (adm0 ? '' : '<small>管理者だけができます</small>') + '</button>' +
           '<button class="pb" id="tfix">来年度の名簿で直す<small>児童の組・番号を一覧表で直す（Excelにも効きます）</small></button>' +
-          '<button class="pb" id="thand">引き継ぎ資料<small>伝えることがある児童だけを、新しい組ごとに出す</small></button>' +
           '<button class="pb" id="txls">Excelで出す<small>次年度組編成</small></button><button class="pb" id="tkopen">案' + esc(kl) + 'を開く</button>';
       }
     } else {
@@ -519,7 +518,7 @@
       var dl0 = decLetter0(), ki = S.plans.findIndex(function (q) { return q.letter === (dl0 || S.adopt); });
       if (ki >= 0) { S.active = ki; syncNc(); }
       if (t.closest('#tkopen')) { TSEL = 'p' + S.plans[ki].letter; renderTree(); return true; }
-      if (t.closest('#thand')) { if (dl0) App.handover(App.st.data.fy + 1, null); else handoverPlan(S.plans[ki]); return true; } // 本決定の後は、直した組・番号で出す
+      if (t.closest('#thand')) { App.toast('引き継ぎ資料は準備中です（新しい担任へ渡す書き出しとして作る予定）'); return true; }
       if (t.closest('#tkoff')) { S.adopt = null; TSEL = null; persist(); flush(); renderTree(); App.toast('仮決めをやめました'); return true; }
       if (t.closest('#tcn')) { namesDialog(); return true; }
       if (t.closest('#txls')) { exportExcel(); return true; }

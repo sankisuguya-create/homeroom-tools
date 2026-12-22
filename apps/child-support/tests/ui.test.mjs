@@ -1242,7 +1242,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('#rvsave'); await p.waitForFunction(() => document.querySelectorAll('.rvg').length === 2);
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
 }
-// いじめの解消の確認：メニューの知らせ →「まだ続ける」→「解消にする」。引き継ぎ資料：伝えることがある児童だけ・仮決めと本決定の後
+// いじめの解消の確認：メニューの知らせ →「まだ続ける」→「解消にする」
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } }); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('file://' + DIST); await p.waitForSelector('.gbtn'); await p.click('[data-g="4"]'); await p.waitForFunction(() => App.bootCached(4));
@@ -1264,22 +1264,6 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   await p.click('[data-ist="open"]'); await p.waitForFunction(() => document.querySelector('[data-ist="open"]').getAttribute('aria-pressed') === 'true');
   await p.click('[data-ist="watch"]'); await p.waitForFunction(() => document.querySelector('[data-ist="watch"]').getAttribute('aria-pressed') === 'true');
   r = await p.evaluate(id => App.pf().incident(id).then(x => x.report), X.id); ok(r.stopped === X.td && !r.again && r.s2.vi.length === 2, '経過観察にした日が、止んだ日の初めの値になる');
-  // 引き継ぎ資料
-  await p.evaluate(() => App.go('split')); await intoSplit(p); await p.click('#totree'); await p.waitForSelector('.tree #tadopt'); await p.click('#tadopt'); await p.waitForFunction(() => !document.body.classList.contains('busywait'));
-  await p.click('[data-tn="k"]'); await p.click('#thand'); await p.waitForSelector('.hop');
-  const ho = () => p.evaluate(() => [...document.querySelectorAll('.hop')].map(e => { const m = e.querySelector('p').textContent.match(/(\d+)人は?特?.*全(\d+)人/); return { h: e.querySelector('h2').textContent, n: e.querySelectorAll('tbody tr').length, t: e.querySelector('p').textContent, all: +m[2], rest: +m[1], none: [...e.querySelectorAll('tbody tr')].filter(r => ![2, 3, 4, 5].some(i => r.cells[i].textContent)).length }; }));
-  let h = await ho(), tot = await p.evaluate(() => App.st.data.years.find(y => y.fy === App.st.data.fy).rows.length + (App.st.data.transfers || []).length);
-  ok(h.reduce((a, x) => a + x.all, 0) === tot && h.every(x => x.n + x.rest === x.all && !x.none) && h.some(x => x.rest > 0), '仮決め：全員が数に入り、伝えることの無い児童は人数だけ');
-  ok(/仮決め/.test(h[0].h) && /A組/.test(h[0].h), '仮決めの間はA組…で出す');
-  const inPlan = await p.evaluate(id => { const n = App.st.data.kids[id].name; return [...document.querySelectorAll('.hop tr')].some(r => r.textContent.includes(n) && r.textContent.includes('解消の試し')); }, X.ids[0]); ok(inPlan, '続いている事案が載る');
-  await p.selectOption('#hosel', '1'); ok(await p.locator('.hop:visible').count() === 1, '組を選んで見られる');
-  const pdf = await p.pdf({ preferCSSPageSize: true }); const mb = [...pdf.toString('latin1').matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)]; ok(mb.length > 0 && mb.every(m => +m[1] > +m[2]), '印刷は全部の紙が横向き（白紙の縦が混ざらない）');
-  await p.keyboard.press('Escape'); ok(await p.locator('#printbox').count() === 0, 'Escで閉じる');
-  await p.click('[data-tn="d"]'); await p.waitForSelector('.dlg input[type=text]');
-  await p.fill('.dlg input[type=text]', await p.evaluate(() => document.querySelector('.dlg b').textContent)); await p.click('.dlg [data-act="ok"]'); await p.waitForSelector('.decided');
-  if (await p.locator('#totree:visible').count()) await p.click('#totree');
-  await p.click('[data-tn="d"]'); await p.click('#thand'); await p.waitForSelector('.hop'); h = await ho();
-  ok(/年度 5年 1組/.test(h[0].h) && h.every(x => x.n + x.rest === x.all), '本決定の後は、来年度の名簿の組で出す：' + h[0].h); await p.click('#pclose');
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
 }
 await browser.close();
