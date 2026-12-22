@@ -607,6 +607,21 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
+// 双子の上下：備考の窓で片方の続柄を直すと、相手の欄も逆にそろう
+{
+  const p = await newPage({ viewport: { width: 1366, height: 900 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  await p.click('[data-g="3"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.memo.cc');
+  const ids = await p.evaluate(() => { const d = App.st.data, y = d.years.find(y => y.fy === d.fy), ids = [...document.querySelectorAll('td.memo.cc')].slice(0, 2).map(e => e.dataset.memo), [a, b] = ids.map(i => y.rows.find(r => r.id === i)), k = i => d.kids[i];
+    k(a.id).male = true; k(b.id).male = false; a.a.sib = [{ r: '妹', g: 3, n: k(b.id).name, id: b.id }]; b.a.sib = [{ r: '兄', g: 3, n: k(a.id).name, id: a.id }]; return ids; });
+  await p.locator('td.memo.cc').first().click(); await p.waitForSelector('#mtx');
+  ok(await p.locator('#twnote').count() === 1, '双子がいる時だけ、続柄は仮だと添える');
+  await p.selectOption('[data-sbr="0"]', '姉'); await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => !document.getElementById('mtx'));
+  ok(await p.evaluate(ids => { const d = App.st.data, y = d.years.find(y => y.fy === d.fy); return ids.map(i => y.rows.find(r => r.id === i).a.sib[0].r).join(); }, ids) === '姉,弟', '双子の片方の続柄を直すと、相手の欄も逆にそろう');
+  await p.waitForFunction(() => document.querySelector('#rsave').disabled); ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
 // 名簿の列の幅：見出しの右端をドラッグで変え、先生ごとに残す。2回続けて押す・「列の幅を元に戻す」で戻る。備考は2行（文／兄弟の札）、カーソルで上に大きな字で出る
 {
   const p = await newPage({ viewport: { width: 1366, height: 900 } });

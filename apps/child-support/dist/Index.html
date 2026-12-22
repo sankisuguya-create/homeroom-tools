@@ -1596,6 +1596,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 双子の上下が分からない時（転入したばかり）の仮の決め方：よみのあいうえお順で早い方を兄・姉とする。a が上なら true。{ id, name, kana }
+  CONFIG.twinOlder = function (a, b) {
+    var f = function (s) { return String(s || '').replace(/[\s　]/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var k = f(a.kana) && f(b.kana) ? 'kana' : 'name', x = f(a[k]), y = f(b[k]); // どちらかによみが無ければ名前で比べる
+    return x === y ? String(a.id) < String(b.id) : x.localeCompare(y, 'ja') < 0;
+  };
+  // 続柄だけを上・下に替える（性別はそのまま）
+  CONFIG.sibRel = function (older, male) { return older ? (male ? '兄' : '姉') : (male ? '弟' : '妹'); };
   // 転出入の予約を動かす時（1日2回、混まない時間）。時刻のきっかけは指定の時（じ）の中のどこかで動く
   CONFIG.RESERVE_SLOTS = { am: { h: '05', label: '朝（5時台）' }, pm: { h: '20', label: '夜（20時台）' } };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
@@ -4301,7 +4309,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 
   function memoDialog(Y, r) {
     var s = D().kids[r.id], fy = R.fy, grade = Y.grade, esc = App.esc;
-    var SB = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
+    var SB = C.normSibs(r.a.sib || []), SB0 = C.normSibs(r.a.sib || []), memoNow = r.a.memo || '';
     var sibRows = function () {
       return SB.map(function (x, i) {
         return '<div class="sibrow"><select data-sbr="' + i + '">' + C.SIB_REL.map(function (q) { return '<option' + (q === x.r ? ' selected' : '') + '>' + q + '</option>'; }).join('') + '</select>' +
@@ -4319,6 +4327,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
           // 定型の言葉：選ぶと、入力欄のカーソルの位置に「、」で区切って入る
           '<div class="mpicks">' + C.MEMO_PICKS.map(function (g, i) { return '<select data-mpick="' + i + '"><option value="">' + App.esc(g.label) + ' ▾</option>' + g.items.map(function (w) { return '<option>' + App.esc(w) + '</option>'; }).join('') + '</select>'; }).join('') + '</div>' +
           '<div class="lab" style="margin-top:10px">兄弟（この学校にいない兄弟も）</div><div id="sibs">' + sibRows() + '</div>' +
+          (SB.some(function (x) { return x.id && x.g === grade; }) ? '<div class="note" id="twnote">同じ学年の兄弟（双子）：転入の予約で入った時は、よみの早い方を仮に兄・姉にしています。ここで直すと、相手の欄もそろいます。</div>' : '') +
           '<button type="button" class="btn" data-sbadd="1">＋兄弟を足す</button>' +
           '<div class="note">学年の先生全員が見られます。クラス替えを決定すると、来年度の名簿にも写ります（兄弟の学年は1つ上がります）。個人票の印刷では、備考の欄の下に家庭環境と兄弟をまとめて出します。</div>' +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">保存する<kbd>Ctrl+Enter</kbd></button></div></div></div>';
@@ -4346,6 +4355,14 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         App.closeDlg(); render();
         stage(fy, grade, r.id, 'memo', text ? 1 : 0, text);
         if (changedSib) stage(fy, grade, r.id, 'sib', sb.length ? 1 : 0, JSON.stringify(sb));
+        // 双子の上下を直したら、相手の欄の続柄も逆にそろえる（続柄を変えた相手だけ）
+        sb.forEach(function (x) {
+          if (!x.id || x.g !== grade || !SB0.some(function (o) { return o.id === x.id && o.r !== x.r; })) return;
+          var q = Y.rows.filter(function (y) { return y.id === x.id; })[0]; if (!q) return;
+          var qs = C.normSibs(q.a.sib || []), me = qs.filter(function (o) { return o.id === r.id; })[0], rel = C.sibRel(/[弟妹]/.test(x.r), s.male);
+          if (!me || me.r === rel) return;
+          me.r = rel; q.a.sib = qs; stage(fy, grade, q.id, 'sib', 1, JSON.stringify(qs));
+        });
         savePending();
       }
     });

@@ -863,6 +863,19 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
       assert.equal(boot(5).rows[0].id, 'R5'); assert.ok(boot(3).rows[0].a.sib.some(s => s.id === 'R5')); assert.deepEqual(boot(5).fam, []);
       void i;
     }
+    // 双子の転入：よみの早い方を仮に兄・姉にする。名簿で直した続柄は、校務の名簿を貼り直しても残る
+    if (same) {
+      imp(4, [kid('Z4', '四年 子', 1)]);
+      ok('apiReserveSave', { kind: 'in', day, slot: 'am', kids: [{ name: '双 葉', kana: 'ふた わか', male: false, grade: 4, cls: 0 }, { name: '双 青', kana: 'フタ アオ', male: true, grade: 4, cls: 0 }] });
+      assert.equal(fire().n, 2);
+      const rel = nm => { const b = ok('apiBoot', 4), y = b.years.find(q => q.fy === FY); return y.rows.find(r => b.kids[r.id].name === nm).a.sib.map(s => s.r).join(); };
+      assert.deepEqual([rel('双 葉'), rel('双 青')], ['兄', '妹']);
+      const b4 = ok('apiBoot', 4), rows4 = b4.years.find(q => q.fy === FY).rows, w = rows4.find(r => b4.kids[r.id].name === '双 葉'), ao = rows4.find(r => b4.kids[r.id].name === '双 青');
+      ok('apiSetAttr', FY, 4, w.id, 'sib', 1, JSON.stringify([{ ...w.a.sib[0], r: '弟' }])); ok('apiSetAttr', FY, 4, ao.id, 'sib', 1, JSON.stringify([{ ...ao.a.sib[0], r: '姉' }]));
+      const tw = [{ ...kid('W1', '双 葉', w.no, [{ r: '兄', g: 4, cls: 1, no: ao.no, n: '双 青' }]), male: false }, { ...kid('W2', '双 青', ao.no, [{ r: '姉', g: 4, cls: 1, no: w.no, n: '双 葉' }]), male: true }];
+      imp(4, tw); assert.deepEqual([rel('双 葉'), rel('双 青')], ['弟', '姉']);
+      assert.equal(boot(4).fam.length, 2, '双子は1家庭のまま');
+    }
     // 名簿にいない児童：失敗として残し、理由を出す。直すまでやり直さない
     ok('apiReserveSave', { kind: 'out', day, slot: 'am', kids: [{ id: 'C1' }] });
     ok('apiRemoveKids', FY, 3, ['C1'], 'mistake');

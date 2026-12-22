@@ -214,6 +214,14 @@
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 双子の上下が分からない時（転入したばかり）の仮の決め方：よみのあいうえお順で早い方を兄・姉とする。a が上なら true。{ id, name, kana }
+  CONFIG.twinOlder = function (a, b) {
+    var f = function (s) { return String(s || '').replace(/[\s　]/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var k = f(a.kana) && f(b.kana) ? 'kana' : 'name', x = f(a[k]), y = f(b[k]); // どちらかによみが無ければ名前で比べる
+    return x === y ? String(a.id) < String(b.id) : x.localeCompare(y, 'ja') < 0;
+  };
+  // 続柄だけを上・下に替える（性別はそのまま）
+  CONFIG.sibRel = function (older, male) { return older ? (male ? '兄' : '姉') : (male ? '弟' : '妹'); };
   // 転出入の予約を動かす時（1日2回、混まない時間）。時刻のきっかけは指定の時（じ）の中のどこかで動く
   CONFIG.RESERVE_SLOTS = { am: { h: '05', label: '朝（5時台）' }, pm: { h: '20', label: '夜（20時台）' } };
   // 家庭環境：備考の文から、定型の言葉（MEMO_PICKS の「家庭環境」）を拾う（個人票の印刷で、備考の欄の下にまとめて出す）
