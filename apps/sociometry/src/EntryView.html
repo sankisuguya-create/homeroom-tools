@@ -42,6 +42,8 @@
   .et-kid:active{transform:scale(.97);}
   .et-kid.is-self{border-style:dashed; background:transparent; color:var(--sub); cursor:default;}
   .et-kid.is-self:active{transform:none;}
+  .et-kid.is-out{border-style:dashed; background:transparent; color:var(--sub); cursor:default; opacity:.6;}
+  .et-kid.is-out:active{transform:none;}
 
   .et-foot{display:grid; align-items:center;}
   .et-msg{grid-column:span 3;}
@@ -162,7 +164,17 @@ function renderSeg() {
 function buildGrid() {
   var g = document.getElementById('grid');
   g.innerHTML = '';
-  kids.forEach(function (k) {
+  // 在籍外（ほかの学期にだけいる児童）は、番号の位置に押せない空きを置く（アプリだけが slots を渡す）
+  var cells = kids.map(function (k) { return k; }).concat((P.slots || []).map(function (n) { return { n: n, slot: true }; }))
+    .sort(function (a, b) { return a.n - b.n; });
+  cells.forEach(function (k) {
+    if (k.slot) {
+      var o = document.createElement('div');
+      o.className = 'et-kid is-out'; o.dataset.n = k.n; o.setAttribute('aria-hidden', 'true');
+      o.innerHTML = '<span class="no"></span><span class="nm">在籍外</span>';
+      o.querySelector('.no').textContent = String(k.n);
+      g.appendChild(o); return;
+    }
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'et-kid'; b.dataset.n = k.n; b.dataset.flow = '2';
     b.innerHTML = '<span class="no"></span><span class="nm"></span>';
@@ -173,7 +185,7 @@ function buildGrid() {
 }
 
 function renderGrid() {
-  var bs = document.querySelectorAll('#grid .et-kid');
+  var bs = document.querySelectorAll('#grid button.et-kid');
   for (var i = 0; i < bs.length; i++) {
     var n = parseInt(bs[i].dataset.n, 10);
     var self = (n === cur);

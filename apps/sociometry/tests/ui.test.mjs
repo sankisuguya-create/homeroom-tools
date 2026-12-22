@@ -521,6 +521,41 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 学期を替えても、図表の位置・部品の大きさが動かない（転出・注意のある学期とない学期） ---------- */
+{
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  G.apiSetRoster(SEI.map((s, i) => (i + 1) + '\t' + s + ' ' + MEI[i % 10]).join('\n'), '1学期');
+  G.apiAddTerm('2学期');
+  ['1学期', '2学期'].forEach(t => { for (let a = 1; a <= 29; a++) { if (t === '2学期' && a % 7 === 0) continue; G.saveNomination(t, a, 'named', [a % 29 + 1]); } });
+  G.apiTransferOut(3, '2学期');
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => localStorage.clear());
+  await p.goto('file://' + file);
+  const box = (sel) => p.$eval(sel, e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); });
+  const at = async (term) => {
+    await p.click(`#apTerm [data-v="${term}"]`);
+    const o = {};
+    await p.click('.ap-tabs [data-tab=entry]'); o.entry = await box('#grid [data-n="4"]'); o.slot = await p.locator('#grid .et-kid.is-out').count();
+    await p.click('.ap-tabs [data-tab=rank]'); o.rank = await box('#rankBox'); o.warn = (await p.textContent('#rankWarn')).length > 0;
+    await p.click('.ap-tabs [data-tab=matrix]'); o.mx = await box('#mxBox tbody tr:nth-child(4) th'); o.mxSlot = await p.locator('#mxBox tbody th.xo').count();
+    await p.click('.ap-tabs [data-tab=socio]'); o.legend = await box('#legend');
+    await p.click('.ap-tabs [data-tab=more]'); await p.click('#anSub [data-v=plot]'); o.plot = await box('#anSvg');
+    return o;
+  };
+  const a = await at('1学期'), b = await at('2学期');
+  ok(!a.warn && b.warn, '注意：2学期にだけある（指名の行が無い）');
+  ok(a.rank === b.rank, '順位：注意の有無で表の位置・大きさが動かない ' + a.rank + ' / ' + b.rank);
+  ok(a.entry === b.entry && b.slot === 1, '入力：転出した3番の場所は「在籍外」で残り、4番の位置が動かない');
+  ok(a.mx === b.mx && b.mxSlot === 1, '行列：転出した3番の行は灰色で残り、4番の行が動かない');
+  ok(a.legend === b.legend, '関係図：右の凡例の位置が動かない（被指名ゼロの名前は説明の欄へ）');
+  ok(a.plot === b.plot, '散布図：図の大きさが動かない');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok', '（画面の写し：' + OUT + '）');
 process.exit(fails ? 1 : 0);

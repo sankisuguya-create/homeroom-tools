@@ -32,7 +32,8 @@
      見るタブ（角の四角・縦の区切り）と形を変え、全画面に効く操作であることを示す（利用者の指定）。縁は濃い 2px（内側に描く outline。ボタンの高さ 50px を削らない）。
      両端のボタンは傾いた分だけ外へ伸ばし、ピルの丸みで切る（見える幅は 1つ 80px）。
      全学期をまとめて見る画面では全部を押せなくし、選んだ印も消す */
-  .ap-termseg{--sk:12px; display:flex; height:var(--target); border-radius:999px; overflow:hidden; background:var(--panel); outline:2px solid var(--ink); outline-offset:-2px;}
+  .ap-termseg{--sk:12px; display:flex; height:var(--target); border-radius:999px; overflow:clip;   /* clip：押した時のフォーカスで中身が横に流れない（hidden だと端の学期名が欠ける） */
+    background:var(--panel); outline:2px solid var(--ink); outline-offset:-2px;}
   .ap-termseg button{flex:none; width:calc(var(--unit)*10); height:100%; margin:0; padding:0; border:0; border-left:1.5px solid var(--sub);
     transform:skewX(-20deg); background:transparent; font:inherit; font-size:16px; color:var(--sub); cursor:pointer;}
   .ap-termseg button > span{display:inline-block; transform:skewX(20deg);}
@@ -92,10 +93,22 @@
   .ap-view[hidden]{display:none;}
   .ap-pad{height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:var(--unit); padding:calc(var(--unit)*2);}
   .ap-tools{display:flex; align-items:center; gap:calc(var(--unit)*2); flex-wrap:wrap;}
+  .ap-tools > :not(.ap-warn1){flex:none;}   /* 1行の注意が伸び縮みを受け持ち、ボタンは縮めない */
   .ap-note{font-size:13px; color:var(--sub); line-height:1.5; margin:0;}
   .ap-warn{font-size:14px; color:var(--amber-ink); line-height:1.5; margin:0; white-space:pre-wrap;}
+  /* 注意・知らせの置き場は、中身の有無で高さを変えない（図表の位置を動かさない） */
+  .ap-pad > *{min-width:0;}   /* 1行の注意（折り返さない）で表の列を広げない */
+  .ap-warn1{flex:1 1 0; min-width:0; height:1.5em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ap-line2{height:42px; margin-top:var(--unit); overflow:hidden;}
+  /* 表の列幅は中身（名前の長さ・「未回答」）で変えない */
+  .ap-tbl.ap-fixed{table-layout:fixed; width:872px;}
+  .ap-tbl.ap-fixed td{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .ap-chg-tbl td:nth-child(n+3), .ap-chg-tbl th:nth-child(n+3){width:56px; min-width:56px; box-sizing:border-box;}
+  .ap-chg-tbl td:nth-last-child(3), .ap-chg-tbl th:nth-last-child(3){width:80px; min-width:80px;}
+  .ap-chg-tbl td:last-child, .ap-chg-tbl th:last-child{width:120px; min-width:120px; max-width:120px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .ap-chg-tbl td:nth-child(2), .ap-chg-tbl th:nth-child(2){width:160px; min-width:160px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; box-sizing:border-box;}
   .ap-seg{display:grid; grid-template-columns:repeat(2, calc(var(--target)*2)); column-gap:var(--unit);}
-  .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer;}
+  .ap-seg button{height:var(--target); border:1px solid var(--line); border-radius:8px; background:var(--panel); font:inherit; color:var(--sub); cursor:pointer; padding:0; white-space:nowrap;}   /* 太字になっても2行に折れない */
   .ap-seg button[aria-checked=true]{background:var(--ink); border-color:var(--ink); color:var(--panel); font-weight:700;}
   #rankSort button[aria-checked=true]{background:var(--sel2); border-color:var(--sel2);}
   .ap-scroll{min-height:0; overflow:auto; width:fit-content; max-width:100%; background:var(--panel); border:1px solid var(--line); border-radius:12px;}
@@ -123,13 +136,15 @@
     border-right:1px solid var(--line); border-bottom:1px solid var(--line);}
   .ap-mx thead th{position:sticky; top:0; z-index:2; background:var(--head); color:var(--ink);}
   .ap-mx tbody th{position:sticky; left:0; z-index:1; background:var(--head); color:var(--ink); font-weight:400; text-align:left;
-    padding:0 var(--unit); width:auto; white-space:nowrap; font-size:max(11px, min(13px, calc(var(--c)*.7)));}
+    padding:0 var(--unit); white-space:nowrap; font-size:max(11px, min(13px, calc(var(--c)*.7)));
+    width:160px; min-width:160px; max-width:160px; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box;}   /* 名前の長さで表の幅を変えない */
   .ap-mx thead th.corner{left:0; z-index:3; font-size:12px; padding:0 var(--unit); text-align:left;}
   .ap-mx thead th.isoh{background:var(--iso); color:var(--amber-ink);}
   .ap-mx td.mu{background:var(--teal); color:var(--panel);}
   .ap-mx td.ow{background:var(--oneway); color:var(--teal-ink);}
   .ap-mx td.dg{background:var(--line);}
   .ap-mx td.nr{background:var(--non); color:var(--sub);}
+  .ap-mx .xo, .ap-mx tbody th.xo, .ap-mx thead th.xo{background:repeating-linear-gradient(135deg, var(--ground) 0 4px, var(--line) 4px 5px); color:var(--sub); cursor:default;}
   .ap-mx td{cursor:pointer;}
   .ap-mx th.hl{background:var(--ink)!important; color:var(--panel)!important;}
   .ap-mx td.hl:not(.mu):not(.ow):not(.dg){background:#EEF2F5;}
@@ -305,8 +320,9 @@
               <button type="button" role="radio" data-v="n">番号の順</button>
             </div>
             <button type="button" class="q" data-tier="small" aria-label="順位の説明" data-tip="被指名率＝被指名数 ÷ 自分以外の回答者数（未回答がいなければ 在籍−1）。学期の比較はこの列で。&#10;橙の行＝被指名ゼロ。灰色の行＝未回答（指名と相互は分からない）。">？</button>
+            <p id="rankWarn" class="ap-warn ap-warn1"></p>
+            <button type="button" class="q" id="rankWarnQ" data-tier="small" aria-label="注意をすべて読む" style="visibility:hidden">⚠</button>
           </div>
-          <p id="rankWarn" class="ap-warn"></p>
         </div>
         <div class="ap-scroll" id="rankBox"></div>
       </div>
@@ -461,11 +477,16 @@ function renderRank() {
   var p = per();
   var seg = $('rankSort').querySelectorAll('button');
   for (var i = 0; i < seg.length; i++) seg[i].setAttribute('aria-checked', seg[i].dataset.v === S.sort ? 'true' : 'false');
-  $('rankWarn').textContent = p && p.warnings.length ? '⚠ ' + p.warnings.join('\n⚠ ') : '';
+  // 注意は並び順と同じ行に1行で出し、全文は ⚠ で開く（注意の有無で表の位置を動かさない）
+  var ws = p ? p.warnings : [];
+  $('rankWarn').textContent = ws.length ? '⚠ ' + ws[0] + (ws.length > 1 ? '（ほか' + (ws.length - 1) + '件）' : '') : '';
+  $('rankWarnQ').setAttribute('data-tip', ws.length ? '⚠ ' + ws.join('\n⚠ ') : '');
+  $('rankWarnQ').style.visibility = ws.length ? 'visible' : 'hidden';
   if (!p || !p.ranking.length) { $('rankBox').innerHTML = '<div class="ap-empty">在籍の児童がいません。「設定」の最大出席番号・除外番号を確かめてください。</div>'; return; }
   var rows = p.ranking.slice();
   if (S.sort === 'n') rows.sort(function (a, b) { return a.n - b.n; });
-  var h = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th><th class="num">被指名</th><th>被指名率</th>'
+  var h = '<table class="ap-tbl ap-fixed"><colgroup><col style="width:64px"><col style="width:200px"><col style="width:80px"><col style="width:200px"><col style="width:72px"><col style="width:80px"><col style="width:176px"></colgroup>'
+        + '<thead><tr><th class="num">番号</th><th>氏名</th><th class="num">被指名</th><th>被指名率</th>'
         + '<th class="num">相互</th><th class="num">指名</th><th>状態</th></tr></thead><tbody>';
   rows.forEach(function (r) {
     var cls = r.isolate ? 'iso' : (r.nonresp ? 'non' : '');
@@ -483,23 +504,29 @@ var MX = null;   // 描いた行列の材料（押したマスの読みに使う
 function renderMatrix() {
   var p = per(), box = $('mxBox');
   if (!p || !p.socio || !p.socio.nodes.length) { box.innerHTML = '<div class="ap-empty">在籍の児童がいません。</div>'; MX = null; mxInfo(); return; }
-  var nodes = p.socio.nodes.slice().sort(function (a, b) { return a.n - b.n; });
-  var es = {}, by = {};
+  // 行と列は全学期の児童を合わせた並び（関係図の円と同じ）。その学期に在籍していない児童は、灰色の空いた行・列で場所だけ残す
+  // （転出入のある学期に替えても、同じ児童が同じ行・列にいる）
+  var es = {}, by = {}, all = {};
+  p.socio.nodes.forEach(function (n) { by[n.n] = n; });
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; if (q && q.socio && q.socio.nodes) q.socio.nodes.forEach(function (n) { if (!by[n.n]) all[n.n] = { n: n.n, name: n.name, slot: true }; }); });
+  var nodes = p.socio.nodes.concat(Object.keys(all).map(function (k) { return all[k]; })).sort(function (a, b) { return a.n - b.n; });
   p.socio.edges.forEach(function (e) { es[e.a + '>' + e.b] = true; if (e.mutual) es[e.b + '>' + e.a] = true; });
-  nodes.forEach(function (n) { by[n.n] = n; });
   // 全員が縦に収まる大きさ（14〜32px）。40人を超えるなどで収まらない時だけ、表の中でスクロールする
+  // 人数は全学期でいちばん多い学期で決める（転出入で学期を替えても、マスの大きさが変わらない）
   var avail = box.clientHeight || 520;
   var c = Math.max(14, Math.min(32, Math.floor((avail - 2) / (nodes.length + 1))));
   // 説明（title）はマスごとに持たない。押したマスの読みを表の上の1行に出す（タッチでも読める）。
   // マウスで指すだけでは変えない（押して選んだマスが、マウスを動かすたびに上書きされるため）
   var h = '<table class="ap-mx" style="--c:' + c + 'px"><thead><tr><th class="corner">指名↓ 被指名→</th>';
-  nodes.forEach(function (n) { h += '<th' + (n.isolate ? ' class="isoh"' : '') + '>' + n.n + '</th>'; });
+  nodes.forEach(function (n) { h += '<th' + (n.slot ? ' class="xo"' : n.isolate ? ' class="isoh"' : '') + '>' + n.n + '</th>'; });
   h += '</tr></thead><tbody>';
   nodes.forEach(function (r) {
-    h += '<tr><th>' + r.n + ' ' + esc(r.name || '') + (r.nonresp ? '（未回答）' : '') + '</th>';
+    var lb = r.n + ' ' + (r.slot ? '（在籍外）' : (r.name || '') + (r.nonresp ? '（未回答）' : ''));
+    h += '<tr><th' + (r.slot ? ' class="xo"' : '') + ' title="' + esc(lb) + '">' + esc(lb) + '</th>';
     nodes.forEach(function (col) {
       var k = '', t = '';
-      if (r.n === col.n) k = 'dg';
+      if (r.slot || col.slot) k = 'xo';
+      else if (r.n === col.n) k = 'dg';
       else if (r.nonresp) { k = 'nr'; t = '－'; }
       else if (es[r.n + '>' + col.n] && es[col.n + '>' + r.n]) { k = 'mu'; t = '●'; }
       else if (es[r.n + '>' + col.n] && col.nonresp) { k = 'ow'; t = '△'; }
@@ -554,9 +581,11 @@ function mxTarget(el) {
   if (!cell || !MX || cell.classList.contains('corner')) return null;
   var tr = cell.parentNode, inHead = tr.parentNode.tagName === 'THEAD';
   var ci = cell.cellIndex - 1, ri = tr.sectionRowIndex;
-  if (inHead) return ci >= 0 ? { r: null, c: MX.nodes[ci].n } : null;
+  var ok = function (i) { return i >= 0 && !MX.nodes[i].slot; };   // 在籍外の行・列は押しても何もしない
+  if (inHead) return ok(ci) ? { r: null, c: MX.nodes[ci].n } : null;
+  if (!ok(ri)) return null;
   if (ci < 0) return { r: MX.nodes[ri].n, c: null };
-  return { r: MX.nodes[ri].n, c: MX.nodes[ci].n };
+  return ok(ci) ? { r: MX.nodes[ri].n, c: MX.nodes[ci].n } : null;
 }
 
 /* ---------- 推移 ---------- */
@@ -589,7 +618,9 @@ function renderChange() {
 
   var L = '<div class="ap-card"><h3>指名の総数</h3><table class="ap-tbl"><thead><tr><th>学期</th><th class="num">回答者</th><th class="num">総指名</th><th class="num">平均</th></tr></thead><tbody>';
   c.totals.forEach(function (t) { L += '<tr><td>' + esc(t.name) + '</td><td class="num">' + t.R + '／' + t.N + '</td><td class="num">' + t.total + '</td><td class="num">' + t.mean + '</td></tr>'; });
-  L += '</tbody></table>' + (c.meanWarn ? '<p class="ap-warn">⚠ 平均指名数が学期間で3割以上ぶれています。個々の推移は割り引いて読む。</p>' : '') + '</div>';
+  // ぶれの有無にかかわらず1行を置く（下のカードの位置を動かさない）
+  L += '</tbody></table>' + (c.meanWarn ? '<p class="ap-warn ap-line2">⚠ 平均指名数が学期間で3割以上ぶれています。個々の推移は割り引いて読む。</p>'
+    : '<p class="ap-note ap-line2">平均指名数の学期間のぶれは3割未満（推移をそのまま比べてよい）。</p>') + '</div>';
   L += '<div class="ap-card"><h3>直近2学期の変化（' + esc(c.prevName) + '→' + esc(c.lastName) + '）</h3><dl>'
      + '<dt>被指名ゼロになった</dt><dd class="' + (c.newlyIso.length ? 'warn' : '') + '">' + list(c.newlyIso) + '</dd>'
      + '<dt>被指名ゼロから抜けた</dt><dd>' + list(c.recovered) + '</dd>'
@@ -601,7 +632,7 @@ function renderChange() {
      + '</dl>' + (c.warnings.length ? '<p class="ap-warn">⚠ ' + esc(c.warnings.join('\n⚠ ')) + '</p>' : '') + '</div>';
 
   var max = 0; c.rates.forEach(function (r) { r.vals.forEach(function (v) { if (v != null && v > max) max = v; }); });
-  var R = '<table class="ap-tbl"><thead><tr><th class="num">番号</th><th>氏名</th>';
+  var R = '<table class="ap-tbl ap-chg-tbl"><thead><tr><th class="num">番号</th><th>氏名</th>';
   c.terms.forEach(function (t) { R += '<th class="num">' + esc(t) + '</th>'; });
   R += '<th class="num">変化</th><th>推移</th><th>注目</th></tr></thead><tbody>';
   var k = c.terms.length;
@@ -623,7 +654,7 @@ function renderChange() {
 var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];   // 設定は学期によらない（読み直した時だけ描き直す）
 function draw(t) {
   var p = per();
-  if (t === 'entry' && window.EntryView) { S.entryTerm = S.term; EntryView.mount(p ? p.entry : { ver: D.ver, kids: [] }, {
+  if (t === 'entry' && window.EntryView) { S.entryTerm = S.term; EntryView.mount(entryWithSlots(p), {
     onSaved: function () { S.dirty = true; refreshGuide(); },
     // 最初の入力が終わった時は、手順を閉じた知らせ（関係図へ）を残す
     onDone: function () { refreshGuide(); if (S.justFinished) S.justFinished = false; else notice('最後の児童まで保存しました。ほかのタブを開くと結果を読み直します。'); }
@@ -635,6 +666,16 @@ function draw(t) {
   else if (t === 'setting') renderSetting();
   else if (t === 'more' && window.AnalysisView) AnalysisView.mount(D, { term: function () { return S.term; }, onSub: syncTerm });
   S.stale[t] = false;
+}
+// 入力の名前の並び：全学期の児童を合わせた番号の順に置き、その学期に在籍していない児童は「在籍外」の空いた場所にする
+// （転出入のある学期に替えても、同じ児童が同じ場所にいる。名前を押す手が覚えた位置を崩さない）
+function entryWithSlots(p) {
+  var e = p ? p.entry : { ver: D.ver, kids: [] }, have = {}, slots = {};
+  (e.kids || []).forEach(function (k) { have[k.n] = true; });
+  (D.terms || []).forEach(function (t) { var q = (D.per || {})[t]; ((q && q.entry && q.entry.kids) || []).forEach(function (k) { if (!have[k.n]) slots[k.n] = true; }); });
+  var out = {}; Object.keys(e).forEach(function (k) { out[k] = e[k]; });
+  out.slots = Object.keys(slots).map(Number);
+  return out;
 }
 // 関係図に全学期を渡す（学期を並べる・めくる）。学期の切り替えは上の段の学期と同じ道を通す
 function socioCtx() {
