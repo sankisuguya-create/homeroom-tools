@@ -23,9 +23,7 @@
 .r td.l{text-align:left}
 /* メニューの「名簿を見る」の中の、転出入の予約への入口 */
 .bcell{position:relative;display:grid;min-width:0}
-.bcell>.rvgo{position:absolute;left:12px;right:12px;bottom:12px;min-height:44px}
-.bigs.bigs3>.bcell>.big[data-go]{padding-bottom:68px}
-.bigs.bigs3 .big[data-go]{justify-content:flex-start} /* 3つの機能の名前を同じ高さにそろえる */
+.bcell>.rvgo{position:absolute;left:22px;bottom:25px;min-height:32px;font-size:.9rem} /* 札の場所に置く。カードの高さと名前の位置は、ほかの2つと同じまま */
 /* 予約の窓 */
 .rvdlg .btn,.rvdlg .lv,.rvdlg input{min-height:48px;box-sizing:border-box}
 .rvdlg .lv{min-width:56px}

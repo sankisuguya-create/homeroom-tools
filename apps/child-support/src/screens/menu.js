@@ -1,23 +1,20 @@
-// メニュー：学年を選び、「名簿を見る」「事案管理」「クラス分けをする」を選ぶ。
+// メニュー：学年を選び、「名簿を見る」「事案を管理する」「クラス分けをする」を選ぶ。
 (function (g) {
   'use strict';
   var App = g.App;
   // 先生ごとのメニューの表示（どの件数と、最近の記録を出すか）。既定は全部出す
-  var VIEW_KEYS = [['rost', '名簿の件数（配慮のある児童）'], ['inc', '事案の件数（対応中・今月）'], ['split', 'クラス分けの状態'], ['recent', '最近の記録'], ['others', '最近の記録に、ほかの先生の記録も出す']];
+  var VIEW_KEYS = [['inc', '事案の件数（対応中・今月）'], ['split', 'クラス分けの状態'], ['recent', '最近の記録'], ['others', '最近の記録に、ほかの先生の記録も出す']];
   App.myView = function () { var v = (App.me && App.me.view) || {}, o = {}; VIEW_KEYS.forEach(function (k) { o[k[0]] = v[k[0]] !== false; }); return o; };
   App.saveMyView = function (v) { var all = Object.assign({}, (App.me && App.me.view) || {}, v); if (App.me) App.me.view = all; App.pf().saveMyView(all).catch(function () { App.toast('表示の設定を保存できませんでした'); }); }; // App.save だと学年のデータを読み直すので使わない
   // 学年のデータから、ボタンの件数と最近の記録を作る。0件の札は出さない（いつも出ていると慣れて見なくなるため）
   App.menuSummary = function (d, v) {
-    var esc = App.esc, C = g.CONFIG, FY = d.fy, from = FY + '-04-01', mon = new Date().toISOString().slice(0, 7);
+    var esc = App.esc, FY = d.fy, from = FY + '-04-01', mon = new Date().toISOString().slice(0, 7);
     var chip = function (t, red) { return '<i class="mchip' + (red ? ' red' : '') + '">' + esc(t) + '</i>'; };
     var wrap = function (h) { return '<span class="mchips">' + h + '</span>'; }; // 札が無くても行の場所は取る（名前の位置を変えない）
-    var y = (d.years || []).filter(function (x) { return x.fy === FY; })[0], care = 0;
-    if (y) y.rows.forEach(function (r) { if (C.ATTRS.some(function (at) { return +r.a[at.k] > 0; })) care++; });
     var incs = (d.incidents || []).filter(function (x) { return x.date >= from; });
     var open = incs.filter(function (x) { return ((x.report || x.sum || {}).status || 'open') === 'open'; }).length, month = incs.filter(function (x) { return x.date.slice(0, 7) === mon; }).length;
     var np = ((d.plans || {}).plans || []).length;
     var chips = {
-      rost: !v.rost ? wrap('') : wrap(care ? chip('配慮あり ' + care + '人') : ''),
       inc: !v.inc ? wrap('') : wrap((open ? chip('対応中 ' + open + '件', true) : '') + (month ? chip('今月 ' + month + '件') : '')),
       split: !v.split ? wrap('') : wrap(d.decision ? chip('決定済み') : chip('未決定') + (np ? chip('案 ' + np + 'つ') : ''))
     };
@@ -47,7 +44,7 @@
       if (rv.late || rv.err) warn += '<div class="warnbox" role="alert">' + (rv.err ? '転出入の予約のうち、' + rv.err + '人を名簿に反映できませんでした。' : '日時を過ぎた転出入の予約が、名簿に反映されていません。') + ' <button class="btn" data-go="roster" data-resv="1">予約を開く</button></div>';
       var v = App.myView(), d = now && App.bootCached ? App.bootCached(st.grade) : null, sm = d ? App.menuSummary(d, v) : null;
       var EMPTY = '<div class="big bslot" aria-hidden="true"></div>'; // 無い機能の場所は空けておく（ほかのボタンの幅と位置を変えない）
-      var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { rost: NOCHIP, inc: NOCHIP, split: NOCHIP };
+      var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { inc: NOCHIP, split: NOCHIP };
       var recent = sm && v.recent ? '<section class="mrecent"><h2>最近の記録</h2>' + (sm.recent.length ? sm.recent.join('') : '<p class="note">まだありません</p>') + '</section>' : '';
       // 名前が登録されていない先生には、記録に出す名前を1回だけ聞く（あとで設定の「利用者と担任」でも直せる）
       var askName = App.me && !App.me.name && !App.st.nameLater ? '<div class="notebox mname"><label for="mnm">記録に出すあなたの名前（事案の「最後に書いた人」などに出ます）</label><input id="mnm" maxlength="20" placeholder="例：山田" autocomplete="off" value="' + App.esc(App.$('mnm') ? App.$('mnm').value : '') + '"><button class="btn primary" id="mnmok">登録</button><button class="btn" id="mnmno">あとで</button></div>' : '';
@@ -58,8 +55,8 @@
         '<section><h2>' + App.viewLabel() + 'で</h2><div class="bigs bigs3">' +
         // 名簿が0人の学年は、名簿を貼る入口を先頭に出す（名簿の画面を開くと、すぐ貼る窓が開く）
         (cur && !cur.count && now ? '<button class="big" data-go="roster" data-paste="1"><b>名簿を貼る</b><span class="mchips"></span></button>'
-          : '<div class="bcell"><button class="big" data-go="roster"><b>名簿を見る</b>' + chips.rost + '</button>' + (now ? '<button class="btn rvgo" data-go="roster" data-resv="1">転出入の予約' + (rv.n ? '（' + rv.n + '人）' : '') + '</button>' : '') + '</div>') +
-        (st.grade <= 0 ? EMPTY : '<button class="big" data-go="incidents"><b>事案管理</b>' + chips.inc + '</button>') + // 新1年は入学前なので事案は無い
+          : '<div class="bcell"><button class="big" data-go="roster"><b>名簿を見る</b>' + NOCHIP + '</button>' + (now ? '<button class="btn rvgo" data-go="roster" data-resv="1">転出入の予約' + (rv.n ? '（' + rv.n + '人）' : '') + '</button>' : '') + '</div>') +
+        (st.grade <= 0 ? EMPTY : '<button class="big" data-go="incidents"><b>事案を管理する</b>' + chips.inc + '</button>') + // 新1年は入学前なので事案は無い
         (st.grade >= 6 || !now ? EMPTY : '<button class="big bsplit" data-go="split"><b>クラス分けをする</b>' + chips.split + '</button>') + // 6年は卒業するのでクラス分けは無い
         '</div></section>' + recent +
         '<section class="mfoot"><button class="btn" data-go="settings">⚙ 設定</button><button class="btn" data-go="families" title="全校の在籍と家庭数を、学年と組の表で見る">全校の家庭数</button><button class="btn" data-go="roster" data-school="1" title="全校の事案と、関わった児童の一覧">全校の事案</button>' +

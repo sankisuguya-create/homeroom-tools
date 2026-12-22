@@ -1176,7 +1176,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const p = await newPage({ viewport: { width: 1366, height: 768 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
   await p.goto('file://' + DIST); await p.waitForSelector('.rvgo');
   await p.waitForSelector('.mchip');
-  ok(await p.evaluate(() => { const a = document.querySelector('.bcell .mchips').getBoundingClientRect(), b = document.querySelector('.rvgo').getBoundingClientRect(); return a.bottom <= b.top; }), 'メニューの予約のボタンが、名簿の札に重ならない');
+  ok(!/配慮あり/.test(await p.textContent('.menu')) && await p.evaluate(() => { const a = document.querySelector('.bcell .big b').getBoundingClientRect(), b = document.querySelector('.rvgo').getBoundingClientRect(), c = document.querySelector('.bcell').getBoundingClientRect(); return a.bottom <= b.top && b.bottom < c.bottom && b.height >= 32; }), 'メニューに配慮ありの人数は出さず、予約のボタンが名簿の名前に重ならない');
   await p.click('[data-go="families"]'); await p.waitForSelector('.ftab');
   const t = await p.evaluate(() => [...document.querySelectorAll('.ftab tbody tr')].map(r => [...r.querySelectorAll('.fcell b')].map(x => +x.textContent)));
   ok(t.length === 6 && t.every(r => r.slice(0, -1).reduce((a, b) => a + b, 0) === r.at(-1)) && t.reduce((a, r) => a + r.at(-1), 0) === +(await p.textContent('#fall')), '組の合計＝学年計、学年計の合計＝全校の家庭数');
