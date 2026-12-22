@@ -97,6 +97,7 @@
     <span id="modeCtl" class="grp" style="display:none">
       <button id="mOne" class="on" onclick="UI.setMode('one')">1学期ずつ</button>
       <button id="mCmp" onclick="UI.setMode('cmp')">並べる</button>
+      <button id="mDiff" onclick="UI.setMode('diff')">前回との差</button>
       <span class="sep"></span>
     </span>
     <button id="exportBtn" onclick="UI.toggleExport()">分析用</button>
@@ -211,7 +212,7 @@ var MAKE_ANON = null;
 // selected: 表示するグループIDの配列。空＝全グループを表示。
 // mode: 'one'（1学期ずつ。学期名か図の余白を押すと次の学期）| 'cmp'（学期を横に並べる）
 var KEY_MODE = 'socio.sg.mode';
-function getMode() { try { return localStorage.getItem(KEY_MODE) === 'cmp' ? 'cmp' : 'one'; } catch (e) { return 'one'; } }
+function getMode() { try { var m = localStorage.getItem(KEY_MODE); return m === 'cmp' || m === 'diff' ? m : 'one'; } catch (e) { return 'one'; } }
 function putMode(m) { try { localStorage.setItem(KEY_MODE, m); } catch (e) {} }
 var state = { scope:'class', view:'clique', child:null, selected:[], mode:getMode() };
 
@@ -222,6 +223,60 @@ function useData(d) {
   cliqueById = {}; DATA.cliques.forEach(function (c) { cliqueById[c.id] = c; });
 }
 function cmpOn() { return !!CTX && state.mode === 'cmp'; }
+function diffOn() { return !!CTX && state.mode === 'diff'; }
+
+/* ---------- 前回との差 ----------
+   今の回と暦で1つ前の回を比べる。比べるのは「両方の回に在籍し、両方の回に回答した児童」どうしだけ
+   （未回答の回があると、その児童の指名が分からず、相互ができた・切れたを言えない）。
+   一方向の出入りは毎回たくさん起き、ほとんどが判断を変えない揺れなので、全体の図には描かない（特定児童でだけ出す） */
+var DIFF = null;
+function prevTermOf(name) {
+  var ns = termNames(), i = ns.indexOf(name);
+  return i > 0 ? CTX.terms[i - 1] : null;
+}
+function pairKey(a, b) { return a < b ? a + '-' + b : b + '-' + a; }
+function computeDiff() {
+  var pt = prevTermOf(CTX.term);
+  if (!pt) return null;
+  var P = normalize(pt.socio), pBy = {}, cBy = nodeByN;
+  P.nodes.forEach(function (n) { pBy[n.n] = n; });
+  var ok = function (n) { return pBy[n] && cBy[n] && !pBy[n].nonresp && !cBy[n].nonresp; };
+  var mset = function (edges) { var m = {}; edges.forEach(function (e) { if (e.mutual) m[pairKey(e.a, e.b)] = [Math.min(e.a, e.b), Math.max(e.a, e.b)]; }); return m; };
+  var pm = mset(P.edges), cm = mset(DATA.edges);
+  var cDir = {}; DATA.edges.forEach(function (e) { cDir[e.a + '>' + e.b] = true; if (e.mutual) cDir[e.b + '>' + e.a] = true; });
+  var pDir = {}; P.edges.forEach(function (e) { pDir[e.a + '>' + e.b] = true; if (e.mutual) pDir[e.b + '>' + e.a] = true; });
+  var D = { prev: pt.name, cur: CTX.term, pBy: pBy, pDir: pDir, cDir: cDir, added: [], lost: [], kept: [],
+            newIso: [], leftIso: [], newNoMutual: [], leftGroup: [], unk: [], inn: [], out: [], touched: {} };
+  Object.keys(cm).forEach(function (k) {
+    var ab = cm[k]; if (!ok(ab[0]) || !ok(ab[1])) return;
+    if (pm[k]) D.kept.push(ab); else D.added.push(ab);
+  });
+  Object.keys(pm).forEach(function (k) {
+    var ab = pm[k]; if (cm[k] || !ok(ab[0]) || !ok(ab[1])) return;
+    var one = cDir[ab[0] + '>' + ab[1]] ? ab[0] + '→' + ab[1] : cDir[ab[1] + '>' + ab[0]] ? ab[1] + '→' + ab[0] : '';
+    D.lost.push({ a: ab[0], b: ab[1], one: one });
+  });
+  DATA.nodes.forEach(function (c) {
+    var p = pBy[c.n];
+    if (!p) { D.inn.push(c.n); return; }
+    // 新しく被指名ゼロ：前に挙げていた児童のうち、今回も回答した児童がいる時だけ（挙げていた児童が今回未回答なだけなら、変化は見えていない）
+    if (!p.isolate && c.isolate && P.edges.concat(P.edges.filter(function (e) { return e.mutual; }).map(function (e) { return { a: e.b, b: e.a }; }))
+          .some(function (e) { return e.b === c.n && cBy[e.a] && !cBy[e.a].nonresp; })) D.newIso.push(c.n);
+    if (p.isolate && !c.isolate) D.leftIso.push(c.n);
+    if (!ok(c.n)) { D.unk.push(c.n); return; }
+    if (p.mutual > 0 && c.mutual === 0) D.newNoMutual.push(c.n);
+    if ((p.cliques || []).length && !(c.cliques || []).length) D.leftGroup.push(c.n);
+  });
+  P.nodes.forEach(function (p) { if (!cBy[p.n]) D.out.push(p.n); });
+  [D.newIso, D.newNoMutual, D.leftGroup, D.leftIso].forEach(function (a) { a.sort(asc); a.forEach(function (n) { D.touched[n] = true; }); });
+  D.added.concat(D.lost.map(function (x) { return [x.a, x.b]; })).forEach(function (ab) { D.touched[ab[0]] = true; D.touched[ab[1]] = true; });
+  D.added.sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; });
+  D.lost.sort(function (x, y) { return x.a - y.a || x.b - y.b; });
+  // 判断を変える印（太い縁）：新しく被指名ゼロ・相互ゼロになった・グループから抜けた
+  D.alert = {}; D.newIso.concat(D.newNoMutual, D.leftGroup).forEach(function (n) { D.alert[n] = true; });
+  return D;
+}
+function pairLab(ab) { return lab(ab[0]) + ' ↔ ' + lab(ab[1]); }
 
 /* ---------- 純ヘルパ ---------- */
 function asc(a, b) { return a - b; }
@@ -383,6 +438,44 @@ function renderEdgesClass(layer) {
   });
 }
 
+var DIFFC = { kept:'#C9D1DA', added:'#1F7A8C', lost:'#B45309' };   // 変わらない＝淡い灰、できた＝青緑の実線、切れた＝橙の破線（色と線の形の両方で分ける）
+function renderEdgesDiff(layer) {
+  if (!DIFF) return;
+  var P = function (ab, o) { var pa = pos[ab[0]], pb = pos[ab[1]]; if (pa && pb) drawLine(layer, pa, pb, o); };
+  if (state.scope === 'child' && state.child != null) {
+    var t = state.child;
+    DIFF.kept.forEach(function (ab) { if (ab[0] === t || ab[1] === t) P(ab, { stroke:DIFFC.kept, width:3, opacity:1 }); });
+    DIFF.added.forEach(function (ab) { if (ab[0] === t || ab[1] === t) P(ab, { stroke:DIFFC.added, width:4.5, opacity:1 }); });
+    DIFF.lost.forEach(function (x) { if (x.a === t || x.b === t) P([x.a, x.b], { stroke:DIFFC.lost, width:4.5, opacity:1, dash:'9 6' }); });
+    childOneway().forEach(function (o) {
+      P([o.a, o.b], { stroke: o.a === t ? COLOR.out : COLOR.into, width:2, opacity:0.85, dash: o.gone ? '3 4' : null,
+                      marker: o.a === t ? 'arrowOut' : 'arrowIn' });
+    });
+    return;
+  }
+  DIFF.kept.forEach(function (ab) { P(ab, { stroke:DIFFC.kept, width:2, opacity:1 }); });
+  DIFF.lost.forEach(function (x) { P([x.a, x.b], { stroke:DIFFC.lost, width:4, opacity:0.95, dash:'9 6' }); });
+  DIFF.added.forEach(function (ab) { P(ab, { stroke:DIFFC.added, width:4, opacity:0.95 }); });
+}
+// 特定児童：一方向の指名・被指名の出入り（相互の変化は上で描く）
+function childOneway() {
+  var t = state.child, D = DIFF, res = [];
+  if (!D || !D.pBy[t] || !nodeByN[t]) return res;
+  var isMut = function (dir, a, b) { return dir[a + '>' + b] && dir[b + '>' + a]; };
+  DATA.nodes.forEach(function (o) {
+    var m = o.n; if (m === t || !D.pBy[m]) return;
+    [[t, m], [m, t]].forEach(function (ab) {
+      var a = ab[0], b = ab[1];
+      if (isMut(D.cDir, a, b) || isMut(D.pDir, a, b)) return;
+      var now = !!D.cDir[a + '>' + b], was = !!D.pDir[a + '>' + b];
+      if (D.pBy[a].nonresp || nodeByN[a].nonresp) return;   // 書いた側が未回答の回があれば比べない
+      if (now && !was) res.push({ a: a, b: b, gone: false });
+      if (!now && was) res.push({ a: a, b: b, gone: true });
+    });
+  });
+  return res;
+}
+
 function renderEdgesChild(layer) {
   var t = state.child;
   DATA.edges.forEach(function (e) {
@@ -422,6 +515,10 @@ function neighborsOfChild() {
 }
 
 function nodeOpacity(nd, ctx) {
+  if (diffOn() && DIFF) {
+    if (state.scope === 'child') return (nd.n === state.child || ctx.diffNb[nd.n]) ? OPACITY.full : 0.25;
+    return DIFF.touched[nd.n] ? OPACITY.full : 0.3;   // 変わった所だけを濃く
+  }
   if (state.scope === 'child') return ctx.childVisible[nd.n] ? OPACITY.full : OPACITY.hidden;
   if (!hasSelection()) return OPACITY.full;
   if (inSelected(nd.n)) return OPACITY.full;
@@ -489,6 +586,13 @@ function renderNodes(layer, ctx) {
     c.setAttribute('stroke', focused ? COLOR.ink : (nd.nonresp ? COLOR.ink : COLOR.white));
     c.setAttribute('stroke-width', focused ? '3.5' : (nd.nonresp ? '2' : '1.5'));
     if (nd.nonresp && !focused) c.setAttribute('stroke-dasharray', '3 2');   // 点線の縁＝未回答
+    if (diffOn() && DIFF && DIFF.alert[nd.n] && !focused) {   // 差：判断を変える変化のあった児童に太い縁
+      var ring = document.createElementNS(SVG_NS, 'circle');
+      ring.setAttribute('cx', p.x); ring.setAttribute('cy', p.y); ring.setAttribute('r', r + 4);
+      ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', COLOR.ink); ring.setAttribute('stroke-width', '2.5');
+      ring.setAttribute('class', 'alert'); ring.setAttribute('pointer-events', 'none');
+      g.appendChild(ring);
+    }
     c.addEventListener('click', function () {
       if (state.scope === 'class') UI.setScope('child');
       UI.pickChild(nd.n);
@@ -545,7 +649,19 @@ function renderLegend() {
         state.selected.length === 1 ? cliqueColor(state.selected[0]) : COLOR.ink);
     }
   }
-  if (cmpOn()) {
+  if (diffOn()) {
+    html = sp('前回との差：' + (DIFF ? DIFF.prev + ' → ' + DIFF.cur : '前の学期がありません'))
+         + sp('丸の位置は全学期で同じ（出席番号順）')
+         + sp('━ 青緑の太線＝新しくできた相互')
+         + sp('┅ 橙の太い破線＝切れた相互（右の欄に、一方向に残ったか・なくなったか）')
+         + sp('━ 淡い灰の線＝変わらない相互')
+         + sp('太い黒の縁＝新しく被指名ゼロ・相互ゼロになった、またはグループから抜けた児童')
+         + sp('変化の無い児童は薄くする')
+         + sp('比べるのは、両方の学期に回答した児童どうしだけ（未回答の学期があると、相互ができた・切れたを言えない）')
+         + sp('新しく被指名ゼロ：前に挙げていた児童が今回未回答なだけの時は数えない')
+         + sp('一方向の指名の出入りは揺れが多いので、全体には描かない。丸を押すと、その児童の一方向の出入りも出す（実線＝新しく、点線＝なくなった）')
+         + sp('左上の学期名か、図の余白を押す＝次の学期（その学期と1つ前を比べる）');
+  } else if (cmpOn()) {
     html += sp('並べる：丸の位置は全学期で同じ（出席番号順）')
          + sp('丸を押す＝その児童を全学期で見る／図の余白を押す＝その学期を1つだけ大きく見る')
          + sp('グループの番号と色は学期ごとに付け直す（別の学期の G1 は同じ集まりとは限らない）')
@@ -635,13 +751,55 @@ function panelClass() {
   return s;
 }
 
+function panelDiff() {
+  var D = DIFF;
+  if (!D) return '前の学期がありません。前回との差は、2つ目の学期から出ます。';
+  var L = function (a) { return a.length ? a.map(lab).join('、') : 'なし'; };
+  if (state.scope === 'child' && state.child != null) {
+    var t = state.child, c = nodeByN[t], p = D.pBy[t];
+    if (!p) return '【' + lab(t) + '】 ' + D.prev + 'には在籍していない（転入）。';
+    if (p.nonresp || c.nonresp) return '【' + lab(t) + '】 ' + (p.nonresp ? D.prev : D.cur) + 'に未回答のため、相互ができた・切れたは比べられない。\n被指名 ' + p.in + ' → ' + c.in;
+    var ad = D.added.filter(function (ab) { return ab[0] === t || ab[1] === t; }).map(function (ab) { return ab[0] === t ? ab[1] : ab[0]; });
+    var lo = D.lost.filter(function (x) { return x.a === t || x.b === t; });
+    var ow = childOneway();
+    var pick = function (f) { return ow.filter(f).map(function (o) { return o.a === t ? o.b : o.a; }).sort(asc); };
+    return '【' + lab(t) + '】 ' + D.prev + ' → ' + D.cur + '\n'
+      + '被指名 ' + p.in + ' → ' + c.in + '・相互 ' + p.mutual + ' → ' + c.mutual + '\n'
+      + '■ 新しくできた相互: ' + L(ad.sort(asc)) + '\n'
+      + '■ 切れた相互: ' + (lo.length ? lo.map(function (x) { var o = x.a === t ? x.b : x.a; return lab(o) + (x.one ? '（' + (x.one.indexOf(t + '→') === 0 ? '本人からの一方向に残る' : '相手からの一方向に残る') + '）' : '（なくなった）'); }).join('、') : 'なし') + '\n'
+      + '■ 新しく挙げた: ' + L(pick(function (o) { return o.a === t && !o.gone; })) + '\n'
+      + '■ 挙げなくなった: ' + L(pick(function (o) { return o.a === t && o.gone; })) + '\n'
+      + '■ 新しく挙げられた: ' + L(pick(function (o) { return o.b === t && !o.gone; })) + '\n'
+      + '■ 挙げられなくなった: ' + L(pick(function (o) { return o.b === t && o.gone; }));
+  }
+  var s = '■ ' + D.prev + ' → ' + D.cur + ' の差（両方の学期に回答した児童どうし）\n';
+  s += '■ 新しく被指名ゼロ（' + D.newIso.length + '人）\n  ' + L(D.newIso) + '\n';
+  s += '■ 相互ゼロになった（' + D.newNoMutual.length + '人）\n  ' + L(D.newNoMutual) + '\n';
+  s += '■ グループから抜けた（' + D.leftGroup.length + '人）\n  ' + L(D.leftGroup) + '\n';
+  s += '■ 切れた相互（' + D.lost.length + '組）\n' + (D.lost.length ? D.lost.map(function (x) {
+    return '  ' + pairLab([x.a, x.b]) + (x.one ? '（' + x.one.replace('→', ' → ') + ' の一方向に残る）' : '（なくなった）'); }).join('\n') : '  なし') + '\n';
+  s += '■ 新しくできた相互（' + D.added.length + '組）\n' + (D.added.length ? D.added.map(function (ab) { return '  ' + pairLab(ab); }).join('\n') : '  なし') + '\n';
+  s += '■ 被指名ゼロから抜けた（' + D.leftIso.length + '人）\n  ' + L(D.leftIso) + '\n';
+  if (D.unk.length) s += '■ 比べられない（どちらかの学期で未回答）\n  ' + L(D.unk) + '\n';
+  if (D.inn.length || D.out.length) s += '■ 出入り\n  転入: ' + L(D.inn) + '\n  転出: ' + (D.out.length ? D.out.map(function (n) { var p = D.pBy[n]; return n + (p && p.name ? ' ' + p.name : ''); }).join('、') : 'なし') + '\n';
+  s += '※一方向の指名の出入りは揺れが多いので、ここには載せない（丸を押すと、その児童の分を出す）。';
+  return s;
+}
+
 function renderPanel() {
+  if (diffOn()) { document.getElementById('panel').textContent = panelDiff(); return; }
   document.getElementById('panel').textContent =
     (state.scope === 'child' && state.child != null) ? panelChild() : panelClass();
 }
 
 /* ---------- 上部サマリ ---------- */
 function renderStat() {
+  if (diffOn()) {
+    document.getElementById('stat').textContent = DIFF
+      ? DIFF.prev + '→' + DIFF.cur + '／新しい相互 ' + DIFF.added.length + '・切れた相互 ' + DIFF.lost.length + '・新しく被指名ゼロ ' + DIFF.newIso.length + '人'
+      : DATA.term + '／前の学期がありません';
+    return;
+  }
   var iso = DATA.nodes.filter(function (n) { return n.isolate; }).map(function (n) { return n.n; });
   document.getElementById('stat').textContent =
     DATA.term + '／在籍' + DATA.nodes.length
@@ -768,7 +926,10 @@ function syncChips() {
     chips[i].style.borderColor = on ? COLOR.ink : 'transparent';
   }
   // 並べる時はグループを選ばない（番号が学期ごとに別なので）。枠は残す
-  document.getElementById('chips').style.visibility = cmpOn() ? 'hidden' : '';
+  document.getElementById('chips').style.visibility = cmpOn() || diffOn() ? 'hidden' : '';
+  // 差の時は相互のみ／グループ／すべてを使わない。場所は残して隠す（横のボタンを動かさない）
+  ['vMutual', 'vClique', 'vAll'].forEach(function (id) { document.getElementById(id).style.visibility = diffOn() ? 'hidden' : ''; });
+  if (diffOn()) clear.style.visibility = 'hidden';
   syncChipFade();
 }
 // グループのボタンが右にはみ出している間だけ、右端を薄くして「続きがある」と示す
@@ -781,7 +942,16 @@ function syncChipFade() {
 /* ---------- 全体描画 ---------- */
 function drawInto(edgeLayer, nodeLayer) {
   edgeLayer.innerHTML = ''; nodeLayer.innerHTML = '';
-  var ctx = { hlNeighbor: neighborsOfHighlight(), childVisible: neighborsOfChild() };
+  var ctx = { hlNeighbor: neighborsOfHighlight(), childVisible: neighborsOfChild(), diffNb: {} };
+  if (diffOn()) {
+    if (DIFF && state.scope === 'child') {
+      var t = state.child;
+      DIFF.kept.concat(DIFF.added, DIFF.lost.map(function (x) { return [x.a, x.b]; }))
+        .forEach(function (ab) { if (ab[0] === t) ctx.diffNb[ab[1]] = true; if (ab[1] === t) ctx.diffNb[ab[0]] = true; });
+      childOneway().forEach(function (o) { ctx.diffNb[o.a] = true; ctx.diffNb[o.b] = true; });
+    }
+    renderEdgesDiff(edgeLayer); renderNodes(nodeLayer, ctx); return;
+  }
   if (state.scope === 'class') renderEdgesClass(edgeLayer);
   else if (state.child != null) renderEdgesChild(edgeLayer);
   renderNodes(nodeLayer, ctx);
@@ -863,19 +1033,23 @@ function syncMode() {
   document.getElementById('modeCtl').style.display = on ? '' : 'none';
   document.getElementById('mOne').className = state.mode === 'one' ? 'on' : '';
   document.getElementById('mCmp').className = state.mode === 'cmp' ? 'on' : '';
+  document.getElementById('mDiff').className = state.mode === 'diff' ? 'on' : '';
   document.getElementById('sgRoot').classList.toggle('cmp', cmpOn());
   var nx = document.getElementById('sgNext');
   nx.style.display = (on && !cmpOn()) ? '' : 'none';
   if (on) {
     var ns = termNames(), i = ns.indexOf(CTX.term), next = ns[(i + 1) % ns.length];
     nx.innerHTML = '';
-    nx.appendChild(document.createTextNode(CTX.term));
-    var sp2 = document.createElement('span'); sp2.textContent = '▶ ' + next; nx.appendChild(sp2);
+    var pv = prevTermOf(CTX.term);
+    nx.appendChild(document.createTextNode(diffOn() ? (pv ? pv.name + '→' + CTX.term : CTX.term) : CTX.term));
+    var npv = prevTermOf(next);   // 差の時は次の組（次の学期と、その1つ前）を示す
+    var sp2 = document.createElement('span'); sp2.textContent = '▶ ' + (diffOn() && npv ? npv.name + '→' + next : next); nx.appendChild(sp2);
     nx.setAttribute('aria-label', '次の学期へ（' + next + '）');
   }
 }
 
 function render() {
+  DIFF = diffOn() ? computeDiff() : null;
   syncMode();
   if (cmpOn()) renderCompare();
   else drawInto(document.getElementById('edgeLayer'), document.getElementById('nodeLayer'));
@@ -1046,7 +1220,7 @@ function mount(d, ctx) {
 }
 // 1学期ずつの図：余白（丸以外）を押すと次の学期へ。同じ場所を押すだけで順に回す
 document.getElementById('svg').addEventListener('click', function (e) {
-  if (!CTX || cmpOn() || state.mode !== 'one') return;
+  if (!CTX || cmpOn()) return;   // 1学期ずつ・前回との差
   if (e.target.closest && e.target.closest('g.nd')) return;
   UI.nextTerm();
 });

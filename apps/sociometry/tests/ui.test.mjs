@@ -521,6 +521,52 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 関係図：前回との差 ---------- */
+{
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  G.apiSetRoster(SEI.slice(0, 8).map((s, i) => (i + 1) + '\t' + s + ' ' + MEI[i]).join('\n'), '1学期');
+  G.apiAddTerm('2学期');
+  // 1学期：1↔2、3↔4、5→1 ／ 2学期：1↔2 のまま、3↔4 は 3→4 だけ残る、5↔6 が新しく、7 は未回答
+  const N1 = { 1: [2], 2: [1], 3: [4], 4: [3], 5: [1], 6: [], 7: [8], 8: [] };
+  const N2 = { 1: [2], 2: [1], 3: [4], 4: [], 5: [6], 6: [5], 8: [] };
+  for (const [a, l] of Object.entries(N1)) G.saveNomination('1学期', +a, l.length ? 'named' : 'none', l);
+  for (const [a, l] of Object.entries(N2)) G.saveNomination('2学期', +a, l.length ? 'named' : 'none', l);
+  G.saveNomination('2学期', 7, 'absent', []);
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.addInitScript(() => { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } });
+  await p.goto('file://' + file);
+  await p.click('#apTerm [data-v="2学期"]');
+  await p.click('.ap-tabs [data-tab=socio]');
+  const svgBox = await p.$eval('#svg', e => JSON.stringify(e.getBoundingClientRect()));
+  await p.click('#mDiff');
+  ok(await p.$eval('#mDiff', b => b.className === 'on'), '差：「前回との差」を選べる');
+  ok(svgBox === await p.$eval('#svg', e => JSON.stringify(e.getBoundingClientRect())), '差：図の位置と大きさは全体と同じ');
+  const panel = await p.textContent('#panel');
+  ok(/新しくできた相互（1組）\n  5 \S+ \S+ ↔ 6 /.test(panel), '差：新しくできた相互 5↔6');
+  ok(/切れた相互（1組）\n  3 \S+ \S+ ↔ 4 \S+ \S+（3 → 4 の一方向に残る）/.test(panel), '差：切れた相互 3↔4 は 3→4 に残る');
+  ok(/新しく被指名ゼロ（1人）\n  3 /.test(panel), '差：新しく被指名ゼロは 3（8 は挙げていた 7 が未回答なので数えない）');
+  ok(/相互ゼロになった（2人）\n  3 \S+ \S+、4 /.test(panel), '差：相互ゼロになったのは 3・4');
+  ok(/比べられない（どちらかの学期で未回答）\n  7 /.test(panel), '差：未回答の 7 は比べない');
+  ok(await p.locator('#edgeLayer line[stroke-dasharray="9 6"]').count() === 1 && await p.locator('#edgeLayer line[stroke="#1F7A8C"]').count() === 1,
+    '差：切れた相互＝破線1本、できた相互＝青緑1本（一方向は描かない）');
+  ok(await p.locator('#nodeLayer circle.alert').count() === 2, '差：判断を変える変化の児童（3・4）に太い縁');
+  ok(await p.$eval('#vAll', b => getComputedStyle(b).visibility) === 'hidden', '差：相互のみ／グループ／すべては隠す（場所は残す）');
+  await p.click('#nodeLayer g.nd:nth-child(3) circle.node');
+  ok(/切れた相互: 4 \S+ \S+（本人からの一方向に残る）/.test(await p.textContent('#panel')), '差：丸を押すと、その児童の切れた相互（3 は 4 への一方向に残る）');
+  await p.selectOption('#childSel', '5');
+  const cp = await p.textContent('#panel');
+  ok(/挙げなくなった: 1 /.test(cp) && /新しくできた相互: 6 /.test(cp), '差：その児童の一方向の出入り（5 は 1 を挙げなくなった）');
+  await p.click('#apTerm [data-v="1学期"]');
+  ok(/前の学期がありません/.test(await p.textContent('#panel')), '差：最初の学期は「前の学期がありません」');
+  await p.reload(); await p.click('.ap-tabs [data-tab=socio]');
+  ok(await p.$eval('#mDiff', b => b.className === 'on'), '差：開き直しても差のまま（端末に保存）');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
 /* ---------- 学期を替えても、図表の位置・部品の大きさが動かない（転出・注意のある学期とない学期） ---------- */
 {
   const G = loadCode({ sheets: {}, central: {} });
