@@ -78,7 +78,7 @@ export function loadCode({ strip = false, sheets = {}, file = null, webapp = fal
     PropertiesService: { getScriptProperties: () => props(scriptProps), getUserProperties: () => props(userProps) },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
     Session: { getScriptTimeZone: () => 'Asia/Tokyo', getActiveUser: () => ({ getEmail: () => C.email || 'me@example.jp' }) },
-    Utilities: { formatDate: () => '12/16 21:05' },
+    Utilities: { formatDate: (d, tz, f) => f === 'yyyy/MM/dd HH:mm' ? '2026/12/16 21:05' : '12/16 21:05' },   // 席の記録の回は年から
     HtmlService: chain,
   };
   vm.createContext(ctx);

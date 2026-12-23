@@ -1183,7 +1183,7 @@ function apiCopyObs(from, to) {
      x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
    「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
-const SEAT_KEEP = 12;    // 画面に渡す記録の回数（新しい方から）
+const SEAT_KEEP = 60;    // 画面に渡す記録の回数（新しい方から。月1回で5年分）
 const SEAT_TPL_MAX = 45000;   // テンプレート1つの JSON の上限（セルは5万字まで）
 function seatSheet_(name, head, note) {
   const ss = ss_();
@@ -1223,7 +1223,7 @@ function readSeats_() {
   });
   return out;
 }
-// 決めた席を記録する。plan＝{ type:テンプレートの名前, cells:[[児童番号, 班, x, y], …] }
+// 決めた席を記録する。plan＝{ type:テンプレートの名前, cells:[[児童番号, 班, x, y], …], date:'yyyy-MM-dd'（前の席替えを後から記録する時。無ければ今） }
 function apiSaveSeats(plan) {
   checkUser_();
   plan = plan || {};
@@ -1235,19 +1235,18 @@ function apiSaveSeats(plan) {
     return (seen[c[0]] = true);
   });
   if (!cells.length) throw new Error('席に児童がいません。');
-  const id = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd HH:mm');
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(plan.date || ''));
+  const id = dm ? dm[1] + '/' + dm[2] + '/' + dm[3] + ' 00:00' : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd HH:mm');
   withLock_(() => {
     const sh = seatSheet_(SHEET_SEAT, ['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'],
       '決めた席の記録。x・y はふだんの形（非班型）の机の位置。次の席替えで、前回同じ班・近くだった児童を離すのに使う。');
-    // 同じ分に2回決めたら、前の分を置き換える（押し直し）
+    // 同じ回（同じ分・同じ日の後からの記録）がもうあれば置き換える（押し直し・貼り直し）。記録は回の順に並べて書き直す
     const last = sh.getLastRow();
-    if (last >= 2) {
-      const ids = sh.getRange(2, 1, last - 1, 1).getDisplayValues().map(r => r[0]);
-      let k = ids.length; while (k > 0 && ids[k - 1] === id) k--;
-      if (k < ids.length) sh.getRange(2 + k, 1, ids.length - k, 6).clearContent();
-    }
-    const at = Math.max(1, sh.getLastRow()) + 1;   // 消した行の後（getLastRow は中身のある最後の行）
-    sh.getRange(at, 1, cells.length, 6).setNumberFormat('@').setValues(cells.map(c => [id, type, c[0], c[1], c[2], c[3]]));
+    const old = last >= 2 ? sh.getRange(2, 1, last - 1, 6).getDisplayValues().filter(r => r[0] && String(r[0]).trim() !== id) : [];
+    const rows = old.concat(cells.map(c => [id, type, c[0], c[1], c[2], c[3]].map(String)));
+    rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);   // 同じ回の中の順は保つ（安定な並べ替え）
+    if (last >= 2) sh.getRange(2, 1, last - 1, 6).clearContent();
+    sh.getRange(2, 1, rows.length, 6).setNumberFormat('@').setValues(rows);
   });
   return appData_();
 }

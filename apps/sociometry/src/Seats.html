@@ -60,7 +60,7 @@
   .se details > summary::-webkit-details-marker{display:none;}
   .se details > summary::after{content:'▼'; margin-left:auto; font-size:11px; color:var(--sub);}
   .se details[open] > summary::after{content:'▲';}
-  .se-hist{margin:0; padding:0; list-style:none;}
+  .se-hist{margin:0; padding:0; list-style:none; max-height:calc(var(--target)*5); overflow-y:auto;}
   .se-hist li{display:flex; align-items:center; gap:var(--unit); min-height:var(--target);}
   .se-hist li span{flex:1;}
   .se-hist li.on span{font-weight:700;}
@@ -127,7 +127,9 @@
     <div class="se-plot"><svg id="seSvg" role="img" aria-label="席の図"></svg><div class="se-empty" id="seEmpty"></div></div>
     <!-- 席替えの右 -->
     <div class="se-side" id="seSideSeat">
-      <div class="se-card"><p id="seState" class="se-state" aria-live="polite"></p></div>
+      <div class="se-card"><p id="seState" class="se-state" aria-live="polite"></p>
+        <div class="se-row"><label for="seDate" class="se-note">決めた日</label><input type="date" id="seDate" class="se-in" style="flex:1"><button type="button" id="seToday" class="b" data-tier="small">今日</button></div>
+        <p class="se-note">前の席替えを Excel から貼って記録する時は、その日にする。</p></div>
       <div class="se-card">
         <h3>テンプレート</h3>
         <div class="se-row"><select id="seTpl" class="se-sel" aria-label="テンプレート"></select></div>
@@ -138,6 +140,7 @@
         <summary>Excel から貼る・Excel へ写す</summary>
         <label class="se-note" for="sePasteText" style="display:block">ここに席の表を貼る（名字だけ・フルネーム・番号のどれでもよい。空いた机は「空き」）</label>
         <textarea id="sePasteText" class="se-in" style="height:calc(var(--unit)*12); padding:var(--unit); resize:vertical" spellcheck="false" placeholder="例）&#10;佐藤&#9;鈴木&#9;&#9;高橋&#9;田中&#10;伊藤&#9;空き&#9;&#9;山本&#9;中村"></textarea>
+        <div class="se-row"><button type="button" id="seGap" class="se-sw" role="switch" aria-checked="true"><i></i>空のセルは通路（詰める）</button></div>
         <div class="se-row"><button type="button" id="seFlip" class="se-sw" role="switch" aria-checked="false"><i></i>黒板が下の表（教卓から見た表）</button></div>
         <p class="se-note" id="sePastePrev" aria-live="polite"></p>
         <div class="se-row"><button type="button" id="sePasteGo" class="b" data-tier="std" disabled>この席にする</button><button type="button" id="seCopy" class="b" data-tier="std">表をコピー</button></div>
@@ -156,7 +159,7 @@
           <button type="button" class="b" role="radio" data-v="1">1回</button><button type="button" class="b" role="radio" data-v="2">2回</button><button type="button" class="b" role="radio" data-v="3">3回</button>
         </div></div>
       </details>
-      <div class="se-card"><h3>決めた席の記録</h3><ul id="seHist" class="se-hist"></ul></div>
+      <div class="se-card"><h3>決めた席の記録 <small id="seHistCount" class="se-note"></small></h3><ul id="seHist" class="se-hist"></ul></div>
     </div>
     <!-- 型を作るの右 -->
     <div class="se-side" id="seSideEdit" hidden>
@@ -395,9 +398,10 @@ var SeatEngine = (function () {
   /* Excel から貼った席の表を、机に割り当てる。
      空のセル・空の行は通路とみなして詰める（各行の名前を、その行の机に左から）。空いた机は「空き」「空」「-」「－」「×」と書く。
      名前の照合：出席番号（数字だけ・数字＋名前）→ フルネーム → 名字（学級で1人の時）→ 表示名。空白の有無・全角半角は無視する。
-     flip＝黒板が下の表（教卓から見た表）：行も列も逆にして読む */
+     flip＝黒板が下の表（教卓から見た表）：行も列も逆にして読む
+     keepBlank＝空のセルを「空いた机」として数える（詰めない）。空の行も1行の空いた机。末尾の空の行だけは捨てる */
   function norm(t) { return String(t == null ? '' : t).normalize('NFKC').replace(/[\s\u3000]+/g, ''); }
-  function pasteSeats(text, tpl, kids, flip) {
+  function pasteSeats(text, tpl, kids, flip, keepBlank) {
     var T = table(tpl), byRow = [], i;
     desks(tpl, 'row').forEach(function (d) { (byRow[T.tr[d.i]] = byRow[T.tr[d.i]] || []).push(d); });
     byRow.forEach(function (r) { r.sort(function (a, b) { return T.tc[a.i] - T.tc[b.i]; }); });
@@ -408,14 +412,17 @@ var SeatEngine = (function () {
       if (s0 && s0 !== norm(k.name)) sur[s0] = (sur[s0] || []).concat([k]);
       if (k.short) sh[norm(k.short)] = (sh[norm(k.short)] || []).concat([k]);
     });
-    var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.split('\t').map(function (c) { return c.replace(/^"|"$/g, '').trim(); }).filter(function (c) { return norm(c) !== ''; }); })
-      .filter(function (r) { return r.length; });
+    var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.split('\t').map(function (c) { return c.replace(/^"|"$/g, '').trim(); }).filter(function (c) { return keepBlank || norm(c) !== ''; }); });
+    var blank = function (r) { return !r.some(function (c) { return norm(c) !== ''; }); };
+    if (keepBlank) { while (rows.length && blank(rows[rows.length - 1])) rows.pop(); while (rows.length && blank(rows[0])) rows.shift(); }
+    else rows = rows.filter(function (r) { return r.length; });
     if (flip) rows = rows.reverse().map(function (r) { return r.reverse(); });
     var seats = desks(tpl, 'row').map(function () { return 0; }), used = {}, unknown = [], amb = [], dup = [], over = [];
     rows.forEach(function (r, ri) {
       var ds = byRow[ri] || [];
       r.forEach(function (cell, ci) {
         var t = norm(cell);
+        if (t === '') return;
         if (/^(空き|空|-|－|ー|×|x)$/i.test(t)) return;
         if (ci >= ds.length) { over.push((ri + 1) + '行目の「' + cell + '」'); return; }
         var k = null, m = /^(\d+)(.*)$/.exec(t), hit;
@@ -433,6 +440,22 @@ var SeatEngine = (function () {
     var missing = kids.filter(function (k) { return !used[k.n]; }).map(function (k) { return k.n; });
     return { seats: seats, placed: Object.keys(used).length, unknown: unknown, amb: amb, dup: dup, over: over, missing: missing };
   }
+  /* 表の形で、選んだ机の児童をまとめて dr 行・dc 列ずらす。押し出された児童は、空いた机へ（行・列の順に）。
+     はみ出す（行き先に机が無い）時は null */
+  function moveRange(tpl, seats, sel, dr, dc) {
+    var T = table(tpl), at = {}, i;
+    desks(tpl, 'row').forEach(function (d) { at[T.tr[d.i] + ',' + T.tc[d.i]] = d.i; });
+    var inSel = {}, tg = {}, order = function (a, b) { return T.tr[a] - T.tr[b] || T.tc[a] - T.tc[b]; };
+    sel.forEach(function (i) { inSel[i] = true; });
+    for (i = 0; i < sel.length; i++) { var j = at[(T.tr[sel[i]] + dr) + ',' + (T.tc[sel[i]] + dc)]; if (j == null) return null; tg[sel[i]] = j; }
+    var tset = {}; sel.forEach(function (i) { tset[tg[i]] = true; });
+    var vac = sel.filter(function (i) { return !tset[i]; }).sort(order);
+    var pushed = Object.keys(tset).map(Number).filter(function (j) { return !inSel[j]; }).sort(order);
+    var out = seats.slice();
+    sel.forEach(function (i) { out[tg[i]] = seats[i]; });
+    pushed.forEach(function (j, k) { out[vac[k]] = seats[j]; });
+    return { seats: out, sel: sel.map(function (i) { return tg[i]; }) };
+  }
   // 席を表（タブ区切り）にする。Excel に貼れる形。名前はフルネーム、空いた机は「空き」
   function tableText(tpl, seats, nameOf) {
     var T = table(tpl), g = [];
@@ -441,7 +464,7 @@ var SeatEngine = (function () {
     return g.map(function (r) { return r.join('\t'); }).join('\n');
   }
 
-  return { TYPES: TYPES, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
+  return { TYPES: TYPES, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, moveRange: moveRange, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
     grid: grid, preset: preset, model: model, cost: cost, solve: solve, check: check, rot: rot };
 })();
 
@@ -455,7 +478,7 @@ var SeatView = (function () {
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   var CTX = null;
-  var ST = { mode: 'seat', tpl: get(KEY.tpl, '標準'), form: get(KEY.form, 'row'), sex: get(KEY.sex, '1') === '1', histN: +get(KEY.hn, '2') || 2,
+  var ST = { sel: [], mode: 'seat', tpl: get(KEY.tpl, '標準'), form: get(KEY.form, 'row'), sex: get(KEY.sex, '1') === '1', histN: +get(KEY.hn, '2') || 2,
     cands: [], ci: -1, view: null, pick: null, busy: false, msg: '', key: '' };
   var ED = { tpl: null, from: '', name: '', form: 'row', grid: get(KEY.grid, 'line'), sel: null, dirty: false, busy: false, msg: '' };
   var mon = null, wired = false;
@@ -487,7 +510,7 @@ var SeatView = (function () {
     var r = E.solve(m, (Date.now() ^ (ST.cands.length * 7919)) >>> 0);
     ST.cands = ST.cands.slice(0, ST.ci + 1).concat([{ tpl: tpl, seats: r.seats, fixed: fixed }]);
     if (ST.cands.length > 20) ST.cands.shift();
-    ST.ci = ST.cands.length - 1; ST.view = null; ST.pick = null; ST.msg = '';
+    ST.ci = ST.cands.length - 1; ST.view = null; ST.pick = null; ST.sel = []; ST.msg = '';
     render();
   }
 
@@ -523,7 +546,7 @@ var SeatView = (function () {
       var n = p.seats[d.i], cls = n ? '' : 'vac';
       if (!opt.child) {
         if (n && opt.bad && opt.bad[n]) cls += ' issue';
-        if (ST.pick === d.i) cls += ' pick';
+        if (ST.pick === d.i || (form === 'table' && ST.sel.indexOf(d.i) >= 0)) cls += ' pick';
         if (n && CTX.frontSet[n]) cls += ' front-kid';
       }
       var g = deskG(d, cls);
@@ -555,7 +578,7 @@ var SeatView = (function () {
     if (p) { drawPlan(svg, p, ST.form, { bad: res.bad }); $('seEmpty').textContent = ''; }
     else {
       svg.innerHTML = '';
-      $('seEmpty').innerHTML = kidsOf().length ? '「席を作る」で、条件に合う席の案を作ります。<br>席を2つ押すと、その2人を入れ替えます。' : 'この学期の名簿に児童がいません。';
+      $('seEmpty').innerHTML = kidsOf().length ? '「席を作る」で、条件に合う席の案を作ります。<br>席を2つ押すと、その2人を入れ替えます。<br>表では、なぞって選んだ席を引いて、まとめて動かせます。' : 'この学期の名簿に児童がいません。';
     }
     var st = $('seState');
     st.className = 'se-state' + (p && !ST.view && !p.saved ? ' warn' : '');
@@ -576,6 +599,7 @@ var SeatView = (function () {
     $('seMake').disabled = !kidsOf().length;
     if (mon && !mon.win.closed) drawMonitor();
   }
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function addLi(ul, cls, text) { var li = document.createElement('li'); if (cls) li.className = cls; li.textContent = text; ul.appendChild(li); }
   function syncSeg(id, v) { var bs = $(id).querySelectorAll('button'); for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-checked', bs[i].dataset.v === v ? 'true' : 'false'); }
@@ -627,15 +651,16 @@ var SeatView = (function () {
   }
   function renderHist() {
     var ul = $('seHist'), rs = rounds(); ul.innerHTML = '';
+    $('seHistCount').textContent = rs.length ? rs.length + '回' : '';
     if (!rs.length) { addLi(ul, 'se-note', 'まだありません'); return; }
-    rs.slice(0, 5).forEach(function (rd, i) {
+    rs.forEach(function (rd) {
       var li = document.createElement('li'); if (ST.view && ST.view.id === rd.id) li.className = 'on';
       var sp = document.createElement('span'); sp.textContent = rd.id + '　' + rd.type; li.appendChild(sp);
       var v = document.createElement('button'); v.type = 'button'; v.className = 'b'; v.setAttribute('data-tier', 'small'); v.textContent = ST.view && ST.view.id === rd.id ? '閉じる' : '見る';
-      v.addEventListener('click', function () { ST.view = ST.view && ST.view.id === rd.id ? null : toPlan(rd); ST.pick = null; render(); });
+      v.addEventListener('click', function () { ST.view = ST.view && ST.view.id === rd.id ? null : toPlan(rd); ST.pick = null; ST.sel = []; render(); });
       li.appendChild(v);
-      if (i === 0) {
-        var d = document.createElement('button'); d.type = 'button'; d.className = 'b warn'; d.setAttribute('data-tier', 'small'); d.textContent = '取り消す'; d.id = 'seDrop';
+      {
+        var d = document.createElement('button'); d.type = 'button'; d.className = 'b warn'; d.setAttribute('data-tier', 'small'); d.textContent = '消す';
         d.addEventListener('click', function () { if (window.confirm(rd.id + ' に決めた席の記録を消します。元に戻せません。')) send(CTX.drop(rd.id), function () { if (ST.view && ST.view.id === rd.id) ST.view = null; }); });
         li.appendChild(d);
       }
@@ -668,12 +693,60 @@ var SeatView = (function () {
   }
   function tap(i) {
     var p = cur(); if (!p || ST.view) return;
+    if (ST.sel.length > 1) { ST.sel = []; ST.pick = i; render(); return; }
     if (ST.pick == null) { ST.pick = i; render(); return; }
-    if (ST.pick === i) { ST.pick = null; render(); return; }
+    if (ST.pick === i) { ST.pick = null; ST.sel = []; render(); return; }
     var a = ST.pick;
-    if (p.fixed && (p.fixed[a] || p.fixed[i])) { ST.msg = '固定した席は入れ替えません（固定を外してから）'; ST.pick = null; render(); return; }
+    if (p.fixed && (p.fixed[a] || p.fixed[i])) { ST.msg = '固定した席は入れ替えません（固定を外してから）'; ST.pick = null; ST.sel = []; render(); return; }
     if (p.saved) { p = { tpl: p.tpl, seats: p.seats.slice(), fixed: clone(p.fixed || {}) }; ST.cands = ST.cands.slice(0, ST.ci + 1).concat([p]); ST.ci = ST.cands.length - 1; }
-    var t = p.seats[a]; p.seats[a] = p.seats[i]; p.seats[i] = t; ST.pick = null; ST.msg = '';
+    var t = p.seats[a]; p.seats[a] = p.seats[i]; p.seats[i] = t; ST.pick = null; ST.sel = []; ST.msg = '';
+    render();
+  }
+
+  /* ----- 表の形で、なぞって範囲を選ぶ・選んだ席を引いてまとめて動かす ----- */
+  var sdrag = null, seatDragged = false, CW = W + 12, CH = DP + 12;
+  function svgPt(e) { var svg = $('seSvg'), m = svg.getScreenCTM(), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(m.inverse()); }
+  function cellAt(e) { var q = svgPt(e); return { r: Math.round(q.y / CH), c: Math.round(q.x / CW) }; }
+  function selNow() { return ST.sel.length ? ST.sel : ST.pick != null ? [ST.pick] : []; }
+  function seatDown(e) {
+    var p = cur(); if (!p || ST.view || ST.form !== 'table') return;
+    var g = e.target.closest && e.target.closest('g.dk'); if (!g) return;
+    var i = +g.getAttribute('data-i'), s = selNow();
+    sdrag = { move: s.indexOf(i) >= 0, a: cellAt(e), x0: e.clientX, y0: e.clientY, moved: false, sel: s, i: i, id: e.pointerId };
+  }
+  function seatMove(e) {
+    if (!sdrag) return;
+    if (!sdrag.moved && Math.hypot(e.clientX - sdrag.x0, e.clientY - sdrag.y0) < 10) return;
+    if (!sdrag.moved) { try { $('seSvg').setPointerCapture(sdrag.id); } catch (er) {} }   // 引き始めてから捕まえる（押しただけの時は席の click を残す）
+    sdrag.moved = true;
+    var p = cur(), T = E.table(p.tpl), b = cellAt(e);
+    if (sdrag.move) {   // 選んだ席を指に付けて動かす（目に吸い付く）
+      var dr = b.r - sdrag.a.r, dc = b.c - sdrag.a.c, ok = !!E.moveRange(p.tpl, p.seats, sdrag.sel, dr, dc);
+      sdrag.sel.forEach(function (i) {
+        var g = $('seSvg').querySelector('g.dk[data-i="' + i + '"]'); if (!g) return;
+        g.setAttribute('transform', 'translate(' + ((T.tc[i] + dc) * CW) + ',' + ((T.tr[i] + dr) * CH) + ')');
+        g.classList.toggle('issue', !ok); g.parentNode.appendChild(g);
+      });
+      sdrag.d = { dr: dr, dc: dc };
+    } else {            // 四角に入る机を選ぶ
+      var r0 = Math.min(sdrag.a.r, b.r), r1 = Math.max(sdrag.a.r, b.r), c0 = Math.min(sdrag.a.c, b.c), c1 = Math.max(sdrag.a.c, b.c);
+      ST.sel = E.desks(p.tpl, 'row').filter(function (d) { var r = T.tr[d.i], c = T.tc[d.i]; return r >= r0 && r <= r1 && c >= c0 && c <= c1; }).map(function (d) { return d.i; });
+      ST.pick = null; render();
+    }
+  }
+  function seatUp() {
+    var d = sdrag; sdrag = null; if (!d || !d.moved) return;
+    seatDragged = true;
+    if (!d.move) { if (ST.sel.length === 1) { ST.pick = ST.sel[0]; ST.sel = []; } render(); return; }
+    var p = cur(), dd = d.d || { dr: 0, dc: 0 };
+    if (!dd.dr && !dd.dc) { render(); return; }
+    var fx = p.fixed || {}, r = E.moveRange(p.tpl, p.seats, d.sel, dd.dr, dd.dc);
+    if (!r) { ST.msg = '机の無い所へは動かせません'; render(); return; }
+    var touched = d.sel.concat(r.sel).filter(function (i) { return fx[i]; });
+    if (touched.length) { ST.msg = '固定した席は動かしません（固定を外してから）'; render(); return; }
+    if (p.saved) { p = { tpl: p.tpl, seats: p.seats.slice(), fixed: clone(fx) }; ST.cands = ST.cands.slice(0, ST.ci + 1).concat([p]); ST.ci = ST.cands.length - 1; }
+    p.seats = r.seats; ST.pick = null; ST.sel = r.sel.length > 1 ? r.sel : []; if (r.sel.length === 1) ST.pick = r.sel[0];
+    ST.msg = r.sel.length + '人の席を動かしました';
     render();
   }
 
@@ -827,12 +900,14 @@ var SeatView = (function () {
     }, function (err) { ED.busy = false; ED.msg = '保存できませんでした：' + (err && err.message ? err.message : err); render(); });
   }
 
-  var PASTE = { flip: get('socio.seat.flip', '0') === '1', res: null };
+  var PASTE = { flip: get('socio.seat.flip', '0') === '1', gap: get('socio.seat.gap', '1') === '1', res: null };
   function pastePreview() {
     var text = $('sePasteText').value, el = $('sePastePrev');
     $('seFlip').setAttribute('aria-checked', PASTE.flip ? 'true' : 'false');
+    $('seGap').setAttribute('aria-checked', PASTE.gap ? 'true' : 'false');
+    $('seGap').lastChild.textContent = PASTE.gap ? '空のセルは通路（詰める）' : '空のセルは空いた机（詰めない）';
     if (!E.norm(text)) { PASTE.res = null; el.textContent = ''; $('sePasteGo').disabled = true; return; }
-    var tpl = tplOf(ST.tpl), r = PASTE.res = E.pasteSeats(text, tpl, CTX.kids, PASTE.flip), out = [];
+    var tpl = tplOf(ST.tpl), r = PASTE.res = E.pasteSeats(text, tpl, CTX.kids, PASTE.flip, !PASTE.gap), out = [];
     out.push('読めた児童：' + r.placed + '／' + kidsOf().length + '人（テンプレート「' + tpl.name + '」の表に置く）');
     if (r.unknown.length) out.push('名簿に無い名前：' + r.unknown.join('、'));
     if (r.amb.length) out.push('同じ名字・表示名が2人以上（フルネームか番号で）：' + r.amb.join('、'));
@@ -852,11 +927,12 @@ var SeatView = (function () {
   function wire() {
     if (wired) return; wired = true;
     $('sePasteText').addEventListener('input', pastePreview);
+    $('seGap').addEventListener('click', function () { PASTE.gap = !PASTE.gap; put('socio.seat.gap', PASTE.gap ? '1' : '0'); pastePreview(); });
     $('seFlip').addEventListener('click', function () { PASTE.flip = !PASTE.flip; put('socio.seat.flip', PASTE.flip ? '1' : '0'); pastePreview(); });
     $('sePasteGo').addEventListener('click', function () {
       var r = PASTE.res; if (!r) return;
       ST.cands = ST.cands.slice(0, ST.ci + 1).concat([{ tpl: tplOf(ST.tpl), seats: r.seats.slice(), fixed: {} }]);
-      ST.ci = ST.cands.length - 1; ST.view = null; ST.pick = null; ST.msg = 'Excel の表から作った案'; ST.form = 'table'; put(KEY.form, 'table');
+      ST.ci = ST.cands.length - 1; ST.view = null; ST.pick = null; ST.sel = []; ST.msg = 'Excel の表から作った案'; ST.form = 'table'; put(KEY.form, 'table');
       render();
     });
     $('seCopy').addEventListener('click', function () { var p = cur(); if (p) copyText(E.tableText(p.tpl, p.seats, function (n) { var k = CTX.byN[n]; return k ? k.name : String(n); })); });
@@ -868,26 +944,29 @@ var SeatView = (function () {
       ST.mode = v; render();
     };
     seg('seMode', setMode); seg('seMode2', setMode);
-    seg('seForm', function (v) { ST.form = v; put(KEY.form, v); ST.pick = null; render(); });
+    seg('seForm', function (v) { ST.form = v; put(KEY.form, v); ST.pick = null; ST.sel = []; render(); });
     seg('seHistN', function (v) { ST.histN = +v; put(KEY.hn, v); render(); });
     $('seTpl').addEventListener('change', function () { ST.tpl = this.value; put(KEY.tpl, ST.tpl); render(); });
     $('seMake').addEventListener('click', make);
-    $('sePrev').addEventListener('click', function () { if (ST.ci > 0) { ST.ci--; ST.pick = null; render(); } });
-    $('seNext').addEventListener('click', function () { if (ST.ci < ST.cands.length - 1) { ST.ci++; ST.pick = null; render(); } });
+    $('sePrev').addEventListener('click', function () { if (ST.ci > 0) { ST.ci--; ST.pick = null; ST.sel = []; render(); } });
+    $('seNext').addEventListener('click', function () { if (ST.ci < ST.cands.length - 1) { ST.ci++; ST.pick = null; ST.sel = []; render(); } });
     $('seSave').addEventListener('click', function () {
       var p = cur(); if (!p || ST.view || p.saved || ST.busy) return;
       var D = E.desks(p.tpl, 'row'), cells = [];
       p.seats.forEach(function (n, i) { if (n) cells.push([n, D[i].b, Math.round(D[i].x), Math.round(D[i].y)]); });
-      send(CTX.save({ type: p.tpl.name, cells: cells }), function () { p.saved = true; });
+      var dv = $('seDate').value, today = ymd(new Date());
+      send(CTX.save({ type: p.tpl.name, cells: cells, date: dv && dv !== today ? dv : '' }), function () { p.saved = true; $('seDate').value = today; });
     });
+    $('seDate').value = ymd(new Date()); $('seDate').max = ymd(new Date());
+    $('seToday').addEventListener('click', function () { $('seDate').value = ymd(new Date()); });
     $('seMon').addEventListener('click', openMonitor);
     $('sePrint').addEventListener('click', print);
     var svg = $('seSvg');
-    svg.addEventListener('click', function (e) { if (ST.mode !== 'seat') return; var g = e.target.closest && e.target.closest('g.dk'); if (g) tap(+g.getAttribute('data-i')); });
-    svg.addEventListener('pointerdown', function (e) { if (ST.mode === 'edit') edDown(e); });
-    svg.addEventListener('pointermove', function (e) { if (ST.mode === 'edit') edMove(e); });
-    svg.addEventListener('pointerup', function (e) { if (ST.mode === 'edit') edUp(e); });
-    svg.addEventListener('pointercancel', function () { drag = null; });
+    svg.addEventListener('click', function (e) { if (ST.mode !== 'seat' || seatDragged) { seatDragged = false; return; } var g = e.target.closest && e.target.closest('g.dk'); if (g) tap(+g.getAttribute('data-i')); });
+    svg.addEventListener('pointerdown', function (e) { if (ST.mode === 'edit') edDown(e); else seatDown(e); });
+    svg.addEventListener('pointermove', function (e) { if (ST.mode === 'edit') edMove(e); else seatMove(e); });
+    svg.addEventListener('pointerup', function (e) { if (ST.mode === 'edit') edUp(e); else seatUp(e); });
+    svg.addEventListener('pointercancel', function () { drag = null; if (sdrag) { sdrag = null; render(); } });
     $('seFrontAdd').addEventListener('change', function () { var v = +this.value; if (v) setFront(((CTX.seats && CTX.seats.front) || []).concat([v])); });
     $('seSex').addEventListener('click', function () { ST.sex = !ST.sex; put(KEY.sex, ST.sex ? '1' : '0'); render(); });
     $('seCond').addEventListener('toggle', function () { put(KEY.cond, $('seCond').open ? '1' : '0'); });
@@ -925,7 +1004,7 @@ var SeatView = (function () {
     if (tplNames().indexOf(ST.tpl) < 0) ST.tpl = '標準';
     // 児童が替わった（学期・転出入）ら、案を捨てる
     var key = ctx.kids.map(function (k) { return k.n; }).join(',');
-    if (key !== ST.key) { ST.cands = []; ST.ci = -1; ST.view = null; ST.pick = null; ST.key = key; }
+    if (key !== ST.key) { ST.cands = []; ST.ci = -1; ST.view = null; ST.pick = null; ST.sel = []; ST.key = key; }
     if (ST.view) { var same = rounds().filter(function (r) { return r.id === ST.view.id; })[0]; ST.view = same ? toPlan(same) : null; }
     if (!ST.cands.length && !ST.view && rounds().length) ST.view = toPlan(rounds()[0]);   // 開いた時は、最後に決めた席
     if (ST.mode === 'edit' && !ED.tpl) edStart(ST.tpl);

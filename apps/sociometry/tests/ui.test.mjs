@@ -579,7 +579,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(/前の学期がありません/.test(await p.textContent('#panel')), '差：最初の学期は「前の学期がありません」');
   await p.reload(); await p.click('.ap-tabs [data-tab=socio]');
   await p.waitForSelector('#mDiff.on', { timeout: 10000 }).catch(() => {});   // 描き終わるのを待つ（読み込み中に評価すると文脈が消えて即座に失敗するため、セレクタで待つ）
-  ok(await p.$eval('#mDiff', b => b.className === 'on'), '差：開き直しても差のまま（端末に保存）');
+  const mdc = await p.$eval('#mDiff', b => b.className + '/' + document.querySelector('.ap-tabs [aria-selected=true]')?.dataset.tab + '/' + JSON.stringify(Object.keys(localStorage).filter(k => /diff|mode/.test(k)).map(k => k + '=' + localStorage[k]))); ok(mdc.startsWith('on/'), '差：開き直しても差のまま（端末に保存）：' + mdc);
   await p.click('#apTerm [data-v="2学期"]');
   await p.click('#diffKeys [data-tr="01"]'); await p.reload(); await p.click('.ap-tabs [data-tab=socio]'); await p.click('#apTerm [data-v="2学期"]');
   ok(await p.$eval('#diffKeys [data-tr="01"]', b => b.getAttribute('aria-pressed')) === 'true', '差：出す・消すの選択も端末に保存');
@@ -723,12 +723,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     const r = E.pasteSeats('佐藤健太\t\t鈴木\t空き\n１\t\tタナカ レン\t高橋陽菜\n佐藤\t伊藤\t山田', tpl, kids, false);
     const at = {}; r.seats.forEach((n, i) => { if (n) at[n] = [T.tr[i], T.tc[i]]; });
     const f = E.pasteSeats('伊藤\t鈴木\n高橋\t佐藤 健太', tpl, kids, true), atf = {}; f.seats.forEach((n, i) => { if (n) atf[n] = [T.tr[i], T.tc[i]]; });
-    return { at, r: { unknown: r.unknown, amb: r.amb, dup: r.dup, missing: r.missing }, atf, txt: E.tableText(tpl, f.seats, n => kids.find(k => k.n === n).name).split('\n')[0] };
+    const kb = E.pasteSeats('佐藤健太\t\t鈴木\n\n\t伊藤\n\n', tpl, kids, false, true), atk = {}; kb.seats.forEach((n, i) => { if (n) atk[n] = [T.tr[i], T.tc[i]]; });
+    // まとめて動かす：1行目の左2席を右へ1つ → 押し出された児童は空いた左へ
+    const base = kb.seats.slice(); base[E.desks(tpl, 'row').find(d => T.tr[d.i] === 0 && T.tc[d.i] === 1).i] = 4;
+    const cell = (r, c) => E.desks(tpl, 'row').find(d => T.tr[d.i] === r && T.tc[d.i] === c).i;
+    const mv = E.moveRange(tpl, base, [cell(0, 0), cell(0, 1)], 0, 1);
+    const mvAt = {}; mv.seats.forEach((n, i) => { if (n) mvAt[n] = [T.tr[i], T.tc[i]]; });
+    const out = E.moveRange(tpl, base, [cell(0, 0)], -1, 0);
+    return { atk, mvAt, out, at, r: { unknown: r.unknown, amb: r.amb, dup: r.dup, missing: r.missing }, atf, txt: E.tableText(tpl, f.seats, n => kids.find(k => k.n === n).name).split('\n')[0] };
   });
   ok(JSON.stringify(pst.at['1']) === '[0,0]' && JSON.stringify(pst.at['3']) === '[0,1]' && JSON.stringify(pst.at['5']) === '[1,1]' && JSON.stringify(pst.at['4']) === '[1,2]',
     '貼る：空白の有無・全角半角を無視し、名字だけ・フルネームで読む。空のセル（通路）は詰める：' + JSON.stringify(pst.at));
   ok(pst.r.dup.join() === '１' && pst.r.amb.join() === '佐藤（2人）' && pst.r.unknown.join() === '山田', '貼る：番号の重なり・同じ名字2人・名簿に無い名前を知らせる：' + JSON.stringify(pst.r));
   ok(JSON.stringify(pst.atf['1']) === '[0,0]' && JSON.stringify(pst.atf['6']) === '[1,1]', '貼る：黒板が下の表は、行も列も逆に読む：' + JSON.stringify(pst.atf));
+  ok(JSON.stringify(pst.atk) === '{"1":[0,0],"3":[0,2],"6":[2,1]}', '貼る：空のセルを空いた机として数える（詰めない）・空の行も1行：' + JSON.stringify(pst.atk));
+  ok(JSON.stringify(pst.mvAt) === '{"1":[0,1],"3":[0,0],"4":[0,2],"6":[2,1]}' && pst.out === null, 'まとめて動かす：押し出された児童は空いた机へ。はみ出す時は動かさない：' + JSON.stringify(pst.mvAt));
   ok(pst.txt.startsWith('佐藤 健太\t高橋　陽菜'), '表をコピー：Excel に貼れるタブ区切り（フルネーム）');
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
@@ -772,8 +781,29 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#sePasteGo');
   ok(/Excel の表から作った案/.test(await p.textContent('#seState')) && await p.$eval('#seForm [data-v=table]', b => b.getAttribute('aria-checked')) === 'true', '貼る：表の形で新しい案にする');
   ok(await seatOf(1) >= 0 && await p.$eval('#seSvg g.dk[data-i="0"] text.num', t => t.textContent) === '1', '貼る：1行目の左から（1番が左前）');
+  // 1行目の左3席をなぞって選び、1行下へ引く
+  const ctr = async (i) => { const bb = await p.locator(`#seSvg g.dk[data-i="${i}"] rect`).boundingBox(); return [bb.x + bb.width / 2, bb.y + bb.height / 2]; };
+  const T0 = await p.evaluate(() => { const E = SeatEngine, t = SeatView._st.cands[SeatView._st.ci].tpl, T = E.table(t); return E.desks(t, 'row').map(d => [T.tr[d.i], T.tc[d.i]]); });
+  const idx = (r, c) => T0.findIndex(x => x[0] === r && x[1] === c);
+  const kidAt = (r, c) => p.evaluate(i => SeatView._st.cands[SeatView._st.ci].seats[i], idx(r, c));
+  const k00 = await kidAt(0, 0), k02 = await kidAt(0, 2), k10 = await kidAt(1, 0);
+  let [ax, ay] = await ctr(idx(0, 0)), [bx, by] = await ctr(idx(0, 2));
+  await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(bx, by, { steps: 6 }); await p.mouse.up();
+  ok(await p.locator('#seSvg g.dk.pick').count() === 3, 'なぞる：四角に入る3席を選ぶ');
+  [ax, ay] = await ctr(idx(0, 1)); const [cx, cy] = await ctr(idx(1, 1));
+  await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(cx, cy, { steps: 6 }); await p.mouse.up();
+  ok(await kidAt(1, 0) === k00 && await kidAt(1, 2) === k02 && await kidAt(0, 0) === k10 && /3人の席を動かしました/.test(await p.textContent('#seState')),
+    '選んだ3席を引くと1行下へまとめて動き、押し出された児童は空いた席へ');
+  ok(await p.locator('#seSvg g.dk.pick').count() === 3, '動かした後も選んだまま（続けて動かせる）');
+  // 前の席替えとして日付を付けて記録
+  await p.fill('#seDate', '2026-09-01');
+  await p.click('#seSave');
+  await p.waitForFunction(() => /2026\/09\/01/.test(document.getElementById('seHist').textContent));
+  ok(/^2回/.test(await p.textContent('#seHistCount')) && /2026\/09\/01 00:00\s*標準$/.test(await p.textContent('#seHist li:last-child span')), '前の席替えを日付付きで記録（古い方に並ぶ。記録は2回）：' + await p.textContent('#seHist'));
   // 取り消す
-  await p.click('#seDrop');
+  await p.click('#seHist li button.warn');
+  await p.waitForFunction(() => document.querySelectorAll('#seHist li').length === 1);
+  await p.click('#seHist li button.warn');
   await p.waitForFunction(() => /まだありません/.test(document.getElementById('seHist').textContent));
   ok(rec.getLastRow() === 1, '取り消す：記録が消える');
   // 前の方を外す
