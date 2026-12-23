@@ -778,10 +778,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(cw.pre.length === 2 && /20人.*16/.test(cw.pre[0]) && /固定/.test(cw.pre[1]), '作る前に無理を知らせる：' + cw.pre.join('／'));
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
-  ok(/まだ席の案がありません/.test(await p.textContent('#seState')) && await p.isDisabled('#seSave'), '席替え：初めは案がなく、決められない');
-  await p.click('#seMake');
-  ok(await p.locator('#seSvg g.dk').count() === 24 && /案 1／1（標準・22人）/.test(await p.textContent('#seState')), '席を作る：22人は机24（4人×6班）の案');
-  ok(!/⚠/.test(await p.textContent('#seIssues')), '席を作る：必ず守る条件（犬猿・べったり・前の方）を守る：' + await p.textContent('#seIssues'));
+  const made = (n) => p.waitForFunction(n => SeatView._st.cands.length === n && !SeatView._st.making, n);
+  const foot = () => p.$$eval('#seFoot button', bs => bs.filter(b => b.offsetHeight).map(b => b.textContent).join('｜'));
+  const nodes = () => p.$$eval('#seStage [data-tn]', bs => bs.map(b => b.dataset.tn).join());
+  ok(await nodes() === 'form,cond,make,paste' && await foot() === '次へ：席の条件', '全体図：初めは教室の形から。右下に次の1手：' + await foot());
+  ok(await p.locator('#seTpl [data-t] svg').count() === 3, '教室の形：図を見て選ぶ');
+  await p.click('#seNextCond');
+  ok(await foot() === '席の案を3つ作る' && await p.locator('#seStage [data-tn=make].go').count() === 1 && await p.isVisible('#seW'), '席の条件：右に条件、右下に「席の案を3つ作る」');
+  await p.click('#seMake'); await made(3);
+  ok(await p.locator('#seStage [data-tn^=p]:not([data-tn=paste])').count() === 3 && await foot() === '開いて直す｜この席に決める' && (await p.locator('#seStage em').allTextContents()).join() === '★合う', '席の案：3つ並び、いちばん合う案を選んだ状態で出す');
+  ok(await p.evaluate(() => { const s = SeatView._st, f = c => c.c; return Math.min(...s.cands.map(f)) === s.cands[s.ci].c; }), '★は費用がいちばん小さい案');
+  await p.click('#seStage [data-tn=p1]');
+  await p.click('#seOpen');
+  ok(await p.locator('#seSvg g.dk').count() === 24 && /案A（標準・22人）/.test(await p.textContent('#seState')), '開く：22人は机24（4人×6班）の案');
+  ok(!/⚠/.test(await p.textContent('#seIssues')) && !(await p.locator('#seIssues li.ng').count()), '席の案：必ず守る条件（犬猿・べったり・前の方）を守る：' + await p.textContent('#seIssues'));
   const seatOf = (n) => p.$$eval('#seSvg g.dk', (gs, n) => { const g = gs.find(g => [...g.querySelectorAll('text.num')].some(t => t.textContent === String(n))); return g ? +g.getAttribute('data-i') : -1; }, n);
   const s1 = await seatOf(1), s2 = await seatOf(2);
   await p.click('#seForm [data-v=group]');
@@ -790,18 +800,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await seatOf(2) === s2, '表にしても、同じ児童が同じ机');
   await p.click(`#seSvg g.dk[data-i="${s1}"]`); await p.click(`#seSvg g.dk[data-i="${s2}"]`);
   ok(await seatOf(1) === s2 && await seatOf(2) === s1, '席を2つ押すと入れ替わる（表で）');
+  ok(await p.evaluate(([a, b]) => { const c = SeatView._st.cands; return c.length === 4 && c[3].name === '案A-1' && c[3].parent === c[0].pid && c[0].seats[a] === 1 && c[0].seats[b] === 2; }, [s1, s2]), '動かすと、案Aは残して「案A-1」ができる');
   await p.click('#seForm [data-v=row]');
   await p.click('#seSave');
-  await p.waitForFunction(() => /記録しました|決めた席/.test(document.getElementById('seState').textContent));
+  await p.waitForFunction(() => SeatView._st.node === 'dec');
   const rec = G.__created[0].__book['席'];
   ok(rec && rec.getLastRow() === 1 + NK, '決める：「席」シートに1人1行（' + (rec ? rec.getLastRow() - 1 : 0) + '行）');
   ok(!/前回も同じ班|初めて/.test(await p.textContent('#seIssues')), '決めた直後：自分自身とは比べない：' + await p.textContent('#seIssues'));
+  ok(/^いまの席：/.test(await p.textContent('#seState')) && await foot() === '印刷｜モニターに出す' && await p.locator('#seStage path.dec').count() === 1, '決める：「いまの席」に進み、右下は「モニターに出す」。決めた案から太い線');
   ok(await p.locator('#seHist li').count() === 1 && /標準/.test(await p.textContent('#seHist')), '決める：記録の一覧に出る');
-  await p.click('#seMake');
-  ok(/案 2／2/.test(await p.textContent('#seState')), '次の案は案2');
+  await p.click('#seStage [data-tn=make]'); await made(7);
   ok(/初めて隣になる：\d+／\d+組/.test(await p.textContent('#seIssues')), '次の案：初めて隣・同じ班になる組の数を出す：' + await p.textContent('#seIssues'));
-  await p.click('#sePrev');
-  ok(/案 1／2/.test(await p.textContent('#seState')), '◀ 前の案');
+  ok(/初めての隣 \d+／\d+/.test(await p.textContent('#seStage [data-tn^=p].sel')), '案のノードに、初めての隣・班の数が並ぶ（開かずに比べられる）');
+  ok(await p.evaluate(() => { const b = document.querySelector('#seStage .tn.sel').getBoundingClientRect(), s = document.getElementById('seStage').getBoundingClientRect(); return b.top >= s.top && b.bottom <= s.bottom + 1; }), '新しい案が見える所まで送る');
+  await p.click('#seStage [data-tn=dec]');
   // 印刷：児童に見せる形（名前だけ・番号なし）
   await p.click('#sePrint');
   const pr = await p.evaluate(() => window.__printed.pop());
@@ -812,13 +824,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await pop.locator('#ms g.dk').count() === 24 && await pop.locator('#ms text.num').count() === 0, 'モニターに出す：別の窓に、名前だけの席の図');
   await pop.close();
   // Excel から貼る
-  await p.click('#sePaste summary');
+  await p.click('#seStage [data-tn=paste]');
   const names = Array.from({ length: NK }, (_, i) => SEI[i]);
   const tsv = [names.slice(0, 6), names.slice(6, 12), names.slice(12, 18), names.slice(18, 22)].map(r => r.join('\t')).join('\n');   // 22人の型は6列
   await p.fill('#sePasteText', tsv);
   ok(/読めた児童：22／22人/.test(await p.textContent('#sePastePrev')), '貼る：名字だけの表で22人を読む');
   await p.click('#sePasteGo');
-  ok(/Excel の表から作った案/.test(await p.textContent('#seState')) && await p.$eval('#seForm [data-v=table]', b => b.getAttribute('aria-checked')) === 'true', '貼る：表の形で新しい案にする');
+  ok(/貼った席（標準/.test(await p.textContent('#seState')) && await p.isVisible('#seBack') && await p.$eval('#seForm [data-v=table]', b => b.getAttribute('aria-checked')) === 'true', '貼る：表の形で新しい案にする');
   ok(await seatOf(1) >= 0 && await p.$eval('#seSvg g.dk[data-i="0"] text.num', t => t.textContent) === '1', '貼る：1行目の左から（1番が左前）');
   // 1行目の左3席をなぞって選び、1行下へ引く
   const ctr = async (i) => { const bb = await p.locator(`#seSvg g.dk[data-i="${i}"] rect`).boundingBox(); return [bb.x + bb.width / 2, bb.y + bb.height / 2]; };
@@ -837,7 +849,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   // 前の席替えとして日付を付けて記録
   await p.fill('#seDate', '2026-09-01');
   await p.click('#seSave');
-  await p.waitForFunction(() => /2026\/09\/01/.test(document.getElementById('seHist').textContent));
+  await p.waitForFunction(() => SeatView._st.node === 'hist');
   ok(/^2回/.test(await p.textContent('#seHistCount')) && /2026\/09\/01 00:00\s*標準$/.test(await p.textContent('#seHist li:last-child span')), '前の席替えを日付付きで記録（古い方に並ぶ。記録は2回）：' + await p.textContent('#seHist'));
   // 取り消す
   await p.click('#seHist li button.warn');
@@ -846,18 +858,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.waitForFunction(() => /まだありません/.test(document.getElementById('seHist').textContent));
   ok(rec.getLastRow() === 1, '取り消す：記録が消える');
   // 前の方を外す
-  await p.click('#seCond summary');
+  await p.click('#seStage [data-tn=cond]');
   await p.click('#seFront button >> nth=0');
   await p.waitForFunction(() => document.querySelectorAll('#seFront button').length === 1);
   ok(JSON.stringify(G.appData_().seats.front) === '[11]', '前の方：外すとシートからも消える');
   // 条件の強さを変える → シートに残る
-  await p.evaluate(() => { document.getElementById('seCond').open = true; });
   ok(await p.locator('#seW select').count() === 6 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
   await p.selectOption('#seW [data-w=hist]', '3');
   for (let i = 0; i < 40 && G.appData_().seats.weights.hist !== 3; i++) await p.waitForTimeout(50);
   ok(JSON.stringify(G.appData_().seats.weights.hist) === '3', '強さ：シートに残る（2台の端末で同じになる）');
   // CSS から取り込む
-  await p.click('#seCss summary');
   const pasteCss = (t) => p.evaluate(t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.getElementById('seCssText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
   await pasteCss('1\t佐藤');
   ok(/席替え用にコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 6, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
@@ -867,16 +877,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const cs = await p.textContent('#seCssState');
   ok(/21／22人/.test(cs) && /問題行動 3人/.test(cs) && /離す 1組/.test(cs) && /合わない：別組 花子/.test(cs) && /見つからない：22/.test(cs), 'CSS：番号と名前で照らし、合わない児童を知らせる：' + cs.replace(/\n/g, '／'));
   ok(await p.inputValue('#seCssText') === '' && await p.locator('#seW select').count() === 11 && !(await p.isDisabled('#seW [data-w=sex]')), 'CSS：貼った文字は残さず、強さに5項目が増え、性別も使える');
-  await p.click('#seMake');
+  const nb = await p.evaluate(() => SeatView._st.cands.length); await p.click('#seMake'); await p.waitForFunction(n => SeatView._st.cands.length > n && !SeatView._st.making, nb);
   ok(!/⚠/.test(await p.textContent('#seIssues')) && !(await p.locator('#seIssues li.ng').count()), 'CSS：取り込んだ条件で席を作る：' + await p.textContent('#seIssues'));
   const seenLS = await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)));
   ok(!/k3|問題行動|別組/.test(seenLS), 'CSS：端末に保存しない');
   await p.screenshot({ path: path.join(OUT, 'seat-css.png') });
-  await p.click('#seCssDrop');
+  await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop');
   ok(await p.locator('#seW select').count() === 6 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
-  await p.evaluate(() => { document.getElementById('seCss').open = false; });
   // 型を作る
-  await p.click('#seMode [data-v=edit]');
+  await p.click('#seStage [data-tn=form]'); await p.click('#seEdit');
   ok(await p.isVisible('#seTopEdit') && await p.locator('#seSvg .grid line').count() > 10, '型を作る：線のグリッド');
   await p.click('#edGrid [data-v=dot]');
   ok(await p.locator('#seSvg .grid circle').count() > 10 && await p.locator('#seSvg .grid line').count() === 0, '型を作る：点のグリッドに切り替える');
@@ -897,9 +906,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#edSave');
   await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
   ok(G.appData_().seats.tpls.map(t => t.name).join() === '理科室', '型を保存：「席の型」シートに残る');
-  await p.click('#seMode2 [data-v=seat]');
-  ok(await p.$eval('#seTpl', s => s.value) === '理科室', '席替えに戻ると、保存した型を使う');
-  await p.click('#seMake');
+  await p.click('#edBack');
+  ok(await p.getAttribute('#seTpl [aria-checked=true]', 'data-t') === '理科室', '席替えに戻ると、保存した型を使う');
+  // 上限（9つ）：断って知らせ、消すと作れる
+  ok(await p.isDisabled('#seStage [data-tn=make]') === (await p.evaluate(() => SeatView._st.cands.filter(c => !c.parent).length >= 9)), '案は9つまで');
+  for (let i = 0; i < 3; i++) { await p.click('#seStage [data-tn^=p]:not([data-tn=paste]) >> nth=0'); await p.click('#seDel'); }
+  await p.click('#seStage [data-tn=make]'); await p.waitForFunction(() => !SeatView._st.making && SeatView._st.cands[SeatView._st.ci].tpl.name === '理科室');
+  await p.click('#seOpen');
   ok(await p.locator('#seSvg g.dk').count() === 30, '保存した型で席を作る（机30）');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();

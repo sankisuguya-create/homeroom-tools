@@ -1317,7 +1317,7 @@ function apiSaveSeatTpl(name, json) {
     if (!d || !Array.isArray(d.blocks) || !d.blocks.length) throw new Error('班が1つもありません。');
   }
   withLock_(() => {
-    const sh = seatSheet_(SHEET_SEATTPL, ['名前', '中身（JSON）', '直した日'], '席替えのクラステンプレート。アプリの「型を作る」で直す（ここは直接直さない）。');
+    const sh = seatSheet_(SHEET_SEATTPL, ['名前', '中身（JSON）', '直した日'], '席替えのクラステンプレート。アプリの「席替え」→「教室の形」で直す（ここは直接直さない）。');
     const last = sh.getLastRow();
     const rows = last >= 2 ? sh.getRange(2, 1, last - 1, 3).getDisplayValues().filter(r => r[0] && String(r[0]).trim() !== name) : [];
     if (text) rows.push([name, text, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd')]);
