@@ -508,6 +508,7 @@
       (edit ? App.ddItem('ncPlus', '組を増やす（' + (nc + 1) + '組にする）', '空の組を足す（クラス分けの基にもなる）', nc >= C.MAX_CLASSES) + App.ddItem('ncMinus', '最後の組を減らす（' + Math.max(1, nc - 1) + '組にする）', '児童のいない最後の組だけ減らせる', nc <= 1 || Y.rows.some(function (r) { return r.cls === nc - 1; })) : '') +
       (edit ? App.ddItem('bulkB', bulkLabel(), '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
+      (R.scope === 'cls' && R.cls >= 0 && R.fy === d.fy ? App.ddItem('seatCopy', '席替え用にコピー', 'ソシオメトリ分析の「席替え」に貼る。番号・名前・性別と、問題行動・学力しんどさ・賢い・長欠の程度、この組の中の「離す」だけ（経緯・備考・事案は入れない）') : '') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
@@ -654,6 +655,30 @@
     var esc = App.esc, sib = C.sibItems(r.a.sib || []), memo = r.a.memo || '';
     return '<td class="memo' + (edit ? ' cc' : '') + '"' + (edit ? ' data-memo="' + r.id + '"' : '') + (memo || sib.length ? ' data-mtip="' + esc(memo) + '" data-msib="' + esc(sib.join('\n')) + '"' : '') + '>' +
       (memo || sib.length ? '<div class="mt">' + esc(memo) + '</div>' : '') + (sib.length ? '<div class="msibs">' + sib.map(function (x) { return '<span class="spill">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</td>';
+  }
+
+  // 席替え用にコピー：ソシオメトリ分析（担任の権限で動く別のアプリ）の「席替え」に貼る表。
+  // 渡すのは程度（0〜2）と、同じ組の中の「離す」（「離したい」は入れない）だけ。経緯の文・備考・事案・よみ・児童IDは入れない。
+  // 見出しは k1〜 を付ける（設定で項目の名前を変えても、受け取る側が列を間違えない）
+  var SEAT_KEYS = ['k1', 'k2', 'k3', 'k7'];
+  function seatText(Y, cls) {
+    var d = D(), rows = Y.rows.filter(function (r) { return r.cls === cls; }).sort(function (a, b) { return a.no - b.no; }), no = {};
+    var clean = function (t) { return String(t == null ? '' : t).replace(/[\t\r\n]+/g, ' '); };
+    rows.forEach(function (r) { no[r.id] = r.no; });
+    var out = [['CSS席替え', C.gradeLabel(Y.grade) + (cls + 1) + '組', Y.fy + '年度'],
+      ['番号', '名前', '性別'].concat(SEAT_KEYS.map(function (k) { return k + ':' + clean(C.ATTRS.filter(function (a) { return a.k === k; })[0].label); }), '離す')];
+    rows.forEach(function (r) {
+      var s = d.kids[r.id], far = pairsOf(r.id).filter(function (p) { return p.t === 'far' && !(p.lv | 0); }).map(function (p) { return no[p.a === r.id ? p.b : p.a]; }).filter(function (n) { return n; });
+      out.push([r.no, clean(s.name), s.male ? '男' : '女'].concat(SEAT_KEYS.map(function (k) { return r.a[k] | 0; }), far.join(',')));
+    });
+    return { text: out.map(function (x) { return x.join('\t'); }).join('\n'), n: rows.length };
+  }
+  function copySeat() {
+    var t = seatText(yearOf(R.fy), R.cls), ta = document.createElement('textarea'), ok = false;   // GAS の画面は iframe の中なので、許可の要らない方法で写す
+    ta.value = t.text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    App.toast(ok ? t.n + '人分をコピーしました。ソシオメトリ分析の「席替え」→「CSS から取り込む」に貼ってください' : 'コピーできませんでした。もう一度押してください');
   }
 
   // その児童の「離す」（上の段）「つける」（下の段）の相手：苗字を・区切りで3人まで、4人目からは＋に畳む。
@@ -1277,6 +1302,7 @@
       }
       if (t.closest('#trB')) { moveDialog('in', -1); return true; } // 転入児童：今年度の組にも、来年度の転入予定にも
       if (t.closest('#rhelp')) { helpDialog(); return true; }
+      if (t.closest('#seatCopy')) { copySeat(); return true; }
       if (t.closest('#acadB')) { App.acadDialog(); return true; }
       if (t.closest('#unorder')) { SORT = []; saveSort(); render(); return true; }
       if (t.closest('[data-rpair],[data-memo]')) return true; // 文字や相手の入力は角から

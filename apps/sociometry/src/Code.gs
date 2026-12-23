@@ -15,7 +15,7 @@
  *   入力       showEntry / saveNomination（先生用の入力画面）
  *************************************************************/
 
-const SOCIO_VER = 5;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
+const SOCIO_VER = 7;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
 
 const CLR = {
   mutual:'#1F7A8C', oneway:'#DCEBEE', diag:'#E2E6EC',
@@ -25,6 +25,9 @@ const SHEET_EDGE = '指名';
 const SHEET_CONF = '設定';
 const SHEET_ROSTER = '名簿';
 const SHEET_OBS = '観察';   // 担任の観察（児童の回答ではない）。学期ごと
+const SHEET_SEAT = '席';           // 席替えの記録
+const SHEET_SEATCOND = '席の条件';  // 前の方の席にする児童
+const SHEET_SEATTPL = '席の型';    // 席替えのクラステンプレート
 const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けていない／カンマ区切り）';
 
 const PROP_SS = 'SOCIO_SS_ID';
@@ -1111,6 +1114,12 @@ function apiLoad() { checkUser_(); return appData_(); }
    確かさ：思いの時だけ「確か」「推測」。学期ごとに持つ（関係は変わるので、前の学期の見立てを黙って引き継がない） */
 const OBS_PAIR = ['べったり', '犬猿', 'ついたり離れたり'];
 const OBS_KINDS = OBS_PAIR.concat(['思い']);
+// 読んでから書き戻す保存を順に通す（2つのタブから同時に保存しても、先の保存を消さない）。saveNomination と同じ鍵
+function withLock_(fn) {
+  const lock = LockService.getDocumentLock() || LockService.getUserLock();
+  lock.waitLock(15000);
+  try { const r = fn(); SpreadsheetApp.flush(); return r; } finally { lock.releaseLock(); }
+}
 function obsSheet_(make) {
   const ss = ss_();
   let sh = ss.getSheetByName(SHEET_OBS);
@@ -1146,11 +1155,12 @@ function apiSetObs(term, a, b, kind, sure, memo, slotKind) {
   if (!(a > 0 && b > 0) || a === b) throw new Error('2人を選んでください。');
   if (kind && OBS_KINDS.indexOf(kind) < 0) throw new Error('種類が違います：' + kind);
   const target = obsSlot_({ a, b, kind: kind || (slotKind === '思い' ? '思い' : 'べったり') });
-  const rows = readObsRows_().filter(o => !(o.term === term && obsSlot_(o) === target));
-  if (kind) rows.push({ term, a, b, kind, sure: sure === '推測' ? '推測' : '確か', memo: String(memo || '').slice(0, 200),
-    date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd') });
-  writeObsRows_(rows);
-  SpreadsheetApp.flush();
+  withLock_(() => {
+    const rows = readObsRows_().filter(o => !(o.term === term && obsSlot_(o) === target));
+    if (kind) rows.push({ term, a, b, kind, sure: sure === '推測' ? '推測' : '確か', memo: String(memo || '').slice(0, 200),
+      date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd') });
+    writeObsRows_(rows);
+  });
   return appData_();
 }
 // 前の学期の見立てを、この学期にまとめて写す（この学期に同じ枠があれば、そちらを残す）
@@ -1158,12 +1168,162 @@ function apiCopyObs(from, to) {
   checkUser_();
   from = String(from || '').trim(); to = String(to || '').trim();
   if (!from || !to || from === to) throw new Error('写す学期を選んでください。');
-  const rows = readObsRows_(), have = {};
-  rows.filter(o => o.term === to).forEach(o => { have[obsSlot_(o)] = true; });
-  const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd');
-  rows.filter(o => o.term === from && !have[obsSlot_(o)]).forEach(o => rows.push(Object.assign({}, o, { term: to, date })));
-  writeObsRows_(rows);
-  SpreadsheetApp.flush();
+  withLock_(() => {
+    const rows = readObsRows_(), have = {};
+    rows.filter(o => o.term === to).forEach(o => { have[obsSlot_(o)] = true; });
+    const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd');
+    rows.filter(o => o.term === from && !have[obsSlot_(o)]).forEach(o => rows.push(Object.assign({}, o, { term: to, date })));
+    writeObsRows_(rows);
+  });
+  return appData_();
+}
+
+/* ---------- 席替え ----------
+   「席」：決めた席の記録。1行＝1人。回（決めた日時）・テンプレート・児童番号・班・x・y。
+     x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
+   「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
+   「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
+// 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
+const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
+const SEAT_LV = ['なし', '弱', '中', '強', '必ず'];
+const SEAT_KEEP = 60;    // 画面に渡す記録の回数（新しい方から。月1回で5年分）
+const SEAT_TPL_MAX = 45000;   // テンプレート1つの JSON の上限（セルは5万字まで）
+function seatSheet_(name, head, note) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    sh.getRange(1, head.length + 2).setValue(note).setFontColor(CLR.warn);
+  }
+  return sh;
+}
+function readSeats_() {
+  const ss = ss_(), out = { rounds: [], front: [], tpls: [], weights: {} };
+  const sh = ss.getSheetByName(SHEET_SEAT);
+  if (sh && sh.getLastRow() >= 2) {
+    const by = {};
+    sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues().forEach(r => {
+      const id = String(r[0] || '').trim(), n = parseInt(r[2], 10), b = parseInt(r[3], 10), x = parseFloat(r[4]), y = parseFloat(r[5]);
+      if (!id || !(n > 0) || !(b >= 0) || !isFinite(x) || !isFinite(y)) return;
+      if (!by[id]) { by[id] = { id, type: String(r[1] || '').trim(), cells: [] }; out.rounds.push(by[id]); }
+      by[id].cells.push([n, b, x, y]);
+    });
+    out.rounds.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    out.rounds = out.rounds.slice(-SEAT_KEEP);
+  }
+  const sc = ss.getSheetByName(SHEET_SEATCOND);
+  if (sc && sc.getLastRow() >= 2) sc.getRange(2, 1, sc.getLastRow() - 1, 2).getValues().forEach(r => {
+    const n = parseInt(r[0], 10);
+    if (n > 0 && String(r[1]).trim() === '前の方' && out.front.indexOf(n) < 0) out.front.push(n);
+  });
+  out.front.sort((a, b) => a - b);
+  if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
+    const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
+    const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
+    if (k && lv >= 0) out.weights[k] = lv;
+  });
+  const st = ss.getSheetByName(SHEET_SEATTPL);
+  if (st && st.getLastRow() >= 2) st.getRange(2, 1, st.getLastRow() - 1, 3).getDisplayValues().forEach(r => {
+    const name = String(r[0] || '').trim();
+    if (!name) return;
+    try { const data = JSON.parse(r[1]); if (data && Array.isArray(data.blocks)) out.tpls.push({ name, data, at: r[2] }); } catch (e) { /* 壊れた行は渡さない */ }
+  });
+  return out;
+}
+// 決めた席を記録する。plan＝{ type:テンプレートの名前, cells:[[児童番号, 班, x, y], …], date:'yyyy-MM-dd'（前の席替えを後から記録する時。無ければ今） }
+function apiSaveSeats(plan) {
+  checkUser_();
+  plan = plan || {};
+  const type = String(plan.type || '').trim().slice(0, 40) || '（名前なし）';
+  const seen = {};
+  const cells = (plan.cells || []).map(c => [parseInt(c[0], 10), parseInt(c[1], 10), Math.round(parseFloat(c[2])), Math.round(parseFloat(c[3]))]).filter(c => {
+    if (!(c[0] > 0) || !(c[1] >= 0) || !isFinite(c[2]) || !isFinite(c[3])) return false;
+    if (seen[c[0]]) throw new Error('同じ児童が2回あります。');
+    return (seen[c[0]] = true);
+  });
+  if (!cells.length) throw new Error('席に児童がいません。');
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(plan.date || ''));
+  const id = dm ? dm[1] + '/' + dm[2] + '/' + dm[3] + ' 00:00' : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd HH:mm');
+  withLock_(() => {
+    const sh = seatSheet_(SHEET_SEAT, ['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'],
+      '決めた席の記録。x・y はふだんの形（非班型）の机の位置。次の席替えで、前回同じ班・近くだった児童を離すのに使う。');
+    // 同じ回（同じ分・同じ日の後からの記録）がもうあれば置き換える（押し直し・貼り直し）。記録は回の順に並べて書き直す
+    const last = sh.getLastRow();
+    const old = last >= 2 ? sh.getRange(2, 1, last - 1, 6).getDisplayValues().filter(r => r[0] && String(r[0]).trim() !== id) : [];
+    const rows = old.concat(cells.map(c => [id, type, c[0], c[1], c[2], c[3]].map(String)));
+    rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);   // 同じ回の中の順は保つ（安定な並べ替え）
+    if (last >= 2) sh.getRange(2, 1, last - 1, 6).clearContent();
+    sh.getRange(2, 1, rows.length, 6).setNumberFormat('@').setValues(rows);
+  });
+  return appData_();
+}
+// 記録を1回分消す（決めた後の取り消し）
+function apiDropSeats(id) {
+  checkUser_();
+  id = String(id || '').trim();
+  if (!id) throw new Error('消す回を選んでください。');
+  withLock_(() => {
+    const sh = ss_().getSheetByName(SHEET_SEAT);
+    if (!sh || sh.getLastRow() < 2) return;
+    const vals = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues();
+    const keep = vals.filter(r => r[0] && String(r[0]).trim() !== id);
+    if (keep.length === vals.filter(r => r[0]).length) return;
+    sh.getRange(2, 1, vals.length, 6).clearContent();
+    if (keep.length) sh.getRange(2, 1, keep.length, 6).setNumberFormat('@').setValues(keep);
+  });
+  return appData_();
+}
+// 前の方の席にする児童を置き換える（番号の一覧）
+function apiSetSeatFront(list) {
+  checkUser_();
+  const nums = [];
+  (list || []).forEach(x => { const n = parseInt(x, 10); if (n > 0 && nums.indexOf(n) < 0) nums.push(n); });
+  nums.sort((a, b) => a - b);
+  withLock_(() => {
+    const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
+    const old = Math.max(0, sh.getLastRow() - 1);
+    if (nums.length) sh.getRange(2, 1, nums.length, 2).setValues(nums.map(n => [n, '前の方']));
+    if (old > nums.length) sh.getRange(2 + nums.length, 1, old - nums.length, 2).clearContent();
+  });
+  return appData_();
+}
+// 条件の強さを残す。w＝{項目:0〜4}。児童の情報は受け取らない（CSS から取り込んだ程度は、画面の中だけで使う）
+function apiSetSeatWeights(w) {
+  checkUser_();
+  const rows = [];
+  Object.keys(SEAT_W).forEach(k => { const v = w ? Number(w[k]) : NaN; if (w && w[k] != null && v >= 0 && v <= 4 && v === Math.floor(v)) rows.push([SEAT_W[k], SEAT_LV[v]]); });
+  return withLock_(() => {
+    const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
+    const old = Math.max(0, sh.getLastRow() - 1);
+    sh.getRange(1, 4, 1, 2).setValues([['条件の強さ', '強さ']]);
+    if (old) sh.getRange(2, 4, old, 2).clearContent();
+    if (rows.length) sh.getRange(2, 4, rows.length, 2).setValues(rows);
+    return readSeats_().weights;
+  });
+}
+// テンプレートを保存する（同じ名前は上書き）。data が空なら消す
+const SEAT_PRESETS = ['標準', 'コの字', '黒板向き'];
+function apiSaveSeatTpl(name, json) {
+  checkUser_();
+  name = String(name || '').trim().slice(0, 30);
+  if (!name) throw new Error('テンプレートの名前を書いてください。');
+  if (SEAT_PRESETS.indexOf(name) >= 0) throw new Error('「' + name + '」は元からある型の名前です。別の名前にしてください。');
+  let text = '';
+  if (json) {
+    text = String(json);
+    if (text.length > SEAT_TPL_MAX) throw new Error('テンプレートが大きすぎます（班を減らしてください）。');
+    let d; try { d = JSON.parse(text); } catch (e) { throw new Error('テンプレートの形が不正です。'); }
+    if (!d || !Array.isArray(d.blocks) || !d.blocks.length) throw new Error('班が1つもありません。');
+  }
+  withLock_(() => {
+    const sh = seatSheet_(SHEET_SEATTPL, ['名前', '中身（JSON）', '直した日'], '席替えのクラステンプレート。アプリの「席替え」→「教室の形」で直す（ここは直接直さない）。');
+    const last = sh.getLastRow();
+    const rows = last >= 2 ? sh.getRange(2, 1, last - 1, 3).getDisplayValues().filter(r => r[0] && String(r[0]).trim() !== name) : [];
+    if (text) rows.push([name, text, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd')]);
+    if (last >= 2) sh.getRange(2, 1, last - 1, 3).clearContent();
+    if (rows.length) sh.getRange(2, 1, rows.length, 3).setNumberFormat('@').setValues(rows);
+  });
   return appData_();
 }
 
@@ -1354,6 +1514,7 @@ function appData_() {
     unit: terms.unit || '学期',
     per,
     change: changeData_(terms, nom, roster),
+    seats: readSeats_(),
     sheetUrl: ss.getUrl(),
     // 名簿（転入・転出の画面用）：番号・氏名・転入の学期・転出の学期
     roster: Object.keys(roster).map(Number).sort((a, b) => a - b).map(n => ({ n, name: roster[n].name, tin: roster[n].tin, tout: roster[n].tout })),

@@ -40,6 +40,7 @@ export class FakeSheet {
     const rg = {
       getValues: () => { calls.read++; return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => sh.cell(r + i, c + j))); },
       getValue: () => { calls.read++; return sh.cell(r, c); },
+      getDisplayValues: () => { calls.read++; return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const v = sh.cell(r + i, c + j); return v == null ? '' : String(v); })); },
       setValues: (v) => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('setValues の大きさが合わない'); v.forEach((row, i) => row.forEach((x, j) => sh.put(r + i, c + j, x))); return px; },
       setValue: (x) => { sh.put(r, c, x); return px; },
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.put(r + i, c + j, ''); return px; },
@@ -77,7 +78,7 @@ export function loadCode({ strip = false, sheets = {}, file = null, webapp = fal
     PropertiesService: { getScriptProperties: () => props(scriptProps), getUserProperties: () => props(userProps) },
     ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
     Session: { getScriptTimeZone: () => 'Asia/Tokyo', getActiveUser: () => ({ getEmail: () => C.email || 'me@example.jp' }) },
-    Utilities: { formatDate: () => '12/16 21:05' },
+    Utilities: { formatDate: (d, tz, f) => f === 'yyyy/MM/dd HH:mm' ? '2026/12/16 21:05' : '12/16 21:05' },   // 席の記録の回は年から
     HtmlService: chain,
   };
   vm.createContext(ctx);

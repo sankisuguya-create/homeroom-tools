@@ -64,9 +64,10 @@
     font:inherit; font-size:16px; font-weight:700; color:var(--ink); background:var(--panel);}
   /* 入力・設定（操作のタブ）は 100px、その間の見るタブ（関係図〜分析）は一律に 80px（100÷1.25。段の差と分かる最小の比） */
   /* 見る5つのタブは1本につなぎ、縦線で区切る（同じ種類＝結果を見る、を1つのかたまりで示す）。操作の2つ（入力・設定）は離して両端に置く */
-  .ap-tabs{display:grid; grid-template-columns:calc(var(--target)*2) var(--unit) repeat(5, calc(var(--unit)*10)) var(--unit) calc(var(--target)*2);}
+  .ap-tabs{display:grid; grid-template-columns:calc(var(--target)*2) var(--unit) repeat(5, calc(var(--unit)*10)) var(--unit) calc(var(--target)*2) var(--unit) calc(var(--target)*2);}
   .ap-tabs [data-tab=socio]{grid-column:3;}
-  .ap-tabs [data-tab=setting]{grid-column:9;}
+  .ap-tabs [data-tab=seat]{grid-column:9;}
+  .ap-tabs [data-tab=setting]{grid-column:11;}
   .ap-tabs [data-tier=small]{border-radius:0;}
   .ap-tabs [data-tier=small] + [data-tier=small]{border-left:0;}
   .ap-tabs [data-tab=socio]{border-radius:8px 0 0 8px;}
@@ -299,6 +300,7 @@
       <button type="button" role="tab" data-tab="matrix" data-tier="small" aria-controls="vMatrix">行列</button>
       <button type="button" role="tab" data-tab="change" data-tier="small" aria-controls="vChange">推移</button>
       <button type="button" role="tab" data-tab="more"   data-tier="small" aria-controls="vMore">分析</button>
+      <button type="button" role="tab" data-tab="seat"   data-tier="std" aria-controls="vSeat">席替え</button>
       <button type="button" role="tab" data-tab="setting" data-tier="std" aria-controls="vSetting">設定</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
@@ -339,6 +341,7 @@
     </section>
     <section id="vChange" class="ap-view" hidden><div id="chgBox" style="height:100%"></div></section>
     <section id="vMore" class="ap-view" hidden><?!= include_('Analysis') ?></section>
+    <section id="vSeat" class="ap-view" hidden><?!= include_('Seats') ?></section>
     <section id="vSetting" class="ap-view" hidden>
       <div class="st-wrap" id="stWrap">
         <div class="ap-card st-card" id="stMove">
@@ -443,7 +446,7 @@
 <script>
 (function () {
 'use strict';
-var WANT = 5;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 7;   // Code.gs の SOCIO_VER と同じ値
 var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.app.rankSort';
 
 var D;
@@ -651,7 +654,7 @@ function renderChange() {
 
 /* ---------- 学期・タブ ---------- */
 // 見えている画面だけを描く。学期・材料が変わったら印（stale）を付け、その画面を開いた時に描く
-var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more'];   // 設定は学期によらない（読み直した時だけ描き直す）
+var TERM_VIEWS = ['entry', 'socio', 'rank', 'matrix', 'more', 'seat'];   // 設定は学期によらない（読み直した時だけ描き直す）
 function draw(t) {
   var p = per();
   if (t === 'entry' && window.EntryView) { S.entryTerm = S.term; EntryView.mount(entryWithSlots(p), {
@@ -664,6 +667,7 @@ function draw(t) {
   else if (t === 'matrix') renderMatrix();
   else if (t === 'change') renderChange();
   else if (t === 'setting') renderSetting();
+  else if (t === 'seat' && window.SeatView) SeatView.mount(seatCtx());
   else if (t === 'more' && window.AnalysisView) AnalysisView.mount(D, { term: function () { return S.term; }, onSub: syncTerm });
   S.stale[t] = false;
 }
@@ -688,6 +692,21 @@ function socioCtx() {
     setObs: function (a, b, kind, sure, memo, slotKind) { return saveObs('apiSetObs', [S.term, a, b, kind, sure, memo, slotKind]); },
     copyObs: function () { return saveObs('apiCopyObs', [all[i - 1], S.term]); } };
 }
+// 席替えに渡す材料：この学期の在籍・性別・離す組（犬猿・べったり）・閉じたグループ・挙げた児童（相互ゼロ・被指名ゼロの児童の分）
+function seatCtx() {
+  var p = per() || {}, e = p.entry || { kids: [] }, so = p.socio || { nodes: [], cliques: [] }, by = {};
+  (so.nodes || []).forEach(function (nd) { by[nd.n] = nd; });
+  var kids = (e.kids || []).map(function (k) { return { n: k.n, name: k.name, short: (by[k.n] && by[k.n].short) || k.name || String(k.n) }; });
+  var sex = {}; kids.forEach(function (k) { var s = by[k.n] && by[k.n].sex; if (s) sex[k.n] = s; });
+  var sep = (p.obs || []).filter(function (o) { return o.kind === '犬猿' || o.kind === 'べったり'; }).map(function (o) { return [o.a, o.b, o.kind]; });
+  var wants = {};
+  (so.nodes || []).forEach(function (nd) { if (!nd.nonresp && (nd.mutual === 0 || nd.isolate) && (e.rows || {})[nd.n]) wants[nd.n] = e.rows[nd.n].slice(); });
+  var send = function (fn, args) { return call(fn, args).then(function (d) { D = d; afterData(); }); };
+  return { term: S.term, kids: kids, sex: sex, sep: sep, clique: (so.cliques || []).map(function (c) { return c.members; }), wants: wants, seats: D.seats || { rounds: [], front: [], tpls: [] },
+    save: function (plan) { return send('apiSaveSeats', [plan]); }, drop: function (id) { return send('apiDropSeats', [id]); },
+    setFront: function (list) { return send('apiSetSeatFront', [list]); },
+    setWeights: function (w) { return call('apiSetSeatWeights', [w]).then(function (r) { if (D.seats) D.seats.weights = r; }); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
+}
 function saveObs(fn, args) {
   return call(fn, args).then(function (d) { D = d; afterData(); });
 }
@@ -700,7 +719,7 @@ function mountTerm(all) {
 
 function showTab(t) {
   S.tab = t; put(KEY_TAB, t);
-  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange', more: 'vMore', setting: 'vSetting' };
+  var map = { entry: 'vEntry', socio: 'vSocio', rank: 'vRank', matrix: 'vMatrix', change: 'vChange', more: 'vMore', seat: 'vSeat', setting: 'vSetting' };
   Object.keys(map).forEach(function (k) { $(map[k]).hidden = (k !== t); });
   var bs = document.querySelectorAll('.ap-tabs button');
   for (var i = 0; i < bs.length; i++) bs[i].setAttribute('aria-selected', bs[i].dataset.tab === t ? 'true' : 'false');
@@ -1249,7 +1268,7 @@ function boot() {
   S.term = terms.indexOf(st) >= 0 ? st : (terms[terms.length - 1] || null);
   S.sort = get(KEY_SORT) === 'n' ? 'n' : 'rate';
   var tb = get(KEY_TAB);
-  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more', 'setting'].indexOf(tb) >= 0 ? tb : 'socio';
+  S.tab = ['entry', 'socio', 'rank', 'matrix', 'change', 'more', 'seat', 'setting'].indexOf(tb) >= 0 ? tb : 'socio';
   if (!anyInput()) S.tab = 'entry';   // まだ何も入れていない時は、入力の画面から始める
   S.booted = true;
   buildTerms();
