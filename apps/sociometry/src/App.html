@@ -443,7 +443,7 @@
 <script>
 (function () {
 'use strict';
-var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 5;   // Code.gs の SOCIO_VER と同じ値
 var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.app.rankSort';
 
 var D;
@@ -681,7 +681,15 @@ function entryWithSlots(p) {
 function socioCtx() {
   var terms = (D.terms || []).map(function (t) { var q = (D.per || {})[t]; return { name: t, socio: q && q.socio }; })
     .filter(function (x) { return x.socio && x.socio.nodes && x.socio.nodes.length; });
-  return { terms: terms, term: S.term, onTerm: goTerm, makeAnon: makeAnon };
+  var all = D.terms || [], i = all.indexOf(S.term), p = per();
+  return { terms: terms, term: S.term, onTerm: goTerm, makeAnon: makeAnon,
+    // 担任の観察（この学期の分）。置く・写すはサーバーに書いてから読み直す
+    obs: (p && p.obs) || [], prevTerm: i > 0 ? all[i - 1] : null,
+    setObs: function (a, b, kind, sure, memo, slotKind) { return saveObs('apiSetObs', [S.term, a, b, kind, sure, memo, slotKind]); },
+    copyObs: function () { return saveObs('apiCopyObs', [all[i - 1], S.term]); } };
+}
+function saveObs(fn, args) {
+  return call(fn, args).then(function (d) { D = d; afterData(); });
 }
 function goTerm(t) { S.term = t; put(KEY_TERM, t); markTerm(t); mountTerm(); }
 function mountTerm(all) {

@@ -96,6 +96,42 @@
   .sg #panel{font-size:13px; color:var(--ink); background:var(--panel); border:1px solid var(--line);
     border-radius:10px; padding:var(--unit) calc(var(--unit)*1.5); line-height:1.6; white-space:pre-wrap;}
   .sg .sg-copy{display:flex; gap:var(--unit); align-items:center;}
+  /* 担任の観察の書き込み（右の説明の所に出す） */
+  .sg .ob-ed{display:flex; flex-direction:column; gap:var(--unit); font-size:13px; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:var(--unit) calc(var(--unit)*1.5);}
+  .sg .ob-ed h3{margin:0; font-size:14px;}
+  .sg .ob-ed .ob-note{color:var(--sub); line-height:1.6;}
+  .sg .ob-ed .ob-who{font-size:15px; font-weight:700; min-height:1.6em;}
+  .sg .ob-ed .ob-row{display:flex; flex-wrap:wrap; gap:var(--unit); align-items:center;}
+  .sg .ob-ed .ob-row > span{flex:1 0 100%; color:var(--sub);}   /* 見出しは1行に置き、下のボタンを同じ幅で並べる */
+  .sg .ob-ed .ob-row > button{flex:1 1 0; min-width:0; padding:0 calc(var(--unit)/2); white-space:nowrap;}
+  .sg .ob-ed button[aria-pressed=true]{background:var(--sel2,#3A4458); color:var(--panel); border-color:var(--sel2,#3A4458); font-weight:700;}
+  .sg .ob-ed button:disabled{opacity:.4; cursor:default;}
+  .sg .ob-ed input[type=text]{height:var(--target); padding:0 var(--unit); border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px; flex:1 1 auto; min-width:0;}
+  .sg .ob-ed svg{width:40px; height:12px; border:0; border-radius:0; background:none; display:block;}
+  .sg .ob-ed .ob-row > button{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; font-size:12px;}   /* 見本の線を文字の上に */
+  .sg #printBox{display:none; flex-direction:column; gap:var(--unit); font-size:13px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:var(--unit) calc(var(--unit)*1.5);}
+  .sg #printBox.open{display:flex;}
+  .sg #printBox label{display:flex; gap:var(--unit); align-items:center; min-height:var(--target); cursor:pointer;}
+  .sg #printBox input{width:20px; height:20px; margin:0;}
+  .sg #printBox .ob-note{color:var(--sub); line-height:1.6;}
+  .sg #sgPrintHead{display:none;}
+  /* 印刷：関係図と右の説明だけを A4 横に。印刷の間だけ #sgRoot を body の直下に移し、ほかは出さない */
+  @media print{
+    @page{size:A4 landscape; margin:10mm;}
+    html.sg-printing body > *:not(#sgRoot){display:none !important;}
+    html.sg-printing, html.sg-printing body{height:auto !important; overflow:visible !important; background:#fff !important;}
+    #sgRoot.printing{display:block; height:auto; padding:0; background:#fff;}
+    #sgRoot.printing .sg-bar, #sgRoot.printing #exportBox, #sgRoot.printing #printBox, #sgRoot.printing #sgNext,
+    #sgRoot.printing .legend, #sgRoot.printing #cmp, #sgRoot.printing #diffKeys button[aria-pressed=false]{display:none !important;}
+    #sgRoot.printing #sgPrintHead{display:flex; justify-content:space-between; gap:8mm; font-size:11pt; border-bottom:1px solid #1B1F2A; padding-bottom:2mm; margin-bottom:2mm;}
+    #sgRoot.printing #sgPrintHead small{font-size:9pt; color:#5B6472;}
+    #sgRoot.printing .sg-plot{display:block; height:150mm; position:relative;}
+    #sgRoot.printing #svg{height:150mm; border:0;}
+    #sgRoot.printing #diffKeys{display:flex !important;}
+    #sgRoot.printing .sg-side{display:block; overflow:visible;}
+    #sgRoot.printing #panel{border:0; padding:0; font-size:9.5pt; break-before:auto;}
+    #sgRoot.printing .ob-ed{display:none !important;}
+  }
   .sg #exportText{width:100%; height:280px; font-family:Consolas,Menlo,"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif; font-size:11px;
     border:1px solid var(--line); border-radius:10px; padding:var(--unit); background:var(--panel); color:var(--ink); resize:vertical;}
 </style>
@@ -111,6 +147,8 @@
       <span class="sep"></span>
     </span>
     <button id="exportBtn" onclick="UI.toggleExport()">分析用</button>
+    <button id="obsBtn" style="display:none" aria-pressed="false" onclick="UI.toggleObs()">観察</button>
+    <button id="printBtn" aria-expanded="false" onclick="UI.togglePrint()">印刷</button>
     <span class="sep"></span>
 
     <span id="classCtl" class="grp">
@@ -127,6 +165,7 @@
     </span>
   </div>
 
+  <div id="sgPrintHead"><b id="sgPrintTitle"></b><small id="sgPrintNote"></small></div>
   <div class="sg-plot">
   <svg class="sg-defs" aria-hidden="true" focusable="false">
     <defs>
@@ -140,6 +179,7 @@
   <div id="diffKeys" role="group" aria-label="表示する変化（押すと出す・消す）"></div>
   <svg id="svg" viewBox="0 0 880 540" preserveAspectRatio="xMidYMid meet">
     <g id="edgeLayer"></g>
+    <g id="obsLayer"></g>
     <g id="nodeLayer"></g>
   </svg>
   <div id="cmp"></div>
@@ -155,6 +195,12 @@
       </div>
       <textarea id="exportText" readonly aria-label="分析用テキスト"></textarea>
     </div>
+    <div id="printBox" role="group" aria-label="印刷">
+      <label><input type="checkbox" id="prObs">担任の観察の線を入れる</label>
+      <div class="ob-note" id="prNote">いま画面に出している図と説明を、A4 横で印刷します。印刷した紙は、児童の目に触れない所に置いてください。</div>
+      <div class="sg-copy"><button type="button" id="prGo" onclick="UI.print()">印刷する</button><button type="button" onclick="UI.togglePrint()">やめる</button></div>
+    </div>
+    <div id="obsEd" class="ob-ed" style="display:none"></div>
     <div id="panel"></div>
   </div>
 </div>
@@ -211,7 +257,7 @@ function normalize(d) {
   };
 }
 
-var WANT = 4;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 5;   // Code.gs の SOCIO_VER と同じ値
 
 var DATA = normalize({}), nodeByN = {}, cliqueById = {};
 // アプリから全学期を受け取った時だけ持つ：{ terms:[{name, socio}], term:今の学期名, onTerm:function(学期名) }
@@ -219,6 +265,12 @@ var DATA = normalize({}), nodeByN = {}, cliqueById = {};
 var CTX = null;
 // アプリだけが渡す：匿名ラベルの無い児童にだけラベルを付けて読み直す
 var MAKE_ANON = null;
+// アプリだけが渡す：担任の観察（この学期の分）と、置く・写す。{ obs:[{a,b,kind,sure,memo,date}], prevTerm, setObs(a,b,kind,sure,memo,slotKind), copyObs() }
+var OBS = null;
+var KEY_OBS = 'socio.sg.obsShow';
+var OBS_SHOW = (function () { try { return localStorage.getItem(KEY_OBS) === '1'; } catch (e) { return false; } })();   // 初めは出さない
+var OBS_EDIT = false, OBS_PICK = [], OBS_BUSY = false, OBS_MSG = '';
+var PRINTING = false;
 
 /* ---------- 状態 ---------- */
 // selected: 表示するグループIDの配列。空＝全グループを表示。
@@ -756,7 +808,8 @@ function renderNodes(layer, ctx) {
       ring.setAttribute('class', 'alert'); ring.setAttribute('pointer-events', 'none');
       g.appendChild(ring);
     }
-    c.addEventListener('click', function () {
+    c.addEventListener('click', function (ev) {
+      if (OBS_EDIT && obsShown()) { ev.stopPropagation(); obsPick(nd.n); return; }   // 観察を書く時：2人を選ぶ
       if (state.scope === 'class') UI.setScope('child');
       UI.pickChild(nd.n);
     });
@@ -816,9 +869,9 @@ function renderLegend() {
     html = sp('前回との差：' + (DIFF ? DIFF.prev + ' → ' + DIFF.cur : '前の学期がありません'))
          + sp('丸の位置は全学期で同じ（出席番号順）')
          + sp('左の6つ＝組の変化（なし・一方向・相互の間の移り）。押すと出す・消す。数は件数')
-         + sp('組の関係を、向きごとの2本の線（車線）で描く。矢印＝その向き（だれがだれを書いたか）')
-         + sp('━ 灰の実線＝続いている向き／━ 青の実線＝新しくできた向き／┅ 橙の破線＝なくなった向き')
-         + sp('例：相互→一方向＝灰1本と橙の破線1本（破線の矢印の向きの児童が、書かなくなった）')
+         + sp('組の関係を、向きごとの帯で描く。帯の中の「>」＝その向き（だれがだれを書いたか）')
+         + sp('灰の帯＝続いている向き／青の帯＝新しくできた向き／珊瑚の破線（中が透ける）＝なくなった向き')
+         + sp('例：相互→一方向＝灰の帯と珊瑚の破線（破線の「>」の向きの児童が、書かなくなった）。相互→なし＝破線3本の1枚の帯')
          + sp('細い淡い灰の線＝変わらない相互')
          + sp('太い黒の縁＝新しく被指名ゼロ・相互ゼロになった、またはグループから抜けた児童')
          + sp('変化の無い児童は薄くする')
@@ -835,6 +888,9 @@ function renderLegend() {
   } else if (CTX) {
     html += sp('左上の学期名か、図の余白を押す＝次の学期（最後の次は最初に戻る）');
   }
+  if (obsShown()) html += sp('━ 以下は担任の観察（児童の回答ではない）')
+    + sp('緑の二重線＝べったり・共依存／赤のジグザグ線＝犬猿の仲／紫の波線＝ついたり離れたり')
+    + sp('黒の矢印＝一方通行の思い（実線＝はっきり見える／破線＝推測）');
   // 常に出すのは「？」と、絞り込みの状態（どのグループを表示中か）だけ
   var on = hasSelection() && state.scope !== 'child'
     ? state.selected.slice().sort(function (x, y) { return x - y; }).map(function (i) { return 'G' + i; }).join('・') + ' のみ表示中' : '';
@@ -1105,6 +1161,152 @@ function syncChipFade() {
   box.classList.toggle('more', more);
 }
 
+/* ---------- 担任の観察（児童の回答とは別の層） ----------
+   回答の線（帯・中心へ曲がる）と混ざらないよう、細い線で外へ少し曲げて描く。色と形の両方で分ける（色覚の違い・白黒印刷でも残る）
+     べったり＝緑の二重線／犬猿＝赤のジグザグ線／ついたり離れたり＝紫の波線／思い＝黒の矢印（実線＝確か・破線＝推測） */
+var OBS_STYLE = {
+  'べったり':         { c:'#1E8E3E', label:'べったり・共依存' },
+  '犬猿':             { c:'#E0182D', label:'犬猿の仲' },
+  'ついたり離れたり': { c:'#7B3FBF', label:'ついたり離れたり' },
+  '思い':             { c:'#3A4458', label:'一方通行の思い' }
+};
+function obsShown() { return !!OBS && OBS_SHOW && !cmpOn(); }
+function obsList() {
+  if (!OBS) return [];
+  var t = state.scope === 'child' ? state.child : null;
+  return (OBS.obs || []).filter(function (o) { return nodeByN[o.a] && nodeByN[o.b] && (t == null || o.a === t || o.b === t); });
+}
+function obsPath(P, kind) {   // 形：中心線 P から点列を作る
+  var T = P[P.length - 1].s, out = [], step = 3, i, q;
+  if (kind === '犬猿') { var k = 0; for (var s0 = 0; s0 <= T; s0 += 5) { q = bandAtN(P, s0); var o = (k++ % 2 ? 3 : -3); out.push([q.x + q.nx * o, q.y + q.ny * o]); } }
+  else if (kind === 'ついたり離れたり') { for (var s1 = 0; s1 <= T; s1 += step) { q = bandAtN(P, s1); var w = 3 * Math.sin(s1 / 4); out.push([q.x + q.nx * w, q.y + q.ny * w]); } }
+  else for (i = 0; i < P.length; i++) out.push([P[i].x, P[i].y]);
+  return out.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+}
+function bandAtN(P, s) {   // 弧長 s の点と法線
+  for (var i = 1; i < P.length; i++) if (P[i].s >= s) { var a = P[i - 1], b = P[i], f = (s - a.s) / ((b.s - a.s) || 1);
+    return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, nx: a.nx, ny: a.ny }; }
+  return P[P.length - 1];
+}
+function obsDraw(g, A, B, o, sc, beta) {   // beta：負＝円の外へ曲げる（回答の帯は内へ曲がる）
+  sc = sc || 1;
+  var st = OBS_STYLE[o.kind], one = o.kind === '思い';
+  var P = bandCurve(A, B, beta, one ? 4 * sc : 0);   // 思いは組の見立てと重ならないよう右へずらす
+  var e = svgEl('g', { 'class': 'obs', 'data-kind': o.kind + (one ? (o.sure === '推測' ? ':推測' : ':確か') : '') });
+  if (o.kind === 'べったり') [1.8, -1.8].forEach(function (k) { e.appendChild(svgEl('polyline', { points: bandEdge(P, k * sc), fill: 'none', stroke: st.c, 'stroke-width': 1.5 * sc })); });
+  else if (one) {
+    var T = P[P.length - 1].s, tip = P[P.length - 1], q = bandAtN(P, Math.max(0, T - 8 * sc)), dx = tip.x - q.x, dy = tip.y - q.y, l = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / l, uy = dy / l, w = 3.6 * sc;
+    var body = P.filter(function (p) { return p.s <= T - 7 * sc; });
+    var at = { points: body.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' '), fill: 'none', stroke: st.c, 'stroke-width': 1.7 * sc };
+    if (o.sure === '推測') at['stroke-dasharray'] = (4 * sc) + ' ' + (3 * sc);
+    e.appendChild(svgEl('polyline', at));
+    e.appendChild(svgEl('polygon', { points: [tip.x + ',' + tip.y, (q.x - uy * w) + ',' + (q.y + ux * w), (q.x + uy * w) + ',' + (q.y - ux * w)].join(' '), fill: st.c }));
+  } else e.appendChild(svgEl('polyline', { points: obsPath(P, o.kind), fill: 'none', stroke: st.c, 'stroke-width': 1.7 * sc, 'stroke-linejoin': 'round' }));
+  if (o.memo || o.date) { var tt = svgEl('title', {}); tt.textContent = st.label + (o.memo ? '：' + o.memo : '') + (o.date ? '（' + o.date + '）' : ''); e.appendChild(tt); }
+  g.appendChild(e);
+}
+function renderObs() {
+  var layer = document.getElementById('obsLayer');
+  layer.innerHTML = '';
+  if (!obsShown() || (PRINTING && !document.getElementById('prObs').checked)) return;
+  obsList().forEach(function (o) {
+    var A = pos[o.a], B = pos[o.b];
+    if (!A || !B) return;
+    var dx = B.x - A.x, dy = B.y - A.y, L = Math.sqrt(dx * dx + dy * dy) || 1, ra = nodeR(o.a) + 2, rb = nodeR(o.b) + 2;
+    obsDraw(layer, { x: A.x + dx / L * ra, y: A.y + dy / L * ra }, { x: B.x - dx / L * rb, y: B.y - dy / L * rb }, o, 1, -0.1);
+  });
+  if (OBS_EDIT) OBS_PICK.forEach(function (n) {   // 書く時に選んだ児童
+    var p = pos[n]; if (!p) return;
+    layer.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: nodeR(n) + 5, fill: 'none', stroke: '#1B1F2A', 'stroke-width': 2.5, 'stroke-dasharray': '4 3', 'class': 'obs-pick' }));
+  });
+}
+function obsFind(a, b, one) {
+  return (OBS && OBS.obs || []).filter(function (o) { return one ? (o.kind === '思い' && o.a === a && o.b === b) : (o.kind !== '思い' && ((o.a === a && o.b === b) || (o.a === b && o.b === a))); })[0] || null;
+}
+function obsSample(kind, sure) {   // 書き込みのボタンに付ける小さな見本
+  var sv = svgEl('svg', { viewBox: '0 0 40 12', 'aria-hidden': 'true' });
+  obsDraw(sv, { x: 2, y: 6 }, { x: 38, y: 6 }, { kind: kind, sure: sure }, 0.8, 0);
+  return sv;
+}
+function obsPanelText() {
+  var L = obsList();
+  if (!L.length) return '■ 担任の観察（' + DATA.term + '）\n  まだありません（「観察を書く」で、丸を2つ押して書く）\n';
+  var order = ['犬猿', 'ついたり離れたり', 'べったり', '思い'];
+  return '■ 担任の観察（' + DATA.term + '・' + L.length + '件。児童の回答ではない）\n' + L.slice().sort(function (x, y) { return order.indexOf(x.kind) - order.indexOf(y.kind) || x.a - y.a; }).map(function (o) {
+    return '  ' + OBS_STYLE[o.kind].label + '：' + (o.kind === '思い' ? lab(o.a) + ' → ' + lab(o.b) + '（' + o.sure + '）' : lab(o.a) + ' ↔ ' + lab(o.b)) + (o.memo ? '　' + o.memo : '');
+  }).join('\n') + '\n';
+}
+function renderObsEditor() {
+  var box = document.getElementById('obsEd');
+  box.innerHTML = '';
+  box.style.display = (OBS_EDIT && obsShown()) ? '' : 'none';
+  if (!OBS_EDIT || !obsShown()) return;
+  var h = document.createElement('h3'); h.textContent = '観察を書く（' + DATA.term + '）'; box.appendChild(h);
+  var nt = document.createElement('div'); nt.className = 'ob-note';
+  nt.textContent = '担任の見立て。児童の回答とは別に「観察」シートに残る。丸を2つ押してから、種類を選ぶ。';
+  box.appendChild(nt);
+  var a = OBS_PICK[0], b = OBS_PICK[1];
+  var who = document.createElement('div'); who.className = 'ob-who'; who.id = 'obWho';
+  who.textContent = a == null ? '1人目の丸を押す' : b == null ? lab(a) + ' ↔ （2人目の丸を押す）' : lab(a) + ' ↔ ' + lab(b);
+  box.appendChild(who);
+  var ready = a != null && b != null && !OBS_BUSY;
+  var mk = function (text, kind, sure, pressed, fn, id) {
+    var bt = document.createElement('button'); bt.type = 'button'; if (id) bt.id = id;
+    if (kind) bt.appendChild(obsSample(kind, sure));
+    var tx = document.createElement('span'); tx.textContent = text; bt.appendChild(tx);
+    bt.setAttribute('aria-pressed', pressed ? 'true' : 'false'); bt.disabled = !ready;
+    bt.addEventListener('click', fn); return bt;
+  };
+  var memo = document.createElement('input'); memo.type = 'text'; memo.id = 'obMemo'; memo.placeholder = 'メモ（任意。見た場面など）'; memo.maxLength = 200;
+  var cur = ready ? obsFind(a, b, false) : null;
+  if (cur && cur.memo) memo.value = cur.memo;
+  var save = function (x, y, kind, sure, slotKind) { return function () { obsSave(x, y, kind, sure, memo.value, slotKind); }; };
+  var row = document.createElement('div'); row.className = 'ob-row';
+  var sp1 = document.createElement('span'); sp1.textContent = '2人の関係'; row.appendChild(sp1);
+  ['べったり', '犬猿', 'ついたり離れたり'].forEach(function (k) { row.appendChild(mk(OBS_STYLE[k].label, k, '', cur && cur.kind === k, save(a, b, cur && cur.kind === k ? '' : k, '', 'pair'), 'obK' + ['べったり', '犬猿', 'ついたり離れたり'].indexOf(k))); });
+  box.appendChild(row);
+  [[a, b], [b, a]].forEach(function (ab, i) {
+    var o = ready ? obsFind(ab[0], ab[1], true) : null;
+    var r2 = document.createElement('div'); r2.className = 'ob-row';
+    var sp2 = document.createElement('span'); sp2.textContent = ready ? ab[0] + '→' + ab[1] + ' の思い' : (i ? 'B→A' : 'A→B') + ' の思い'; r2.appendChild(sp2);
+    ['確か', '推測'].forEach(function (s) {
+      r2.appendChild(mk(s === '確か' ? 'はっきり' : '推測', '思い', s, o && o.sure === s, save(ab[0], ab[1], o && o.sure === s ? '' : '思い', s, '思い'), 'obO' + i + (s === '確か' ? 'a' : 'b')));
+    });
+    box.appendChild(r2);
+  });
+  var r3 = document.createElement('div'); r3.className = 'ob-row'; r3.appendChild(memo); box.appendChild(r3);
+  var r4 = document.createElement('div'); r4.className = 'ob-row';
+  if (OBS.prevTerm && !(OBS.obs || []).length) {
+    var cp = document.createElement('button'); cp.type = 'button'; cp.id = 'obCopy'; cp.textContent = OBS.prevTerm + 'の観察を写す'; cp.disabled = OBS_BUSY;
+    cp.addEventListener('click', function () { obsRun(OBS.copyObs()); }); r4.appendChild(cp);
+  }
+  var done = document.createElement('button'); done.type = 'button'; done.id = 'obDone'; done.textContent = '書き終える';
+  done.addEventListener('click', function () { OBS_EDIT = false; OBS_PICK = []; OBS_MSG = ''; render(); });
+  r4.appendChild(done); box.appendChild(r4);
+  var msg = document.createElement('div'); msg.className = 'ob-note'; msg.id = 'obMsg'; msg.textContent = OBS_BUSY ? '保存しています…' : OBS_MSG; box.appendChild(msg);
+  var nt2 = document.createElement('div'); nt2.className = 'ob-note';
+  nt2.textContent = '押してある種類をもう一度押すと消す。2人の関係は1組に1つ、思いは向きごとに1つ。';
+  box.appendChild(nt2);
+}
+function obsSave(a, b, kind, sure, memo, slotKind) { obsRun(OBS.setObs(a, b, kind, sure, memo, slotKind)); }
+function obsRun(pr) {
+  OBS_BUSY = true; OBS_MSG = ''; renderObsEditor();
+  Promise.resolve(pr).then(function () { OBS_BUSY = false; OBS_MSG = '保存しました。'; render(); },
+    function (err) { OBS_BUSY = false; OBS_MSG = '保存できませんでした：' + (err && err.message ? err.message : err); renderObsEditor(); });
+}
+function obsPick(n) {
+  if (OBS_PICK.length >= 2 || OBS_PICK[0] === n) OBS_PICK = [];
+  if (OBS_PICK[0] !== n) OBS_PICK.push(n);
+  OBS_MSG = '';
+  render();
+}
+function syncObsBtn() {
+  var b = document.getElementById('obsBtn');
+  b.style.display = OBS ? '' : 'none';
+  b.className = OBS_SHOW ? 'on' : ''; b.setAttribute('aria-pressed', OBS_SHOW ? 'true' : 'false');
+  b.disabled = cmpOn();
+}
+
 /* ---------- 全体描画 ---------- */
 function drawInto(edgeLayer, nodeLayer) {
   edgeLayer.innerHTML = ''; nodeLayer.innerHTML = '';
@@ -1219,6 +1421,15 @@ function render() {
   if (cmpOn()) renderCompare();
   else drawInto(document.getElementById('edgeLayer'), document.getElementById('nodeLayer'));
   renderLegend(); renderPanel(); renderStat(); syncChips(); renderDiffKeys();
+  if (!cmpOn()) renderObs();
+  syncObsBtn(); renderObsEditor();
+  if (obsShown() && !OBS_EDIT) {   // 観察を出している時：説明の最後に一覧と「観察を書く」
+    var pn = document.getElementById('panel');
+    pn.textContent += '\n' + obsPanelText();
+    var wb = document.createElement('button'); wb.type = 'button'; wb.id = 'obWrite'; wb.textContent = '観察を書く';
+    wb.addEventListener('click', function () { OBS_EDIT = true; OBS_PICK = state.scope === 'child' && state.child != null ? [state.child] : []; render(); document.querySelector('#sgRoot .sg-side').scrollTop = 0; });   // 書き込みは右の上に出る
+    pn.appendChild(wb);
+  }
 }
 
 /* ---------- 操作 ---------- */
@@ -1323,6 +1534,52 @@ var UI = {
       ok ? 'コピーしました。' : 'コピーできませんでした。枠内を選択して手動でコピーしてください。';
   },
 
+  // 担任の観察を出す・消す（端末に覚える）。消すと書き込みも閉じる
+  toggleObs: function () {
+    OBS_SHOW = !OBS_SHOW; if (!OBS_SHOW) { OBS_EDIT = false; OBS_PICK = []; }
+    try { localStorage.setItem(KEY_OBS, OBS_SHOW ? '1' : '0'); } catch (e) {}
+    render();
+  },
+
+  togglePrint: function () {
+    var box = document.getElementById('printBox'), open = !box.classList.contains('open');
+    box.classList.toggle('open', open);
+    document.getElementById('printBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.getElementById('printBtn').className = open ? 'on' : '';
+    var cb = document.getElementById('prObs');
+    cb.checked = false;                       // 観察の線は、毎回「入れない」から始める
+    cb.disabled = !obsShown() || !obsList().length;
+    cb.parentNode.style.opacity = cb.disabled ? '.45' : '';
+  },
+
+  // 印刷：#sgRoot だけを body の直下に移して印刷し、元の場所に戻す
+  print: function () {
+    var root = document.getElementById('sgRoot'), home = root.parentNode, next = root.nextSibling;
+    var withObs = document.getElementById('prObs').checked;
+    var title = (diffOn() && DIFF ? DIFF.prev + '→' + DIFF.cur + '（前回との差）' : DATA.term) + '　関係図' + (state.scope === 'child' && state.child != null ? '：' + lab(state.child) : '');
+    var d = new Date();
+    document.getElementById('sgPrintTitle').textContent = title;
+    document.getElementById('sgPrintNote').textContent = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' 印刷'
+      + (withObs ? '・担任の観察を含む' : '') + '　取扱注意：児童の目に触れない所に保管';
+    PRINTING = true; renderObs();
+    if (withObs && obsShown()) { var pn = document.getElementById('panel'); if (!/■ 担任の観察/.test(pn.textContent)) pn.textContent += '\n' + obsPanelText(); }
+    else if (!withObs) { var pn2 = document.getElementById('panel'); pn2.textContent = pn2.textContent.replace(/\n■ 担任の観察[\s\S]*$/, ''); }
+    document.getElementById('printBox').classList.remove('open');
+    document.documentElement.classList.add('sg-printing'); root.classList.add('printing');
+    document.body.appendChild(root);
+    var back = function () {
+      if (!PRINTING) return;
+      window.removeEventListener('afterprint', back);
+      document.documentElement.classList.remove('sg-printing'); root.classList.remove('printing');
+      if (home) home.insertBefore(root, next);
+      PRINTING = false;
+      document.getElementById('printBtn').className = ''; document.getElementById('printBtn').setAttribute('aria-expanded', 'false');
+      render();
+    };
+    window.addEventListener('afterprint', back);
+    try { window.print(); } finally { setTimeout(back, 0); }   // afterprint が来ない環境でも戻す
+  },
+
   pickChild: function (n) {
     state.child = parseInt(n, 10);
     document.getElementById('childSel').value = state.child;
@@ -1352,6 +1609,8 @@ function $(id) { return document.getElementById(id); }
 function mount(d, ctx) {
   CTX = (ctx && ctx.terms && ctx.terms.length >= 2 && typeof ctx.onTerm === 'function') ? ctx : null;
   MAKE_ANON = (ctx && typeof ctx.makeAnon === 'function') ? ctx.makeAnon : null;
+  OBS = (ctx && typeof ctx.setObs === 'function') ? ctx : null;
+  if (!OBS) { OBS_EDIT = false; OBS_PICK = []; }
   useData(normalize(d));
   var keepChild = (state.child != null && nodeByN[state.child]) ? state.child : null;
   state = { scope: keepChild != null ? state.scope : 'class', view: state.view, child: keepChild, selected: [], mode: state.mode };
@@ -1387,6 +1646,7 @@ function mount(d, ctx) {
 document.getElementById('svg').addEventListener('click', function (e) {
   if (!CTX || cmpOn()) return;   // 1学期ずつ・前回との差
   if (e.target.closest && e.target.closest('g.nd')) return;
+  if (OBS_EDIT && obsShown()) return;   // 書いている間は学期を替えない
   UI.nextTerm();
 });
 document.getElementById('chips').addEventListener('scroll', syncChipFade, { passive: true });
