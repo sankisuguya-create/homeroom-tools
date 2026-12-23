@@ -536,7 +536,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const file = page('App.html', G.jsonForHtml_(G.appData_()));
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(() => { if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); } });
   await p.goto('file://' + file);
   await p.click('#apTerm [data-v="2学期"]');
   await p.click('.ap-tabs [data-tab=socio]');
@@ -578,10 +577,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#apTerm [data-v="1学期"]');
   ok(/前の学期がありません/.test(await p.textContent('#panel')), '差：最初の学期は「前の学期がありません」');
   await p.reload(); await p.click('.ap-tabs [data-tab=socio]');
-  await p.waitForSelector('#mDiff.on', { timeout: 10000 }).catch(() => {});   // 描き終わるのを待つ（読み込み中に評価すると文脈が消えて即座に失敗するため、セレクタで待つ）
+  await p.waitForSelector('#mDiff.on', { timeout: 10000 }).catch(() => {}); await p.waitForSelector('#diffKeys [data-tr="01"]', { timeout: 10000 }).catch(() => {});   // 描き終わるのを待つ（読み込み中に評価すると文脈が消えて即座に失敗するため、セレクタで待つ）
   const mdc = await p.$eval('#mDiff', b => b.className + '/' + document.querySelector('.ap-tabs [aria-selected=true]')?.dataset.tab + '/' + JSON.stringify(Object.keys(localStorage).filter(k => /diff|mode/.test(k)).map(k => k + '=' + localStorage[k]))); ok(mdc.startsWith('on/'), '差：開き直しても差のまま（端末に保存）：' + mdc);
   await p.click('#apTerm [data-v="2学期"]');
   await p.click('#diffKeys [data-tr="01"]'); await p.reload(); await p.click('.ap-tabs [data-tab=socio]'); await p.click('#apTerm [data-v="2学期"]');
+  await p.waitForSelector('#diffKeys [data-tr="01"]', { timeout: 10000 }).catch(() => {});   // 開き直した後の描画を待つ
   ok(await p.$eval('#diffKeys [data-tr="01"]', b => b.getAttribute('aria-pressed')) === 'true', '差：出す・消すの選択も端末に保存');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
@@ -600,7 +600,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
   await p.addInitScript(() => {
-    if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); }
     window.__printed = [];
     window.print = () => { window.__printed.push({ obs: document.querySelectorAll('#obsLayer g.obs').length, moved: document.getElementById('sgRoot').parentNode === document.body,
       head: document.getElementById('sgPrintNote').textContent, panelObs: /■ 担任の観察/.test(document.getElementById('panel').textContent) }); };
@@ -676,7 +675,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
   await p.addInitScript(() => {
-    if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); }
     window.__printed = [];
     window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
     window.confirm = () => true;
