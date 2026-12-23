@@ -15,7 +15,7 @@
  *   入力       showEntry / saveNomination（先生用の入力画面）
  *************************************************************/
 
-const SOCIO_VER = 6;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
+const SOCIO_VER = 7;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
 
 const CLR = {
   mutual:'#1F7A8C', oneway:'#DCEBEE', diag:'#E2E6EC',
@@ -1183,6 +1183,9 @@ function apiCopyObs(from, to) {
      x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
    「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
+// 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
+const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '前に近かった組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
+const SEAT_LV = ['なし', '弱', '中', '強', '必ず'], SEAT_W_HIST = '何回前まで見るか';
 const SEAT_KEEP = 60;    // 画面に渡す記録の回数（新しい方から。月1回で5年分）
 const SEAT_TPL_MAX = 45000;   // テンプレート1つの JSON の上限（セルは5万字まで）
 function seatSheet_(name, head, note) {
@@ -1196,7 +1199,7 @@ function seatSheet_(name, head, note) {
   return sh;
 }
 function readSeats_() {
-  const ss = ss_(), out = { rounds: [], front: [], tpls: [] };
+  const ss = ss_(), out = { rounds: [], front: [], tpls: [], weights: {} };
   const sh = ss.getSheetByName(SHEET_SEAT);
   if (sh && sh.getLastRow() >= 2) {
     const by = {};
@@ -1215,6 +1218,12 @@ function readSeats_() {
     if (n > 0 && String(r[1]).trim() === '前の方' && out.front.indexOf(n) < 0) out.front.push(n);
   });
   out.front.sort((a, b) => a - b);
+  if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
+    const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
+    if (name === SEAT_W_HIST) { const n = parseInt(v, 10); if (n >= 1 && n <= 3) out.weights.histN = n; return; }
+    const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
+    if (k && lv >= 0) out.weights[k] = lv;
+  });
   const st = ss.getSheetByName(SHEET_SEATTPL);
   if (st && st.getLastRow() >= 2) st.getRange(2, 1, st.getLastRow() - 1, 3).getDisplayValues().forEach(r => {
     const name = String(r[0] || '').trim();
@@ -1279,6 +1288,21 @@ function apiSetSeatFront(list) {
     if (old > nums.length) sh.getRange(2 + nums.length, 1, old - nums.length, 2).clearContent();
   });
   return appData_();
+}
+// 条件の強さを残す。w＝{項目:0〜4}、histN＝1〜3。児童の情報は受け取らない（CSS から取り込んだ程度は、画面の中だけで使う）
+function apiSetSeatWeights(w, histN) {
+  checkUser_();
+  const rows = [];
+  Object.keys(SEAT_W).forEach(k => { const v = w ? Number(w[k]) : NaN; if (w && w[k] != null && v >= 0 && v <= 4 && v === Math.floor(v)) rows.push([SEAT_W[k], SEAT_LV[v]]); });
+  if (histN >= 1 && histN <= 3) rows.push([SEAT_W_HIST, String(Math.floor(histN))]);
+  return withLock_(() => {
+    const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
+    const old = Math.max(0, sh.getLastRow() - 1);
+    sh.getRange(1, 4, 1, 2).setValues([['条件の強さ', '強さ']]);
+    if (old) sh.getRange(2, 4, old, 2).clearContent();
+    if (rows.length) sh.getRange(2, 4, rows.length, 2).setValues(rows);
+    return readSeats_().weights;
+  });
 }
 // テンプレートを保存する（同じ名前は上書き）。data が空なら消す
 const SEAT_PRESETS = ['標準', 'コの字', '黒板向き'];

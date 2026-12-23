@@ -138,7 +138,7 @@ test('entryPayload_：入力画面に渡す材料', () => {
   G.saveNomination('3学期', 3, 'none', []);
   G.saveNomination('3学期', 5, 'absent', []);
   const p = j(G.entryPayload_('3学期'));
-  assert.equal(p.ver, 6);
+  assert.equal(p.ver, 7);
   assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
   assert.equal(p.kids[0].name, '佐藤 健太');
   assert.deepEqual(p.rows, { 2: [1] });
@@ -198,7 +198,7 @@ const BOOK2 = () => ({
 test('appData_：全学期の結果を1回で組み立てる', () => {
   const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE });
   const d = j(G.appData_());
-  assert.equal(d.ver, 6);
+  assert.equal(d.ver, 7);
   assert.deepEqual(d.terms, ['2学期', '3学期']);
   assert.equal(d.per['3学期'].R, 3);
   assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（被指名率100%）
@@ -505,4 +505,18 @@ test('観察・席の保存は、読んでから書き戻すまで鍵をかけ�
   assert.equal(writesInLock, 2);
   assert.equal(held, 0, '鍵を返す');
   void sh;
+});
+test('席替えの条件の強さ：シートに読める言葉で残し、前の方の一覧と互いに消さない', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');
+  G.apiSetSeatFront([1, 2, 3]);
+  let w = j(G.apiSetSeatWeights({ sep: 4, hist: 3, k3: 0, 変な項目: 2, sex: 9 }, 3));
+  assert.deepEqual(w, { sep: 4, hist: 3, k3: 0, histN: 3 }, '知らない項目・範囲の外は残さない');
+  let d = j(G.apiSetSeatFront([2]));
+  assert.deepEqual(d.seats.front, [2]);
+  assert.deepEqual(d.seats.weights, { sep: 4, hist: 3, k3: 0, histN: 3 }, '前の方を直しても強さは残る');
+  G.apiSetSeatWeights({ hist: 1 }, 1);
+  d = j(G.apiLoad());
+  assert.deepEqual(d.seats.weights, { hist: 1, histN: 1 });
+  assert.deepEqual(d.seats.front, [2], '強さを直しても前の方は残る');
 });

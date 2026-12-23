@@ -446,7 +446,7 @@
 <script>
 (function () {
 'use strict';
-var WANT = 6;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 7;   // Code.gs の SOCIO_VER と同じ値
 var KEY_TAB = 'socio.app.tab', KEY_TERM = 'socio.app.term', KEY_SORT = 'socio.app.rankSort';
 
 var D;
@@ -704,7 +704,8 @@ function seatCtx() {
   var send = function (fn, args) { return call(fn, args).then(function (d) { D = d; afterData(); }); };
   return { term: S.term, kids: kids, sex: sex, sep: sep, clique: (so.cliques || []).map(function (c) { return c.members; }), wants: wants, seats: D.seats || { rounds: [], front: [], tpls: [] },
     save: function (plan) { return send('apiSaveSeats', [plan]); }, drop: function (id) { return send('apiDropSeats', [id]); },
-    setFront: function (list) { return send('apiSetSeatFront', [list]); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
+    setFront: function (list) { return send('apiSetSeatFront', [list]); },
+    setWeights: function (w, h) { return call('apiSetSeatWeights', [w, h]).then(function (r) { if (D.seats) D.seats.weights = r; }); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
 }
 function saveObs(fn, args) {
   return call(fn, args).then(function (d) { D = d; afterData(); });

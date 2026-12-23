@@ -153,7 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const R = G.readRoster_();
   const nodes = m.rows.map(r => ({ n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate, nonresp: r.nonresp, rate: r.rate,
     cliques: cq.idsOf[r.n] || [], name: G.nameOf_(R, r.n), short: G.shortOf_(R, r.n), anon: G.anonOf_(R, r.n) }));
-  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 6, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
+  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 7, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
   const ctx = await browser.newContext({ viewport: { width: 920, height: 680 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
@@ -363,7 +363,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
 
 {
   const G = loadCode({ sheets: {} });
-  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 6, error: e.message }); }
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 7, error: e.message }); }
   const file = page('App.html', payload);
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -679,7 +679,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
     window.confirm = () => true;
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSaveSeatTpl'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
@@ -703,7 +703,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     const D = E.desks(t, 'row'), cells = r.seats.map((n, i) => n ? [n, D[i].b, D[i].x, D[i].y] : null).filter(Boolean);
     const m2 = E.model({ tpl: t, kids, rounds: [{ cells }], histN: 1 });
     const r2 = E.solve(m2, 7), at2 = {}; r2.seats.forEach((n, i) => { if (n) at2[n] = i; });
-    out.repeat = m2.hist.filter(pq => m2.nr.m[at2[pq[0]] * S + at2[pq[1]]] === 1).length; out.histPairs = m2.hist.length;
+    out.repeat = m2.hist.filter(pq => m2.nr.m[at2[pq[0]] * S + at2[pq[1]]] > 0.9).length; out.histPairs = m2.hist.length;
     const T0 = performance.now(); E.solve(m, 3); out.ms = performance.now() - T0;
     return out;
   });
@@ -737,6 +737,33 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(JSON.stringify(pst.atk) === '{"1":[0,0],"3":[0,2],"6":[2,1]}', '貼る：空のセルを空いた机として数える（詰めない）・空の行も1行：' + JSON.stringify(pst.atk));
   ok(JSON.stringify(pst.mvAt) === '{"1":[0,1],"3":[0,0],"4":[0,2],"6":[2,1]}' && pst.out === null, 'まとめて動かす：押し出された児童は空いた机へ。はみ出す時は動かさない：' + JSON.stringify(pst.mvAt));
   ok(pst.txt.startsWith('佐藤 健太\t高橋　陽菜'), '表をコピー：Excel に貼れるタブ区切り（フルネーム）');
+  // 条件の強さと CSS の項目
+  const cw = await p.evaluate(() => {
+    const E = window.SeatEngine, t = E.preset('標準', 32), kids = Array.from({ length: 32 }, (_, i) => i + 1), css = {}, out = {};
+    kids.forEach(n => { css[n] = { k3: n <= 4 ? 2 : 0, k1: n > 4 && n <= 12 ? 1 : 0, k7: n > 12 && n <= 20 ? 1 : 0, k2: n > 20 && n <= 24 ? 1 : 0 }; });
+    const run = (w, extra) => { const m = E.model(Object.assign({ tpl: t, kids, css, w }, extra || {})), r = E.solve(m, 5), at = {}; r.seats.forEach((n, i) => { at[n] = i; });
+      return { m, r, at, S: m.nr.S, txt: E.check(m, r.seats, String) }; };
+    const a = run({}); let near = 0; for (let i = 1; i <= 4; i++) for (let k = i + 1; k <= 4; k++) if (a.m.nr.m[a.at[i] * a.S + a.at[k]] > 0) near++;
+    const per = ks => Math.max(...Object.values(ks.reduce((o, n) => { const b = a.m.nr.block[a.at[n]]; o[b] = (o[b] || 0) + 1; return o; }, {})));
+    out.k3near = near; out.k1 = per([5, 6, 7, 8, 9, 10, 11, 12]); out.k7 = per([13, 14, 15, 16, 17, 18, 19, 20]); out.list = a.txt.list.map(x => x.text); out.good = a.txt.good;
+    // なし：項目を計算にも結果にも入れない／必ず・弱の違い
+    const off = run({ k3: 0, k1: 0, k7: 0, k2: 0 }); out.off = off.m.att.length;
+    out.wt = [0, 1, 2, 3, 4].map(v => E.model({ tpl: t, kids, w: { sep: v } }).wt.sep);
+    out.histMax = E.levels({ hist: 4 }).hist;
+    out.names = E.check(a.m, a.r.seats.slice().sort((x, y) => x - y), n => 'なまえ' + n).list.filter(x => /^k/.test(x.k)).map(x => x.text);
+    // 近さ：隣は同じ班より重い
+    out.side = [a.m.nr.m[1], a.m.nr.m[2]];
+    // 前の席替え：隣だった組は、同じ班なだけの組より重い
+    const D = E.desks(t, 'row'), m3 = E.model({ tpl: t, kids, rounds: [{ cells: D.map((d, i) => [i + 1, d.b, d.x, d.y]) }] }); out.h = [m3.PW[1], m3.PW[2]];
+    // 無理：前の方が多すぎる・離す組を近くに固定
+    out.pre = E.precheck(E.model({ tpl: t, kids, front: kids.slice(0, 20), far: [[21, 22]], fixed: { 30: 21, 31: 22 } }), String);
+    return out;
+  });
+  ok(cw.k3near === 0 && cw.k1 === 1 && cw.k7 === 1 && cw.list.length === 0 && cw.good.includes('問題行動を分ける'), 'CSS：問題行動は別の班でも近くにせず、学力しんどさ・賢いは1班1人に分ける：' + JSON.stringify([cw.k3near, cw.k1, cw.k7, cw.list]));
+  ok(cw.off === 0 && cw.wt[0] === 0 && cw.wt[1] < cw.wt[2] && cw.wt[2] < cw.wt[3] && cw.wt[4] === 1000 && cw.histMax === 2, '強さ：なし・弱・中・強・必ずで重さが変わる（必ずを選べない項目は初めの強さに戻す）：' + cw.wt);
+  ok(cw.names.length > 0 && !cw.names.some(t => /なまえ/.test(t)), 'CSS の項目の結果に名前を出さない：' + cw.names.join('／'));
+  ok(cw.side[0] === 1.5 && cw.side[1] === 1 && cw.h[0] > cw.h[1], '近さ：隣1.5・同じ班1。前の記録でも隣を重く見る：' + JSON.stringify([cw.side, cw.h]));
+  ok(cw.pre.length === 2 && /20人.*16/.test(cw.pre[0]) && /固定/.test(cw.pre[1]), '作る前に無理を知らせる：' + cw.pre.join('／'));
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
   ok(/まだ席の案がありません/.test(await p.textContent('#seState')) && await p.isDisabled('#seSave'), '席替え：初めは案がなく、決められない');
@@ -809,6 +836,31 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#seFront button >> nth=0');
   await p.waitForFunction(() => document.querySelectorAll('#seFront button').length === 1);
   ok(JSON.stringify(G.appData_().seats.front) === '[11]', '前の方：外すとシートからも消える');
+  // 条件の強さを変える → シートに残る
+  await p.evaluate(() => { document.getElementById('seCond').open = true; });
+  ok(await p.locator('#seW select').count() === 6 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
+  await p.selectOption('#seW [data-w=hist]', '3'); await p.click('#seHistN [data-v="3"]');
+  for (let i = 0; i < 40 && G.appData_().seats.weights.histN !== 3; i++) await p.waitForTimeout(50);
+  ok(JSON.stringify(G.appData_().seats.weights.hist) === '3' && G.appData_().seats.weights.histN === 3, '強さ：シートに残る（2台の端末で同じになる）');
+  // CSS から取り込む
+  await p.click('#seCss summary');
+  const pasteCss = (t) => p.evaluate(t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.getElementById('seCssText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
+  await pasteCss('1\t佐藤');
+  ok(/席替え用にコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 6, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
+  const cssText = ['CSS席替え\t4年1組\t2026年度', '番号\t名前\t性別\tk1:学力しんどさ\tk2:長欠・不登校傾向\tk3:問題行動\tk7:賢い\t離す']
+    .concat(Array.from({ length: 21 }, (_, i) => [i + 1, SEI[i] + '　' + MEI[i % MEI.length], i % 2 ? '女' : '男', i === 2 ? 1 : 0, 0, i < 3 ? 2 : 0, i === 5 ? 1 : 0, i === 0 ? '10' : i === 9 ? '1' : ''].join('\t')), ['30\t別組 花子\t女\t0\t0\t2\t0\t']).join('\n');
+  await pasteCss(cssText);
+  const cs = await p.textContent('#seCssState');
+  ok(/21／22人/.test(cs) && /問題行動 3人/.test(cs) && /離す 1組/.test(cs) && /合わない：別組 花子/.test(cs) && /見つからない：22/.test(cs), 'CSS：番号と名前で照らし、合わない児童を知らせる：' + cs.replace(/\n/g, '／'));
+  ok(await p.inputValue('#seCssText') === '' && await p.locator('#seW select').count() === 11 && !(await p.isDisabled('#seW [data-w=sex]')), 'CSS：貼った文字は残さず、強さに5項目が増え、性別も使える');
+  await p.click('#seMake');
+  ok(!/⚠/.test(await p.textContent('#seIssues')) && !(await p.locator('#seIssues li.ng').count()), 'CSS：取り込んだ条件で席を作る：' + await p.textContent('#seIssues'));
+  const seenLS = await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)));
+  ok(!/k3|問題行動|別組/.test(seenLS), 'CSS：端末に保存しない');
+  await p.screenshot({ path: path.join(OUT, 'seat-css.png') });
+  await p.click('#seCssDrop');
+  ok(await p.locator('#seW select').count() === 6 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
+  await p.evaluate(() => { document.getElementById('seCss').open = false; });
   // 型を作る
   await p.click('#seMode [data-v=edit]');
   ok(await p.isVisible('#seTopEdit') && await p.locator('#seSvg .grid line').count() > 10, '型を作る：線のグリッド');

@@ -120,7 +120,7 @@
    保存は1人ずつ。押した瞬間に画面を進め、保存は後ろで順に送る（失敗したらその児童を元に戻して知らせる）。 */
 (function () {
 'use strict';
-var WANT = 6;   // Code.gs の SOCIO_VER と同じ値
+var WANT = 7;   // Code.gs の SOCIO_VER と同じ値
 
 /* mount(payload, opts) で学期のデータを入れる。opts.onSaved：1人分を保存できた時、opts.onDone：最後の児童を保存し終えた時 */
 var P = {}, OPTS = {}, kids = [], byN = {}, blocked = false;
