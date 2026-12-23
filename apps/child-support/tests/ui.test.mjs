@@ -1229,7 +1229,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.goto('file://' + DIST); await p.waitForSelector('.gbtn');
+  await p.goto('file://' + DIST); await p.waitForSelector('.mchip'); // 件数の札が出る＝メニューの描き直しが終わってから押す（押している途中に描き直すとクリックが失われる）
   ok(await p.locator('.mname #mnm').count() === 1, '名前の無い先生には、メニューで名前を聞く');
   await p.fill('#mnm', '山田'); await p.click('#mnmok'); await p.waitForFunction(() => App.me.name === '山田' && !document.querySelector('.mname')); // 知らせの文は遅い端末で消えた後に見ることがあるので、登録の結果で待つ
   ok(await p.locator('.mname').count() === 0 && await p.evaluate(() => App.who(App.me.email)) === '山田', '登録すると欄が消え、記録に名前が出る');
