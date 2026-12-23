@@ -153,7 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const R = G.readRoster_();
   const nodes = m.rows.map(r => ({ n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate, nonresp: r.nonresp, rate: r.rate,
     cliques: cq.idsOf[r.n] || [], name: G.nameOf_(R, r.n), short: G.shortOf_(R, r.n), anon: G.anonOf_(R, r.n) }));
-  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 5, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
+  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 6, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
   const ctx = await browser.newContext({ viewport: { width: 920, height: 680 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
@@ -363,7 +363,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
 
 {
   const G = loadCode({ sheets: {} });
-  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 5, error: e.message }); }
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 6, error: e.message }); }
   const file = page('App.html', payload);
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -657,6 +657,131 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   G.apiSetObs('2学期', 3, 4, '', '', '', 'pair');
   G.apiCopyObs('1学期', '2学期');
   ok(sheet().filter(r => r[0] === '2学期').map(r => r[1] + '-' + r[2] + r[3]).sort().join() === '1-2犬猿,3-4べったり,3-4思い', '前の学期の観察を写す（この学期にある枠はそのまま）');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
+/* ---------- 席替え：計算の決まり・案を作る・入れ替え・記録・型を作る・モニター・印刷 ---------- */
+{
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  const NK = 22;
+  G.apiSetRoster(Array.from({ length: NK }, (_, i) => (i + 1) + '\t' + SEI[i] + ' ' + MEI[i % MEI.length]).join('\n'), '1学期');
+  for (let a = 1; a <= NK; a++) G.saveNomination('1学期', a, 'named', a === 22 ? [5] : [1 + (a % NK), 1 + ((a + 1) % NK)].filter(b => b !== a));
+  G.apiSetObs('1学期', 3, 4, '犬猿', '', '', 'pair');
+  G.apiSetObs('1学期', 7, 8, 'べったり', '', '', 'pair');
+  G.apiSetSeatFront([10, 11]);
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); }
+    window.__printed = [];
+    window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
+    window.confirm = () => true;
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSaveSeatTpl'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  // 計算の決まり（SeatEngine を直接）
+  const eng = await p.evaluate(() => {
+    const E = window.SeatEngine, out = {};
+    const t = E.preset('標準', 30); out.count = E.count(t); out.blocks = t.blocks.length;
+    const T = E.table(t); out.rows = T.rows; out.cols = T.cols;
+    // 班型と非班型で、机 i は同じ班
+    out.sameBlock = E.desks(t, 'row').every((d, i) => d.b === E.desks(t, 'group')[i].b);
+    const kids = Array.from({ length: 30 }, (_, i) => i + 1);
+    const m = E.model({ tpl: t, kids, sep: [[1, 2, '犬猿'], [3, 4, 'べったり']], clique: [[5, 6, 7]], wants: { 9: [10] }, front: [11, 12], fixed: { 31: 13 } });
+    const r = E.solve(m, 42);
+    const at = {}; r.seats.forEach((n, i) => { if (n) at[n] = i; });
+    const S = m.nr.S, near = (a, b) => m.nr.m[at[a] * S + at[b]];
+    out.sep = near(1, 2) + near(3, 4); out.front = [11, 12].every(n => m.nr.tr[at[n]] < 2);
+    out.fixed = at[13] === 31; out.want = near(9, 10) > 0; out.all = Object.keys(at).length;
+    out.check = E.check(m, r.seats, String).list.filter(x => x.ng).length;
+    // 前回同じ班だった組を避ける
+    const D = E.desks(t, 'row'), cells = r.seats.map((n, i) => n ? [n, D[i].b, D[i].x, D[i].y] : null).filter(Boolean);
+    const m2 = E.model({ tpl: t, kids, rounds: [{ cells }], histN: 1 });
+    const r2 = E.solve(m2, 7), at2 = {}; r2.seats.forEach((n, i) => { if (n) at2[n] = i; });
+    out.repeat = m2.hist.filter(pq => m2.nr.m[at2[pq[0]] * S + at2[pq[1]]] === 1).length; out.histPairs = m2.hist.length;
+    const T0 = performance.now(); E.solve(m, 3); out.ms = performance.now() - T0;
+    return out;
+  });
+  ok(eng.count === 32 && eng.blocks === 8 && eng.rows === 4 && eng.cols === 8, '型：30人は4人の班×8（机32）、表は4行×8列：' + JSON.stringify(eng));
+  ok(eng.sameBlock, '型：非班型と班型で、机は同じ班のまま');
+  ok(eng.sep === 0 && eng.front && eng.fixed && eng.want && eng.all === 30 && eng.check === 0, '計算：離す組は近くにしない・前の方・固定・挙げた児童を近くに：' + JSON.stringify(eng));
+  ok(eng.repeat <= 1, '計算：前回同じ班の組（' + eng.histPairs + '組）を、ほぼ同じ班にしない：' + eng.repeat);
+  ok(eng.ms < 1500, '計算：30人の案は1.5秒以内：' + Math.round(eng.ms) + 'ms');
+  // 画面
+  await p.click('.ap-tabs [data-tab=seat]');
+  ok(/まだ席の案がありません/.test(await p.textContent('#seState')) && await p.isDisabled('#seSave'), '席替え：初めは案がなく、決められない');
+  await p.click('#seMake');
+  ok(await p.locator('#seSvg g.dk').count() === 24 && /案 1／1（標準・22人）/.test(await p.textContent('#seState')), '席を作る：22人は机24（4人×6班）の案');
+  ok(!/⚠/.test(await p.textContent('#seIssues')), '席を作る：必ず守る条件（犬猿・べったり・前の方）を守る：' + await p.textContent('#seIssues'));
+  const seatOf = (n) => p.$$eval('#seSvg g.dk', (gs, n) => { const g = gs.find(g => [...g.querySelectorAll('text.num')].some(t => t.textContent === String(n))); return g ? +g.getAttribute('data-i') : -1; }, n);
+  const s1 = await seatOf(1), s2 = await seatOf(2);
+  await p.click('#seForm [data-v=group]');
+  ok(await seatOf(1) === s1 && await p.$eval('#seSvg g.dk', g => /rotate\((90|-90)/.test(g.innerHTML)), '班型にしても、同じ児童が同じ机（机は90°回る）');
+  await p.click('#seForm [data-v=table]');
+  ok(await seatOf(2) === s2, '表にしても、同じ児童が同じ机');
+  await p.click(`#seSvg g.dk[data-i="${s1}"]`); await p.click(`#seSvg g.dk[data-i="${s2}"]`);
+  ok(await seatOf(1) === s2 && await seatOf(2) === s1, '席を2つ押すと入れ替わる（表で）');
+  await p.click('#seForm [data-v=row]');
+  await p.click('#seSave');
+  await p.waitForFunction(() => /記録しました|決めた席/.test(document.getElementById('seState').textContent));
+  const rec = G.__created[0].__book['席'];
+  ok(rec && rec.getLastRow() === 1 + NK, '決める：「席」シートに1人1行（' + (rec ? rec.getLastRow() - 1 : 0) + '行）');
+  ok(await p.locator('#seHist li').count() === 1 && /標準/.test(await p.textContent('#seHist')), '決める：記録の一覧に出る');
+  await p.click('#seMake');
+  ok(/案 2／2/.test(await p.textContent('#seState')), '次の案は案2');
+  await p.click('#sePrev');
+  ok(/案 1／2/.test(await p.textContent('#seState')), '◀ 前の案');
+  // 印刷：児童に見せる形（名前だけ・番号なし）
+  await p.click('#sePrint');
+  const pr = await p.evaluate(() => window.__printed.pop());
+  ok(pr && pr.moved && pr.nums === 0 && /黒板/.test(pr.text), '印刷：児童に見せる席の図（番号は出さない）：' + JSON.stringify(pr && { moved: pr.moved, nums: pr.nums }));
+  // モニター：別の窓に名前だけの図
+  const [pop] = await Promise.all([p.waitForEvent('popup'), p.click('#seMon')]);
+  await pop.waitForSelector('#ms g.dk');
+  ok(await pop.locator('#ms g.dk').count() === 24 && await pop.locator('#ms text.num').count() === 0, 'モニターに出す：別の窓に、名前だけの席の図');
+  await pop.close();
+  // 取り消す
+  await p.click('#seDrop');
+  await p.waitForFunction(() => /まだありません/.test(document.getElementById('seHist').textContent));
+  ok(rec.getLastRow() === 1, '取り消す：記録が消える');
+  // 前の方を外す
+  await p.click('#seCond summary');
+  await p.click('#seFront button >> nth=0');
+  await p.waitForFunction(() => document.querySelectorAll('#seFront button').length === 1);
+  ok(JSON.stringify(G.appData_().seats.front) === '[11]', '前の方：外すとシートからも消える');
+  // 型を作る
+  await p.click('#seMode [data-v=edit]');
+  ok(await p.isVisible('#seTopEdit') && await p.locator('#seSvg .grid line').count() > 10, '型を作る：線のグリッド');
+  await p.click('#edGrid [data-v=dot]');
+  ok(await p.locator('#seSvg .grid circle').count() > 10 && await p.locator('#seSvg .grid line').count() === 0, '型を作る：点のグリッドに切り替える');
+  await p.click('#edAdd');
+  ok(/班 7・机 28/.test(await p.textContent('#edCount')), '班を置く：4人の班が1つ増える');
+  await p.click('#edRotR'); await p.click('#edRotR'); await p.click('#edRotR');
+  ok(/向き 45°/.test(await p.textContent('#edSelNote')), '回す：15°ずつ');
+  await p.click('#edSize [data-v="6"]');
+  ok(/机 30/.test(await p.textContent('#edCount')), '班の人数を6人に');
+  // ドラッグで動かす（グリッドに吸い付く）
+  const before = await p.evaluate(() => JSON.stringify(window.SeatView._ed.tpl.blocks[6].forms.row));
+  const box = await p.locator('#seSvg g.dk[data-b="6"] >> nth=0').boundingBox();
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 80, box.y + 60, { steps: 5 }); await p.mouse.up();
+  const after = await p.evaluate(() => window.SeatView._ed.tpl.blocks[6].forms.row);
+  ok(JSON.stringify(after) !== before && after.x % 20 === 0 && after.y % 20 === 0, '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
+  await p.click('#edForm [data-v=group]');
+  await p.fill('#edName', '理科室');
+  await p.click('#edSave');
+  await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
+  ok(G.appData_().seats.tpls.map(t => t.name).join() === '理科室', '型を保存：「席の型」シートに残る');
+  await p.click('#seMode2 [data-v=seat]');
+  ok(await p.$eval('#seTpl', s => s.value) === '理科室', '席替えに戻ると、保存した型を使う');
+  await p.click('#seMake');
+  ok(await p.locator('#seSvg g.dk').count() === 30, '保存した型で席を作る（机30）');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }

@@ -287,7 +287,7 @@ def write_or_check(dest: pathlib.Path, built: str, check: bool, bad):
         dest.write_text(built, encoding="utf-8")
 
 SOCIO = ROOT / "apps" / "sociometry"
-SOCIO_HTML = ["App", "SocioView", "EntryView", "Analysis", "Sidebar", "Sociogram", "Entry"]
+SOCIO_HTML = ["App", "SocioView", "EntryView", "Analysis", "Seats", "Sidebar", "Sociogram", "Entry"]
 
 def socio_targets():
     import json

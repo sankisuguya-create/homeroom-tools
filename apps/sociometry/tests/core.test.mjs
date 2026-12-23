@@ -138,7 +138,7 @@ test('entryPayload_：入力画面に渡す材料', () => {
   G.saveNomination('3学期', 3, 'none', []);
   G.saveNomination('3学期', 5, 'absent', []);
   const p = j(G.entryPayload_('3学期'));
-  assert.equal(p.ver, 5);
+  assert.equal(p.ver, 6);
   assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
   assert.equal(p.kids[0].name, '佐藤 健太');
   assert.deepEqual(p.rows, { 2: [1] });
@@ -198,7 +198,7 @@ const BOOK2 = () => ({
 test('appData_：全学期の結果を1回で組み立てる', () => {
   const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE });
   const d = j(G.appData_());
-  assert.equal(d.ver, 5);
+  assert.equal(d.ver, 6);
   assert.deepEqual(d.terms, ['2学期', '3学期']);
   assert.equal(d.per['3学期'].R, 3);
   assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（被指名率100%）
@@ -267,7 +267,7 @@ test('dist/Code.gs は src と同じ動きで、画面の HTML を全部持つ',
   const fs = await import('node:fs'); const path = await import('node:path'); const { fileURLToPath } = await import('node:url');
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'Code.gs');
   const G = loadCode({ sheets: BOOK2(), file: dist });
-  for (const n of ['App', 'SocioView', 'EntryView', 'Analysis', 'Sidebar', 'Sociogram', 'Entry']) assert.equal(G.htmlSrc_(n), read(n + '.html'), n);
+  for (const n of ['App', 'SocioView', 'EntryView', 'Analysis', 'Seats', 'Sidebar', 'Sociogram', 'Entry']) assert.equal(G.htmlSrc_(n), read(n + '.html'), n);
   assert.equal(j(G.appData_()).per['3学期'].R, 3);
   assert.equal(fs.readFileSync(dist, 'utf8').includes(read('Code.gs')), true, 'src/Code.gs をそのまま含む（python3 scripts/build.py で作り直す）');
 });
@@ -464,4 +464,45 @@ test('転入・転出：まだ無い月を選ぶと、暦の順で今ある回�
   assert.equal(kidsOf(d, '9月'), '1,3,4');
   d = j(G.apiAddTerm('6月'));
   assert.equal(kidsOf(d, '6月'), '1,3,4', '足した6月から外れる');
+});
+
+/* ---------- 席替え：記録・前の方・テンプレート ---------- */
+test('席替え：決めた席を記録し、取り消せる。前の方の児童とテンプレートを保存する', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔\n4\t田中 陽菜', '1学期');
+  let d = j(G.apiSaveSeats({ type: '標準', cells: [[1, 0, 100, 140], [2, 0, 180, 140], [3, 1, 340, 140], [4, 1, 420.4, 140]] }));
+  assert.equal(d.seats.rounds.length, 1);
+  assert.deepEqual(d.seats.rounds[0].cells, [[1, 0, 100, 140], [2, 0, 180, 140], [3, 1, 340, 140], [4, 1, 420, 140]], '位置は整数に丸めて残す');
+  assert.equal(d.seats.rounds[0].type, '標準');
+  assert.throws(() => G.apiSaveSeats({ type: '標準', cells: [[1, 0, 0, 0], [1, 1, 0, 0]] }), /同じ児童/);
+  // 同じ分にもう一度決めると、前の分を置き換える（押し直しで2回分にならない）
+  d = j(G.apiSaveSeats({ type: 'コの字', cells: [[1, 0, 0, 0], [2, 0, 80, 0]] }));
+  assert.equal(d.seats.rounds.length, 1);
+  assert.equal(d.seats.rounds[0].cells.length, 2);
+  d = j(G.apiDropSeats(d.seats.rounds[0].id));
+  assert.equal(d.seats.rounds.length, 0, '取り消すと記録が消える');
+  d = j(G.apiSetSeatFront([3, '1', 3, 0]));
+  assert.deepEqual(d.seats.front, [1, 3], '前の方：番号順・重なりなし');
+  d = j(G.apiSaveSeatTpl('4年の教室', JSON.stringify({ blocks: [{ size: 4, forms: { row: { x: 100, y: 100, a: 0 } } }] })));
+  assert.deepEqual(d.seats.tpls.map(t => t.name), ['4年の教室']);
+  assert.equal(d.seats.tpls[0].data.blocks[0].size, 4);
+  assert.throws(() => G.apiSaveSeatTpl('標準', '{"blocks":[{}]}'), /元からある型/);
+  assert.throws(() => G.apiSaveSeatTpl('空', '{"blocks":[]}'), /班が1つもありません/);
+  d = j(G.apiSaveSeatTpl('4年の教室', ''));
+  assert.equal(d.seats.tpls.length, 0, '中身が空なら消す');
+});
+test('観察・席の保存は、読んでから書き戻すまで鍵をかける（2つのタブから同時に保存しても消えない）', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲', '1学期');
+  let held = 0, writesInLock = 0, writesOutside = 0;
+  G.LockService = { getDocumentLock: () => null, getUserLock: () => ({ waitLock() { held++; }, releaseLock() { held--; } }) };
+  const sh = () => G.__created.length ? G.__created[0] : null;
+  const origSet = G.writeObsRows_;
+  G.writeObsRows_ = (rows) => { if (held > 0) writesInLock++; else writesOutside++; return origSet(rows); };
+  G.apiSetObs('1学期', 1, 2, '犬猿', '', '', 'pair');
+  G.apiCopyObs('1学期', '2学期');
+  assert.equal(writesOutside, 0, '鍵の外で書かない');
+  assert.equal(writesInLock, 2);
+  assert.equal(held, 0, '鍵を返す');
+  void sh;
 });

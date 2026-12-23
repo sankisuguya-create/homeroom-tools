@@ -40,6 +40,7 @@ export class FakeSheet {
     const rg = {
       getValues: () => { calls.read++; return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => sh.cell(r + i, c + j))); },
       getValue: () => { calls.read++; return sh.cell(r, c); },
+      getDisplayValues: () => { calls.read++; return Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => { const v = sh.cell(r + i, c + j); return v == null ? '' : String(v); })); },
       setValues: (v) => { if (v.length !== nr || v.some(x => x.length !== nc)) throw new Error('setValues の大きさが合わない'); v.forEach((row, i) => row.forEach((x, j) => sh.put(r + i, c + j, x))); return px; },
       setValue: (x) => { sh.put(r, c, x); return px; },
       clearContent: () => { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) sh.put(r + i, c + j, ''); return px; },
