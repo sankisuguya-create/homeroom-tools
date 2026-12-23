@@ -781,12 +781,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const made = (n) => p.waitForFunction(n => SeatView._st.cands.length === n && !SeatView._st.making, n);
   const foot = () => p.$$eval('#seFoot button', bs => bs.filter(b => b.offsetHeight).map(b => b.textContent).join('｜'));
   const nodes = () => p.$$eval('#seStage [data-tn]', bs => bs.map(b => b.dataset.tn).join());
-  ok(await nodes() === 'form,cond,make,paste' && await foot() === '次へ：席の条件', '全体図：初めは教室の形から。右下に次の1手：' + await foot());
+  ok(await nodes() === 'form,cond,make,paste,past' && await foot() === '次へ：席の条件', '全体図：初めは教室の形から。右下に次の1手：' + await foot());
   ok(await p.locator('#seTpl [data-t] svg').count() === 3, '教室の形：図を見て選ぶ');
   await p.click('#seNextCond');
   ok(await foot() === '席の案を3つ作る' && await p.locator('#seStage [data-tn=make].go').count() === 1 && await p.isVisible('#seW'), '席の条件：右に条件、右下に「席の案を3つ作る」');
   await p.click('#seMake'); await made(3);
-  ok(await p.locator('#seStage [data-tn^=p]:not([data-tn=paste])').count() === 3 && await foot() === '開いて直す｜この席に決める' && (await p.locator('#seStage em').allTextContents()).join() === '★合う', '席の案：3つ並び、いちばん合う案を選んだ状態で出す');
+  ok(await p.locator('#seStage [data-tn^=p]:not([data-tn^=pa])').count() === 3 && await foot() === '開いて直す｜この席に決める' && (await p.locator('#seStage em').allTextContents()).join() === '★合う', '席の案：3つ並び、いちばん合う案を選んだ状態で出す');
   ok(await p.evaluate(() => { const s = SeatView._st, f = c => c.c; return Math.min(...s.cands.map(f)) === s.cands[s.ci].c; }), '★は費用がいちばん小さい案');
   await p.click('#seStage [data-tn=p1]');
   await p.click('#seOpen');
@@ -901,7 +901,34 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 80, box.y + 60, { steps: 5 }); await p.mouse.up();
   const after = await p.evaluate(() => window.SeatView._ed.tpl.blocks[6].forms.row);
   ok(JSON.stringify(after) !== before && after.x % 20 === 0 && after.y % 20 === 0, '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
+  // 机ごと：足す・消す・離れた机を同じ班にする
+  const ed = (f) => p.evaluate(f); const cnt = () => p.textContent('#edCount'); const deskOf = (b, k) => p.click(`#seSvg g.dk[data-b="${b}"][data-k="${k}"]`);
+  await p.click('#edMode [data-v=desk]');
+  await p.click('#edAdd');
+  ok(/班 8・机 31/.test(await cnt()) && /選んだ机：8班/.test(await p.textContent('#edSelTitle')), '机ごと：机を1つ置く（1つだけの班になる）：' + await cnt());
+  const p0 = await ed(() => { const d = SeatEngine.desks(SeatView._ed.tpl, 'row').pop(); return [d.x, d.y]; });
+  await p.click('#edTo [data-b="0"]');
+  const j5 = await ed(() => { const E = SeatEngine, t = SeatView._ed.tpl, r = E.desks(t, 'row').filter(d => d.b === 0), g = E.desks(t, 'group').filter(d => d.b === 0); return { n: t.blocks[0].size, k: t.blocks.length, at: [r[4].x, r[4].y], far: Math.round(Math.min(...g.slice(0, 4).map(d => Math.hypot(d.x - g[4].x, d.y - g[4].y)))) }; });
+  ok(j5.n === 5 && j5.k === 7 && Math.hypot(j5.at[0] - p0[0], j5.at[1] - p0[1]) < 1 && j5.far < 90, '離れた机を1班の5人目に：非班型の場所はそのまま、班型では班の端に付く：' + JSON.stringify(j5));
+  await deskOf(1, 1);
+  const rest0 = await ed(() => JSON.stringify(SeatEngine.desks(SeatView._ed.tpl, 'row').filter(d => d.b === 1 && d.k !== 1).map(d => [d.x, d.y])));
+  await p.click('#edDel');
+  ok(/班 7・机 30/.test(await cnt()) && await ed(() => JSON.stringify(SeatEngine.desks(SeatView._ed.tpl, 'row').filter(d => d.b === 1).map(d => [d.x, d.y]))) === rest0, '机を1つ消す：残りの3つは動かない');
+  await p.click('#edMode [data-v=block]'); await deskOf(2, 0); await p.click('#edSize [data-v="3"]');
+  ok(/（3人）/.test(await p.textContent('#edSelTitle')) && /机 29/.test(await cnt()), '3人の班に整える');
+  // 番号：押した順
+  await p.click('#edMode [data-v=num]');
+  const ids = await ed(() => { SeatView._ed.tpl.blocks.forEach((B, i) => { B._t = i; }); return SeatView._ed.tpl.blocks.length; });
+  for (const t of [3, 1]) { const b = await p.evaluate(t => SeatView._ed.tpl.blocks.findIndex(B => B._t === t), t); await deskOf(b, 0); }
+  ok(await ed(() => SeatView._ed.tpl.blocks.map(B => B._t).join()) === '3,1,0,2,4,5,6' && /^3班にする班/.test(await p.textContent('#edHow')), '班の番号：押した順に1班・2班（残りは元の順）');
+  await deskOf(1, 0);
+  ok(/^2班にする班/.test(await p.textContent('#edHow')), '班の番号：最後に押した班をもう一度押すと取り消す');
+  await p.click('#edNumAuto');
+  ok(/付け終わりました/.test(await p.textContent('#edHow')) && await ed(() => { const D = SeatEngine.desks(SeatView._ed.tpl, 'row'), y = b => Math.min(...D.filter(d => d.b === b).map(d => d.y)); return y(0) <= y(ids_() - 1); function ids_() { return SeatView._ed.tpl.blocks.length; } }), '班の番号：左前から順に');
+  await ed(() => SeatView._ed.tpl.blocks.forEach(B => { delete B._t; }));
   await p.click('#edForm [data-v=group]');
+  await p.screenshot({ path: path.join(OUT, 'seat-edit.png') });
+  ok(/机が重なっています/.test(await p.textContent('#edOver')) && await p.evaluate(() => !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('標準', 30), 'group')).length && !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('コの字', 30), 'group')).length), '重なった机を知らせる（元からある形では出ない）：' + await p.textContent('#edOver'));
   await p.fill('#edName', '理科室');
   await p.click('#edSave');
   await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
@@ -910,10 +937,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await p.getAttribute('#seTpl [aria-checked=true]', 'data-t') === '理科室', '席替えに戻ると、保存した型を使う');
   // 上限（9つ）：断って知らせ、消すと作れる
   ok(await p.isDisabled('#seStage [data-tn=make]') === (await p.evaluate(() => SeatView._st.cands.filter(c => !c.parent).length >= 9)), '案は9つまで');
-  for (let i = 0; i < 3; i++) { await p.click('#seStage [data-tn^=p]:not([data-tn=paste]) >> nth=0'); await p.click('#seDel'); }
+  for (let i = 0; i < 3; i++) { await p.click('#seStage [data-tn^=p]:not([data-tn^=pa]) >> nth=0'); await p.click('#seDel'); }
   await p.click('#seStage [data-tn=make]'); await p.waitForFunction(() => !SeatView._st.making && SeatView._st.cands[SeatView._st.ci].tpl.name === '理科室');
   await p.click('#seOpen');
-  ok(await p.locator('#seSvg g.dk').count() === 30, '保存した型で席を作る（机30）');
+  ok(await p.locator('#seSvg g.dk').count() === 29 && await p.locator('#seSvg g.bno').count() === 7, '保存した型で席を作る（机29・班の番号7つ。3人・5人の班あり）');
+  // 前の席：日付を先に。空の図に、机を押して児童を入れる
+  await p.click('#seBack'); await p.click('#seStage [data-tn=past]');
+  ok(await foot() === '空の席の図を開く' && await p.isDisabled('#seManual'), '前の席：日付を選ぶまで進めない');
+  await p.fill('#sePastDate', '2026-05-11'); await p.selectOption('#sePastTpl', '標準');
+  await p.click('#seManual');
+  ok(await foot() === '5月11日の席として記録' && await p.locator('#seKids button').count() === NK && await p.isHidden('#seIssBox'), '前の席：空の図と、まだ入っていない児童の一覧。ボタンに日付：' + await foot());
+  await p.click('#seKids [data-n="3"]'); await p.click('#seKids [data-n="1"]');
+  const pre = await p.evaluate(() => { const c = SeatView._st.cands[SeatView._st.ci], T = SeatEngine.table(c.tpl); return [3, 1].map(n => { const i = c.seats.indexOf(n); return T.tr[i] + '-' + T.tc[i]; }).join() + '/' + SeatView._st.pick; });
+  ok(/^0-0,0-1\/\d+$/.test(pre), '前の席：左前から次の机へ進む：' + pre);
+  await p.click('#seSvg g.dk[data-i="0"]'); await p.click('#seOut');
+  ok(await p.locator('#seKids button').count() === NK - 1, '前の席：席から外すと一覧に戻る');
+  await p.click('#seKids [data-n="3"]'); for (let i = 0; i < NK - 2; i++) await p.click('#seKids button >> nth=0');
+  ok(await p.evaluate(() => { const c = SeatView._st.cands[SeatView._st.ci]; return new Set(c.seats.filter(Boolean)).size; }) === NK && await p.locator('#seKids').count() === 0, '前の席：全員入る');
+  await p.screenshot({ path: path.join(OUT, 'seat-past.png') });
+  await p.click('#seSave'); await p.waitForFunction(() => SeatView._st.node === 'hist');
+  ok(/2026\/05\/11/.test(await p.textContent('#seHist')) && await foot() === '＋ 前の席を入れる' && !(await p.evaluate(() => SeatView._st.cands.some(c => c.past))), '前の席：その日の記録になり、続けて入れられる');
+  await p.click('#sePastMore'); await p.fill('#sePastDate', '2026-06-08'); await p.fill('#sePasteText', tsv);
+  ok(await foot() === 'この席を開く', '前の席：Excel の表を貼ると、ボタンが替わる');
+  await p.click('#sePasteGo');
+  ok(await foot() === '6月8日の席として記録', '前の席：貼った席も、選んだ日で記録する');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }
