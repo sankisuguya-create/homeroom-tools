@@ -168,7 +168,7 @@
       if (!r.a.sib) return;
       var sn = S.kids[r.id].name.split(' ')[0], o = yearRows(FY, gs + 2).filter(function (q) { return !usedSib[q.id] && S.kids[q.id].name.split(' ')[0] === sn; })[0];
       if (!o) return;
-      usedSib[o.id] = 1; r.a.sib[0] = { r: S.kids[o.id].male ? '兄' : '姉', g: gs + 2, n: S.kids[o.id].name, id: o.id };
+      usedSib[o.id] = 1; S.kids[o.id].addr = S.kids[r.id].addr; r.a.sib[0] = { r: S.kids[o.id].male ? '兄' : '姉', g: gs + 2, n: S.kids[o.id].name, id: o.id };
     });
     // 4年の1人は今年度に転出した（今年度の名簿にいない）
     var g4 = yearRows(FY, 4); g4.splice(0, 1);
@@ -269,6 +269,11 @@
     return out;
   }
   function demoNc(fy) { var nc = {}; C.GRADES.forEach(function (gr) { nc[gr] = (S.ncls || {})[fy + '_' + gr] | 0; yearRows(fy, gr).forEach(function (r) { nc[gr] = Math.max(nc[gr], r.cls + 1); }); }); return nc; }
+  function demoFam() {
+    var l = demoSchool(FY), F = C.families(l);
+    return { fy: FY, nc: demoNc(FY), check: F.check, twin: C.twinChecks(l.map(function (k) { return Object.assign({ addr: S.kids[k.id].addr }, k); }), F.root, S.notTwin || {}),
+      kids: l.map(function (k) { return { id: k.id, name: k.name, male: k.male, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) };
+  }
   // 予約の見本：転入1件（きょうだい2人）
   function demoResv() {
     if (S.resv) return S.resv;
@@ -290,7 +295,14 @@
     fiscalYear: FY,
     rosterYears: function () { gen(); var ys = {}; ys[FY] = 1; ys[FY + 1] = 1; Object.keys(S.years).forEach(function (y) { if (Object.keys(S.years[y]).some(function (g) { return S.years[y][g].length; })) ys[y] = 1; }); return later(Object.keys(ys).map(Number).sort()); },
     menu: function (fy) { var self = this; return Promise.all([self.listGrades(fy), self.settings(), self.rosterYears ? self.rosterYears() : Promise.resolve([FY])]).then(function (r) { return { grades: r[0], settings: r[1], years: r[2], reserve: { n: demoResv().length, late: 0, err: 0, done: [] } }; }); },
-    families: function () { gen(); var l = demoSchool(FY), F = C.families(l); return later({ fy: FY, nc: demoNc(FY), check: F.check, kids: l.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) }); },
+    families: function () { gen(); return later(demoFam()); },
+    twinSave: function (x) { gen();
+      var at = {}; for (var gr = 1; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { at[r.id] = { r: r, g: gr }; });
+      var put = function (own, o, older) { var a = at[own].r.a, k = S.kids[o], l = C.normSibs(a.sib || []).filter(function (s) { return s.id !== o; }); l.push({ r: C.sibRel(older, k.male), g: at[o].g, n: k.name, id: o }); a.sib = C.normSibs(l); };
+      x.twins.forEach(function (t) { put(t[0], t[1], false); put(t[1], t[0], true); });
+      S.notTwin = S.notTwin || {}; x.not.forEach(function (l) { l.forEach(function (p, i) { l.slice(i + 1).forEach(function (q) { S.notTwin[C.pairKey(p, q)] = 1; }); }); });
+      return later(demoFam());
+    },
     reserveList: function () { gen();
       var l = demoSchool(FY), F = C.families(l), nc = {}, dec = {}; nc[FY] = demoNc(FY); nc[FY + 1] = demoNc(FY + 1);
       Object.keys(S.decisions).forEach(function (k) { dec[k] = 1; });
@@ -436,6 +448,10 @@
       var out = [];
       for (var gr = 1; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { var s = S.kids[r.id]; var a = {}; C.ATTRS.forEach(function (at) { if (r.a[at.k]) a[at.k] = r.a[at.k]; }); out.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: r.cls, a: a }); });
       return later(out);
+    },
+    sibKids: function () { gen();
+      var l = []; for (var gr = 0; gr <= 6; gr++) yearRows(FY, gr).forEach(function (r) { var s = S.kids[r.id]; l.push({ id: r.id, name: s.name, kana: s.kana, male: s.male, grade: gr, cls: r.cls, addr: s.addr }); });
+      return later(C.sibKids(l));
     },
     schoolIncidents: function () { gen();
       var out = {};

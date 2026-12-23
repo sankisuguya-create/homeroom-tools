@@ -823,7 +823,9 @@ var apiImportRoster_ = api_('apiImportRoster', function (fy, grade, rows, opt) {
           if (+s.g === grade && tw[sid]) r = CONFIG.sibRel(/[兄姉]/.test(tw[sid]), /[兄弟]/.test(r));
           return { r: r, g: s.g, n: s.n, id: sid }; // 兄弟の児童に結び付ける（学年は名簿から読む）
         }));
-        var val = JSON.stringify(list);
+        // 貼る表に載っていない双子（名簿で登録した分）は残す
+        CONFIG.normSibs(String(r0 && r0.sib || '')).forEach(function (s) { if (tw[s.id] && !list.some(function (o) { return o.id === s.id; })) list.push(s); });
+        var val = JSON.stringify(CONFIG.normSibs(list));
         if (r0) { if (String(r0.sib || '') !== val) writeCell_(atS, r0, 'sib', val); }
         else newS.push({ id8: String(x.id), sib: val });
       });
@@ -893,6 +895,8 @@ function replaceIds_(fy, map) {
     });
   });
   sw('pairs_carry', ['a', 'b']); sw('incident_kids', ['id8']); sw('reserve', ['id8']);
+  var nt = Object.keys(notTwins_()), nt2 = nt.map(function (k) { var p = k.split(':'); return CONFIG.pairKey(map[p[0]] || p[0], map[p[1]] || p[1]); });
+  if (nt.join() !== nt2.join()) setSetting_('nottwin', { p: nt2 });
 }
 
 // 名簿から外す：転出した児童（配慮項目・経緯は過年度の記録として残し、年度替わりで消す）と、誤って登録した児童（その年度の配慮項目も消す）。
@@ -983,11 +987,49 @@ function classCounts_(fy) {
 // 全校の在籍と家庭数（今年度）。fam＝家庭数に数える児童、check＝兄弟の欄が名簿と結び付かない児童
 var apiFamilies_ = api_('apiFamilies', function () {
   var FY = CONFIG.fiscalYear();
-  want_(['roster_' + FY, 'attrs_' + FY]);
+  want_(['roster_' + FY, 'attrs_' + FY, 'settings']);
   readLog_('families', 0);
   requireTeacher_();
-  var list = schoolList_(FY), F = CONFIG.families(list);
-  return { fy: FY, nc: classCounts_(FY), check: F.check, kids: list.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) };
+  return familiesOut_();
+});
+// 双子でないと確かめた2人の印（設定の nottwin。児童IDの対だけを持つ）
+function notTwins_() { var o = {}; ((getSetting_('nottwin', null) || {}).p || []).forEach(function (k) { o[k] = 1; }); return o; }
+// twin＝双子かもしれない児童のまとまり（CONFIG.twinChecks）。住所は渡さない
+function familiesOut_() {
+  var FY = CONFIG.fiscalYear(), list = schoolList_(FY), F = CONFIG.families(list), ad = {};
+  rosterRows_(FY).forEach(function (r) { ad[r.id] = r.addr; });
+  return { fy: FY, nc: classCounts_(FY), check: F.check, twin: CONFIG.twinChecks(list.map(function (k) { return { id: k.id, name: k.name, grade: k.grade, cls: k.cls, no: k.no, addr: ad[k.id] }; }), F.root, notTwins_()),
+    kids: list.map(function (k) { return { id: k.id, name: k.name, male: k.male, grade: k.grade, cls: k.cls, no: k.no, sp: k.sp, fam: F.rep[k.id] ? 1 : 0 }; }) };
+}
+// 双子の確認をまとめて残す。x：{ twins: [[上の児童ID, 下の児童ID]], not: [[双子でない児童ID…]] }
+// 双子は、今年度と（もう来年度の名簿にいれば）来年度の、お互いの兄弟の欄に書く（転入の予約と同じく、決定の後の今年度も書く。家庭数は今年度の名簿で数えるため）
+var apiTwinSave_ = api_('apiTwinSave', function (x) {
+  var by = requireTeacher_(), FY = CONFIG.fiscalYear(), twins = (x && x.twins) || [], not = (x && x.not) || [];
+  if (!twins.length && !not.length) throw userError_('確かめた児童がいません');
+  return withLock_(function () {
+    var at = {}; rosterRows_(FY).forEach(function (r) { if (r.grade >= 1 && r.grade <= 6) at[r.id] = r; });
+    var group = function (l) { // 先に全部確かめる（途中で断って半分だけ書くことがないように）
+      var k = (l || []).map(function (id) { return at[String(id)]; });
+      if (k.length < 2 || k.some(function (r, i) { return !r || r.grade !== k[0].grade || k.indexOf(r) !== i; })) throw userError_('名簿が変わっています。画面を開き直してください');
+      return k;
+    };
+    twins = twins.map(function (t) { return group(t).slice(0, 2); }); not = not.map(group);
+    [FY, FY + 1].forEach(function (fy) {
+      var here = {}; rosterRows_(fy).forEach(function (r) { here[r.id] = r; });
+      twins.forEach(function (t) {
+        var a = here[t[0].id], b = here[t[1].id]; if (!a || !b) return;
+        addSibs_(fy, a.id, [{ r: CONFIG.sibRel(false, b.male), g: b.grade, n: b.name, id: b.id }], true);
+        addSibs_(fy, b.id, [{ r: CONFIG.sibRel(true, a.male), g: a.grade, n: a.name, id: a.id }], true);
+      });
+    });
+    if (not.length) {
+      var o = notTwins_();
+      not.forEach(function (l) { l.forEach(function (p, i) { l.slice(i + 1).forEach(function (q) { o[CONFIG.pairKey(p.id, q.id)] = 1; }); }); });
+      setSetting_('nottwin', { p: Object.keys(o).filter(function (k) { return k.split(':').every(function (id) { return at[id]; }); }) }); // 名簿にいない児童の印は落とす
+    }
+    log_(by, 'twinSave', twins.length + not.length);
+    return familiesOut_();
+  });
 });
 
 // ===== 転出入の予約 =====
@@ -1177,14 +1219,14 @@ function reserveIn_(x, group) {
   return note.join('。');
 }
 // 兄弟の欄に、まだ無い兄弟を足す
-function addSibs_(fy, id, add) {
+function addSibs_(fy, id, add, setRel) { // setRel：もう書いてある兄弟の続柄も書き換える（双子の上下を人が選んだ時）
   if (!add.length) return;
   ensureCols_('attrs_' + fy, attrsHead_());
   var t = read_('attrs_' + fy), row = null; t.rows.forEach(function (r) { if (String(r.id8) === id) row = r; });
   var cur = CONFIG.normSibs(String(row && row.sib || '')), n0 = cur.length;
   add.forEach(function (s) {
     var hit = cur.filter(function (c) { return c.id === s.id || (!c.id && c.g === s.g && c.n && normName_(s.n).slice(-normName_(c.n).length) === normName_(c.n)); })[0]; // 先に手で書いてあった兄弟には、番号だけを付ける
-    if (hit) { if (!hit.id) { hit.id = s.id; n0 = -1; } } else cur.push(s);
+    if (hit) { if (!hit.id) { hit.id = s.id; n0 = -1; } if (setRel && hit.r !== s.r) { hit.r = s.r; n0 = -1; } } else cur.push(s);
   });
   if (cur.length === n0) return;
   var val = JSON.stringify(CONFIG.normSibs(cur));
@@ -1767,6 +1809,15 @@ var apiSchoolKids_ = api_('apiSchoolKids', function () {
   });
 });
 
+// 兄弟の候補（名簿の備考の窓で兄弟を足す時だけ読む）：名前・よみ・性別・学年・組と、同じ住所の児童どうしの番号。住所そのもの・配慮項目は渡さない
+var apiSibKids_ = api_('apiSibKids', function () {
+  var FY = CONFIG.fiscalYear();
+  want_(['roster_' + FY]);
+  readLog_('sibKids', 0);
+  requireTeacher_();
+  return CONFIG.sibKids(rosterRows_(FY));
+});
+
 var apiSchoolIncidents_ = api_('apiSchoolIncidents', function () {
   readLog_('schoolIncidents', 0);
   requireTeacher_();
@@ -2299,6 +2350,9 @@ var apiPurge_ = api_('apiPurge', function (ids) {
       } else if (/^scores_/.test(key)) {
         Object.keys(v.s || {}).forEach(function (id) { if (set[id]) { delete v.s[id]; ch = true; } });
         if (ch) setSetting_(key, v);
+      } else if (key === 'nottwin') {
+        var nt = (v.p || []).filter(function (k) { return !k.split(':').some(function (id) { return set[id]; }); });
+        if (nt.length !== (v.p || []).length) setSetting_(key, nt.length ? { p: nt } : null);
       } else if (/^incdraft_/.test(key)) {
         var js = String(r.json);
         if (Object.keys(set).some(function (id) { return js.indexOf('"' + id + '"') >= 0; })) setSetting_(key, null);
@@ -2349,11 +2403,13 @@ function apiAllIncidents() { return apiAllIncidents_.apply(null, arguments); }
 function apiIncident() { return apiIncident_.apply(null, arguments); }
 function apiSearchIncidents() { return apiSearchIncidents_.apply(null, arguments); }
 function apiFamilies() { return apiFamilies_.apply(null, arguments); }
+function apiTwinSave() { return apiTwinSave_.apply(null, arguments); }
 function apiReserveList() { return apiReserveList_.apply(null, arguments); }
 function apiReserveSave() { return apiReserveSave_.apply(null, arguments); }
 function apiReserveCancel() { return apiReserveCancel_.apply(null, arguments); }
 function apiReserveRun() { return apiReserveRun_.apply(null, arguments); }
 function apiSchoolKids() { return apiSchoolKids_.apply(null, arguments); }
+function apiSibKids() { return apiSibKids_.apply(null, arguments); }
 function apiSchoolIncidents() { return apiSchoolIncidents_.apply(null, arguments); }
 function apiDecide() { return apiDecide_.apply(null, arguments); }
 function apiUndoDecide() { return apiUndoDecide_.apply(null, arguments); }

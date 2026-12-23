@@ -217,6 +217,54 @@
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 住所の比べ方：全角・半角、空白、横棒の種類、「丁目・番地・番・号」の違いをそろえる
+  CONFIG.addrKey = function (s) {
+    return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[‐-―−ー]/g, '-').replace(/(\d)(?:丁目|番地の?|番|号|の)(?=\d)/g, '$1-').replace(/(\d)(?:番地|番|号)(?!\d)/g, '$1');
+  };
+  // 兄弟の候補（名簿の備考の窓）：全校の児童 [{ id, name, kana, male, grade, cls, addr }]。住所そのものは渡さず、同じ住所の児童に同じ番号 h を付ける。番地（数字）の無い住所は比べない
+  CONFIG.sibKids = function (list) {
+    var n = {}, no = {}, c = 0, key = list.map(function (k) { var a = CONFIG.addrKey(k.addr); return /\d/.test(a) ? a : ''; });
+    key.forEach(function (a) { if (a) n[a] = (n[a] || 0) + 1; });
+    return list.map(function (k, i) {
+      var o = { id: k.id, name: k.name, kana: k.kana, male: k.male, grade: k.grade, cls: k.cls }, a = key[i];
+      if (a && n[a] > 1) o.h = no[a] = no[a] || ++c;
+      return o;
+    });
+  };
+  // 候補を選ぶ：打っていない時は同じ住所の児童、いなければ同じ姓の児童。打った時は名前・よみの一部で全校から探し、同じ住所・同じ姓を先に。
+  // self：{ id, name }、skip：もう兄弟に入れた児童ID、disp：外字を画面の字に直す関数。返り値の same は同じ住所の印
+  CONFIG.sibHits = function (list, self, q, skip, disp) {
+    var norm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var sur = function (s) { var p = String(s || '').trim().split(/\s+/); return p.length > 1 ? norm(p[0]) : ''; };
+    var me = list.filter(function (k) { return k.id === self.id; })[0] || {}, my = sur(disp(self.name)), t = norm(q);
+    var l = list.filter(function (k) { return k.id !== self.id; }).map(function (k) { return { k: k, same: !!me.h && k.h === me.h, sur: !!my && sur(disp(k.name)) === my }; });
+    if (t) l = l.filter(function (x) { return norm(disp(x.k.name)).indexOf(t) >= 0 || norm(x.k.kana).indexOf(t) >= 0; });
+    else { var home = l.filter(function (x) { return x.same; }); l = home.length ? home : l.filter(function (x) { return x.sur; }); }
+    var rank = function (x) { return (x.same ? 0 : 2) + (x.sur ? 0 : 1); };
+    return l.filter(function (x) { return skip.indexOf(x.k.id) < 0; }).sort(function (a, b) { return rank(a) - rank(b) || a.k.grade - b.k.grade || a.k.cls - b.k.cls || (a.k.kana || '').localeCompare(b.k.kana || '', 'ja'); });
+  };
+  CONFIG.pairKey = function (a, b) { return [String(a), String(b)].sort().join(':'); };
+  // 双子かもしれない児童：同じ学年・別の組・同じ姓で、まだ兄弟としてつながっていない児童を、学年と姓でまとめる（校務システムの名簿には双子が載らないため、人が確かめる）
+  // list：[{ id, name, grade, cls, no, addr }]、root：families の root、done：「双子でない」と確かめた2人の印 { 'id:id': 1 }
+  // 返り値：[{ g, sur, ids, same }]。same＝まとまりの中のほかの児童と同じ住所の児童。同じ住所のいるまとまりを先に
+  CONFIG.twinChecks = function (list, root, done) {
+    var by = {}, h = {}, out = [];
+    CONFIG.sibKids(list).forEach(function (k) { if (k.h) h[k.id] = k.h; });
+    list.forEach(function (k) {
+      var p = String(k.name || '').trim().split(/[\s　]+/); if (p.length < 2 || !(k.grade >= 1 && k.grade <= 6)) return; // 姓と名が分かれていない名前は、姓が決まらない
+      var key = k.grade + ':' + p[0].normalize('NFKC'); (by[key] = by[key] || { g: k.grade, sur: p[0], l: [] }).l.push(k);
+    });
+    Object.keys(by).forEach(function (key) {
+      var b = by[key], open = {}, same = {};
+      b.l.forEach(function (x, i) { b.l.slice(i + 1).forEach(function (y) {
+        if (x.cls === y.cls || root[x.id] === root[y.id] || done[CONFIG.pairKey(x.id, y.id)]) return;
+        open[x.id] = open[y.id] = 1; if (h[x.id] && h[x.id] === h[y.id]) same[x.id] = same[y.id] = 1;
+      }); });
+      var ids = b.l.filter(function (k) { return open[k.id]; }).sort(function (p, q) { return p.cls - q.cls || p.no - q.no; }).map(function (k) { return k.id; });
+      if (ids.length) out.push({ g: b.g, sur: b.sur, ids: ids, same: ids.filter(function (id) { return same[id]; }) });
+    });
+    return out.sort(function (a, b) { return !!b.same.length - !!a.same.length || a.g - b.g || a.sur.localeCompare(b.sur, 'ja'); });
+  };
   // 双子の上下が分からない時（転入したばかり）の仮の決め方：よみのあいうえお順で早い方を兄・姉とする。a が上なら true。{ id, name, kana }
   CONFIG.twinOlder = function (a, b) {
     var f = function (s) { return String(s || '').replace(/[\s　]/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };

@@ -826,6 +826,35 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     ok('apiRemoveKids', FY, 2, ['Y1'], 'leave');
     assert.deepEqual(boot(5).fam, ['会田 兄', '謎 太']);
   });
+  test(`双子の要確認（${label}）：同学年・別の組・同姓だけを出し、双子の登録・双子でないの確認で消え、貼り直しても残る`, () => {
+    const { ok, imp, kid, boot, call, FY, sheet } = start();
+    const rows4 = [{ ...kid('A1', '会田 一', 1), addr: '見本市1-2-3' }, { ...kid('A2', '会田 二', 1, null, 1), addr: '見本市１丁目2-3', male: false }, kid('A3', '木村 三', 2), kid('A4', '木村 四', 2, null, 1), kid('A5', '木村 五', 3), kid('A6', '森 六', 4), kid('A7', '森 七', 5)];
+    imp(4, rows4); imp(5, [kid('B1', '木村 兄', 1, [{ r: '?', g: 4, cls: 1, no: 2, n: '木村 三' }])]);
+    let f = ok('apiFamilies');
+    assert.deepEqual(f.twin.map(x => [x.g, x.sur, x.ids.join(), x.same.join()]), [[4, '会田', 'A1,A2', 'A1,A2'], [4, '木村', 'A3,A5,A4', '']], '同じ組だけの姓・別の学年は出さない。同じ住所が先');
+    assert.ok(!/見本市/.test(JSON.stringify(f)));
+    const fam0 = f.kids.filter(k => k.fam).length;
+    assert.match(call('apiTwinSave', { twins: [['A1', 'B1']], not: [] }).err, /開き直して/); assert.match(call('apiTwinSave', { twins: [], not: [] }).err, /いません/);
+    f = ok('apiTwinSave', { twins: [['A2', 'A1']], not: [['A3', 'A4', 'A5']] });
+    assert.equal(f.twin.length, 0); assert.equal(f.kids.filter(k => k.fam).length, fam0 - 1, '双子は1家庭になる');
+    const sib = id => boot(4).rows.find(r => r.id === id).a.sib.map(s => s.r + s.id).join();
+    assert.equal(sib('A1'), '姉A2'); assert.equal(sib('A2'), '弟A1');
+    imp(4, rows4.map(r => r.id === 'A1' ? { ...r, sib: [{ r: '兄', g: 6, cls: 1, no: 1, n: '会田 上' }] } : r));
+    assert.match(sib('A1'), /姉A2/, '双子の載っていない表を貼り直しても消えない'); assert.equal(ok('apiFamilies').twin.length, 0);
+    imp(4, [kid('A8', '木村 八', 6, null, 1)]); assert.deepEqual(ok('apiFamilies').twin.map(x => x.ids.join()), ['A3,A5,A8'], '後から入った同姓は、新しい組み合わせだけ出る');
+    assert.equal(sheet('settings').filter(r => r.key === 'nottwin').length, 1);
+  });
+  test(`兄弟の候補（${label}）：同じ住所の児童に同じ番号を付け、住所と配慮項目は渡さない`, () => {
+    const { ok, imp, kid, ctx } = start();
+    imp(4, [{ ...kid('A1', '会田 一', 1), addr: '見本市１丁目2番地3号' }, { ...kid('A2', '木村 二', 2), addr: '見本市' }]);
+    imp(2, [{ ...kid('B1', '別姓 三', 1), addr: '見本市1-2-3' }, { ...kid('B2', '会田 四', 2), addr: '見本市' }]);
+    const l = ok('apiSibKids'), by = Object.fromEntries(l.map(k => [k.id, k]));
+    assert.ok(by.A1.h && by.A1.h === by.B1.h); assert.ok(!by.A2.h && !by.B2.h, '番地の無い住所は比べない');
+    assert.ok(l.every(k => !('addr' in k) && !('a' in k)) && !/見本市/.test(JSON.stringify(l)));
+    const hit = (self, q, skip = []) => ctx.CONFIG.sibHits(l, by[self], q, skip, x => x).map(x => x.k.id).join();
+    assert.equal(hit('A1', ''), 'B1'); assert.equal(hit('A1', '', ['B1']), '', '同じ住所を入れ終えたら、同じ姓に広げない');
+    assert.equal(hit('B2', ''), 'A1', '同じ住所がいなければ同じ姓'); assert.equal(hit('A1', '田'), 'B2');
+  });
   test(`転出入の予約（${label}）：家庭ごとの転入・転出、二重にしない、断る入力、個人情報の後始末`, () => {
     const { ok, imp, kid, boot, sheet, fire, soon, call, ctx, cache, drive, FY, db } = start();
     imp(5, [kid('E1', '会田 兄', 1)]); imp(2, [kid('Y1', '会田 妹', 1, [{ r: '?', g: 5, cls: 1, no: 1, n: '会田 兄' }])]); imp(3, [kid('C1', '三年 子', 1)]);
