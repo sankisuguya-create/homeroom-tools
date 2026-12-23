@@ -80,7 +80,7 @@
     var sugg = function (q, slot) {
       q = (q || '').trim();
       if (!q) return '';
-      var hit = kids.filter(function (s) { return s.name.indexOf(q) >= 0 || s.kana.indexOf(q) >= 0 || s.id.indexOf(q) === 0; }).slice(0, 8);
+      var hit = kids.filter(function (s) { return C.kidHit(s, q) || s.id.indexOf(q) === 0; }).slice(0, 8);
       return hit.length ? '<div class="sugg">' + hit.map(function (s) { return '<button type="button" data-pk="' + slot + ':' + s.id + '">' + cl(s) + (s.no ? s.no + '番 ' : ' ') + esc(s.name) + '</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>';
     };
     var pick = function (slot) {

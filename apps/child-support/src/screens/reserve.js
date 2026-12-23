@@ -42,7 +42,7 @@
   // ===== 予約の入力 =====
   function hits() {
     var q = norm(V.q); if (!q) return '';
-    var skip = V.kind === 'out' ? V.out : V.sib, l = L.kids.filter(function (k) { return skip.indexOf(k.id) < 0 && (norm(App.gaijiDisp(k.name)).indexOf(q) >= 0 || norm(k.kana).indexOf(q) >= 0); });
+    var skip = V.kind === 'out' ? V.out : V.sib, l = L.kids.filter(function (k) { return skip.indexOf(k.id) < 0 && C.kidHit({ name: App.gaijiDisp(k.name), kana: k.kana }, q); });
     return l.length ? l.slice(0, 12).map(function (k) { return '<button class="btn rvp" data-rvadd="' + esc(k.id) + '">' + kidText(k) + '</button>'; }).join('') + (l.length > 12 ? '<span class="note">ほか' + (l.length - 12) + '人。続きを打つと絞れます</span>' : '') : '<span class="note">見つかりません</span>';
   }
   function chosen(ids) { return ids.map(function (id) { var k = kidOf(id); return '<span class="rvs">' + kidText(k) + '<button class="btn" data-rvrm="' + esc(id) + '" aria-label="' + esc(k.name) + 'を外す">外す</button></span>'; }).join(''); }

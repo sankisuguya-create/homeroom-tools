@@ -93,10 +93,10 @@
   // 言葉ごとに、題名・種別・児童名など（手元）か、記録の本文（サーバーで探した結果）のどちらかに含まれていれば合う
   function matchQ(x, q) {
     if (!q) return true;
-    var rp = repOf(x), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName)); // 「報告済み」「未報告」でも探せる
+    var rp = repOf(x), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName), x.ids.map(function (id) { return (D().kids[id] || {}).kana || ''; })); // 「報告済み」「未報告」でも探せる
     ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { txt.push(r.t); }); }); // 本文を読んだ事案は手元でも探す
-    var all = txt.join(' ').replace(/[ 　]/g, ''), bh = BODYQ.q === q && BODYQ.hits && BODYQ.hits[x.id] || [];
-    return q.split(/[ 　]+/).filter(Boolean).every(function (w, i) { return all.indexOf(w) >= 0 || bh.indexOf(i) >= 0; });
+    var all = C.searchKey(txt.join(' ')), bh = BODYQ.q === q && BODYQ.hits && BODYQ.hits[x.id] || [];
+    return q.split(/[ 　]+/).filter(Boolean).every(function (w, i) { return all.indexOf(C.searchKey(w)) >= 0 || bh.indexOf(i) >= 0; });
   }
   // 記録の本文での検索：一覧には本文が無いので、サーバーで探す。打ち終えて0.4秒後に1回。同じ言葉はもう一度頼まない
   var BODYQ = { q: '', hits: null, err: false, t: 0 };
@@ -212,14 +212,32 @@
       }
     });
   }
-  function saveRep(x, rp, msg) {
-    return App.save(function () { return App.pf().updateIncident(x.id, body(x, { rep: rp })); }).then(function (inc) {
+  function saveRep(x, rp, msg) { return saveInc(x, { rep: rp }, msg); }
+  // 題名だけを直す窓。ほかの内容（関係図・報告書）は今のまま送る
+  function titleDialog(x) {
+    if (!x || x.lite) return;
+    App.openDlg({
+      focus: 'itx',
+      html: function () {
+        return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="題名を直す" style="max-width:620px"><h2>題名を直す</h2>' +
+          '<input type="text" id="itx" value="' + esc(x.title || '') + '" maxlength="80" autocomplete="off" aria-label="題名">' +
+          '<p class="note">児童の氏名は入れないでください。空にすると、' + (x.url ? '文書の名前（読めなければ「' + esc(x.type) + 'の事案」）' : '「' + esc(x.type) + 'の事案」') + 'になります。</p>' +
+          '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">保存する<kbd>Enter</kbd></button></div></div></div>';
+      },
+      onOk: function () {
+        var v = App.$('itx').value.trim(); App.closeDlg();
+        if (v !== (x.title || '')) saveInc(x, { rep: x.report, title: v }, '題名を直しました');
+      }
+    });
+  }
+  function saveInc(x, f, msg) {
+    return App.save(function () { return App.pf().updateIncident(x.id, body(x, f)); }).then(function (inc) {
       [D().incidents, ALLINC || []].forEach(function (l) { l.forEach(function (y, i) { if (y.id === inc.id) l[i] = inc; }); }); render(); if (msg) App.toast(msg);
     });
   }
   function viewHtml(x) {
     var rp = x.report || Rp.emptyReport(), b = isBully(x.type);
-    var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
+    var h = '<div class="itl"><h2>' + esc(titleOf(x)) + '</h2><button class="btn ib" id="ititle">' + IC.edit + '題名を直す</button></div><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
       '<div class="iacts"><button class="btn ib" id="iedit">' + IC.edit + '直す</button><button class="btn ib" id="iadd2">' + IC.addNote + 'その後の経緯を追記（様式Ⅱ用）</button><span class="sp"></span>' +
       App.ddMenu('ioutm', '報告書を出力', App.ddItem('', '簡易報告書', '', false, ' data-iout="light"') + App.ddItem('', '様式Ⅰ', '', false, ' data-iout="f1"') + App.ddItem('', '様式Ⅱ', '', false, ' data-iout="f2"')) + '</div>' +
       // 対応の状況と、いじめの報告の段階（押すとすぐ保存）

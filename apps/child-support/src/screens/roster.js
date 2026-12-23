@@ -709,7 +709,7 @@
     };
     // 相手の候補：入力欄は描き直さず、候補の欄だけを描き直す（入力欄を作り直すと日本語入力の変換が切れるため）
     var suggHtml = function () {
-      var hit = F.q ? kids.filter(function (k) { var s = d.kids[k]; return k !== id && s && (s.name.indexOf(F.q) >= 0 || s.kana.indexOf(F.q) >= 0); }).slice(0, 8) : [];
+      var hit = F.q ? kids.filter(function (k) { var s = d.kids[k]; return k !== id && s && C.kidHit(s, F.q); }).slice(0, 8) : [];
       return hit.map(function (k) { return '<button type="button" data-pfb="' + esc(k) + '">' + esc(d.kids[k].name) + '</button>'; }).join('');
     };
     var form = function () {

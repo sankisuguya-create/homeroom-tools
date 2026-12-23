@@ -438,8 +438,8 @@
       S.inc.forEach(function (x) {
         var rp = g.Report.norm(x.report), all = [];
         ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { all.push(r.t); }); });
-        all = all.join(' ').replace(/[ 　]/g, '');
-        var m = []; ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+        all = C.searchKey(all.join(' '));
+        var m = []; ws.forEach(function (w, i) { if (all.indexOf(C.searchKey(w)) >= 0) m.push(i); });
         if (m.length) hits[x.id] = m;
       });
       return later({ hits: hits });
