@@ -435,6 +435,11 @@ test('離す候補：事案で一緒に関わった回数の多い順（同数�
   assert.equal(E.incPairCands(incs, ids, [], 1).length, 1);
 });
 
+test('名前の検索：よみがカタカナ・半角カタカナ・ひらがなのどれでも、ひらがなでもカタカナでも見つかる', () => {
+  for (const kana of ['サトウ ハナコ', 'ｻﾄｳ ﾊﾅｺ', 'さとう　はなこ']) for (const q of ['さとう', 'サトウ', 'ﾊﾅｺ', 'とうはな', 'さとう はなこ', '佐藤花'])
+    assert.ok(C.kidHit({ name: '佐藤 花子', kana }, q), kana + '／' + q);
+  assert.ok(C.kidHit({ name: '山田 ガク', kana: '' }, 'がく')); assert.ok(!C.kidHit({ name: '佐藤 花子', kana: 'サトウ ハナコ' }, 'すずき')); assert.ok(!C.kidHit({ name: '佐藤', kana: '' }, ' '));
+});
 test('離す候補：双子（同じ学年の兄弟）を、児童IDか、学年と名前（1人だけ一致）で見つける', () => {
   const kids = [
     { id: 'a', name: '会田 そら', a: { sib: [{ r: '弟', g: 3, n: '会田うみ', id: 'b' }] } },

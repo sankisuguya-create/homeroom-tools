@@ -1507,8 +1507,8 @@ var apiSearchIncidents_ = api_('apiSearchIncidents', function (q) {
     var rp; try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { return; }
     var txt = [];
     ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (x) { txt.push(x.t); }); });
-    var all = txt.join(' ').replace(/[ 　]/g, ''), m = [];
-    ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+    var all = CONFIG.searchKey(txt.join(' ')), m = []; // 比べ方は画面と同じ（かな・カナを区別しない）
+    ws.forEach(function (w, i) { if (all.indexOf(CONFIG.searchKey(w)) >= 0) m.push(i); });
     if (m.length) hits[+r.inc_id] = m;
   });
   return { hits: hits };

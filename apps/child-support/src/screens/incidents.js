@@ -158,6 +158,7 @@
       // 書きかけはサーバーに残っているので、別の事案を開いても失わない
       if (t.closest('#iadd')) { if (I.form) App.screens.incidents.leave(); newForm(null); render(); refocus('fQ'); return true; }
       if ((x = t.closest('[data-isel]'))) { if (I.form) App.screens.incidents.leave(); I.sel = +x.dataset.isel; closeForm(); render(); return true; }
+      if (t.closest('#ititle')) { titleDialog(incOf(I.sel)); return true; }
       if (t.closest('#iedit')) { editForm(incOf(I.sel)); rerenderPane(); return true; }
       if (t.closest('#iadd2')) { add2Form(incOf(I.sel)); rerenderPane(); return true; }
       if ((x = t.closest('[data-iout]'))) { outDialog(incOf(I.sel), x.dataset.iout); return true; }

@@ -221,6 +221,12 @@
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 探す時の比べ方：ひらがな・カタカナ・半角カタカナ、全角・半角、大文字・小文字、空白の違いをそろえる（名簿のよみは、学校によってカタカナで入っている）
+  CONFIG.searchKey = function (s) {
+    return String(s || '').normalize('NFKC').toLowerCase().replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+  };
+  // 名前かよみに q が含まれるか
+  CONFIG.kidHit = function (k, q) { var t = CONFIG.searchKey(q); return !!t && (CONFIG.searchKey(k.name).indexOf(t) >= 0 || CONFIG.searchKey(k.kana).indexOf(t) >= 0); };
   // 住所の比べ方：全角・半角、空白、横棒の種類、「丁目・番地・番・号」の違いをそろえる
   CONFIG.addrKey = function (s) {
     return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[‐-―−ー]/g, '-').replace(/(\d)(?:丁目|番地の?|番|号|の)(?=\d)/g, '$1-').replace(/(\d)(?:番地|番|号)(?!\d)/g, '$1');
@@ -238,7 +244,7 @@
   // 候補を選ぶ：打っていない時は同じ住所の児童、いなければ同じ姓の児童。打った時は名前・よみの一部で全校から探し、同じ住所・同じ姓を先に。
   // self：{ id, name }、skip：もう兄弟に入れた児童ID、disp：外字を画面の字に直す関数。返り値の same は同じ住所の印
   CONFIG.sibHits = function (list, self, q, skip, disp) {
-    var norm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var norm = CONFIG.searchKey;
     var sur = function (s) { var p = String(s || '').trim().split(/\s+/); return p.length > 1 ? norm(p[0]) : ''; };
     var me = list.filter(function (k) { return k.id === self.id; })[0] || {}, my = sur(disp(self.name)), t = norm(q);
     var l = list.filter(function (k) { return k.id !== self.id; }).map(function (k) { return { k: k, same: !!me.h && k.h === me.h, sur: !!my && sur(disp(k.name)) === my }; });
@@ -1306,7 +1312,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_18605aa213e7';
+var SERVER_BUILD = 'BUILD_0bee23efbe34';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -2811,8 +2817,8 @@ var apiSearchIncidents_ = api_('apiSearchIncidents', function (q) {
     var rp; try { rp = Report.norm(JSON.parse(String(r.report))); } catch (e) { return; }
     var txt = [];
     ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (x) { txt.push(x.t); }); });
-    var all = txt.join(' ').replace(/[ 　]/g, ''), m = [];
-    ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+    var all = CONFIG.searchKey(txt.join(' ')), m = []; // 比べ方は画面と同じ（かな・カナを区別しない）
+    ws.forEach(function (w, i) { if (all.indexOf(CONFIG.searchKey(w)) >= 0) m.push(i); });
     if (m.length) hits[+r.inc_id] = m;
   });
   return { hits: hits };

@@ -710,6 +710,9 @@ table.r th .sa b{display:inline-block;min-width:1.2em;border-radius:50%;backgrou
 .iit .bd i{font-style:normal;font-size:.72rem;border:1px solid var(--ink);border-radius:3px;padding:0 4px;margin-right:4px}
 .ipane{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:12px 16px;min-height:300px}
 .ipane h2{margin:0 0 4px}
+.itl{display:flex;align-items:flex-start;gap:12px}
+.itl h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.itl .btn{flex:none}
 .ipane section{margin-top:10px}
 .ipane section h3,.iform h3{margin:12px 0 4px;font-size:1rem}
 .i2h{margin-top:18px;border-top:2px solid var(--line);padding-top:8px}
@@ -1629,6 +1632,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     Object.keys(best).forEach(function (r) { rep[best[r]] = 1; });
     return { rep: rep, root: root, check: check };
   };
+  // 探す時の比べ方：ひらがな・カタカナ・半角カタカナ、全角・半角、大文字・小文字、空白の違いをそろえる（名簿のよみは、学校によってカタカナで入っている）
+  CONFIG.searchKey = function (s) {
+    return String(s || '').normalize('NFKC').toLowerCase().replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+  };
+  // 名前かよみに q が含まれるか
+  CONFIG.kidHit = function (k, q) { var t = CONFIG.searchKey(q); return !!t && (CONFIG.searchKey(k.name).indexOf(t) >= 0 || CONFIG.searchKey(k.kana).indexOf(t) >= 0); };
   // 住所の比べ方：全角・半角、空白、横棒の種類、「丁目・番地・番・号」の違いをそろえる
   CONFIG.addrKey = function (s) {
     return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[‐-―−ー]/g, '-').replace(/(\d)(?:丁目|番地の?|番|号|の)(?=\d)/g, '$1-').replace(/(\d)(?:番地|番|号)(?!\d)/g, '$1');
@@ -1646,7 +1655,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // 候補を選ぶ：打っていない時は同じ住所の児童、いなければ同じ姓の児童。打った時は名前・よみの一部で全校から探し、同じ住所・同じ姓を先に。
   // self：{ id, name }、skip：もう兄弟に入れた児童ID、disp：外字を画面の字に直す関数。返り値の same は同じ住所の印
   CONFIG.sibHits = function (list, self, q, skip, disp) {
-    var norm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, '').replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); }); };
+    var norm = CONFIG.searchKey;
     var sur = function (s) { var p = String(s || '').trim().split(/\s+/); return p.length > 1 ? norm(p[0]) : ''; };
     var me = list.filter(function (k) { return k.id === self.id; })[0] || {}, my = sur(disp(self.name)), t = norm(q);
     var l = list.filter(function (k) { return k.id !== self.id; }).map(function (k) { return { k: k, same: !!me.h && k.h === me.h, sur: !!my && sur(disp(k.name)) === my }; });
@@ -3375,8 +3384,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       S.inc.forEach(function (x) {
         var rp = g.Report.norm(x.report), all = [];
         ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { all.push(r.t); }); });
-        all = all.join(' ').replace(/[ 　]/g, '');
-        var m = []; ws.forEach(function (w, i) { if (all.indexOf(w) >= 0) m.push(i); });
+        all = C.searchKey(all.join(' '));
+        var m = []; ws.forEach(function (w, i) { if (all.indexOf(C.searchKey(w)) >= 0) m.push(i); });
         if (m.length) hits[x.id] = m;
       });
       return later({ hits: hits });
@@ -4806,7 +4815,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     };
     // 相手の候補：入力欄は描き直さず、候補の欄だけを描き直す（入力欄を作り直すと日本語入力の変換が切れるため）
     var suggHtml = function () {
-      var hit = F.q ? kids.filter(function (k) { var s = d.kids[k]; return k !== id && s && (s.name.indexOf(F.q) >= 0 || s.kana.indexOf(F.q) >= 0); }).slice(0, 8) : [];
+      var hit = F.q ? kids.filter(function (k) { var s = d.kids[k]; return k !== id && s && C.kidHit(s, F.q); }).slice(0, 8) : [];
       return hit.map(function (k) { return '<button type="button" data-pfb="' + esc(k) + '">' + esc(d.kids[k].name) + '</button>'; }).join('');
     };
     var form = function () {
@@ -5437,7 +5446,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // ===== 予約の入力 =====
   function hits() {
     var q = norm(V.q); if (!q) return '';
-    var skip = V.kind === 'out' ? V.out : V.sib, l = L.kids.filter(function (k) { return skip.indexOf(k.id) < 0 && (norm(App.gaijiDisp(k.name)).indexOf(q) >= 0 || norm(k.kana).indexOf(q) >= 0); });
+    var skip = V.kind === 'out' ? V.out : V.sib, l = L.kids.filter(function (k) { return skip.indexOf(k.id) < 0 && C.kidHit({ name: App.gaijiDisp(k.name), kana: k.kana }, q); });
     return l.length ? l.slice(0, 12).map(function (k) { return '<button class="btn rvp" data-rvadd="' + esc(k.id) + '">' + kidText(k) + '</button>'; }).join('') + (l.length > 12 ? '<span class="note">ほか' + (l.length - 12) + '人。続きを打つと絞れます</span>' : '') : '<span class="note">見つかりません</span>';
   }
   function chosen(ids) { return ids.map(function (id) { var k = kidOf(id); return '<span class="rvs">' + kidText(k) + '<button class="btn" data-rvrm="' + esc(id) + '" aria-label="' + esc(k.name) + 'を外す">外す</button></span>'; }).join(''); }
@@ -5976,10 +5985,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // 言葉ごとに、題名・種別・児童名など（手元）か、記録の本文（サーバーで探した結果）のどちらかに含まれていれば合う
   function matchQ(x, q) {
     if (!q) return true;
-    var rp = repOf(x), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName)); // 「報告済み」「未報告」でも探せる
+    var rp = repOf(x), txt = [x.type, x.title, x.detail, rp.reported ? '報告済み' : '未報告'].concat(x.ids.map(kidName), x.ids.map(function (id) { return (D().kids[id] || {}).kana || ''; })); // 「報告済み」「未報告」でも探せる
     ['hk', 'kk', 'sd'].forEach(function (k) { rp.s1[k].forEach(function (r) { txt.push(r.t); }); }); // 本文を読んだ事案は手元でも探す
-    var all = txt.join(' ').replace(/[ 　]/g, ''), bh = BODYQ.q === q && BODYQ.hits && BODYQ.hits[x.id] || [];
-    return q.split(/[ 　]+/).filter(Boolean).every(function (w, i) { return all.indexOf(w) >= 0 || bh.indexOf(i) >= 0; });
+    var all = C.searchKey(txt.join(' ')), bh = BODYQ.q === q && BODYQ.hits && BODYQ.hits[x.id] || [];
+    return q.split(/[ 　]+/).filter(Boolean).every(function (w, i) { return all.indexOf(C.searchKey(w)) >= 0 || bh.indexOf(i) >= 0; });
   }
   // 記録の本文での検索：一覧には本文が無いので、サーバーで探す。打ち終えて0.4秒後に1回。同じ言葉はもう一度頼まない
   var BODYQ = { q: '', hits: null, err: false, t: 0 };
@@ -6095,14 +6104,32 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       }
     });
   }
-  function saveRep(x, rp, msg) {
-    return App.save(function () { return App.pf().updateIncident(x.id, body(x, { rep: rp })); }).then(function (inc) {
+  function saveRep(x, rp, msg) { return saveInc(x, { rep: rp }, msg); }
+  // 題名だけを直す窓。ほかの内容（関係図・報告書）は今のまま送る
+  function titleDialog(x) {
+    if (!x || x.lite) return;
+    App.openDlg({
+      focus: 'itx',
+      html: function () {
+        return '<div class="pop" data-close="1"><div class="dlg" role="dialog" aria-modal="true" aria-label="題名を直す" style="max-width:620px"><h2>題名を直す</h2>' +
+          '<input type="text" id="itx" value="' + esc(x.title || '') + '" maxlength="80" autocomplete="off" aria-label="題名">' +
+          '<p class="note">児童の氏名は入れないでください。空にすると、' + (x.url ? '文書の名前（読めなければ「' + esc(x.type) + 'の事案」）' : '「' + esc(x.type) + 'の事案」') + 'になります。</p>' +
+          '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">保存する<kbd>Enter</kbd></button></div></div></div>';
+      },
+      onOk: function () {
+        var v = App.$('itx').value.trim(); App.closeDlg();
+        if (v !== (x.title || '')) saveInc(x, { rep: x.report, title: v }, '題名を直しました');
+      }
+    });
+  }
+  function saveInc(x, f, msg) {
+    return App.save(function () { return App.pf().updateIncident(x.id, body(x, f)); }).then(function (inc) {
       [D().incidents, ALLINC || []].forEach(function (l) { l.forEach(function (y, i) { if (y.id === inc.id) l[i] = inc; }); }); render(); if (msg) App.toast(msg);
     });
   }
   function viewHtml(x) {
     var rp = x.report || Rp.emptyReport(), b = isBully(x.type);
-    var h = '<h2>' + esc(titleOf(x)) + '</h2><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
+    var h = '<div class="itl"><h2>' + esc(titleOf(x)) + '</h2><button class="btn ib" id="ititle">' + IC.edit + '題名を直す</button></div><div class="meta">' + esc(App.span(x)) + '・' + typesHtml(x.type) + (x.url ? '・<a href="' + esc(x.url) + '" target="_blank" rel="noopener">文書 ↗</a>' : '') + (x.by ? '・最後に書いた人：' + esc(App.who(x.by)) + (x.rev ? '（' + esc(String(x.rev).slice(5, 10).replace('-', '/')) + '）' : '') : '') + '</div>' + mediaHtml(x) +
       '<div class="iacts"><button class="btn ib" id="iedit">' + IC.edit + '直す</button><button class="btn ib" id="iadd2">' + IC.addNote + 'その後の経緯を追記（様式Ⅱ用）</button><span class="sp"></span>' +
       App.ddMenu('ioutm', '報告書を出力', App.ddItem('', '簡易報告書', '', false, ' data-iout="light"') + App.ddItem('', '様式Ⅰ', '', false, ' data-iout="f1"') + App.ddItem('', '様式Ⅱ', '', false, ' data-iout="f2"')) + '</div>' +
       // 対応の状況と、いじめの報告の段階（押すとすぐ保存）
@@ -6504,7 +6531,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     (SCHOOL || []).forEach(function (k) { if (others.indexOf(k.grade) >= 0) pool.push({ id: k.id, grade: k.grade, cls: k.cls }); });
     var items = pool.filter(function (r) {
       var s = d.kids[r.id]; if (!s) return false;
-      return !f.dg.d.nodes.some(function (n) { return n.id === r.id; }) && (s.name.indexOf(q) >= 0 || s.name.replace(/\s/g, '').indexOf(q) >= 0 || s.kana.indexOf(q) >= 0 || r.id.indexOf(q) === 0 || String(r.no) === q);
+      return !f.dg.d.nodes.some(function (n) { return n.id === r.id; }) && (C.kidHit(s, q) || r.id.indexOf(q) === 0 || String(r.no) === q);
     }).sort(function (a, b) { return (a.grade !== d.grade) - (b.grade !== d.grade); }).slice(0, 10); // この学年の児童を先に
     var label = function (r) {
       var s = d.kids[r.id], gc = r.grade + '-' + (r.cls + 1);
@@ -6755,6 +6782,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       // 書きかけはサーバーに残っているので、別の事案を開いても失わない
       if (t.closest('#iadd')) { if (I.form) App.screens.incidents.leave(); newForm(null); render(); refocus('fQ'); return true; }
       if ((x = t.closest('[data-isel]'))) { if (I.form) App.screens.incidents.leave(); I.sel = +x.dataset.isel; closeForm(); render(); return true; }
+      if (t.closest('#ititle')) { titleDialog(incOf(I.sel)); return true; }
       if (t.closest('#iedit')) { editForm(incOf(I.sel)); rerenderPane(); return true; }
       if (t.closest('#iadd2')) { add2Form(incOf(I.sel)); rerenderPane(); return true; }
       if ((x = t.closest('[data-iout]'))) { outDialog(incOf(I.sel), x.dataset.iout); return true; }
@@ -7648,7 +7676,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var sugg = function (q, slot) {
       q = (q || '').trim();
       if (!q) return '';
-      var hit = kids.filter(function (s) { return s.name.indexOf(q) >= 0 || s.kana.indexOf(q) >= 0 || s.id.indexOf(q) === 0; }).slice(0, 8);
+      var hit = kids.filter(function (s) { return C.kidHit(s, q) || s.id.indexOf(q) === 0; }).slice(0, 8);
       return hit.length ? '<div class="sugg">' + hit.map(function (s) { return '<button type="button" data-pk="' + slot + ':' + s.id + '">' + cl(s) + (s.no ? s.no + '番 ' : ' ') + esc(s.name) + '</button>'; }).join('') + '</div>' : '<div class="note">見つかりません</div>';
     };
     var pick = function (slot) {

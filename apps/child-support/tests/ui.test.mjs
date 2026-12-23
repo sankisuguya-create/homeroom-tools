@@ -1225,6 +1225,34 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
+// よみがカタカナの名簿でも、ひらがなで児童を探せる（事案の一覧・関係する児童・つける離す・転出入の予約）
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.mchip');
+  const k = await p.evaluate(async () => { const pf = App.pf(), g = App.st.grade, b = await pf.boot(g), id = b.incidents[0].ids[0], r = b.years.find(y => y.fy === b.fy).rows.find(r => r.id === id); await pf.updateKid(b.fy, g, id, { ...b.kids[id], cls: r.cls, no: r.no, name: '検索 花子', kana: 'ケンサク ハナコ' }); App.saveGen++; return id; });
+  await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard'); const n0 = await p.locator('.icard').count();
+  await p.fill('#iq', 'けんさく'); await p.waitForFunction(n => { const c = document.querySelectorAll('.icard').length; return c > 0 && c < n; }, n0); ok(true, '事案の一覧を、児童のよみ（ひらがな）で探せる');
+  await p.click('#iadd2nd'); await p.waitForSelector('#fQ'); for (const q of ['けんさく', 'ケンサク', 'さくはなこ']) { await p.fill('#fQ', q); ok(await p.locator('[data-pick="' + k + '"]').count() === 1, '関係する児童を「' + q + '」で探せる'); }
+  await p.fill('#fQ', ''); await p.evaluate(() => App.go('roster')); await p.waitForSelector('td.memo.cc');
+  await mclick(p, '#resvB'); await p.click('[data-rvnew="out"]'); await p.fill('#fQ', 'けんさく'); ok(await p.locator('[data-rvadd="' + k + '"]').count() === 1, '転出入の予約でも、ひらがなで探せる');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
+}
+// 事案の題名：記録の見出しから題名だけを直す。関係図・報告書は変わらない
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } }); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.waitForSelector('.mchip');
+  await p.click('[data-go="incidents"]'); await p.waitForSelector('.icard'); const id = +(await p.locator('.icard').first().getAttribute('data-isel'));
+  await p.locator('.icard').first().click(); await p.waitForSelector('#ititle');
+  const get = () => p.evaluate(id => App.pf().incident(id), id), a = await get();
+  await p.click('#ititle'); ok(await p.inputValue('#itx') === a.title && await p.evaluate(() => document.activeElement.id) === 'itx', '今の題名が入った欄にすぐ打てる');
+  await p.fill('#itx', '直した題名 <b>'); if (process.env.SHOT3) await p.screenshot({ path: process.env.SHOT3 }); await p.keyboard.press('Enter');
+  await p.waitForFunction(() => document.querySelector('.itl h2').textContent === '直した題名 <b>'); if (process.env.SHOT4) await p.screenshot({ path: process.env.SHOT4 }); const b = await get();
+  ok(b.title === '直した題名 <b>' && JSON.stringify([a.diagram, a.report, a.type, a.date, a.dateEnd, a.url, a.detail, a.ids]) === JSON.stringify([b.diagram, b.report, b.type, b.date, b.dateEnd, b.url, b.detail, b.ids]), '題名だけが変わり、ほかの内容は変わらない');
+  await p.click('#ihome'); ok((await p.textContent('[data-isel="' + id + '"] b')) === '直した題名 <b>', '一覧の題名も変わる');
+  await p.click('[data-isel="' + id + '"]'); await p.click('#ititle'); await p.fill('#itx', ''); await p.click('.dlg [data-act="ok"]');
+  await p.waitForFunction(() => /の事案$/.test(document.querySelector('.itl h2').textContent)); ok(true, '空にすると「種別の事案」に戻る');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / ')); await p.close();
+}
 // 先生の意見：絞り込みのボタン・記録に出す名前・個人票の学年ごとの事案数
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
