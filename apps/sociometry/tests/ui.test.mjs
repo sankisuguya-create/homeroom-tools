@@ -153,7 +153,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const R = G.readRoster_();
   const nodes = m.rows.map(r => ({ n: r.n, in: r.in, out: r.out, mutual: r.mutual, isolate: r.isolate, nonresp: r.nonresp, rate: r.rate,
     cliques: cq.idsOf[r.n] || [], name: G.nameOf_(R, r.n), short: G.shortOf_(R, r.n), anon: G.anonOf_(R, r.n) }));
-  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 4, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
+  const file = page('Sociogram.html', G.jsonForHtml_({ ver: 5, term: '3学期', R: m.R, nodes, edges, cliques: cq.cliques, pairs: cq.pairs, multi: cq.multi, chained: cq.chained, bridges: cq.bridges }));
   const ctx = await browser.newContext({ viewport: { width: 920, height: 680 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('file://' + file);
@@ -363,7 +363,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
 
 {
   const G = loadCode({ sheets: {} });
-  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 4, error: e.message }); }
+  let payload; try { payload = G.jsonForHtml_(G.appData_()); } catch (e) { payload = G.jsonForHtml_({ ver: 5, error: e.message }); }
   const file = page('App.html', payload);
   const ctx = await browser.newContext(); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -578,11 +578,85 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#apTerm [data-v="1学期"]');
   ok(/前の学期がありません/.test(await p.textContent('#panel')), '差：最初の学期は「前の学期がありません」');
   await p.reload(); await p.click('.ap-tabs [data-tab=socio]');
-  await p.waitForFunction(() => document.getElementById('mDiff').className === 'on', null, { timeout: 3000 }).catch(() => {});   // 描き終わるのを待つ
+  await p.waitForSelector('#mDiff.on', { timeout: 10000 }).catch(() => {});   // 描き終わるのを待つ（読み込み中に評価すると文脈が消えて即座に失敗するため、セレクタで待つ）
   ok(await p.$eval('#mDiff', b => b.className === 'on'), '差：開き直しても差のまま（端末に保存）');
   await p.click('#apTerm [data-v="2学期"]');
   await p.click('#diffKeys [data-tr="01"]'); await p.reload(); await p.click('.ap-tabs [data-tab=socio]'); await p.click('#apTerm [data-v="2学期"]');
   ok(await p.$eval('#diffKeys [data-tr="01"]', b => b.getAttribute('aria-pressed')) === 'true', '差：出す・消すの選択も端末に保存');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
+/* ---------- 関係図：担任の観察と印刷 ---------- */
+{
+  const G = loadCode({ sheets: {}, central: {} });
+  G.apiCreateSheet();
+  G.apiSetRoster(SEI.slice(0, 8).map((s, i) => (i + 1) + '\t' + s + ' ' + MEI[i]).join('\n'), '1学期');
+  G.apiAddTerm('2学期');
+  for (const t of ['1学期', '2学期']) for (const [a, l] of Object.entries({ 1: [2], 2: [1], 3: [4], 4: [3], 5: [6], 6: [5], 7: [8], 8: [7] })) G.saveNomination(t, +a, 'named', l);
+  G.apiSetObs('1学期', 1, 2, '犬猿', '', '休み時間に口論', 'pair');
+  const file = page('App.html', G.jsonForHtml_(G.appData_()));
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => JSON.parse(JSON.stringify(G[name](...args))));
+  await p.addInitScript(() => {
+    if (!sessionStorage.getItem('t')) { localStorage.clear(); sessionStorage.setItem('t', '1'); }
+    window.__printed = [];
+    window.print = () => { window.__printed.push({ obs: document.querySelectorAll('#obsLayer g.obs').length, moved: document.getElementById('sgRoot').parentNode === document.body,
+      head: document.getElementById('sgPrintNote').textContent, panelObs: /■ 担任の観察/.test(document.getElementById('panel').textContent) }); };
+    const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
+      ['apiLoad', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      return r; };
+    window.google = { script: { get run() { return mk(); } } };
+  });
+  await p.goto('file://' + file);
+  await p.click('.ap-tabs [data-tab=socio]'); await p.click('#apTerm [data-v="2学期"]'); await p.click('#mOne');
+  ok(await p.locator('#obsLayer g.obs').count() === 0 && await p.$eval('#obsBtn', b => b.getAttribute('aria-pressed')) === 'false', '観察：初めは出さない');
+  await p.click('#obsBtn');
+  ok(/担任の観察（2学期）\n  まだありません/.test(await p.textContent('#panel')), '観察：出すと、説明の最後にこの学期の観察（まだ無い）');
+  await p.click('#obWrite');
+  ok(await p.isVisible('#obsEd') && /1人目の丸を押す/.test(await p.textContent('#obWho')) && await p.$eval('#sgRoot .sg-side', e => e.scrollTop) === 0, '観察を書く：丸を2つ押す案内（右の上に出す）');
+  ok(await p.isVisible('#obCopy') && /1学期の観察を写す/.test(await p.textContent('#obCopy')), '観察を書く：この学期が空なら、前の学期の観察を写せる');
+  const node = (n) => p.click(`#nodeLayer g.nd:nth-child(${n}) circle.node`);
+  await node(3); await node(4);
+  ok(/3 \S+ \S+ ↔ 4 /.test(await p.textContent('#obWho')) && await p.locator('#obsLayer .obs-pick').count() === 2, '観察を書く：丸を押すと2人を選ぶ（児童の画面には移らない）');
+  await p.fill('#obMemo', '班替え後');
+  await p.click('#obK0');
+  await p.waitForFunction(() => /保存しました/.test((document.getElementById('obMsg') || {}).textContent || ''));
+  const obsSh = () => G.__created[0].__book['観察'], sheet = () => obsSh().getRange(2, 1, obsSh().getLastRow() - 1, 6).getValues().filter(r => r[0]);
+  ok(JSON.stringify(sheet().map(r => r.slice(0, 6))) === JSON.stringify([['1学期', 1, 2, '犬猿', '', '休み時間に口論'], ['2学期', 3, 4, 'べったり', '', '班替え後']]), '観察：「観察」シートに1行（学期・2人・種類・メモ）：' + JSON.stringify(sheet()));
+  ok(await p.locator('#obsLayer g.obs[data-kind="べったり"] polyline').count() === 2, '観察：べったり＝二重線');
+  await p.click('#obO0b');   // 3→4 の思い（推測）
+  await p.waitForFunction(() => document.querySelectorAll('#obsLayer g.obs').length === 2);
+  ok(await p.$eval('#obsLayer g.obs[data-kind="思い:推測"] polyline', e => !!e.getAttribute('stroke-dasharray')) && await p.locator('#obsLayer g.obs[data-kind="思い:推測"] polygon').count() === 1, '観察：推測の思い＝破線の矢印');
+  await p.click('#obK1');    // べったり → 犬猿 に替える（組の見立ては1組に1つ）
+  await p.waitForFunction(() => !!document.querySelector('#obsLayer g.obs[data-kind="犬猿"]'));
+  ok(sheet().filter(r => r[0] === '2学期' && r[3] !== '思い').map(r => r[3]).join() === '犬猿', '観察：組の見立ては1組に1つ（替えると置き換わる）');
+  await p.click('#obK1');    // もう一度押すと消す
+  await p.waitForFunction(() => !document.querySelector('#obsLayer g.obs[data-kind="犬猿"]'));
+  ok(sheet().filter(r => r[0] === '2学期').map(r => r[3]).join() === '思い', '観察：押してある種類をもう一度押すと消す');
+  await p.click('#obDone');
+  ok(!(await p.isVisible('#obsEd')) && /一方通行の思い：3 \S+ \S+ → 4 \S+ \S+（推測）/.test(await p.textContent('#panel')), '観察：書き終えると、説明に一覧');
+  // 印刷：観察の線は初めは入れない
+  await p.click('#printBtn');
+  ok(await p.isVisible('#printBox') && !(await p.isChecked('#prObs')), '印刷：観察の線は初めは入れない');
+  await p.click('#prGo');
+  await p.waitForFunction(() => !document.documentElement.classList.contains('sg-printing'));
+  let pr = await p.evaluate(() => window.__printed.pop());
+  ok(pr && pr.moved && pr.obs === 0 && !pr.panelObs && /取扱注意/.test(pr.head), '印刷：図と説明だけを印刷し、観察は入れない（線も一覧も）：' + JSON.stringify(pr));
+  ok(await p.evaluate(() => document.getElementById('sgRoot').parentNode !== document.body) && await p.locator('#obsLayer g.obs').count() === 1, '印刷の後は元の画面に戻る（観察の線も戻る）');
+  await p.click('#printBtn'); await p.check('#prObs'); await p.click('#prGo');
+  await p.waitForFunction(() => !document.documentElement.classList.contains('sg-printing'));
+  pr = await p.evaluate(() => window.__printed.pop());
+  ok(pr && pr.obs === 1 && pr.panelObs && /観察を含む/.test(pr.head), '印刷：選べば観察を入れる（紙の上に「観察を含む」）');
+  await p.emulateMedia({ media: 'print' });
+  await p.evaluate(() => { document.documentElement.classList.add('sg-printing'); const r = document.getElementById('sgRoot'); r.classList.add('printing'); document.body.appendChild(r); });
+  ok(await p.$eval('.sg-bar', e => getComputedStyle(e).display) === 'none' && await p.$eval('#sgPrintHead', e => getComputedStyle(e).display) === 'flex', '印刷の見た目：操作の段は出さず、題と注意書きを出す');
+  await p.emulateMedia({ media: 'screen' });
+  G.apiSetObs('1学期', 3, 4, 'べったり', '', '', 'pair');   // 2学期にも 3→4 の思いがある。写す時は、この学期の枠を残す
+  G.apiSetObs('2学期', 3, 4, '', '', '', 'pair');
+  G.apiCopyObs('1学期', '2学期');
+  ok(sheet().filter(r => r[0] === '2学期').map(r => r[1] + '-' + r[2] + r[3]).sort().join() === '1-2犬猿,3-4べったり,3-4思い', '前の学期の観察を写す（この学期にある枠はそのまま）');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }

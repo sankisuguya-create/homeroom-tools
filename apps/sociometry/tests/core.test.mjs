@@ -138,7 +138,7 @@ test('entryPayload_：入力画面に渡す材料', () => {
   G.saveNomination('3学期', 3, 'none', []);
   G.saveNomination('3学期', 5, 'absent', []);
   const p = j(G.entryPayload_('3学期'));
-  assert.equal(p.ver, 4);
+  assert.equal(p.ver, 5);
   assert.deepEqual(p.kids.map(k => k.n), [1, 2, 3, 5]);
   assert.equal(p.kids[0].name, '佐藤 健太');
   assert.deepEqual(p.rows, { 2: [1] });
@@ -198,7 +198,7 @@ const BOOK2 = () => ({
 test('appData_：全学期の結果を1回で組み立てる', () => {
   const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE });
   const d = j(G.appData_());
-  assert.equal(d.ver, 4);
+  assert.equal(d.ver, 5);
   assert.deepEqual(d.terms, ['2学期', '3学期']);
   assert.equal(d.per['3学期'].R, 3);
   assert.equal(d.per['3学期'].ranking[0].n, 3);                       // 3番は自分以外の回答者2人の両方から（被指名率100%）

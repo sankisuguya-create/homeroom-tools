@@ -15,7 +15,7 @@
  *   入力       showEntry / saveNomination（先生用の入力画面）
  *************************************************************/
 
-const SOCIO_VER = 4;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
+const SOCIO_VER = 5;   // Code.gs と HTML のやりとりの形の版。形を変えたら上げ、HTML 側の WANT も同じ値にする
 
 const CLR = {
   mutual:'#1F7A8C', oneway:'#DCEBEE', diag:'#E2E6EC',
@@ -24,6 +24,7 @@ const CLR = {
 const SHEET_EDGE = '指名';
 const SHEET_CONF = '設定';
 const SHEET_ROSTER = '名簿';
+const SHEET_OBS = '観察';   // 担任の観察（児童の回答ではない）。学期ごと
 const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けていない／カンマ区切り）';
 
 const PROP_SS = 'SOCIO_SS_ID';
@@ -1104,6 +1105,68 @@ function errorData_(err) {
 
 function apiLoad() { checkUser_(); return appData_(); }
 
+/* ---------- 担任の観察（児童の回答とは別の層） ----------
+   1行＝1つの見立て。学期・児童A・児童B・種類・確かさ・メモ・記入日。
+   種類：べったり／犬猿／ついたり離れたり（組の見立て。1組に1つ）、思い（A→B の一方通行の思い。向きごとに1つ）。
+   確かさ：思いの時だけ「確か」「推測」。学期ごとに持つ（関係は変わるので、前の学期の見立てを黙って引き継がない） */
+const OBS_PAIR = ['べったり', '犬猿', 'ついたり離れたり'];
+const OBS_KINDS = OBS_PAIR.concat(['思い']);
+function obsSheet_(make) {
+  const ss = ss_();
+  let sh = ss.getSheetByName(SHEET_OBS);
+  if (!sh && make) {
+    sh = ss.insertSheet(SHEET_OBS);
+    sh.getRange(1, 1, 1, 7).setValues([['学期', '児童A', '児童B', '種類', '確かさ（思いのみ）', 'メモ', '記入日']])
+      .setFontWeight('bold').setBackground(CLR.head).setFontColor(CLR.headTx);
+    sh.getRange('I1').setValue('担任の観察。児童の回答（指名）ではない。種類：べったり／犬猿／ついたり離れたり（組）、思い（児童A→児童B の一方通行）。児童の目に触れない所で扱う。')
+      .setFontColor(CLR.warn);
+  }
+  return sh;
+}
+function readObsRows_() {
+  const sh = obsSheet_(false);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues()
+    .map(r => ({ term: String(r[0] || '').trim(), a: parseInt(r[1], 10), b: parseInt(r[2], 10), kind: String(r[3] || '').trim(),
+      sure: String(r[4] || '').trim() === '推測' ? '推測' : '確か', memo: String(r[5] || ''), date: r[6] instanceof Date ? Utilities.formatDate(r[6], Session.getScriptTimeZone(), 'yyyy/MM/dd') : String(r[6] || '') }))
+    .filter(o => o.term && o.a > 0 && o.b > 0 && o.a !== o.b && OBS_KINDS.indexOf(o.kind) >= 0);
+}
+// 同じ枠（組の見立て＝組につき1つ、思い＝向きにつき1つ）
+function obsSlot_(o) { return o.kind === '思い' ? 'o:' + o.a + '>' + o.b : 'p:' + Math.min(o.a, o.b) + '-' + Math.max(o.a, o.b); }
+function writeObsRows_(rows) {
+  const sh = obsSheet_(true), old = Math.max(0, sh.getLastRow() - 1);
+  if (rows.length) sh.getRange(2, 1, rows.length, 7).setValues(rows.map(o => [o.term, o.a, o.b, o.kind, o.kind === '思い' ? o.sure : '', o.memo, o.date]));
+  if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, 7).clearContent();
+}
+// 見立てを置く・替える・消す（kind が空なら、その枠を消す）。slotKind＝消す・替える枠（'pair' か '思い'）
+function apiSetObs(term, a, b, kind, sure, memo, slotKind) {
+  checkUser_();
+  term = String(term || '').trim(); a = parseInt(a, 10); b = parseInt(b, 10); kind = String(kind || '').trim();
+  if (!term) throw new Error('学期を選んでください。');
+  if (!(a > 0 && b > 0) || a === b) throw new Error('2人を選んでください。');
+  if (kind && OBS_KINDS.indexOf(kind) < 0) throw new Error('種類が違います：' + kind);
+  const target = obsSlot_({ a, b, kind: kind || (slotKind === '思い' ? '思い' : 'べったり') });
+  const rows = readObsRows_().filter(o => !(o.term === term && obsSlot_(o) === target));
+  if (kind) rows.push({ term, a, b, kind, sure: sure === '推測' ? '推測' : '確か', memo: String(memo || '').slice(0, 200),
+    date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd') });
+  writeObsRows_(rows);
+  SpreadsheetApp.flush();
+  return appData_();
+}
+// 前の学期の見立てを、この学期にまとめて写す（この学期に同じ枠があれば、そちらを残す）
+function apiCopyObs(from, to) {
+  checkUser_();
+  from = String(from || '').trim(); to = String(to || '').trim();
+  if (!from || !to || from === to) throw new Error('写す学期を選んでください。');
+  const rows = readObsRows_(), have = {};
+  rows.filter(o => o.term === to).forEach(o => { have[obsSlot_(o)] = true; });
+  const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd');
+  rows.filter(o => o.term === from && !have[obsSlot_(o)]).forEach(o => rows.push(Object.assign({}, o, { term: to, date })));
+  writeObsRows_(rows);
+  SpreadsheetApp.flush();
+  return appData_();
+}
+
 // 最初の画面：新しいスプレッドシートを自分のドライブに作り、使う人のシートとして覚える
 function apiCreateSheet() {
   checkUser_();
@@ -1282,6 +1345,8 @@ function appData_() {
       entry: entryPayloadFrom_(t, nom, roster),
     };
   });
+  const obs = readObsRows_();
+  terms.forEach(t => { per[t.name].obs = obs.filter(o => o.term === t.name).map(o => ({ a: o.a, b: o.b, kind: o.kind, sure: o.sure, memo: o.memo, date: o.date })); });
   const ss = ss_();
   return {
     ver: SOCIO_VER,
