@@ -714,6 +714,22 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(eng.sep === 0 && eng.front && eng.fixed && eng.want && eng.all === 30 && eng.check === 0, '計算：離す組は近くにしない・前の方・固定・挙げた児童を近くに：' + JSON.stringify(eng));
   ok(eng.repeat <= 1, '計算：前回同じ班の組（' + eng.histPairs + '組）を、ほぼ同じ班にしない：' + eng.repeat);
   ok(eng.ms < 1500, '計算：30人の案は1.5秒以内：' + Math.round(eng.ms) + 'ms');
+  const pst = await p.evaluate(() => {
+    const E = window.SeatEngine, tpl = E.preset('標準', 30);   // 4行×8列の表
+    const kids = [{ n: 1, name: '佐藤 健太', short: '佐藤健' }, { n: 2, name: '佐藤 美咲', short: '佐藤美' }, { n: 3, name: '鈴木 翔', short: '鈴木' },
+      { n: 4, name: '高橋　陽菜', short: '高橋' }, { n: 5, name: 'ﾀﾅｶ ﾚﾝ', short: 'タナカ' }, { n: 6, name: '伊藤 結衣', short: '伊藤' }];
+    const T = E.table(tpl);
+    // 1行目：フルネーム（空白なし）・名字・空き、通路の空セル。2行目：全角の番号、半角カナ→全角、全角空白の名前
+    const r = E.pasteSeats('佐藤健太\t\t鈴木\t空き\n１\t\tタナカ レン\t高橋陽菜\n佐藤\t伊藤\t山田', tpl, kids, false);
+    const at = {}; r.seats.forEach((n, i) => { if (n) at[n] = [T.tr[i], T.tc[i]]; });
+    const f = E.pasteSeats('伊藤\t鈴木\n高橋\t佐藤 健太', tpl, kids, true), atf = {}; f.seats.forEach((n, i) => { if (n) atf[n] = [T.tr[i], T.tc[i]]; });
+    return { at, r: { unknown: r.unknown, amb: r.amb, dup: r.dup, missing: r.missing }, atf, txt: E.tableText(tpl, f.seats, n => kids.find(k => k.n === n).name).split('\n')[0] };
+  });
+  ok(JSON.stringify(pst.at['1']) === '[0,0]' && JSON.stringify(pst.at['3']) === '[0,1]' && JSON.stringify(pst.at['5']) === '[1,1]' && JSON.stringify(pst.at['4']) === '[1,2]',
+    '貼る：空白の有無・全角半角を無視し、名字だけ・フルネームで読む。空のセル（通路）は詰める：' + JSON.stringify(pst.at));
+  ok(pst.r.dup.join() === '１' && pst.r.amb.join() === '佐藤（2人）' && pst.r.unknown.join() === '山田', '貼る：番号の重なり・同じ名字2人・名簿に無い名前を知らせる：' + JSON.stringify(pst.r));
+  ok(JSON.stringify(pst.atf['1']) === '[0,0]' && JSON.stringify(pst.atf['6']) === '[1,1]', '貼る：黒板が下の表は、行も列も逆に読む：' + JSON.stringify(pst.atf));
+  ok(pst.txt.startsWith('佐藤 健太\t高橋　陽菜'), '表をコピー：Excel に貼れるタブ区切り（フルネーム）');
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
   ok(/まだ席の案がありません/.test(await p.textContent('#seState')) && await p.isDisabled('#seSave'), '席替え：初めは案がなく、決められない');
@@ -747,6 +763,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await pop.waitForSelector('#ms g.dk');
   ok(await pop.locator('#ms g.dk').count() === 24 && await pop.locator('#ms text.num').count() === 0, 'モニターに出す：別の窓に、名前だけの席の図');
   await pop.close();
+  // Excel から貼る
+  await p.click('#sePaste summary');
+  const names = Array.from({ length: NK }, (_, i) => SEI[i]);
+  const tsv = [names.slice(0, 6), names.slice(6, 12), names.slice(12, 18), names.slice(18, 22)].map(r => r.join('\t')).join('\n');   // 22人の型は6列
+  await p.fill('#sePasteText', tsv);
+  ok(/読めた児童：22／22人/.test(await p.textContent('#sePastePrev')), '貼る：名字だけの表で22人を読む');
+  await p.click('#sePasteGo');
+  ok(/Excel の表から作った案/.test(await p.textContent('#seState')) && await p.$eval('#seForm [data-v=table]', b => b.getAttribute('aria-checked')) === 'true', '貼る：表の形で新しい案にする');
+  ok(await seatOf(1) >= 0 && await p.$eval('#seSvg g.dk[data-i="0"] text.num', t => t.textContent) === '1', '貼る：1行目の左から（1番が左前）');
   // 取り消す
   await p.click('#seDrop');
   await p.waitForFunction(() => /まだありません/.test(document.getElementById('seHist').textContent));

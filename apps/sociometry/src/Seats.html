@@ -134,6 +134,14 @@
         <p class="se-note" id="seTplNote"></p>
       </div>
       <div class="se-card" id="sePick" hidden></div>
+      <details class="se-card" id="sePaste">
+        <summary>Excel から貼る・Excel へ写す</summary>
+        <label class="se-note" for="sePasteText" style="display:block">ここに席の表を貼る（名字だけ・フルネーム・番号のどれでもよい。空いた机は「空き」）</label>
+        <textarea id="sePasteText" class="se-in" style="height:calc(var(--unit)*12); padding:var(--unit); resize:vertical" spellcheck="false" placeholder="例）&#10;佐藤&#9;鈴木&#9;&#9;高橋&#9;田中&#10;伊藤&#9;空き&#9;&#9;山本&#9;中村"></textarea>
+        <div class="se-row"><button type="button" id="seFlip" class="se-sw" role="switch" aria-checked="false"><i></i>黒板が下の表（教卓から見た表）</button></div>
+        <p class="se-note" id="sePastePrev" aria-live="polite"></p>
+        <div class="se-row"><button type="button" id="sePasteGo" class="b" data-tier="std" disabled>この席にする</button><button type="button" id="seCopy" class="b" data-tier="std">表をコピー</button></div>
+      </details>
       <div class="se-card"><h3>条件の結果</h3><ul id="seIssues" class="se-iss"></ul></div>
       <details class="se-card" id="seCond">
         <summary>席替えの条件</summary>
@@ -384,7 +392,56 @@ var SeatEngine = (function () {
     return { list: out, bad: bad };
   }
 
-  return { TYPES: TYPES, W: W, DP: DP, STEP: STEP, NEAR: NEAR, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
+  /* Excel から貼った席の表を、机に割り当てる。
+     空のセル・空の行は通路とみなして詰める（各行の名前を、その行の机に左から）。空いた机は「空き」「空」「-」「－」「×」と書く。
+     名前の照合：出席番号（数字だけ・数字＋名前）→ フルネーム → 名字（学級で1人の時）→ 表示名。空白の有無・全角半角は無視する。
+     flip＝黒板が下の表（教卓から見た表）：行も列も逆にして読む */
+  function norm(t) { return String(t == null ? '' : t).normalize('NFKC').replace(/[\s\u3000]+/g, ''); }
+  function pasteSeats(text, tpl, kids, flip) {
+    var T = table(tpl), byRow = [], i;
+    desks(tpl, 'row').forEach(function (d) { (byRow[T.tr[d.i]] = byRow[T.tr[d.i]] || []).push(d); });
+    byRow.forEach(function (r) { r.sort(function (a, b) { return T.tc[a.i] - T.tc[b.i]; }); });
+    var full = {}, sur = {}, sh = {}, num = {};
+    kids.forEach(function (k) {
+      num[k.n] = k; full[norm(k.name)] = (full[norm(k.name)] || []).concat([k]);
+      var s0 = norm(String(k.name || '').normalize('NFKC').trim().split(/[\s]+/)[0]);
+      if (s0 && s0 !== norm(k.name)) sur[s0] = (sur[s0] || []).concat([k]);
+      if (k.short) sh[norm(k.short)] = (sh[norm(k.short)] || []).concat([k]);
+    });
+    var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.split('\t').map(function (c) { return c.replace(/^"|"$/g, '').trim(); }).filter(function (c) { return norm(c) !== ''; }); })
+      .filter(function (r) { return r.length; });
+    if (flip) rows = rows.reverse().map(function (r) { return r.reverse(); });
+    var seats = desks(tpl, 'row').map(function () { return 0; }), used = {}, unknown = [], amb = [], dup = [], over = [];
+    rows.forEach(function (r, ri) {
+      var ds = byRow[ri] || [];
+      r.forEach(function (cell, ci) {
+        var t = norm(cell);
+        if (/^(空き|空|-|－|ー|×|x)$/i.test(t)) return;
+        if (ci >= ds.length) { over.push((ri + 1) + '行目の「' + cell + '」'); return; }
+        var k = null, m = /^(\d+)(.*)$/.exec(t), hit;
+        if (m && num[+m[1]]) k = num[+m[1]];
+        else if ((hit = full[t]) && hit.length === 1) k = hit[0];
+        else if ((hit = sur[t]) && hit.length === 1) k = hit[0];
+        else if ((hit = sh[t]) && hit.length === 1) k = hit[0];
+        else if ((full[t] || sur[t] || sh[t] || []).length > 1) { amb.push(cell + '（' + (full[t] || sur[t] || sh[t]).length + '人）'); return; }
+        if (!k) { unknown.push(cell); return; }
+        if (used[k.n]) { dup.push(cell); return; }
+        used[k.n] = true; seats[ds[ci].i] = k.n;
+      });
+    });
+    if (rows.length > byRow.length) over.push((rows.length - byRow.length) + '行（型の行より多い）');
+    var missing = kids.filter(function (k) { return !used[k.n]; }).map(function (k) { return k.n; });
+    return { seats: seats, placed: Object.keys(used).length, unknown: unknown, amb: amb, dup: dup, over: over, missing: missing };
+  }
+  // 席を表（タブ区切り）にする。Excel に貼れる形。名前はフルネーム、空いた机は「空き」
+  function tableText(tpl, seats, nameOf) {
+    var T = table(tpl), g = [];
+    for (var r = 0; r < T.rows; r++) g.push([]);
+    desks(tpl, 'row').forEach(function (d) { g[T.tr[d.i]][T.tc[d.i]] = seats[d.i] ? nameOf(seats[d.i]) : '空き'; });
+    return g.map(function (r) { return r.join('\t'); }).join('\n');
+  }
+
+  return { TYPES: TYPES, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
     grid: grid, preset: preset, model: model, cost: cost, solve: solve, check: check, rot: rot };
 })();
 
@@ -515,7 +572,7 @@ var SeatView = (function () {
     $('sePrev').disabled = !!ST.view || ST.ci <= 0;
     $('seNext').disabled = !!ST.view || ST.ci >= ST.cands.length - 1;
     $('seSave').disabled = !p || !!ST.view || !!p.saved || ST.busy;
-    $('seMon').disabled = !p; $('sePrint').disabled = !p;
+    $('seMon').disabled = !p; $('sePrint').disabled = !p; $('seCopy').disabled = !p;
     $('seMake').disabled = !kidsOf().length;
     if (mon && !mon.win.closed) drawMonitor();
   }
@@ -770,8 +827,39 @@ var SeatView = (function () {
     }, function (err) { ED.busy = false; ED.msg = '保存できませんでした：' + (err && err.message ? err.message : err); render(); });
   }
 
+  var PASTE = { flip: get('socio.seat.flip', '0') === '1', res: null };
+  function pastePreview() {
+    var text = $('sePasteText').value, el = $('sePastePrev');
+    $('seFlip').setAttribute('aria-checked', PASTE.flip ? 'true' : 'false');
+    if (!E.norm(text)) { PASTE.res = null; el.textContent = ''; $('sePasteGo').disabled = true; return; }
+    var tpl = tplOf(ST.tpl), r = PASTE.res = E.pasteSeats(text, tpl, CTX.kids, PASTE.flip), out = [];
+    out.push('読めた児童：' + r.placed + '／' + kidsOf().length + '人（テンプレート「' + tpl.name + '」の表に置く）');
+    if (r.unknown.length) out.push('名簿に無い名前：' + r.unknown.join('、'));
+    if (r.amb.length) out.push('同じ名字・表示名が2人以上（フルネームか番号で）：' + r.amb.join('、'));
+    if (r.dup.length) out.push('2回目の名前：' + r.dup.join('、'));
+    if (r.over.length) out.push('机が足りない：' + r.over.join('、'));
+    if (r.missing.length) out.push('表に無い児童：' + r.missing.map(lab).join('、'));
+    el.className = 'se-note' + (r.unknown.length || r.amb.length || r.dup.length || r.over.length ? ' warn' : '');
+    el.textContent = out.join('\n'); el.style.whiteSpace = 'pre-wrap';
+    $('sePasteGo').disabled = !r.placed;
+  }
+  function copyText(t) {
+    var done = function () { $('sePastePrev').className = 'se-note'; $('sePastePrev').textContent = '表をコピーしました。Excel の左上のセルを選んで貼ってください。'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+    function fallback() { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(ta); }
+  }
+
   function wire() {
     if (wired) return; wired = true;
+    $('sePasteText').addEventListener('input', pastePreview);
+    $('seFlip').addEventListener('click', function () { PASTE.flip = !PASTE.flip; put('socio.seat.flip', PASTE.flip ? '1' : '0'); pastePreview(); });
+    $('sePasteGo').addEventListener('click', function () {
+      var r = PASTE.res; if (!r) return;
+      ST.cands = ST.cands.slice(0, ST.ci + 1).concat([{ tpl: tplOf(ST.tpl), seats: r.seats.slice(), fixed: {} }]);
+      ST.ci = ST.cands.length - 1; ST.view = null; ST.pick = null; ST.msg = 'Excel の表から作った案'; ST.form = 'table'; put(KEY.form, 'table');
+      render();
+    });
+    $('seCopy').addEventListener('click', function () { var p = cur(); if (p) copyText(E.tableText(p.tpl, p.seats, function (n) { var k = CTX.byN[n]; return k ? k.name : String(n); })); });
     function seg(id, fn) { $(id).addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && !b.disabled) fn(b.dataset.v); }); }
     var setMode = function (v) {
       if (v === ST.mode) return;
