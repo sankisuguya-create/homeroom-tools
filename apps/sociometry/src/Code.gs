@@ -1184,8 +1184,8 @@ function apiCopyObs(from, to) {
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
    「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
 // 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
-const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '前に近かった組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
-const SEAT_LV = ['なし', '弱', '中', '強', '必ず'], SEAT_W_HIST = '何回前まで見るか';
+const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
+const SEAT_LV = ['なし', '弱', '中', '強', '必ず'];
 const SEAT_KEEP = 60;    // 画面に渡す記録の回数（新しい方から。月1回で5年分）
 const SEAT_TPL_MAX = 45000;   // テンプレート1つの JSON の上限（セルは5万字まで）
 function seatSheet_(name, head, note) {
@@ -1220,7 +1220,6 @@ function readSeats_() {
   out.front.sort((a, b) => a - b);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
     const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
-    if (name === SEAT_W_HIST) { const n = parseInt(v, 10); if (n >= 1 && n <= 3) out.weights.histN = n; return; }
     const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
     if (k && lv >= 0) out.weights[k] = lv;
   });
@@ -1289,12 +1288,11 @@ function apiSetSeatFront(list) {
   });
   return appData_();
 }
-// 条件の強さを残す。w＝{項目:0〜4}、histN＝1〜3。児童の情報は受け取らない（CSS から取り込んだ程度は、画面の中だけで使う）
-function apiSetSeatWeights(w, histN) {
+// 条件の強さを残す。w＝{項目:0〜4}。児童の情報は受け取らない（CSS から取り込んだ程度は、画面の中だけで使う）
+function apiSetSeatWeights(w) {
   checkUser_();
   const rows = [];
   Object.keys(SEAT_W).forEach(k => { const v = w ? Number(w[k]) : NaN; if (w && w[k] != null && v >= 0 && v <= 4 && v === Math.floor(v)) rows.push([SEAT_W[k], SEAT_LV[v]]); });
-  if (histN >= 1 && histN <= 3) rows.push([SEAT_W_HIST, String(Math.floor(histN))]);
   return withLock_(() => {
     const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
     const old = Math.max(0, sh.getLastRow() - 1);

@@ -510,13 +510,13 @@ test('席替えの条件の強さ：シートに読める言葉で残し、前�
   const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
   G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');
   G.apiSetSeatFront([1, 2, 3]);
-  let w = j(G.apiSetSeatWeights({ sep: 4, hist: 3, k3: 0, 変な項目: 2, sex: 9 }, 3));
-  assert.deepEqual(w, { sep: 4, hist: 3, k3: 0, histN: 3 }, '知らない項目・範囲の外は残さない');
+  let w = j(G.apiSetSeatWeights({ sep: 4, hist: 3, k3: 0, 変な項目: 2, sex: 9 }));
+  assert.deepEqual(w, { sep: 4, hist: 3, k3: 0 }, '知らない項目・範囲の外は残さない');
   let d = j(G.apiSetSeatFront([2]));
   assert.deepEqual(d.seats.front, [2]);
-  assert.deepEqual(d.seats.weights, { sep: 4, hist: 3, k3: 0, histN: 3 }, '前の方を直しても強さは残る');
-  G.apiSetSeatWeights({ hist: 1 }, 1);
+  assert.deepEqual(d.seats.weights, { sep: 4, hist: 3, k3: 0 }, '前の方を直しても強さは残る');
+  G.apiSetSeatWeights({ hist: 1 });
   d = j(G.apiLoad());
-  assert.deepEqual(d.seats.weights, { hist: 1, histN: 1 });
+  assert.deepEqual(d.seats.weights, { hist: 1 });
   assert.deepEqual(d.seats.front, [2], '強さを直しても前の方は残る');
 });

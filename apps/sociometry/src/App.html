@@ -705,7 +705,7 @@ function seatCtx() {
   return { term: S.term, kids: kids, sex: sex, sep: sep, clique: (so.cliques || []).map(function (c) { return c.members; }), wants: wants, seats: D.seats || { rounds: [], front: [], tpls: [] },
     save: function (plan) { return send('apiSaveSeats', [plan]); }, drop: function (id) { return send('apiDropSeats', [id]); },
     setFront: function (list) { return send('apiSetSeatFront', [list]); },
-    setWeights: function (w, h) { return call('apiSetSeatWeights', [w, h]).then(function (r) { if (D.seats) D.seats.weights = r; }); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
+    setWeights: function (w) { return call('apiSetSeatWeights', [w]).then(function (r) { if (D.seats) D.seats.weights = r; }); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
 }
 function saveObs(fn, args) {
   return call(fn, args).then(function (d) { D = d; afterData(); });

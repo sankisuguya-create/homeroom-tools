@@ -701,7 +701,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     out.check = E.check(m, r.seats, String).list.filter(x => x.ng).length;
     // 前回同じ班だった組を避ける
     const D = E.desks(t, 'row'), cells = r.seats.map((n, i) => n ? [n, D[i].b, D[i].x, D[i].y] : null).filter(Boolean);
-    const m2 = E.model({ tpl: t, kids, rounds: [{ cells }], histN: 1 });
+    const m2 = E.model({ tpl: t, kids, rounds: [{ cells }] });
     const r2 = E.solve(m2, 7), at2 = {}; r2.seats.forEach((n, i) => { if (n) at2[n] = i; });
     out.repeat = m2.hist.filter(pq => m2.nr.m[at2[pq[0]] * S + at2[pq[1]]] > 0.9).length; out.histPairs = m2.hist.length;
     const T0 = performance.now(); E.solve(m, 3); out.ms = performance.now() - T0;
@@ -754,7 +754,17 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     // 近さ：隣は同じ班より重い
     out.side = [a.m.nr.m[1], a.m.nr.m[2]];
     // 前の席替え：隣だった組は、同じ班なだけの組より重い
-    const D = E.desks(t, 'row'), m3 = E.model({ tpl: t, kids, rounds: [{ cells: D.map((d, i) => [i + 1, d.b, d.x, d.y]) }] }); out.h = [m3.PW[1], m3.PW[2]];
+    const D = E.desks(t, 'row'), m3 = E.model({ tpl: t, kids, rounds: [{ cells: D.map((d, i) => [i + 1, d.b, d.x, d.y]) }] }); out.h = [m3.HB[1] + m3.HS[1], m3.HB[2] + m3.HS[2]];
+    // 10回続けて席替え：隣は一度も重ならず、同じ班の重なりは2割未満。昔の1回も「初めて」と区別する
+    const k28 = kids.slice(0, 28), t28 = E.preset('標準', 28), D28 = E.desks(t28, 'row'), met = new Set(), side = new Set(); let rounds = [], nb = 0, ns = 0;
+    for (let r = 0; r < 10; r++) {
+      const m = E.model({ tpl: t28, kids: k28, rounds }), q = E.solve(m, r + 1).seats, fr = E.check(m, q, String).fresh; let b1 = 0, s1 = 0, b0 = met.size, s0 = side.size;
+      q.forEach((x, i) => q.forEach((y, j) => { if (i < j && x && y && D28[i].b === D28[j].b) { const key = Math.min(x, y) + '-' + Math.max(x, y); met.add(key); b1++; if (m.nr.m[i * m.nr.S + j] > 1) { side.add(key); s1++; } } }));
+      nb += b1; ns += s1; if (r && (fr.b !== met.size - b0 || fr.s !== side.size - s0 || fr.bAll !== b1)) out.freshBad = [r, fr];
+      rounds = [{ cells: q.map((n, i) => n ? [n, D28[i].b, D28[i].x, D28[i].y] : null).filter(Boolean) }].concat(rounds);
+    }
+    out.ten = [met.size, nb, side.size, ns];
+    const far1 = { cells: [[1, 0, 0, 0], [2, 0, 80, 0]] }, em = { cells: [] }; out.old = E.model({ tpl: t, kids, rounds: Array(11).fill(em).concat([far1]) }).HB[1];
     // 無理：前の方が多すぎる・離す組を近くに固定
     out.pre = E.precheck(E.model({ tpl: t, kids, front: kids.slice(0, 20), far: [[21, 22]], fixed: { 30: 21, 31: 22 } }), String);
     return out;
@@ -763,6 +773,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(cw.off === 0 && cw.wt[0] === 0 && cw.wt[1] < cw.wt[2] && cw.wt[2] < cw.wt[3] && cw.wt[4] === 1000 && cw.histMax === 2, '強さ：なし・弱・中・強・必ずで重さが変わる（必ずを選べない項目は初めの強さに戻す）：' + cw.wt);
   ok(cw.names.length > 0 && !cw.names.some(t => /なまえ/.test(t)), 'CSS の項目の結果に名前を出さない：' + cw.names.join('／'));
   ok(cw.side[0] === 1.5 && cw.side[1] === 1 && cw.h[0] > cw.h[1], '近さ：隣1.5・同じ班1。前の記録でも隣を重く見る：' + JSON.stringify([cw.side, cw.h]));
+  ok(cw.ten[2] === cw.ten[3] && cw.ten[0] / cw.ten[1] > 0.8 && !cw.freshBad, '初めての組：10回の席替えで、隣は重ならず、同じ班も8割以上が初めて。数も合う（同じ班の種類,延べ,隣の種類,延べ）：' + cw.ten + (cw.freshBad ? JSON.stringify(cw.freshBad) : ''));
+  ok(cw.old >= 6, '初めての組：12回前の1回も「初めて」とは区別する：' + cw.old);
   ok(cw.pre.length === 2 && /20人.*16/.test(cw.pre[0]) && /固定/.test(cw.pre[1]), '作る前に無理を知らせる：' + cw.pre.join('／'));
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
@@ -783,9 +795,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.waitForFunction(() => /記録しました|決めた席/.test(document.getElementById('seState').textContent));
   const rec = G.__created[0].__book['席'];
   ok(rec && rec.getLastRow() === 1 + NK, '決める：「席」シートに1人1行（' + (rec ? rec.getLastRow() - 1 : 0) + '行）');
+  ok(!/前回も同じ班|初めて/.test(await p.textContent('#seIssues')), '決めた直後：自分自身とは比べない：' + await p.textContent('#seIssues'));
   ok(await p.locator('#seHist li').count() === 1 && /標準/.test(await p.textContent('#seHist')), '決める：記録の一覧に出る');
   await p.click('#seMake');
   ok(/案 2／2/.test(await p.textContent('#seState')), '次の案は案2');
+  ok(/初めて隣になる：\d+／\d+組/.test(await p.textContent('#seIssues')), '次の案：初めて隣・同じ班になる組の数を出す：' + await p.textContent('#seIssues'));
   await p.click('#sePrev');
   ok(/案 1／2/.test(await p.textContent('#seState')), '◀ 前の案');
   // 印刷：児童に見せる形（名前だけ・番号なし）
@@ -839,9 +853,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   // 条件の強さを変える → シートに残る
   await p.evaluate(() => { document.getElementById('seCond').open = true; });
   ok(await p.locator('#seW select').count() === 6 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
-  await p.selectOption('#seW [data-w=hist]', '3'); await p.click('#seHistN [data-v="3"]');
-  for (let i = 0; i < 40 && G.appData_().seats.weights.histN !== 3; i++) await p.waitForTimeout(50);
-  ok(JSON.stringify(G.appData_().seats.weights.hist) === '3' && G.appData_().seats.weights.histN === 3, '強さ：シートに残る（2台の端末で同じになる）');
+  await p.selectOption('#seW [data-w=hist]', '3');
+  for (let i = 0; i < 40 && G.appData_().seats.weights.hist !== 3; i++) await p.waitForTimeout(50);
+  ok(JSON.stringify(G.appData_().seats.weights.hist) === '3', '強さ：シートに残る（2台の端末で同じになる）');
   // CSS から取り込む
   await p.click('#seCss summary');
   const pasteCss = (t) => p.evaluate(t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.getElementById('seCssText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);

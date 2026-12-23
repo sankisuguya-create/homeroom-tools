@@ -160,10 +160,6 @@
         <div class="se-row" id="seFront"></div>
         <div class="se-row"><select id="seFrontAdd" class="se-sel" aria-label="前の方の席にする児童を足す"></select></div>
         <p class="se-note" id="seFrontMsg" aria-live="polite"></p>
-        <h3 style="margin-top:8px">前の席替えを何回前まで見るか</h3>
-        <div class="se-row"><div id="seHistN" class="se-seg" role="radiogroup" aria-label="何回前まで見るか">
-          <button type="button" class="b" role="radio" data-v="1">1回</button><button type="button" class="b" role="radio" data-v="2">2回</button><button type="button" class="b" role="radio" data-v="3">3回</button>
-        </div></div>
       </details>
       <details class="se-card" id="seCss">
         <summary>CSS から取り込む</summary>
@@ -294,14 +290,14 @@ var SeatEngine = (function () {
 
   /* 材料から計算の形を作る。
      input = { tpl, kids:[番号], sep:[[a,b,種類]], clique:[[番号…]], wants:{番号:[番号…]}, front:[番号], sex:{番号:'M'|'F'},
-               useSex, rounds:[{cells:[[n,班,x,y]]}]（新しい順）, histN, fixed:{机:番号} } */
+               useSex, rounds:[{cells:[[n,班,x,y]]}]（新しい順・全部の回）, fixed:{机:番号} } */
   // 条件の強さ：0なし・1弱・2中・3強・4必ず（言葉は CSS のクラス分けとそろえる）。base＝中の時の重さ。must＝「必ず」を選べる。css＝CSS から取り込んだ時だけ使う
   var LV = [0, 0.4, 1, 2.5], LEVELS = ['なし', '弱', '中', '強', '必ず'];
   var ITEMS = [
     { k: 'sep', label: '犬猿の仲・べったりを離す', d: 4, base: 40, must: 1 },
     { k: 'far', label: 'CSS の「離す」を離す', d: 4, base: 40, must: 1, css: 1 },
     { k: 'front', label: '前の方の席にする', d: 4, base: 60, must: 1 },
-    { k: 'hist', label: '前に近かった組を離す', d: 2, base: 12 },
+    { k: 'hist', label: '初めての組を同じ班・隣にする', d: 2, base: 12 },
     { k: 'want', label: '孤立しやすい児童の班に、挙げた相手', d: 2, base: 25 },
     { k: 'clique', label: '閉じたグループを分ける', d: 2, base: 15 },
     { k: 'sex', label: '男女を混ぜる', d: 2, base: 3 },
@@ -326,13 +322,17 @@ var SeatEngine = (function () {
       });
     sep.forEach(function (p) { add(p[0], p[1], wt[p[3]]); sepK[Math.min(p[0], p[1]) + '-' + Math.max(p[0], p[1])] = p[2]; });
     (inp.clique || []).forEach(function (g) { for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) add(g[i], g[j], wt.clique); });
-    var hist = [];
-    (inp.rounds || []).slice(0, inp.histN || 2).forEach(function (rd, k) {
-      var c = rd.cells, f = Math.pow(0.5, k);
+    /* これまでの記録（全部の回）：一度も同じ班・隣になっていない組ほど良い。
+       HB＝同じ班になった回の重なり、HS＝隣になった回の重なり。どちらも0なら、同じ班・隣にしても費用が無い。
+       回数が多いほど、最近ほど重い（1回前1、2回前0.75…、古くても0.5より下げない＝昔の1回も「初めて」とは区別する） */
+    var HB = new Float64Array(N * N), HS = new Float64Array(N * N), hist = [], metB = new Uint8Array(N * N), metS = new Uint8Array(N * N);
+    (inp.rounds || []).forEach(function (rd, k) {
+      var c = rd.cells, f = 0.5 + 0.5 * Math.pow(0.5, k);
       for (var i = 0; i < c.length; i++) for (var j = i + 1; j < c.length; j++) {
-        var dd = Math.hypot(c[i][2] - c[j][2], c[i][3] - c[j][3]);   // 隣は机の幅ちょうど（前後は 72、斜めは約108）。机ごとに動かした型では、同じ班として数える
-        var w = c[i][1] === c[j][1] ? (Math.abs(dd - W) <= 3 ? 1.5 : 1) : (dd <= NEAR ? 0.5 : 0);
-        if (w) { add(c[i][0], c[j][0], wt.hist * w * f); if (k === 0 && w >= 1) hist.push([c[i][0], c[j][0], w]); }
+        var x = idx[c[i][0]], y = idx[c[j][0]]; if (x == null || y == null) continue;
+        var dd = Math.hypot(c[i][2] - c[j][2], c[i][3] - c[j][3]), same = c[i][1] === c[j][1], u = x * N + y, v = y * N + x;
+        if (same) { HB[u] += wt.hist * f; HB[v] = HB[u]; metB[u] = metB[v] = 1; if (k === 0) hist.push([c[i][0], c[j][0]]); }
+        if (same && Math.abs(dd - W) <= 3) { HS[u] += wt.hist * f; HS[v] = HS[u]; metS[u] = metS[v] = 1; }   // 隣は机の幅ちょうど（前後は72、斜めは約108）
       }
     });
     var wants = [];
@@ -350,14 +350,17 @@ var SeatEngine = (function () {
       if (key === 'k3' && wt.k3) for (var a = 0; a < N; a++) for (var b = a + 1; b < N; b++) if (v[a] && v[b]) add(inp.kids[a], inp.kids[b], wt.k3 * (v[a] + v[b]) / 2);
     });
     var smart = null, weak = null; inp.kids.forEach(function (n, k) { if (!css[n]) return; if (css[n].k7) { smart = smart || new Uint8Array(N); smart[k] = 1; } if (css[n].k1) { weak = weak || new Uint8Array(N); weak[k] = 1; } });
-    return { L: L, wt: wt, att: att, smart: wt.k1 && wt.k7 && smart && weak ? smart : null, weak: weak, N: N, kids: inp.kids.slice(), idx: idx, nr: prep(inp.tpl), PW: PW, wants: wants, front: front,
+    return { HB: HB, HS: HS, metB: metB, metS: metS, past: (inp.rounds || []).length, L: L, wt: wt, att: att, smart: wt.k1 && wt.k7 && smart && weak ? smart : null, weak: weak, N: N, kids: inp.kids.slice(), idx: idx, nr: prep(inp.tpl), PW: PW, wants: wants, front: front,
       sex: sex, useSex: !!inp.useSex && wt.sex > 0, sepK: sepK, sep: sep, clique: inp.clique || [], hist: hist, fixed: inp.fixed || {} };
   }
 
   // 費用（小さいほど良い）。seat[机]＝児童の添字（-1＝空き）、pos[児童]＝机
   function cost(m, seat, pos) {
     var c = 0, nr = m.nr, S = nr.S, P = nr.pairs, N = m.N, i, k;
-    for (i = 0; i < P.length; i++) { var a = seat[P[i][0]], b = seat[P[i][1]]; if (a >= 0 && b >= 0) c += P[i][2] * m.PW[a * N + b]; }
+    for (i = 0; i < P.length; i++) { var a = seat[P[i][0]], b = seat[P[i][1]]; if (a >= 0 && b >= 0) {
+      var ab = a * N + b, near = P[i][2]; c += near * m.PW[ab];
+      if (near >= 1) c += near > 1 ? m.HB[ab] + m.HS[ab] : m.HB[ab]; else c += 0.15 * m.HB[ab];   // 同じ班だった組が、通路を挟んで近いだけなら軽く
+    } }
     for (i = 0; i < m.wants.length; i++) {
       var me = pos[m.wants[i][0]], top = 0, w = m.wants[i][1];
       for (k = 0; k < w.length; k++) top = Math.max(top, nr.m[me * S + pos[w[k]]]);
@@ -444,8 +447,8 @@ var SeatEngine = (function () {
     });
     var cq = 0; if (L.clique) m.clique.forEach(function (g) { for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) if (sameB(g[i], g[j])) cq++; });
     if (cq) put('clique', '閉じたグループの2人が同じ班：' + cq + '組');
-    var hs = L.hist ? m.hist.filter(function (p) { return sameB(p[0], p[1]); }) : [], h2 = hs.filter(function (p) { return p[2] > 1 && nearN(p[0], p[1]) > 1; }).length;
-    if (hs.length) put('hist', '前回も同じ班：' + hs.length + '組' + (h2 ? '、うち隣も同じ：' + h2 + '組' : '') + '（' + hs.slice(0, 3).map(function (p) { return lab(p[0]) + '・' + lab(p[1]); }).join('、') + (hs.length > 3 ? '…' : '') + '）');
+    var hs = L.hist ? m.hist.filter(function (p) { return sameB(p[0], p[1]); }) : [];
+    if (hs.length) put('hist', '前回も同じ班：' + hs.length + '組（' + hs.slice(0, 3).map(function (p) { return lab(p[0]) + '・' + lab(p[1]); }).join('、') + (hs.length > 3 ? '…' : '') + '）');
     if (m.useSex) {
       var sum = {}, uneven = 0;
       seats.forEach(function (n, i) { if (!n) return; var s = m.sex[m.idx[n]]; if (s) sum[nr.block[i]] = (sum[nr.block[i]] || 0) + s; });
@@ -472,8 +475,18 @@ var SeatEngine = (function () {
     var has = { sep: m.sep.some(function (p) { return p[3] === 'sep'; }), far: m.sep.some(function (p) { return p[3] === 'far'; }), front: m.front.some(function (v) { return v; }), hist: m.hist.length, want: m.wants.length, clique: m.clique.length, sex: m.useSex };
     m.att.forEach(function (A) { has[A.k] = true; });
     ITEMS.forEach(function (it) { if (L[it.k] && has[it.k] && !out.some(function (o) { return o.k === it.k; })) good.push(it.label); });
+    // 初めての組：これまでの記録で、同じ班・隣に一度もなっていない組の数
+    var fresh = null;
+    if (m.past) {
+      fresh = { b: 0, bAll: 0, s: 0, sAll: 0 };
+      nr.pairs.forEach(function (q) {
+        var a = seats[q[0]], b = seats[q[1]]; if (!a || !b || q[2] < 1) return;
+        var u = m.idx[a] * m.N + m.idx[b]; fresh.bAll++; if (!m.metB[u]) fresh.b++;
+        if (q[2] > 1) { fresh.sAll++; if (!m.metS[u]) fresh.s++; }
+      });
+    }
     out.sort(function (a, b) { return (b.ng ? 1 : 0) - (a.ng ? 1 : 0); });
-    return { list: out, bad: bad, good: good };
+    return { list: out, bad: bad, good: good, fresh: fresh };
   }
   // 作る前に分かる無理：どう並べても守れない条件と、直し方
   function precheck(m, lab) {
@@ -595,7 +608,7 @@ var SeatView = (function () {
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   var CTX = null;
-  var ST = { sel: [], mode: 'seat', tpl: get(KEY.tpl, '標準'), form: get(KEY.form, 'row'), w: {}, histN: 2,
+  var ST = { sel: [], mode: 'seat', tpl: get(KEY.tpl, '標準'), form: get(KEY.form, 'row'), w: {},
     cands: [], ci: -1, view: null, pick: null, busy: false, msg: '', key: '' };
   var ED = { tpl: null, from: '', name: '', form: 'row', grid: get(KEY.grid, 'line'), sel: null, dirty: false, busy: false, msg: '' };
   var mon = null, wired = false;
@@ -616,9 +629,16 @@ var SeatView = (function () {
     var s = saved().filter(function (t) { return t.name === name; })[0];
     return s ? Object.assign(clone(s.data), { name: s.name }) : E.preset('標準', kidsOf().length);
   }
+  // 比べる記録。決めた席・記録を見ている時は、その回より前だけ（自分自身と比べない）
+  function roundsFor(p) {
+    var rs = rounds(); if (!p.saved) return rs;
+    var id = p.id;
+    if (!id) { var D = E.desks(p.tpl, 'row'), sig = p.seats.map(function (n, i) { return n ? n + ':' + D[i].b : ''; }).filter(String).sort().join(); var hit = rs.filter(function (r) { return r.cells.map(function (c) { return c[0] + ':' + c[1]; }).sort().join() === sig; })[0]; id = hit && hit.id; }
+    return id ? rs.filter(function (r) { return r.id < id; }) : rs;
+  }
   function inputFor(p) {
     return { tpl: p.tpl, kids: kidsOf(), sep: CTX.sep, clique: CTX.clique, wants: CTX.wants, front: (CTX.seats && CTX.seats.front) || [],
-      w: ST.w, css: CD ? CD.data : null, far: CD ? CD.far : [], sex: sexOf(), useSex: sexKnown(), rounds: rounds(), histN: ST.histN, fixed: p.fixed || {} };
+      w: ST.w, css: CD ? CD.data : null, far: CD ? CD.far : [], sex: sexOf(), useSex: sexKnown(), rounds: roundsFor(p), fixed: p.fixed || {} };
   }
 
   function make() {
@@ -692,7 +712,7 @@ var SeatView = (function () {
     $('seTopSeat').hidden = edit; $('seTopEdit').hidden = !edit; $('seSideSeat').hidden = edit; $('seSideEdit').hidden = !edit;
     syncSeg('seMode', ST.mode); syncSeg('seMode2', ST.mode);
     if (edit) return renderEdit();
-    syncSeg('seForm', ST.form); syncSeg('seHistN', String(ST.histN));
+    syncSeg('seForm', ST.form);
     var p = cur(), svg = $('seSvg');
     var res = p && p.tpl ? E.check(E.model(inputFor(p)), p.seats, lab) : { list: [], bad: {}, good: [] };
     if (p) { drawPlan(svg, p, ST.form, { bad: res.bad }); $('seEmpty').textContent = ''; }
@@ -713,6 +733,7 @@ var SeatView = (function () {
     if (!p) addLi(ul, 'se-note', '案を作ると、守れなかった条件をここに出します。');
     else if (!res.list.length) addLi(ul, 'ok', 'すべての条件を守れています');
     res.list.forEach(function (x) { addLi(ul, x.ng ? 'ng' : '', x.text); });
+    if (p && res.fresh) addLi(ul, '', '初めて隣になる：' + res.fresh.s + '／' + res.fresh.sAll + '組　初めて同じ班になる：' + res.fresh.b + '／' + res.fresh.bAll + '組（それまでの ' + roundsFor(p).length + '回の記録と比べて）');
     if (p && res.list.length && res.good.length) addLi(ul, 'ok', '守れた：' + res.good.join('、'));
     renderTplSel(); renderPick(p); renderCond(); renderHist();
     $('sePrev').disabled = !!ST.view || ST.ci <= 0;
@@ -778,8 +799,8 @@ var SeatView = (function () {
     wDirty = true; clearTimeout(wTimer);
     $('seWMsg').textContent = '「席を作る」を押すと、この強さで作ります。'; render();
     wTimer = setTimeout(function () {
-      var sent = JSON.stringify([ST.w, ST.histN]);
-      Promise.resolve(CTX.setWeights(clone(ST.w), ST.histN)).then(function () { if (JSON.stringify([ST.w, ST.histN]) === sent) wDirty = false; },
+      var sent = JSON.stringify(ST.w);
+      Promise.resolve(CTX.setWeights(clone(ST.w))).then(function () { if (JSON.stringify(ST.w) === sent) wDirty = false; },
         function (err) { $('seWMsg').textContent = '強さを保存できませんでした：' + (err && err.message ? err.message : err); });
     }, 800);
   }
@@ -1117,7 +1138,6 @@ var SeatView = (function () {
     };
     seg('seMode', setMode); seg('seMode2', setMode);
     seg('seForm', function (v) { ST.form = v; put(KEY.form, v); ST.pick = null; ST.sel = []; render(); });
-    seg('seHistN', function (v) { ST.histN = +v; saveW(); });
     $('seTpl').addEventListener('change', function () { ST.tpl = this.value; put(KEY.tpl, ST.tpl); render(); });
     $('seMake').addEventListener('click', make);
     $('sePrev').addEventListener('click', function () { if (ST.ci > 0) { ST.ci--; ST.pick = null; ST.sel = []; render(); } });
@@ -1176,7 +1196,7 @@ var SeatView = (function () {
     CTX = ctx; CTX.byN = {}; CTX.frontSet = {};
     ctx.kids.forEach(function (k) { CTX.byN[k.n] = k; });
     ((ctx.seats && ctx.seats.front) || []).forEach(function (n) { CTX.frontSet[n] = true; });
-    if (!wDirty) { var sw = (ctx.seats && ctx.seats.weights) || {}; ST.w = {}; E.ITEMS.forEach(function (it) { if (sw[it.k] != null) ST.w[it.k] = sw[it.k]; }); ST.histN = sw.histN || 2; }
+    if (!wDirty) { var sw = (ctx.seats && ctx.seats.weights) || {}; ST.w = {}; E.ITEMS.forEach(function (it) { if (sw[it.k] != null) ST.w[it.k] = sw[it.k]; }); }
     // 別の学級のシートに替えた・名簿の名前が変わった時に、前の学級の程度を当てない
     if (CD && Object.keys(CD.data).some(function (n) { return CTX.byN[n] && CTX.byN[n].name !== CD.data[n].name; })) CD = null;
     if (tplNames().indexOf(ST.tpl) < 0) ST.tpl = '標準';
