@@ -483,6 +483,13 @@ test('席替え：決めた席を記録し、取り消せる。前の方の児�
   assert.equal(d.seats.rounds.length, 0, '取り消すと記録が消える');
   d = j(G.apiSetSeatFront([3, '1', 3, 0]));
   assert.deepEqual(d.seats.front, [1, 3], '前の方：番号順・重なりなし');
+  d = j(G.apiSetSeatOut([2]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1, 3], [2]], '外す児童を足しても、前の方は残る');
+  d = j(G.apiSetSeatFront([1]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1], [2]], '前の方を直しても、外す児童は残る');
+  assert.ok(j(G.apiLoad()).per['1学期'].entry.kids.some(k => k.n === 2), '名簿からは消えない');
+  d = j(G.apiSetSeatOut([]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1], []]);
   d = j(G.apiSaveSeatTpl('4年の教室', JSON.stringify({ blocks: [{ size: 4, forms: { row: { x: 100, y: 100, a: 0 } } }] })));
   assert.deepEqual(d.seats.tpls.map(t => t.name), ['4年の教室']);
   assert.equal(d.seats.tpls[0].data.blocks[0].size, 4);

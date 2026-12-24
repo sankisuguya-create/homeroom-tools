@@ -1182,7 +1182,7 @@ function apiCopyObs(from, to) {
    「席」：決めた席の記録。1行＝1人。回（決めた日時）・テンプレート・児童番号・班・x・y。
      x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
-   「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
+   「席の条件」：前の方の席にする児童・席替えから外す児童（児童番号・条件）。視力・聴力などの理由は書かない */
 // 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
 const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
 const SEAT_LV = ['なし', '弱', '中', '強', '必ず'];
@@ -1199,7 +1199,7 @@ function seatSheet_(name, head, note) {
   return sh;
 }
 function readSeats_() {
-  const ss = ss_(), out = { rounds: [], front: [], tpls: [], weights: {} };
+  const ss = ss_(), out = { rounds: [], front: [], out: [], tpls: [], weights: {} };
   const sh = ss.getSheetByName(SHEET_SEAT);
   if (sh && sh.getLastRow() >= 2) {
     const by = {};
@@ -1214,10 +1214,10 @@ function readSeats_() {
   }
   const sc = ss.getSheetByName(SHEET_SEATCOND);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 1, sc.getLastRow() - 1, 2).getValues().forEach(r => {
-    const n = parseInt(r[0], 10);
-    if (n > 0 && String(r[1]).trim() === '前の方' && out.front.indexOf(n) < 0) out.front.push(n);
+    const n = parseInt(r[0], 10), c = String(r[1]).trim(), to = c === '前の方' ? out.front : c === '外す' ? out.out : null;
+    if (n > 0 && to && to.indexOf(n) < 0) to.push(n);
   });
-  out.front.sort((a, b) => a - b);
+  out.front.sort((a, b) => a - b); out.out.sort((a, b) => a - b);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
     const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
     const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
@@ -1275,7 +1275,11 @@ function apiDropSeats(id) {
   return appData_();
 }
 // 前の方の席にする児童を置き換える（番号の一覧）
-function apiSetSeatFront(list) {
+function apiSetSeatFront(list) { return setSeatCond_('前の方', list); }
+// 席替えから外す児童（学期の途中の転出など）を置き換える。名簿・回答・観察・決めた席の記録には触らない
+function apiSetSeatOut(list) { return setSeatCond_('外す', list); }
+// 「席の条件」の A・B 列のうち、その条件の行だけを置き換える（ほかの条件の行は残す）
+function setSeatCond_(kind, list) {
   checkUser_();
   const nums = [];
   (list || []).forEach(x => { const n = parseInt(x, 10); if (n > 0 && nums.indexOf(n) < 0) nums.push(n); });
@@ -1283,8 +1287,10 @@ function apiSetSeatFront(list) {
   withLock_(() => {
     const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
     const old = Math.max(0, sh.getLastRow() - 1);
-    if (nums.length) sh.getRange(2, 1, nums.length, 2).setValues(nums.map(n => [n, '前の方']));
-    if (old > nums.length) sh.getRange(2 + nums.length, 1, old - nums.length, 2).clearContent();
+    const rest = old ? sh.getRange(2, 1, old, 2).getValues().filter(r => parseInt(r[0], 10) > 0 && String(r[1]).trim() !== kind) : [];
+    const rows = rest.concat(nums.map(n => [n, kind]));
+    if (rows.length) sh.getRange(2, 1, rows.length, 2).setValues(rows);
+    if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, 2).clearContent();
   });
   return appData_();
 }
