@@ -27,6 +27,7 @@ const SHEET_ROSTER = '名簿';
 const SHEET_OBS = '観察';   // 担任の観察（児童の回答ではない）。学期ごと
 const SHEET_SEAT = '席';           // 席替えの記録
 const SHEET_SEATCOND = '席の条件';  // 前の方の席にする児童
+const SHEET_SEATCSS = '席の取り込み';  // CSS から取り込んだ程度（番号だけ。機微）
 const SHEET_SEATTPL = '席の型';    // 席替えのクラステンプレート
 const CONF_NONRESP_HEAD = '未回答番号（欠席などで調査を受けていない／カンマ区切り）';
 
@@ -1182,7 +1183,7 @@ function apiCopyObs(from, to) {
    「席」：決めた席の記録。1行＝1人。回（決めた日時）・テンプレート・児童番号・班・x・y。
      x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
-   「席の条件」：前の方の席にする児童（児童番号・条件）。視力・聴力などの理由は書かない */
+   「席の条件」：前の方の席にする児童・席替えから外す児童（児童番号・条件）。視力・聴力などの理由は書かない */
 // 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
 const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
 const SEAT_LV = ['なし', '弱', '中', '強', '必ず'];
@@ -1198,8 +1199,44 @@ function seatSheet_(name, head, note) {
   }
   return sh;
 }
+/* 「席の取り込み」：CSS（児童理解支援システム）から貼った程度。席替えで班に分散させるのに使う。
+   名前は書かない。「照合」は名前から作った短い印で、名簿の番号が別の児童に替わった時に、前の児童の程度を当てないために使う。
+   取り込むたびに全部を置き換える（前の取り込みは残さない） */
+const SEAT_CSS_HEAD = ['児童番号', '照合', '性別', '学力しんどさ', '長欠・不登校傾向', '問題行動', '賢い', '離す（番号）'];
+function readSeatCss_() {
+  const sh = ss_().getSheetByName(SHEET_SEATCSS);
+  if (!sh || sh.getLastRow() < 2) return null;
+  const rows = [];
+  sh.getRange(2, 1, sh.getLastRow() - 1, SEAT_CSS_HEAD.length).getDisplayValues().forEach(r => {
+    const n = parseInt(r[0], 10); if (!(n > 0)) return;
+    const lv = i => Math.max(0, Math.min(2, parseInt(r[i], 10) || 0));
+    rows.push({ n, key: String(r[1]).trim(), sex: sexOf_(r[2]), k1: lv(3), k2: lv(4), k3: lv(5), k7: lv(6), far: String(r[7]).split(/[^0-9]+/).map(Number).filter(x => x > 0) });
+  });
+  const meta = sh.getRange(1, 11, 1, 2).getDisplayValues()[0];
+  return rows.length ? { title: String(meta[0] || '').trim(), at: String(meta[1] || '').trim(), rows } : null;
+}
+// 取り込みを丸ごと置き換える。d＝{ title, rows:[{n,key,sex,k1,k2,k3,k7,far:[番号]}] }。空なら消す
+function apiSetSeatCss(d) {
+  checkUser_();
+  const seen = {}, lv = v => Math.max(0, Math.min(2, parseInt(v, 10) || 0));
+  const rows = ((d && d.rows) || []).filter(r => r && parseInt(r.n, 10) > 0 && !seen[parseInt(r.n, 10)] && (seen[parseInt(r.n, 10)] = true)).map(r => [
+    parseInt(r.n, 10), /^k[0-9a-z]{1,12}$/.test(String(r.key)) ? String(r.key) : '', r.sex === 'M' ? '男' : r.sex === 'F' ? '女' : '',
+    lv(r.k1), lv(r.k2), lv(r.k3), lv(r.k7), (r.far || []).map(x => parseInt(x, 10)).filter(x => x > 0).join('、')].map(String));
+  if (d && !rows.length) throw new Error('取り込む児童がいません。');
+  return withLock_(() => {
+    let sh = ss_().getSheetByName(SHEET_SEATCSS);
+    if (!sh && !rows.length) return null;
+    if (!sh) sh = seatSheet_(SHEET_SEATCSS, SEAT_CSS_HEAD, '');
+    const old = Math.max(0, sh.getLastRow() - 1), w = SEAT_CSS_HEAD.length;
+    if (rows.length) sh.getRange(2, 1, rows.length, w).setNumberFormat('@').setValues(rows);
+    if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, w).clearContent();
+    const at = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy/MM/dd HH:mm');
+    sh.getRange(1, 10, 1, 3).setNumberFormat('@').setValues([rows.length ? ['取扱注意。CSS から取り込んだ程度（0〜2）。取り込むたびに全部置き換わる', String(d.title || '').slice(0, 60), at] : ['', '', '']]);
+    return readSeatCss_();
+  });
+}
 function readSeats_() {
-  const ss = ss_(), out = { rounds: [], front: [], tpls: [], weights: {} };
+  const ss = ss_(), out = { rounds: [], front: [], out: [], tpls: [], weights: {}, css: readSeatCss_() };
   const sh = ss.getSheetByName(SHEET_SEAT);
   if (sh && sh.getLastRow() >= 2) {
     const by = {};
@@ -1214,10 +1251,10 @@ function readSeats_() {
   }
   const sc = ss.getSheetByName(SHEET_SEATCOND);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 1, sc.getLastRow() - 1, 2).getValues().forEach(r => {
-    const n = parseInt(r[0], 10);
-    if (n > 0 && String(r[1]).trim() === '前の方' && out.front.indexOf(n) < 0) out.front.push(n);
+    const n = parseInt(r[0], 10), c = String(r[1]).trim(), to = c === '前の方' ? out.front : c === '外す' ? out.out : null;
+    if (n > 0 && to && to.indexOf(n) < 0) to.push(n);
   });
-  out.front.sort((a, b) => a - b);
+  out.front.sort((a, b) => a - b); out.out.sort((a, b) => a - b);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
     const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
     const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
@@ -1275,7 +1312,11 @@ function apiDropSeats(id) {
   return appData_();
 }
 // 前の方の席にする児童を置き換える（番号の一覧）
-function apiSetSeatFront(list) {
+function apiSetSeatFront(list) { return setSeatCond_('前の方', list); }
+// 席替えから外す児童（学期の途中の転出など）を置き換える。名簿・回答・観察・決めた席の記録には触らない
+function apiSetSeatOut(list) { return setSeatCond_('外す', list); }
+// 「席の条件」の A・B 列のうち、その条件の行だけを置き換える（ほかの条件の行は残す）
+function setSeatCond_(kind, list) {
   checkUser_();
   const nums = [];
   (list || []).forEach(x => { const n = parseInt(x, 10); if (n > 0 && nums.indexOf(n) < 0) nums.push(n); });
@@ -1283,8 +1324,10 @@ function apiSetSeatFront(list) {
   withLock_(() => {
     const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
     const old = Math.max(0, sh.getLastRow() - 1);
-    if (nums.length) sh.getRange(2, 1, nums.length, 2).setValues(nums.map(n => [n, '前の方']));
-    if (old > nums.length) sh.getRange(2 + nums.length, 1, old - nums.length, 2).clearContent();
+    const rest = old ? sh.getRange(2, 1, old, 2).getValues().filter(r => parseInt(r[0], 10) > 0 && String(r[1]).trim() !== kind) : [];
+    const rows = rest.concat(nums.map(n => [n, kind]));
+    if (rows.length) sh.getRange(2, 1, rows.length, 2).setValues(rows);
+    if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, 2).clearContent();
   });
   return appData_();
 }

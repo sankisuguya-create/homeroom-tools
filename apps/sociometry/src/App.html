@@ -702,9 +702,18 @@ function seatCtx() {
   var wants = {};
   (so.nodes || []).forEach(function (nd) { if (!nd.nonresp && (nd.mutual === 0 || nd.isolate) && (e.rows || {})[nd.n]) wants[nd.n] = e.rows[nd.n].slice(); });
   var send = function (fn, args) { return call(fn, args).then(function (d) { D = d; afterData(); }); };
-  return { term: S.term, kids: kids, sex: sex, sep: sep, clique: (so.cliques || []).map(function (c) { return c.members; }), wants: wants, seats: D.seats || { rounds: [], front: [], tpls: [] },
+  var ti = D.terms.indexOf(S.term), prev = ti > 0 ? D.terms[ti - 1] : '', po = ((D.per || {})[prev] || {}).obs || [];
+  return { term: S.term, obsPrev: !(p.obs || []).length && po.length ? prev : '',
+    copyObs: function () { return send('apiCopyObs', [prev, S.term]); },
+    // 離す組は「担任の観察」と同じ記録。同じ2人の観察があれば、確かさ・メモは引き継ぐ
+    setSep: function (a, b, kind) {
+      var o = (p.obs || []).filter(function (x) { return x.kind !== '思い' && Math.min(x.a, x.b) === Math.min(a, b) && Math.max(x.a, x.b) === Math.max(a, b); })[0] || {};
+      return send('apiSetObs', [S.term, a, b, kind, o.sure || '', o.memo || '', 'pair']);
+    },
+    setOut: function (list) { return send('apiSetSeatOut', [list]); }, kids: kids, sex: sex, sep: sep, clique: (so.cliques || []).map(function (c) { return c.members; }), wants: wants, seats: D.seats || { rounds: [], front: [], out: [], tpls: [] },
     save: function (plan) { return send('apiSaveSeats', [plan]); }, drop: function (id) { return send('apiDropSeats', [id]); },
     setFront: function (list) { return send('apiSetSeatFront', [list]); },
+    setCss: function (d) { return call('apiSetSeatCss', [d]).then(function (r) { if (D.seats) D.seats.css = r; return r; }); },
     setWeights: function (w) { return call('apiSetSeatWeights', [w]).then(function (r) { if (D.seats) D.seats.weights = r; }); }, saveTpl: function (name, json) { return send('apiSaveSeatTpl', [name, json]); } };
 }
 function saveObs(fn, args) {

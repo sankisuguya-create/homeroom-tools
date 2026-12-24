@@ -483,6 +483,13 @@ test('席替え：決めた席を記録し、取り消せる。前の方の児�
   assert.equal(d.seats.rounds.length, 0, '取り消すと記録が消える');
   d = j(G.apiSetSeatFront([3, '1', 3, 0]));
   assert.deepEqual(d.seats.front, [1, 3], '前の方：番号順・重なりなし');
+  d = j(G.apiSetSeatOut([2]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1, 3], [2]], '外す児童を足しても、前の方は残る');
+  d = j(G.apiSetSeatFront([1]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1], [2]], '前の方を直しても、外す児童は残る');
+  assert.ok(j(G.apiLoad()).per['1学期'].entry.kids.some(k => k.n === 2), '名簿からは消えない');
+  d = j(G.apiSetSeatOut([]));
+  assert.deepEqual([d.seats.front, d.seats.out], [[1], []]);
   d = j(G.apiSaveSeatTpl('4年の教室', JSON.stringify({ blocks: [{ size: 4, forms: { row: { x: 100, y: 100, a: 0 } } }] })));
   assert.deepEqual(d.seats.tpls.map(t => t.name), ['4年の教室']);
   assert.equal(d.seats.tpls[0].data.blocks[0].size, 4);
@@ -505,6 +512,20 @@ test('観察・席の保存は、読んでから書き戻すまで鍵をかけ�
   assert.equal(writesInLock, 2);
   assert.equal(held, 0, '鍵を返す');
   void sh;
+});
+test('席替えの取り込み（CSS）：番号と程度だけを残し、取り込むたびに置き換える', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');
+  assert.equal(j(G.apiLoad()).seats.css, null);
+  const row = (n, o) => Object.assign({ n, key: 'kabc' + n, sex: 'M', k1: 0, k2: 0, k3: 0, k7: 0, far: [] }, o);
+  G.apiSetSeatCss({ title: '4年1組', rows: [row(1, { k3: 9, far: [2] }), row(2, { sex: 'F', key: '佐藤' }), row(3), row(3)] });
+  let c = j(G.apiLoad()).seats.css;
+  assert.deepEqual(c.rows.map(r => [r.n, r.key, r.sex, r.k3, r.far.join()].join('/')), ['1/kabc1/M/2/2', '2//F/0/', '3/kabc3/M/0/'], '程度は0〜2、照合の欄に名前は書けない、同じ番号は1つ');
+  assert.equal(c.title, '4年1組');
+  assert.throws(() => G.apiSetSeatCss({ rows: [] }), /児童がいません/);
+  G.apiSetSeatCss({ title: '4年1組', rows: [row(2, { k1: 1 })] });
+  c = j(G.apiLoad()).seats.css; assert.deepEqual(c.rows.map(r => r.n), [2], '前の行が残らない');
+  G.apiSetSeatCss(null); assert.equal(j(G.apiLoad()).seats.css, null);
 });
 test('席替えの条件の強さ：シートに読める言葉で残し、前の方の一覧と互いに消さない', () => {
   const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });

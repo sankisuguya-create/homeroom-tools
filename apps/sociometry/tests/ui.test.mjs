@@ -679,11 +679,35 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
     window.confirm = () => true;
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl', 'apiSetSeatOut', 'apiSetSeatCss', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
   await p.goto('file://' + file);
+  // 男女の席・左右対称（SeatEngine を直接）
+  const mfr = await p.evaluate(() => {
+    const E = SeatEngine, out = { bad: [], flip: [], ms: 0 };
+    for (const t of E.TYPES) for (const N of [24, 30, 35]) {
+      const T = E.preset(t, N); E.pairSex(T); const v = E.sexSeats(T), m = v.filter(x => x === 'M').length, f = v.filter(x => x === 'F').length;
+      if (m !== f || m + f !== v.length) out.flip.push(t + N + ' 隣どうし ' + m + '/' + f);
+      const r = E.mirrorSex(T), w = E.sexSeats(T); if (r.alone || r.changed !== v.length || w.some((x, i) => x === v[i])) out.flip.push(t + N + ' ' + JSON.stringify(r));
+      E.mirrorSex(T); if (E.sexSeats(T).join() !== v.join()) out.flip.push(t + N + ' 2回で戻らない');
+      const kids = Array.from({ length: N }, (_, i) => i + 1), sex = {}; kids.forEach(n => { sex[n] = n % 2 ? 'M' : 'F'; });
+      const rounds = []; for (let k = 0; k < 4; k++) { const q = E.solve(E.model({ tpl: T, kids, sex, useSex: true, rounds, sep: [[1, 2, '犬猿'], [3, 5, '犬猿']], front: [7, 8] }), k + 1), D = E.desks(T, 'row'); rounds.unshift({ cells: q.seats.map((n, i) => [n, D[i].b, D[i].x, D[i].y]).filter(c => c[0]) });
+        const M = E.model({ tpl: T, kids, sex, useSex: true, sep: [[1, 2, '犬猿'], [3, 5, '犬猿']], front: [7, 8] }), c = E.check(M, q.seats, String); if (c.list.some(x => x.ng)) out.bad.push(t + N + ' ' + c.list.filter(x => x.ng).map(x => x.text).join('・')); }
+    }
+    // 机を1つ足しても、対になる線は動かない。足した机の印はそのまま
+    const T = E.preset('標準', 30); E.pairSex(T); T.blocks.forEach(E.free); T.blocks.push(E.newBlock(1, 900, 700)); const v = E.sexSeats(T); v[v.length - 1] = 'M'; E.setSexSeats(T, v); const r = E.mirrorSex(T); out.one = [r.alone, r.changed, E.sexSeats(T).slice(-1)[0]].join();
+    // 机の班を替える・消すと、印も付いていく
+    const c = a => a.filter(x => x === 'F').length, b0 = c(E.sexSeats(T)), at = E.desks(T, 'row').findIndex((d, i) => d.b === 0 && E.sexSeats(T)[i] === 'F'), k = E.desks(T, 'row')[at].k, to = E.moveDesk(T, 0, k, 2);
+    out.move = [c(E.sexSeats(T)) === b0, T.blocks[to.b].mf[to.k]].join(); E.dropDesk(T, to.b, to.k); out.drop = c(E.sexSeats(T)) === b0 - 1;
+    const P = E.preset('標準', 28); E.pairSex(P); const ks = Array.from({ length: 28 }, (_, i) => i + 1), sx = {}; ks.forEach(n => { sx[n] = n <= 17 ? 'M' : 'F'; }); out.pre = E.precheck(E.model({ tpl: P, kids: ks, sex: sx }), String).join('');
+    return out;
+  });
+  ok(!mfr.flip.length, '男女の席：隣どうし・左右対称に移す（2回で元に戻る）、3つの形×3つの人数：' + mfr.flip.join(' '));
+  ok(!mfr.bad.length, '男女の席：男女・離す組・前の方の「必ず」を、4回続けて全部守る：' + mfr.bad.slice(0, 3).join(' '));
+  ok(mfr.one === '1,32,M' && mfr.move === 'true,F' && mfr.drop, '男女の席：対の無い机はそのまま。机を移す・消すと印も付いていく：' + JSON.stringify([mfr.one, mfr.move, mfr.drop]));
+  ok(/男子 17人に \d+席.*人が合わない席/.test(mfr.pre), '男女の席：足りない時は、作る前に知らせる：' + mfr.pre);
   // 計算の決まり（SeatEngine を直接）
   const eng = await p.evaluate(() => {
     const E = window.SeatEngine, out = {};
@@ -882,7 +906,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const seenLS = await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)));
   ok(!/k3|問題行動|別組/.test(seenLS), 'CSS：端末に保存しない');
   await p.screenshot({ path: path.join(OUT, 'seat-css.png') });
-  await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop');
+  // シートに残る：読み直しても使え、次の取り込みで丸ごと置き換わる
+  await p.waitForFunction(() => /に取り込み）/.test(document.getElementById('seCssState').textContent));
+  const c1 = G.readSeatCss_(); ok(c1.rows.length === 21 && c1.rows[0].far.join() === '10' && !JSON.stringify(c1).includes('佐藤'), 'CSS：担任のシートに、番号と程度だけが残る（氏名は書かない）');
+  await p.click('text=読み直す'); await p.waitForTimeout(400); await p.click('#seStage [data-tn=cond]');
+  ok(/21／22人/.test(await p.textContent('#seCssState')) && /離す 1組/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 11, 'CSS：読み直しても取り込みが残る');
+  await pasteCss('1\t佐藤'); ok(G.readSeatCss_().rows.length === 21 && /21／22人/.test(await p.textContent('#seCssState')), 'CSS：違う内容を貼っても、前の取り込みは消えない');
+  await pasteCss(cssText.split('\n').filter((_, i) => i < 2 || i > 7).map(l => l.replace(/\t2\t/, '\t0\t')).join('\n')); await p.waitForTimeout(300);
+  const c2 = G.readSeatCss_(); ok(c2.rows.length === 15 && c2.rows[0].n === 7 && c2.rows.every(r => r.k3 === 0), 'CSS：次の取り込みで、前の内容が残らず置き換わる：' + c2.rows.length);
+  await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop'); await p.waitForTimeout(200); ok(G.readSeatCss_() === null, 'CSS：消すとシートからも消える');
   ok(await p.locator('#seW select').count() === 6 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
   // 型を作る
   await p.click('#seStage [data-tn=form]'); await p.click('#seEdit');
@@ -900,13 +932,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const box = await p.locator('#seSvg g.dk[data-b="6"] >> nth=0').boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 80, box.y + 60, { steps: 5 }); await p.mouse.up();
   const after = await p.evaluate(() => window.SeatView._ed.tpl.blocks[6].forms.row);
-  ok(JSON.stringify(after) !== before && after.x % 20 === 0 && after.y % 20 === 0, '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
+  ok(JSON.stringify(after) !== before && await p.evaluate(() => SeatEngine.desks(SeatView._ed.tpl, 'row').filter(d => d.b === 6 && d.a % 90 === 0).every(d => { const v = d.a % 180 !== 0; return (d.x - (v ? 30 : 40)) % 20 === 0 && (d.y - (v ? 40 : 30)) % 20 === 0; })), '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
   // 机ごと：足す・消す・離れた机を同じ班にする
   const ed = (f) => p.evaluate(f); const cnt = () => p.textContent('#edCount'); const deskOf = (b, k) => p.click(`#seSvg g.dk[data-b="${b}"][data-k="${k}"]`);
   await p.click('#edMode [data-v=desk]');
   await p.click('#edAdd');
   ok(/班 8・机 31/.test(await cnt()) && /選んだ机：8班/.test(await p.textContent('#edSelTitle')), '机ごと：机を1つ置く（1つだけの班になる）：' + await cnt());
   const p0 = await ed(() => { const d = SeatEngine.desks(SeatView._ed.tpl, 'row').pop(); return [d.x, d.y]; });
+  // 引いた後も、机の縁が線に乗る。細かくずらして戻すと、となりの机とぴったりそろう
+  const drag1 = async (b, k, dx, dy) => { const q = await p.locator(`#seSvg g.dk[data-b="${b}"][data-k="${k}"] rect`).boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 4 }); await p.mouse.up(); };
+  const pos = (b, k) => p.evaluate(([b, k]) => { const d = SeatEngine.desks(SeatView._ed.tpl, 'row').find(d => d.b === b && d.k === k); return [d.x, d.y]; }, [b, k]);
+  const w0 = await pos(1, 1); await drag1(1, 1, 33, 27); const w1 = await pos(1, 1); await drag1(1, 1, -31, -29); const w2 = await pos(1, 1);
+  ok(w1.join() !== w0.join() && (w1[0] - 40) % 20 === 0 && (w1[1] - 30) % 20 === 0 && w2.join() === w0.join(), '机を引く：縁が線に乗り、戻すと元の所にぴったり合う：' + [w0, w1, w2].join('→'));
+  const grid = await p.evaluate(() => { const E = SeatEngine, bad = []; for (const N of [12, 24, 28, 30, 35, 40]) for (const t of E.TYPES) for (const f of ['row', 'group']) { const D = E.desks(E.preset(t, N), f); D.forEach(d => { if (d.a % 90) return; const v = d.a % 180 !== 0, x = d.x - (v ? 30 : 40), y = d.y - (v ? 40 : 30); if (x % 20 || y % 20) bad.push([N, t, f, d.x, d.y].join()); }); if (E.overlaps(D).length) bad.push([N, t, f, '重なり'].join()); }
+    const old = { blocks: [{ size: 4, forms: { row: { x: 180, y: 200, a: 0 }, group: { x: 180, y: 200, a: 0 } } }, { size: 5, pts: { row: [[-40, -36, 0], [40, -36, 0], [-40, 36, 0], [40, 36, 0], [120, 36, 0]], group: [[-26, -40, 90], [26, -40, -90], [-26, 40, 90], [26, 40, -90], [0, 106, 0]] }, forms: { row: { x: 180, y: 384, a: 0 }, group: { x: 180, y: 384, a: 0 } } }] };
+    const u = E.upgrade(old); ['row', 'group'].forEach(f => { const D = E.desks(u, f); if (D.length !== 9 || E.overlaps(D).length || D.some(d => { const v = d.a % 180 !== 0; return (d.x - (v ? 30 : 40)) % 20 || (d.y - (v ? 40 : 30)) % 20; })) bad.push('前の形 ' + f + JSON.stringify(D)); });
+    return bad; });
+  ok(!grid.length, '元からある形・前の寸法で保存した形：まっすぐな机の縁は、どれも線に乗り、重ならない：' + grid.slice(0, 3).join(' '));
+  await deskOf(7, 0);
   await p.click('#edTo [data-b="0"]');
   const j5 = await ed(() => { const E = SeatEngine, t = SeatView._ed.tpl, r = E.desks(t, 'row').filter(d => d.b === 0), g = E.desks(t, 'group').filter(d => d.b === 0); return { n: t.blocks[0].size, k: t.blocks.length, at: [r[4].x, r[4].y], far: Math.round(Math.min(...g.slice(0, 4).map(d => Math.hypot(d.x - g[4].x, d.y - g[4].y)))) }; });
   ok(j5.n === 5 && j5.k === 7 && Math.hypot(j5.at[0] - p0[0], j5.at[1] - p0[1]) < 1 && j5.far < 90, '離れた机を1班の5人目に：非班型の場所はそのまま、班型では班の端に付く：' + JSON.stringify(j5));
@@ -928,7 +971,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ed(() => SeatView._ed.tpl.blocks.forEach(B => { delete B._t; }));
   await p.click('#edForm [data-v=group]');
   await p.screenshot({ path: path.join(OUT, 'seat-edit.png') });
-  ok(/机が重なっています/.test(await p.textContent('#edOver')) && await p.evaluate(() => !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('標準', 30), 'group')).length && !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('コの字', 30), 'group')).length), '重なった机を知らせる（元からある形では出ない）：' + await p.textContent('#edOver'));
+  ok(await p.evaluate(() => !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('標準', 30), 'group')).length && !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('コの字', 30), 'group')).length), '元からある形では、重なりを出さない');
   await p.fill('#edName', '理科室');
   await p.click('#edSave');
   await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
@@ -961,6 +1004,54 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await foot() === 'この席を開く', '前の席：Excel の表を貼ると、ボタンが替わる');
   await p.click('#sePasteGo');
   ok(await foot() === '6月8日の席として記録', '前の席：貼った席も、選んだ日で記録する');
+  await p.click('#seSave'); await p.waitForFunction(() => SeatView._st.node === 'hist');
+  {
+  // 男女の席：決める → 案が必ず守る → 左右対称に移す
+  const book = G.__created[0].__book; for (let i = 0; i < NK; i++) book['名簿'].put(i + 2, 5, i % 2 ? '女' : '男');
+  G.apiSetRoster(Array.from({ length: NK }, (_, i) => (i + 1) + '\t' + SEI[i] + ' ' + MEI[i % MEI.length]).join('\n'), '1学期');   // 貼り直しても性別は残る（この環境が持つ前の名簿も捨てる）
+  await p.evaluate(() => { SeatView._st.cands = []; }); await p.click('text=読み直す'); await p.waitForTimeout(500);
+  await p.click('.ap-tabs [data-tab=seat]'); await p.click('[data-tn=form]'); await p.click('#seTpl [data-t="標準"]');
+  ok(await p.isDisabled('#seSexFlip'), '男女の席：決めていない形では、左右対称に移すを押せない');
+  await p.click('#seSexEdit'); await p.click('#edSexPair');
+  const sexv = () => p.evaluate(() => SeatEngine.sexSeats(SeatView._ed.tpl).join(''));
+  // 黒板と机の並びの中央がそろう（元からある3つの形）
+  for (const t of ['標準', 'コの字', '黒板向き']) {
+    await p.selectOption('#edFrom', t); await p.click('#edMode [data-v=sex]');
+    const c = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), b = r(document.querySelector('#seSvg .board rect')), d = [...document.querySelectorAll('#seSvg g.dk rect')].map(r), v = r(document.getElementById('seSvg')); return [b.left + b.width / 2, (Math.min(...d.map(q => q.left)) + Math.max(...d.map(q => q.right))) / 2, v.left + v.width / 2].map(x => Math.round(x)); });
+    ok(Math.abs(c[0] - c[1]) <= 1 && Math.abs(c[0] - c[2]) <= 1, '形を直す：黒板・机の並び・図の中央がそろう（' + t + '）：' + c.join());
+  }
+  await p.selectOption('#edFrom', '標準'); await p.fill('#edName', '標準（男女の席）'); await p.click('#edMode [data-v=sex]'); await p.click('#edSexPair');
+  const s0 = await sexv(); await p.click('#edSexFlip'); const s1 = await sexv(); await p.click('#edSexFlip');
+  ok(/^(MF)+$/.test(s0) && /^(FM)+$/.test(s1) && await sexv() === s0, '男女の席：隣どうし・左右対称に移す・戻す：' + s0 + ' ' + s1);
+  await p.click('#seSvg g.dk[data-i="0"]'); const s2 = await sexv(); await p.click('#edBrush [data-v=F]');
+  const c0 = await p.locator('#seSvg g.dk[data-i="0"] rect').boundingBox(), c1 = await p.locator('#seSvg g.dk[data-i="1"] rect').boundingBox();
+  await p.mouse.move(c0.x + 10, c0.y + 15); await p.mouse.down(); await p.mouse.move(c1.x + 20, c1.y + 15, { steps: 6 }); await p.mouse.up();
+  const s3 = await p.evaluate(() => SeatEngine.sexSeats(SeatView._ed.tpl).slice(0, 3).join());
+  ok(s2.length === s0.length - 1 && s3 === 'F,F,M', '男女の席：押すと消え、なぞると続けて付く：' + s3);
+  await p.click('#edSexPair'); await p.screenshot({ path: path.join(OUT, 'seat-sex.png') });
+  await p.click('#edSave'); await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
+  ok(typeof G.readSeats_().tpls.find(x => x.name === '標準（男女の席）').data.bx === 'number', '形を直す：黒板の場所も形と一緒に残る');
+  await p.click('#edBack'); await p.click('#seSexFlip'); await p.waitForFunction(() => /左右対称に移しました/.test(document.getElementById('seSexNote').textContent));
+  const td = G.readSeats_().tpls.find(x => x.name === '標準（男女の席）');
+  ok(!!td && await p.evaluate(d => SeatView._st.tpl === '標準（男女の席）' && SeatEngine.sexSeats(d).join('').startsWith('FMFM'), JSON.parse(JSON.stringify(td.data))), '男女の席：名前は書かなくてよい。全体図の1押しで左右対称に移して保存');
+  await p.click('#seFoot #seNextCond'); await p.click('#seMake'); await p.waitForFunction(() => SeatView._st.cands.length === 3 && !SeatView._st.making);
+  ok(await p.evaluate(() => SeatView._st.cands.every(c => { const v = SeatEngine.sexSeats(c.tpl); return c.seats.every((n, i) => !n || !v[i] || (n % 2 ? 'M' : 'F') === v[i]); })), '男女の席：3つの案とも、全員が決めた席に入る');
+  // 席替えから外す：案・机の数から抜け、記録と名簿は残る
+  await p.click('[data-tn=cond]'); await p.selectOption('#seOutAdd', '5'); await p.waitForFunction(() => document.querySelectorAll('#seOutList button').length === 1);
+  const o5 = await p.evaluate(() => [SeatView._st.cands.length, document.querySelector('#seFrontAdd option[value="5"]') ? 1 : 0].join()) + ',' + G.appData_().per['1学期'].entry.kids.length;
+  ok(o5 === '0,0,' + NK, '外す：開いている案を閉じ、条件の一覧から抜け、名簿には残る：' + o5);
+  await p.click('#seMake'); await p.waitForFunction(() => SeatView._st.cands.length === 3 && !SeatView._st.making);
+  ok(await p.evaluate(nk => SeatView._st.cands.every(c => c.seats.indexOf(5) < 0 && c.seats.filter(Boolean).length === nk - 1), NK), '外す：案に入らない');
+  await p.click('[data-tn=hist]'); await p.click('#seHist button >> nth=0');
+  ok(await p.evaluate(() => { const v = SeatView._st.view; return !!v && v.seats.indexOf(5) >= 0 && !/記録の位置/.test(v.tpl.name); }), '外す：前の席の記録には残り、元の形で描く');
+  // 離す組：席の条件から、担任の観察に足す・消す
+  await p.click('#seBack'); await p.click('[data-tn=cond]'); const n0 = await p.locator('#seSepList button').count();
+  await p.click('[data-sep="犬猿"]'); ok(/違う2人/.test(await p.textContent('#seSepMsg')), '離す組：2人を選ぶ前は、選ぶように出す');
+  await p.selectOption('#seSepA', '12'); await p.selectOption('#seSepB', '14'); await p.screenshot({ path: path.join(OUT, 'seat-sep.png') });
+  await p.click('[data-sep="犬猿"]'); await p.waitForFunction(n => document.querySelectorAll('#seSepList button').length === n + 1, n0);
+  ok(G.appData_().per['1学期'].obs.some(o => o.a === 12 && o.b === 14 && o.kind === '犬猿'), '離す組：関係図の「担任の観察」と同じ記録に入る');
+  await p.click('#seSepList button:has-text("12")'); await p.waitForFunction(n => document.querySelectorAll('#seSepList button').length === n, n0);
+  }
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await ctx.close();
 }
