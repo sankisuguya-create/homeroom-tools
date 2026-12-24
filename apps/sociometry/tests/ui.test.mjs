@@ -900,13 +900,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const box = await p.locator('#seSvg g.dk[data-b="6"] >> nth=0').boundingBox();
   await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await p.mouse.down(); await p.mouse.move(box.x + 80, box.y + 60, { steps: 5 }); await p.mouse.up();
   const after = await p.evaluate(() => window.SeatView._ed.tpl.blocks[6].forms.row);
-  ok(JSON.stringify(after) !== before && after.x % 20 === 0 && after.y % 20 === 0, '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
+  ok(JSON.stringify(after) !== before && await p.evaluate(() => SeatEngine.desks(SeatView._ed.tpl, 'row').filter(d => d.b === 6 && d.a % 90 === 0).every(d => { const v = d.a % 180 !== 0; return (d.x - (v ? 30 : 40)) % 20 === 0 && (d.y - (v ? 40 : 30)) % 20 === 0; })), '班を引いて動かす（グリッドの目に吸い付く）：' + before + '→' + JSON.stringify(after));
   // 机ごと：足す・消す・離れた机を同じ班にする
   const ed = (f) => p.evaluate(f); const cnt = () => p.textContent('#edCount'); const deskOf = (b, k) => p.click(`#seSvg g.dk[data-b="${b}"][data-k="${k}"]`);
   await p.click('#edMode [data-v=desk]');
   await p.click('#edAdd');
   ok(/班 8・机 31/.test(await cnt()) && /選んだ机：8班/.test(await p.textContent('#edSelTitle')), '机ごと：机を1つ置く（1つだけの班になる）：' + await cnt());
   const p0 = await ed(() => { const d = SeatEngine.desks(SeatView._ed.tpl, 'row').pop(); return [d.x, d.y]; });
+  // 引いた後も、机の縁が線に乗る。細かくずらして戻すと、となりの机とぴったりそろう
+  const drag1 = async (b, k, dx, dy) => { const q = await p.locator(`#seSvg g.dk[data-b="${b}"][data-k="${k}"] rect`).boundingBox(), x = q.x + q.width / 2, y = q.y + q.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y + dy, { steps: 4 }); await p.mouse.up(); };
+  const pos = (b, k) => p.evaluate(([b, k]) => { const d = SeatEngine.desks(SeatView._ed.tpl, 'row').find(d => d.b === b && d.k === k); return [d.x, d.y]; }, [b, k]);
+  const w0 = await pos(1, 1); await drag1(1, 1, 33, 27); const w1 = await pos(1, 1); await drag1(1, 1, -31, -29); const w2 = await pos(1, 1);
+  ok(w1.join() !== w0.join() && (w1[0] - 40) % 20 === 0 && (w1[1] - 30) % 20 === 0 && w2.join() === w0.join(), '机を引く：縁が線に乗り、戻すと元の所にぴったり合う：' + [w0, w1, w2].join('→'));
+  const grid = await p.evaluate(() => { const E = SeatEngine, bad = []; for (const N of [12, 24, 28, 30, 35, 40]) for (const t of E.TYPES) for (const f of ['row', 'group']) { const D = E.desks(E.preset(t, N), f); D.forEach(d => { if (d.a % 90) return; const v = d.a % 180 !== 0, x = d.x - (v ? 30 : 40), y = d.y - (v ? 40 : 30); if (x % 20 || y % 20) bad.push([N, t, f, d.x, d.y].join()); }); if (E.overlaps(D).length) bad.push([N, t, f, '重なり'].join()); }
+    const old = { blocks: [{ size: 4, forms: { row: { x: 180, y: 200, a: 0 }, group: { x: 180, y: 200, a: 0 } } }, { size: 5, pts: { row: [[-40, -36, 0], [40, -36, 0], [-40, 36, 0], [40, 36, 0], [120, 36, 0]], group: [[-26, -40, 90], [26, -40, -90], [-26, 40, 90], [26, 40, -90], [0, 106, 0]] }, forms: { row: { x: 180, y: 384, a: 0 }, group: { x: 180, y: 384, a: 0 } } }] };
+    const u = E.upgrade(old); ['row', 'group'].forEach(f => { const D = E.desks(u, f); if (D.length !== 9 || E.overlaps(D).length || D.some(d => { const v = d.a % 180 !== 0; return (d.x - (v ? 30 : 40)) % 20 || (d.y - (v ? 40 : 30)) % 20; })) bad.push('前の形 ' + f + JSON.stringify(D)); });
+    return bad; });
+  ok(!grid.length, '元からある形・前の寸法で保存した形：まっすぐな机の縁は、どれも線に乗り、重ならない：' + grid.slice(0, 3).join(' '));
+  await deskOf(7, 0);
   await p.click('#edTo [data-b="0"]');
   const j5 = await ed(() => { const E = SeatEngine, t = SeatView._ed.tpl, r = E.desks(t, 'row').filter(d => d.b === 0), g = E.desks(t, 'group').filter(d => d.b === 0); return { n: t.blocks[0].size, k: t.blocks.length, at: [r[4].x, r[4].y], far: Math.round(Math.min(...g.slice(0, 4).map(d => Math.hypot(d.x - g[4].x, d.y - g[4].y)))) }; });
   ok(j5.n === 5 && j5.k === 7 && Math.hypot(j5.at[0] - p0[0], j5.at[1] - p0[1]) < 1 && j5.far < 90, '離れた机を1班の5人目に：非班型の場所はそのまま、班型では班の端に付く：' + JSON.stringify(j5));
@@ -928,7 +939,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ed(() => SeatView._ed.tpl.blocks.forEach(B => { delete B._t; }));
   await p.click('#edForm [data-v=group]');
   await p.screenshot({ path: path.join(OUT, 'seat-edit.png') });
-  ok(/机が重なっています/.test(await p.textContent('#edOver')) && await p.evaluate(() => !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('標準', 30), 'group')).length && !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('コの字', 30), 'group')).length), '重なった机を知らせる（元からある形では出ない）：' + await p.textContent('#edOver'));
+  ok(await p.evaluate(() => !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('標準', 30), 'group')).length && !SeatEngine.overlaps(SeatEngine.desks(SeatEngine.preset('コの字', 30), 'group')).length), '元からある形では、重なりを出さない');
   await p.fill('#edName', '理科室');
   await p.click('#edSave');
   await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
