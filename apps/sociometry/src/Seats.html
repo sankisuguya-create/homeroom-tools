@@ -841,7 +841,21 @@ var SeatEngine = (function () {
     return g.map(function (r) { return r.join('\t'); }).join('\n');
   }
 
-  return { ITEMS: ITEMS, LEVELS: LEVELS, levels: levels, precheck: precheck, parseCss: parseCss, TYPES: TYPES, free: free, regular: regular, newBlock: newBlock, dropDesk: dropDesk, moveDesk: moveDesk, overlaps: overlaps, sexSeats: sexSeats, setSexSeats: setSexSeats, pairSex: pairSex, mirrorSex: mirrorSex, snapBlock: snapBlock, putDesk: putDesk, oldDesks: oldDesks, upgrade: upgrade, numberFromFront: numberFromFront, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, moveRange: moveRange, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
+  /* 取り込みをシートに残す形（番号と、名前から作った照合の印だけ）と、その読み戻し */
+  function nameKey(t) { var h = 0x811C9DC5, s = norm(t), i; for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return 'k' + h.toString(36); }
+  function packCss(r) {
+    return { title: r.title, rows: Object.keys(r.data).map(function (n) {
+      var d = r.data[n]; return { n: +n, key: nameKey(d.name), sex: d.sex || '', k1: d.k1, k2: d.k2, k3: d.k3, k7: d.k7, far: r.far.filter(function (p) { return p[0] === +n; }).map(function (p) { return p[1]; }) };
+    }) };
+  }
+  function openCss(s, kids) {
+    if (!s || !s.rows || !s.rows.length) return null;
+    var by = {}, data = {}, far = []; kids.forEach(function (k) { by[k.n] = k; });
+    s.rows.forEach(function (r) { var k = by[r.n]; if (k && r.key === nameKey(k.name)) data[r.n] = { name: k.name, sex: r.sex || undefined, k1: r.k1, k2: r.k2, k3: r.k3, k7: r.k7 }; });
+    s.rows.forEach(function (r) { (r.far || []).forEach(function (b) { if (data[r.n] && data[b]) far.push([Math.min(r.n, b), Math.max(r.n, b)]); }); });
+    return { data: data, far: far, title: s.title, at: s.at, n: Object.keys(data).length, miss: [], rest: kids.filter(function (k) { return !data[k.n]; }).map(function (k) { return k.n; }) };
+  }
+  return { ITEMS: ITEMS, packCss: packCss, openCss: openCss, LEVELS: LEVELS, levels: levels, precheck: precheck, parseCss: parseCss, TYPES: TYPES, free: free, regular: regular, newBlock: newBlock, dropDesk: dropDesk, moveDesk: moveDesk, overlaps: overlaps, sexSeats: sexSeats, setSexSeats: setSexSeats, pairSex: pairSex, mirrorSex: mirrorSex, snapBlock: snapBlock, putDesk: putDesk, oldDesks: oldDesks, upgrade: upgrade, numberFromFront: numberFromFront, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, moveRange: moveRange, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
     grid: grid, preset: preset, model: model, cost: cost, score: score, solve: solve, check: check, rot: rot };
 })();
 
@@ -865,8 +879,8 @@ var SeatView = (function () {
   function nameOnly(n) { var k = CTX && CTX.byN[n]; return k ? k.short : ''; }
   function rounds() { return ((CTX && CTX.seats && CTX.seats.rounds) || []).slice().reverse(); }   // 新しい順
   function cur() { return ST.view || ST.cands[ST.ci] || null; }
-  // CSS から取り込んだ程度。この変数にだけ持ち、保存しない（画面を閉じると消える）
-  var CD = null;
+  // CSS から取り込んだ程度。担任のシート「席の取り込み」に残し、次の取り込みで丸ごと置き換える。cssWait＝シートに書けていない分がある
+  var CD = null, cssWait = 0;
   function sexOf() { var o = {}; kidsOf().forEach(function (n) { var v = (CD && CD.data[n] && CD.data[n].sex) || CTX.sex[n]; if (v) o[n] = v; }); return o; }
   function sexKnown() { var sx = sexOf(), ks = kidsOf(), n = ks.filter(function (k) { return sx[k]; }).length; return ks.length > 0 && n >= ks.length * 0.8; }
   function saved() { return (CTX && CTX.seats && CTX.seats.tpls) || []; }
@@ -955,9 +969,9 @@ var SeatView = (function () {
   /* ----- 全体図 ----- */
   function miniMap(svg, tpl, seats, bad) {
     svg.innerHTML = '';
-    var D = E.desks(tpl, ST.form === 'group' ? 'group' : 'row'), b = E.box(D), mf = E.sexSeats(tpl); b.y -= 56; b.h += 56;
+    var D = E.desks(tpl, ST.form === 'group' ? 'group' : 'row'), b = E.box(D), mf = E.sexSeats(tpl), bc = boardBox(b, tpl.bx), bw = Math.min(b.w * 0.5, 360); b.y -= 56; b.h += 56;
     svg.setAttribute('viewBox', [b.x, b.y, b.w, b.h].join(' '));
-    svg.appendChild(svgEl('rect', { x: b.x + b.w * 0.25, y: b.y + 8, width: b.w * 0.5, height: 26, rx: 4, fill: '#2F4F3A' }));
+    svg.appendChild(svgEl('rect', { x: bc - bw / 2, y: b.y + 8, width: bw, height: 26, rx: 4, fill: '#2F4F3A' }));
     D.forEach(function (d) {
       var n = seats ? seats[d.i] : 1, g = svgEl('g', { transform: 'translate(' + d.x.toFixed(1) + ',' + d.y.toFixed(1) + ')' });
       g.appendChild(svgEl('rect', { 'class': 'mini' + (!seats && mf[d.i] ? ' m' + mf[d.i] : '') + (n ? '' : ' vac') + (n && bad && bad[n] ? ' issue' : ''), x: -W / 2 + 3, y: -DP / 2 + 3, width: W - 6, height: DP - 6, rx: 4, transform: 'rotate(' + d.a.toFixed(1) + ')' }));
@@ -1024,10 +1038,16 @@ var SeatView = (function () {
 
   /* ----- 描く ----- */
   function svgEl(tag, at, txt) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (var k in at) if (at[k] != null) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; }
-  function boardAt(svg, b, child) {
+  // 黒板の中央：形に残した位置（bx）。無ければ机の並びの中央。黒板が図の外に出る時は、図の方を広げる
+  function boardBox(b, bx) {
+    if (bx == null) return b.x + b.w / 2;
+    var h = Math.min(b.w * 0.5, 360) / 2 + 8, x0 = Math.min(b.x, bx - h), x1 = Math.max(b.x + b.w, bx + h);
+    b.x = x0; b.w = x1 - x0; return bx;
+  }
+  function boardAt(svg, b, child, cx) {
     var w = Math.min(b.w * 0.5, 360), g = svgEl('g', { 'class': 'board' });
-    g.appendChild(svgEl('rect', { x: b.x + b.w / 2 - w / 2, y: b.y + 8, width: w, height: 32, rx: 4, fill: '#2F4F3A' }));
-    g.appendChild(svgEl('text', { x: b.x + b.w / 2, y: b.y + 24, fill: '#FFFFFF', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': child ? 20 : 16, 'letter-spacing': '.3em' }, child ? '黒板（こくばん）' : '黒板'));
+    g.appendChild(svgEl('rect', { x: cx - w / 2, y: b.y + 8, width: w, height: 32, rx: 4, fill: '#2F4F3A' }));
+    g.appendChild(svgEl('text', { x: cx, y: b.y + 24, fill: '#FFFFFF', 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': child ? 20 : 16, 'letter-spacing': '.3em' }, child ? '黒板（こくばん）' : '黒板'));
     svg.appendChild(g);
   }
   function deskG(d, cls, full) {   // full＝形を直す時：縁をグリッドの線にぴったり重ねる
@@ -1048,9 +1068,9 @@ var SeatView = (function () {
       var T = E.table(p.tpl);
       D = E.desks(p.tpl, 'row').map(function (d) { return { i: d.i, b: d.b, k: d.k, x: T.tc[d.i] * (W + 12), y: T.tr[d.i] * (DP + 12), a: 0 }; });
     } else D = E.desks(p.tpl, form);
-    var b = E.box(D), mfs = E.sexSeats(p.tpl); b.y -= 56; b.h += 56;
+    var b = E.box(D), mfs = E.sexSeats(p.tpl), bc = form === 'table' ? b.x + b.w / 2 : boardBox(b, p.tpl.bx); b.y -= 56; b.h += 56;
     svg.setAttribute('viewBox', [b.x, b.y, b.w, b.h].join(' '));
-    boardAt(svg, b, opt.child);
+    boardAt(svg, b, opt.child, bc);
     D.forEach(function (d) {
       var n = p.seats[d.i], cls = n ? '' : 'vac';
       if (!opt.child) {
@@ -1174,7 +1194,7 @@ var SeatView = (function () {
     var name = ST.tpl, t = tplOf(name), r = E.mirrorSex(t);
     ST.sexErr = false; ST.sexMsg = flipText(r); if (!r.changed) { ST.sexMsg = '左右対称の並びなので変わりません。「男女の席を決める」→「男女を入れ替える」を使ってください。'; render(); return; }
     var msg = ST.sexMsg; ST.sexMsg = '保存中…'; ST.busy = true; render();
-    Promise.resolve(CTX.saveTpl(name, JSON.stringify({ blocks: t.blocks, g: 2 }))).then(function () { ST.busy = false; ST.sexMsg = msg + '次に作る案から効きます。'; render(); },
+    Promise.resolve(CTX.saveTpl(name, JSON.stringify({ blocks: t.blocks, g: 2, bx: t.bx }))).then(function () { ST.busy = false; ST.sexMsg = msg + '次に作る案から効きます。'; render(); },
       function (err) { ST.busy = false; ST.sexErr = true; ST.sexMsg = '保存できませんでした：' + (err && err.message ? err.message : err); render(); });
   }
   function renderPick(p) {
@@ -1235,23 +1255,34 @@ var SeatView = (function () {
   }
   function renderCss() {
     var el = $('seCssState'), out = [];
-    $('seCssOff').hidden = !CD; $('seCssText').hidden = !!CD;
+    $('seCssOff').hidden = !CD; $('seCssText').placeholder = CD ? '新しい内容を貼ると、置き換わる' : 'ここに貼る';
     if (ST.cssErr) out.push(ST.cssErr);
-    if (!CD) { if (!ST.cssErr) out.push('CSS の名簿で組を開き、「名簿の管理」→「席替え用にコピー」を押して、下に貼る。程度だけを使い、保存しない（画面を閉じると消える）。'); }
+    if (!CD) { if (!ST.cssErr) out.push('CSS の名簿で組を開き、「名簿の管理」→「席替え用にコピー」を押して、下に貼る。程度だけを担任のシートに残し、次に貼った時に置き換える。'); }
     else {
       var c = function (k) { return kidsOf().filter(function (n) { return CD.data[n] && CD.data[n][k]; }).length; };
-      out.push(CD.title + '　' + CD.n + '／' + CTX.all.length + '人を取り込みました（画面を閉じると消えます）');
+      out.push(CD.title + '　' + CD.n + '／' + CTX.all.length + '人' + (ST.cssSave === 1 ? '（保存中…）' : ST.cssSave === 2 ? '（シートに保存できませんでした。この画面を閉じると消えます）' : CD.at ? '（' + CD.at + ' に取り込み）' : ''));
       out.push('問題行動 ' + c('k3') + '人・学力しんどさ ' + c('k1') + '人・賢い ' + c('k7') + '人・長欠 ' + c('k2') + '人・離す ' + CD.far.length + '組');
       if (CD.miss.length) out.push('このアプリの名簿と合わない：' + CD.miss.join('、'));
       if (CD.rest.length) out.push('CSS に見つからない：' + CD.rest.map(lab).join('、'));
     }
-    el.className = 'se-note' + (ST.cssErr || (CD && (CD.miss.length || CD.rest.length)) ? ' warn' : ''); el.style.whiteSpace = 'pre-wrap'; el.textContent = out.join('\n');
+    el.className = 'se-note' + (ST.cssErr || ST.cssSave === 2 || (CD && (CD.miss.length || CD.rest.length)) ? ' warn' : ''); el.style.whiteSpace = 'pre-wrap'; el.textContent = out.join('\n');
   }
   function takeCss(text) {
     var r = E.parseCss(text, CTX.all); $('seCssText').value = '';
     ST.cssErr = r.error || (r.n ? '' : '名簿と合う児童がいません。別の組をコピーしていないか確かめてください。');
-    if (!ST.cssErr) { CD = r; $('seWMsg').textContent = 'CSS の項目が増えました。次に作る案で使います。'; }
+    // 別の組などで、合う児童が半分に満たない時は、今の取り込みを消す前に確かめる
+    if (!ST.cssErr && CD && r.n < CTX.all.length / 2 && !window.confirm('名簿と合う児童が ' + r.n + '／' + CTX.all.length + '人です。今の取り込みを、この内容に置き換えますか。')) return;
+    if (!ST.cssErr) { $('seWMsg').textContent = '次に作る案から、新しい取り込みを使います。'; CD = r; storeCss(E.packCss(r)); }
     render();
+  }
+  function storeCss(d) {
+    var my = ++cssWait; ST.cssSave = 1;
+    Promise.resolve(CTX.setCss(d)).then(function (s) { if (my !== cssWait) return; cssWait = 0; ST.cssSave = 0; if (CD && s) CD.at = s.at; render(); },
+      function () { if (my !== cssWait) return; ST.cssSave = 2; if (!d) { cssWait = 0; ST.cssSave = 0; ST.cssErr = '取り込みを消せませんでした。もう一度押してください。'; loadCss(); } render(); });
+  }
+  function loadCss() {
+    var s = CTX.seats && CTX.seats.css, miss = CD && s && CD.at === s.at ? CD.miss : [];
+    CD = E.openCss(s, CTX.all); if (CD) CD.miss = miss;
   }
 
   function chip(box, text, fn) {   // 1つのボタン全体で外す（× だけの小さな的にしない）
@@ -1461,7 +1492,9 @@ var SeatView = (function () {
     ED.name = E.TYPES.indexOf(name) >= 0 ? '' : name; ED.sel = null; ED.dirty = false; ED.msg = '';
     // 描く範囲：型の机が収まり、班を足す余白（右と下に約2班分）がある大きさ。動かしている間は変えない
     var bx = E.box(E.desks(ED.tpl, 'row').concat(E.desks(ED.tpl, 'group')));
-    CANVAS.w = Math.max(1100, Math.ceil((bx.x + bx.w + 240) / 80) * 80); CANVAS.h = Math.max(760, Math.ceil((bx.y + bx.h + 200) / 80) * 80);
+    // 黒板は机の並びの中央（一度保存した形は、その時の黒板の場所のまま）。図の範囲も黒板を中央にする。机の座標は変えない（前の席の記録と合わなくなるため）
+    if (ED.tpl.bx == null) { var rb = E.box(E.desks(ED.tpl, 'row')); ED.tpl.bx = Math.round(rb.x + rb.w / 2); }
+    CANVAS.w = Math.max(1100, 2 * Math.max(ED.tpl.bx - bx.x, bx.x + bx.w - ED.tpl.bx) + 280); CANVAS.x = ED.tpl.bx - CANVAS.w / 2; CANVAS.h = Math.max(760, Math.ceil((bx.y + bx.h + 200) / 80) * 80);
   }
   function edBlock() { return ED.sel ? ED.tpl.blocks[ED.sel.b] : null; }
   function edForm(B) { if (!B.forms[ED.form]) B.forms[ED.form] = clone(B.forms.row); return B.forms[ED.form]; }
@@ -1477,15 +1510,16 @@ var SeatView = (function () {
     var svg = $('seSvg'); svg.innerHTML = ''; $('seEmpty').textContent = '';
     svg.setAttribute('viewBox', [CANVAS.x, CANVAS.y, CANVAS.w, CANVAS.h].join(' '));
     var gg = svgEl('g', { 'class': 'grid' });
-    for (var x = 0; x <= CANVAS.w; x += STEP) for (var y = 0; y <= CANVAS.h; y += STEP) {
+    var gx = Math.ceil(CANVAS.x / STEP) * STEP, ge = CANVAS.x + CANVAS.w;
+    for (var x = gx; x <= ge; x += STEP) for (var y = 0; y <= CANVAS.h; y += STEP) {
       if (ED.grid === 'dot') { if (x % (STEP * 2) === 0 && y % (STEP * 2) === 0 || (x % (STEP * 4) === 0 && y % STEP === 0)) gg.appendChild(svgEl('circle', { cx: x, cy: y, r: x % (STEP * 4) === 0 && y % (STEP * 4) === 0 ? 2.2 : 1.3 })); }
     }
     if (ED.grid === 'line') {
-      for (x = 0; x <= CANVAS.w; x += STEP) gg.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: CANVAS.h, 'class': x % (STEP * 4) === 0 ? 'major' : null }));
-      for (y = 0; y <= CANVAS.h; y += STEP) gg.appendChild(svgEl('line', { x1: 0, y1: y, x2: CANVAS.w, y2: y, 'class': y % (STEP * 4) === 0 ? 'major' : null }));
+      for (x = gx; x <= ge; x += STEP) gg.appendChild(svgEl('line', { x1: x, y1: 0, x2: x, y2: CANVAS.h, 'class': x % (STEP * 4) === 0 ? 'major' : null }));
+      for (y = 0; y <= CANVAS.h; y += STEP) gg.appendChild(svgEl('line', { x1: CANVAS.x, y1: y, x2: ge, y2: y, 'class': y % (STEP * 4) === 0 ? 'major' : null }));
     }
     svg.appendChild(gg);
-    boardAt(svg, { x: 0, y: 40, w: CANVAS.w, h: CANVAS.h }, false);
+    boardAt(svg, { x: CANVAS.x, y: 40, w: CANVAS.w, h: CANVAS.h }, false, ED.tpl.bx);
     var DD = E.desks(ED.tpl, ED.form), over = E.overlaps(DD), ob = {}, OV = {};
     over.forEach(function (o) { o.forEach(function (i) { OV[i] = true; ob[(DD[i].b + 1) + '班'] = true; }); });
     DD.forEach(function (d) {
@@ -1571,7 +1605,7 @@ var SeatView = (function () {
   function edAdd() {
     var bs = ED.tpl.blocks, x = 200, y = 200, D = E.desks(ED.tpl, ED.form);
     // 空いている所：左上から、ほかの机と重ならない最初の位置
-    search: for (y = 160; y < CANVAS.h - 100; y += STEP * 2) for (x = 120; x < CANVAS.w - 100; x += STEP * 2) {
+    search: for (y = 160; y < CANVAS.h - 100; y += STEP * 2) for (x = Math.ceil(CANVAS.x / STEP) * STEP + 120; x < CANVAS.x + CANVAS.w - 100; x += STEP * 2) {
       for (var i = 0; i < D.length; i++) if (Math.abs(D[i].x - x) < W * 1.6 && Math.abs(D[i].y - y) < W * 1.6) continue search;
       break search;
     }
@@ -1583,7 +1617,7 @@ var SeatView = (function () {
     var name = $('edName').value.trim();
     if (!name) { ED.msg = '名前を書いてください。'; render(); $('edName').focus(); return; }
     if (E.TYPES.indexOf(name) >= 0) { ED.msg = '「' + name + '」は元からある型の名前です。別の名前にしてください。'; render(); return; }
-    var data = { blocks: ED.tpl.blocks, g: 2 };
+    var data = { blocks: ED.tpl.blocks, g: 2, bx: ED.tpl.bx };
     ED.busy = true; ED.msg = ''; render();
     Promise.resolve(CTX.saveTpl(name, JSON.stringify(data))).then(function () {
       ED.busy = false; ED.dirty = false; ED.from = name; ED.name = name; ED.msg = '保存しました。'; ST.tpl = name; put(KEY.tpl, name); render();
@@ -1691,7 +1725,7 @@ var SeatView = (function () {
     // 貼った文字は欄に出さない（問題行動などの一覧が画面に残らないように）
     $('seCssText').addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text/plain'); if (t) { e.preventDefault(); takeCss(t); } });
     $('seCssText').addEventListener('input', function () { if ($('seCssText').value) takeCss($('seCssText').value); });
-    $('seCssDrop').addEventListener('click', function () { CD = null; ST.cssErr = ''; render(); });
+    $('seCssDrop').addEventListener('click', function () { if (!window.confirm('CSS から取り込んだ内容を、担任のシートからも消します。')) return; CD = null; ST.cssErr = ''; storeCss(null); render(); });
     // 型を作る
     seg('edForm', function (v) { ED.form = v; render(); });
     seg('edGrid', function (v) { ED.grid = v; put(KEY.grid, v); render(); });
@@ -1729,7 +1763,8 @@ var SeatView = (function () {
     ((ctx.seats && ctx.seats.front) || []).forEach(function (n) { CTX.frontSet[n] = true; });
     if (!wDirty) { var sw = (ctx.seats && ctx.seats.weights) || {}; ST.w = {}; E.ITEMS.forEach(function (it) { if (sw[it.k] != null) ST.w[it.k] = sw[it.k]; }); }
     // 別の学級のシートに替えた・名簿の名前が変わった時に、前の学級の程度を当てない
-    if (CD && Object.keys(CD.data).some(function (n) { return CTX.byN[n] && CTX.byN[n].name !== CD.data[n].name; })) CD = null;
+    if (cssWait && CD && Object.keys(CD.data).some(function (n) { return CTX.byN[n] && CTX.byN[n].name !== CD.data[n].name; })) { CD = null; cssWait = 0; ST.cssSave = 0; }
+    if (!cssWait) loadCss();
     if (tplNames().indexOf(ST.tpl) < 0) ST.tpl = '標準';
     // 児童が替わった（学期・転出入）ら、案を捨てる
     var key = ctx.kids.map(function (k) { return k.n; }).join(',');

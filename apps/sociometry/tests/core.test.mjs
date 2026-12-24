@@ -513,6 +513,20 @@ test('観察・席の保存は、読んでから書き戻すまで鍵をかけ�
   assert.equal(held, 0, '鍵を返す');
   void sh;
 });
+test('席替えの取り込み（CSS）：番号と程度だけを残し、取り込むたびに置き換える', () => {
+  const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
+  G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');
+  assert.equal(j(G.apiLoad()).seats.css, null);
+  const row = (n, o) => Object.assign({ n, key: 'kabc' + n, sex: 'M', k1: 0, k2: 0, k3: 0, k7: 0, far: [] }, o);
+  G.apiSetSeatCss({ title: '4年1組', rows: [row(1, { k3: 9, far: [2] }), row(2, { sex: 'F', key: '佐藤' }), row(3), row(3)] });
+  let c = j(G.apiLoad()).seats.css;
+  assert.deepEqual(c.rows.map(r => [r.n, r.key, r.sex, r.k3, r.far.join()].join('/')), ['1/kabc1/M/2/2', '2//F/0/', '3/kabc3/M/0/'], '程度は0〜2、照合の欄に名前は書けない、同じ番号は1つ');
+  assert.equal(c.title, '4年1組');
+  assert.throws(() => G.apiSetSeatCss({ rows: [] }), /児童がいません/);
+  G.apiSetSeatCss({ title: '4年1組', rows: [row(2, { k1: 1 })] });
+  c = j(G.apiLoad()).seats.css; assert.deepEqual(c.rows.map(r => r.n), [2], '前の行が残らない');
+  G.apiSetSeatCss(null); assert.equal(j(G.apiLoad()).seats.css, null);
+});
 test('席替えの条件の強さ：シートに読める言葉で残し、前の方の一覧と互いに消さない', () => {
   const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
   G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');

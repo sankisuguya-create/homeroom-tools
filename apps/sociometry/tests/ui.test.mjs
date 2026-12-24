@@ -679,7 +679,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
     window.confirm = () => true;
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl', 'apiSetSeatOut', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl', 'apiSetSeatOut', 'apiSetSeatCss', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
@@ -906,7 +906,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   const seenLS = await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)));
   ok(!/k3|問題行動|別組/.test(seenLS), 'CSS：端末に保存しない');
   await p.screenshot({ path: path.join(OUT, 'seat-css.png') });
-  await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop');
+  // シートに残る：読み直しても使え、次の取り込みで丸ごと置き換わる
+  await p.waitForFunction(() => /に取り込み）/.test(document.getElementById('seCssState').textContent));
+  const c1 = G.readSeatCss_(); ok(c1.rows.length === 21 && c1.rows[0].far.join() === '10' && !JSON.stringify(c1).includes('佐藤'), 'CSS：担任のシートに、番号と程度だけが残る（氏名は書かない）');
+  await p.click('text=読み直す'); await p.waitForTimeout(400); await p.click('#seStage [data-tn=cond]');
+  ok(/21／22人/.test(await p.textContent('#seCssState')) && /離す 1組/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 11, 'CSS：読み直しても取り込みが残る');
+  await pasteCss('1\t佐藤'); ok(G.readSeatCss_().rows.length === 21 && /21／22人/.test(await p.textContent('#seCssState')), 'CSS：違う内容を貼っても、前の取り込みは消えない');
+  await pasteCss(cssText.split('\n').filter((_, i) => i < 2 || i > 7).map(l => l.replace(/\t2\t/, '\t0\t')).join('\n')); await p.waitForTimeout(300);
+  const c2 = G.readSeatCss_(); ok(c2.rows.length === 15 && c2.rows[0].n === 7 && c2.rows.every(r => r.k3 === 0), 'CSS：次の取り込みで、前の内容が残らず置き換わる：' + c2.rows.length);
+  await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop'); await p.waitForTimeout(200); ok(G.readSeatCss_() === null, 'CSS：消すとシートからも消える');
   ok(await p.locator('#seW select').count() === 6 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
   // 型を作る
   await p.click('#seStage [data-tn=form]'); await p.click('#seEdit');
@@ -1006,6 +1014,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await p.isDisabled('#seSexFlip'), '男女の席：決めていない形では、左右対称に移すを押せない');
   await p.click('#seSexEdit'); await p.click('#edSexPair');
   const sexv = () => p.evaluate(() => SeatEngine.sexSeats(SeatView._ed.tpl).join(''));
+  // 黒板と机の並びの中央がそろう（元からある3つの形）
+  for (const t of ['標準', 'コの字', '黒板向き']) {
+    await p.selectOption('#edFrom', t); await p.click('#edMode [data-v=sex]');
+    const c = await p.evaluate(() => { const r = e => e.getBoundingClientRect(), b = r(document.querySelector('#seSvg .board rect')), d = [...document.querySelectorAll('#seSvg g.dk rect')].map(r), v = r(document.getElementById('seSvg')); return [b.left + b.width / 2, (Math.min(...d.map(q => q.left)) + Math.max(...d.map(q => q.right))) / 2, v.left + v.width / 2].map(x => Math.round(x)); });
+    ok(Math.abs(c[0] - c[1]) <= 1 && Math.abs(c[0] - c[2]) <= 1, '形を直す：黒板・机の並び・図の中央がそろう（' + t + '）：' + c.join());
+  }
+  await p.selectOption('#edFrom', '標準'); await p.fill('#edName', '標準（男女の席）'); await p.click('#edMode [data-v=sex]'); await p.click('#edSexPair');
   const s0 = await sexv(); await p.click('#edSexFlip'); const s1 = await sexv(); await p.click('#edSexFlip');
   ok(/^(MF)+$/.test(s0) && /^(FM)+$/.test(s1) && await sexv() === s0, '男女の席：隣どうし・左右対称に移す・戻す：' + s0 + ' ' + s1);
   await p.click('#seSvg g.dk[data-i="0"]'); const s2 = await sexv(); await p.click('#edBrush [data-v=F]');
@@ -1015,6 +1030,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(s2.length === s0.length - 1 && s3 === 'F,F,M', '男女の席：押すと消え、なぞると続けて付く：' + s3);
   await p.click('#edSexPair'); await p.screenshot({ path: path.join(OUT, 'seat-sex.png') });
   await p.click('#edSave'); await p.waitForFunction(() => /保存しました/.test(document.getElementById('edMsg').textContent));
+  ok(typeof G.readSeats_().tpls.find(x => x.name === '標準（男女の席）').data.bx === 'number', '形を直す：黒板の場所も形と一緒に残る');
   await p.click('#edBack'); await p.click('#seSexFlip'); await p.waitForFunction(() => /左右対称に移しました/.test(document.getElementById('seSexNote').textContent));
   const td = G.readSeats_().tpls.find(x => x.name === '標準（男女の席）');
   ok(!!td && await p.evaluate(d => SeatView._st.tpl === '標準（男女の席）' && SeatEngine.sexSeats(d).join('').startsWith('FMFM'), JSON.parse(JSON.stringify(td.data))), '男女の席：名前は書かなくてよい。全体図の1押しで左右対称に移して保存');
