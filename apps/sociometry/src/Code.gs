@@ -1183,9 +1183,9 @@ function apiCopyObs(from, to) {
    「席」：決めた席の記録。1行＝1人。回（決めた日時）・テンプレート・児童番号・班・x・y。
      x・y は非班型（ふだんの形）の机の位置（机の幅＝80の単位）。テンプレートを後で直しても、前の席替えの「同じ班・近い」を計算できるように、型ではなく位置で残す。
    「席の型」：クラステンプレート（名前・中身の JSON・直した日）。班の置き場と向き（非班型・班型の2つ）、机ごとの微調整。
-   「席の条件」：前の方の席にする児童・席替えから外す児童（児童番号・条件）。視力・聴力などの理由は書かない */
+   「席の条件」：名簿表（視力・背の高さ・前の方）と、席替えから外す児童（児童番号・条件）。視力・聴力などの理由は書かない */
 // 席替えの条件の強さ：「席の条件」シートの D・E 列に、読める言葉で残す（0なし・1弱・2中・3強・4必ず）
-const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
+const SEAT_W = { sep: '犬猿の仲・べったり', far: 'CSS の「離す」', front: '前の方', tall: '背の高さ', hist: '初めての組', want: '孤立しやすい児童', clique: '閉じたグループ', sex: '男女', k3: '問題行動', k1: '学力しんどさ', k7: '賢い', k2: '長欠・不登校傾向' };
 const SEAT_LV = ['なし', '弱', '中', '強', '必ず'];
 const SEAT_KEEP = 60;    // 画面に渡す記録の回数（新しい方から。月1回で5年分）
 const SEAT_TPL_MAX = 45000;   // テンプレート1つの JSON の上限（セルは5万字まで）
@@ -1236,7 +1236,7 @@ function apiSetSeatCss(d) {
   });
 }
 function readSeats_() {
-  const ss = ss_(), out = { rounds: [], front: [], out: [], tpls: [], weights: {}, css: readSeatCss_() };
+  const ss = ss_(), out = { rounds: [], front: [], out: [], traits: {}, tpls: [], weights: {}, css: readSeatCss_() };
   const sh = ss.getSheetByName(SHEET_SEAT);
   if (sh && sh.getLastRow() >= 2) {
     const by = {};
@@ -1253,6 +1253,8 @@ function readSeats_() {
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 1, sc.getLastRow() - 1, 2).getValues().forEach(r => {
     const n = parseInt(r[0], 10), c = String(r[1]).trim(), to = c === '前の方' ? out.front : c === '外す' ? out.out : null;
     if (n > 0 && to && to.indexOf(n) < 0) to.push(n);
+    const eye = SEAT_EYE.indexOf(c), tall = c === SEAT_TALL['1'] ? 1 : c === SEAT_TALL['-1'] ? -1 : 0;
+    if (n > 0 && (eye > 0 || tall)) { const t = out.traits[n] = out.traits[n] || { eye: 0, tall: 0 }; if (eye > 0) t.eye = eye; if (tall) t.tall = tall; }
   });
   out.front.sort((a, b) => a - b); out.out.sort((a, b) => a - b);
   if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
@@ -1311,25 +1313,40 @@ function apiDropSeats(id) {
   });
   return appData_();
 }
-// 前の方の席にする児童を置き換える（番号の一覧）
-function apiSetSeatFront(list) { return setSeatCond_('前の方', list); }
 // 席替えから外す児童（学期の途中の転出など）を置き換える。名簿・回答・観察・決めた席の記録には触らない
-function apiSetSeatOut(list) { return setSeatCond_('外す', list); }
-// 「席の条件」の A・B 列のうち、その条件の行だけを置き換える（ほかの条件の行は残す）
-function setSeatCond_(kind, list) {
+function apiSetSeatOut(list) {
   checkUser_();
   const nums = [];
   (list || []).forEach(x => { const n = parseInt(x, 10); if (n > 0 && nums.indexOf(n) < 0) nums.push(n); });
-  nums.sort((a, b) => a - b);
+  setSeatCond_(['外す'], nums.sort((a, b) => a - b).map(n => [n, '外す']));
+  return appData_();
+}
+/* 名簿表（視力・背の高さ・前の方）を丸ごと置き換える。rows＝[{ n, eye:0〜2, tall:-1〜1, front:true }]。
+   「席の条件」シートに、児童番号と読める言葉で残す。診断名・視力の値・経緯は受け取らない */
+const SEAT_EYE = ['', '視力：できれば前', '視力：必ず前'], SEAT_TALL = { '-1': '背：低い', '1': '背：高い' };
+function apiSetSeatTraits(rows) {
+  checkUser_();
+  const out = [], seen = {};
+  (rows || []).forEach(r => {
+    const n = parseInt(r && r.n, 10); if (!(n > 0) || seen[n]) return; seen[n] = true;
+    if (r.front) out.push([n, '前の方']);
+    if (r.eye === 1 || r.eye === 2) out.push([n, SEAT_EYE[r.eye]]);
+    if (r.tall === 1 || r.tall === -1) out.push([n, SEAT_TALL[r.tall]]);
+  });
+  setSeatCond_(['前の方', SEAT_EYE[1], SEAT_EYE[2], SEAT_TALL['-1'], SEAT_TALL['1']], out.sort((a, b) => a[0] - b[0]));
+  const s = readSeats_();
+  return { front: s.front, traits: s.traits };
+}
+// 「席の条件」の A・B 列のうち、その条件（kinds）の行だけを置き換える（ほかの条件の行は残す）
+function setSeatCond_(kinds, add) {
   withLock_(() => {
-    const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '席替えの条件。理由（視力・聴力など）は書かない。');
+    const sh = seatSheet_(SHEET_SEATCOND, ['児童番号', '条件'], '取扱注意。席替えの条件。視力の値・診断名・経緯は書かない。');
     const old = Math.max(0, sh.getLastRow() - 1);
-    const rest = old ? sh.getRange(2, 1, old, 2).getValues().filter(r => parseInt(r[0], 10) > 0 && String(r[1]).trim() !== kind) : [];
-    const rows = rest.concat(nums.map(n => [n, kind]));
+    const rest = old ? sh.getRange(2, 1, old, 2).getValues().filter(r => parseInt(r[0], 10) > 0 && kinds.indexOf(String(r[1]).trim()) < 0) : [];
+    const rows = rest.concat(add);
     if (rows.length) sh.getRange(2, 1, rows.length, 2).setValues(rows);
     if (old > rows.length) sh.getRange(2 + rows.length, 1, old - rows.length, 2).clearContent();
   });
-  return appData_();
 }
 // 条件の強さを残す。w＝{項目:0〜4}。児童の情報は受け取らない（CSS から取り込んだ程度は、画面の中だけで使う）
 function apiSetSeatWeights(w) {

@@ -481,11 +481,13 @@ test('席替え：決めた席を記録し、取り消せる。前の方の児�
   assert.equal(d.seats.rounds[0].cells.length, 2);
   d = j(G.apiDropSeats(d.seats.rounds[0].id));
   assert.equal(d.seats.rounds.length, 0, '取り消すと記録が消える');
-  d = j(G.apiSetSeatFront([3, '1', 3, 0]));
-  assert.deepEqual(d.seats.front, [1, 3], '前の方：番号順・重なりなし');
+  let tr = j(G.apiSetSeatTraits([{ n: 3, front: true, eye: 2 }, { n: 1, front: true, tall: -1 }, { n: 1, tall: 1 }, { n: 0, front: true }, { n: 2, eye: 7, tall: 5 }]));
+  assert.deepEqual(tr.front, [1, 3], '前の方：番号順・重なりなし');
+  assert.deepEqual(tr.traits, { 1: { eye: 0, tall: -1 }, 3: { eye: 2, tall: 0 } }, '名簿表：範囲の外は残さない');
   d = j(G.apiSetSeatOut([2]));
   assert.deepEqual([d.seats.front, d.seats.out], [[1, 3], [2]], '外す児童を足しても、前の方は残る');
-  d = j(G.apiSetSeatFront([1]));
+  d = j((G.apiSetSeatTraits([{ n: 1, front: true, eye: 1 }]), G.apiLoad()));
+  assert.deepEqual(d.seats.traits, { 1: { eye: 1, tall: 0 } }, '名簿表は丸ごと置き換わる');
   assert.deepEqual([d.seats.front, d.seats.out], [[1], [2]], '前の方を直しても、外す児童は残る');
   assert.ok(j(G.apiLoad()).per['1学期'].entry.kids.some(k => k.n === 2), '名簿からは消えない');
   d = j(G.apiSetSeatOut([]));
@@ -530,10 +532,10 @@ test('席替えの取り込み（CSS）：番号と程度だけを残し、取�
 test('席替えの条件の強さ：シートに読める言葉で残し、前の方の一覧と互いに消さない', () => {
   const G = loadCode({ strip: true, sheets: MBOOK(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' } } });
   G.apiSetRoster('1\t佐藤 健太\n2\t鈴木 美咲\n3\t高橋 翔', '1学期');
-  G.apiSetSeatFront([1, 2, 3]);
+  G.apiSetSeatTraits([1, 2, 3].map(n => ({ n, front: true })));
   let w = j(G.apiSetSeatWeights({ sep: 4, hist: 3, k3: 0, 変な項目: 2, sex: 9 }));
   assert.deepEqual(w, { sep: 4, hist: 3, k3: 0 }, '知らない項目・範囲の外は残さない');
-  let d = j(G.apiSetSeatFront([2]));
+  let d = j((G.apiSetSeatTraits([{ n: 2, front: true }]), G.apiLoad()));
   assert.deepEqual(d.seats.front, [2]);
   assert.deepEqual(d.seats.weights, { sep: 4, hist: 3, k3: 0 }, '前の方を直しても強さは残る');
   G.apiSetSeatWeights({ hist: 1 });

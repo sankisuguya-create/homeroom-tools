@@ -669,7 +669,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   for (let a = 1; a <= NK; a++) G.saveNomination('1学期', a, 'named', a === 22 ? [5] : [1 + (a % NK), 1 + ((a + 1) % NK)].filter(b => b !== a));
   G.apiSetObs('1学期', 3, 4, '犬猿', '', '', 'pair');
   G.apiSetObs('1学期', 7, 8, 'べったり', '', '', 'pair');
-  G.apiSetSeatFront([10, 11]);
+  G.apiSetSeatTraits([{ n: 10, front: true }, { n: 11, front: true }]);
   const file = page('App.html', G.jsonForHtml_(G.appData_()));
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }); const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -679,11 +679,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     window.print = () => { const a = document.getElementById('sePrintArea'); window.__printed.push({ moved: a.parentNode === document.body, text: a.textContent, nums: a.querySelectorAll('text.num').length }); };
     window.confirm = () => true;
     const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } };
-      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatFront', 'apiSetSeatWeights', 'apiSaveSeatTpl', 'apiSetSeatOut', 'apiSetSeatCss', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
+      ['apiLoad', 'apiSaveSeats', 'apiDropSeats', 'apiSetSeatTraits', 'apiSetSeatWeights', 'apiSaveSeatTpl', 'apiSetSeatOut', 'apiSetSeatCss', 'apiSetObs', 'apiCopyObs'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(new Error(String(e.message || e).replace(/^.*Error: /, '')))), 20); });
       return r; };
     window.google = { script: { get run() { return mk(); } } };
   });
   await p.goto('file://' + file);
+  // 背の高さ：前の席に、自分より背の高い児童が来ない（SeatEngine を直接）
+  const hh = await p.evaluate(() => {
+    const E = SeatEngine, out = [];
+    for (const t of E.TYPES) { const tpl = E.preset(t, 30), kids = Array.from({ length: 30 }, (_, i) => i + 1), traits = {}; kids.forEach(n => { traits[n] = { eye: n === 7 ? 2 : 0, tall: n <= 6 ? 1 : n >= 25 ? -1 : 0 }; });
+      const cnt = tr => { let c = 0; for (let s = 1; s <= 4; s++) { const r = E.solve(E.model({ tpl, kids, traits: tr }), s), m = E.model({ tpl, kids, traits }); c += m.nr.ahead.filter(([a, b]) => r.seats[a] && r.seats[b] && traits[r.seats[a]].tall > traits[r.seats[b]].tall).length; } return c; };
+      const m = E.model({ tpl, kids, traits }); out.push([t, m.nr.ahead.length, cnt({}), cnt(traits)]); }
+    return out;
+  });
+  ok(hh.every(x => x[3] <= 1 && x[2] > 10), '背の高さ：4回の案で、背の高い児童が前をふさぐ組（形, 前後の組の数, 使わない時, 使う時）：' + JSON.stringify(hh));
   // 列と行から作る（SeatEngine を直接）
   const gr = await p.evaluate(() => {
     const E = SeatEngine, bad = [];
@@ -895,9 +904,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(rec.getLastRow() === 1, '取り消す：記録が消える');
   // 前の方を外す
   await p.click('#seStage [data-tn=cond]');
-  await p.click('#seFront button >> nth=0');
-  await p.waitForFunction(() => document.querySelectorAll('#seFront button').length === 1);
-  ok(JSON.stringify(G.appData_().seats.front) === '[11]', '前の方：外すとシートからも消える');
+  await p.click('#seTraits'); await p.locator('#seTr [data-n="10"][data-f=front]').click();
+  const cell = (n, f) => p.locator(`#seTr [data-n="${n}"][data-f=${f}]`);
+  await cell(12, 'eye').click(); await cell(12, 'eye').click(); await cell(13, 'eye').click(); await cell(14, 'tall').click(); await cell(15, 'tall').click(); await cell(15, 'tall').click();
+  ok([await cell(12, 'eye').textContent(), await cell(13, 'eye').textContent(), await cell(14, 'tall').textContent(), await cell(15, 'tall').textContent(), await cell(10, 'front').textContent()].join() === '必ず前,できれば前,低い,高い,—', '名簿表：押すたびに替わる');
+  await p.waitForFunction(() => /保存しました/.test(document.getElementById('seTraitMsg').textContent)); await p.screenshot({ path: path.join(OUT, 'seat-traits.png') });
+  const ts = JSON.parse(JSON.stringify(G.readSeats_())); ok(JSON.stringify([ts.front, ts.traits]) === '[[11],{"12":{"eye":2,"tall":0},"13":{"eye":1,"tall":0},"14":{"eye":0,"tall":-1},"15":{"eye":0,"tall":1}}]', '名簿表：シートに残る：' + JSON.stringify([ts.front, ts.traits]));
+  await p.click('#trBack'); ok(/必ず前：11.*12/.test(await p.textContent('#seTraitNote')) && await p.locator('#seW [data-w=tall]').count() === 1, '名簿表：席の条件に要約が出て、背の高さの強さを選べる');
+  await p.evaluate(() => { const T = SeatView._st; window.__old = [T.cands, T.ci]; T.cands = []; T.ci = -1; });
+  await p.click('#seTraits'); await p.click('#seMake'); await p.waitForFunction(() => SeatView._st.cands.length === 3 && !SeatView._st.making);
+  ok(await p.evaluate(() => SeatView._st.cands.slice(-3).every(c => { const T = SeatEngine.table(c.tpl); return [11, 12, 13].every(n => T.tr[c.seats.indexOf(n)] < 2); })), '名簿表：必ず前・できれば前の児童が、前の2行に入る');
+  await p.evaluate(() => { const T = SeatView._st; [T.cands, T.ci] = window.__old; });
+  await p.click('#seStage [data-tn=cond]'); await p.click('#seTraits'); await cell(14, 'tall').click(); await cell(14, 'tall').click(); await cell(15, 'tall').click();
+  await p.waitForFunction(() => /保存しました/.test(document.getElementById('seTraitMsg').textContent)); await p.click('#trBack');
   // 条件の強さを変える → シートに残る
   ok(await p.locator('#seW select').count() === 6 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
   await p.selectOption('#seW [data-w=hist]', '3');
@@ -1056,8 +1075,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await p.evaluate(() => SeatView._st.cands.every(c => { const v = SeatEngine.sexSeats(c.tpl); return c.seats.every((n, i) => !n || !v[i] || (n % 2 ? 'M' : 'F') === v[i]); })), '男女の席：3つの案とも、全員が決めた席に入る');
   // 席替えから外す：案・机の数から抜け、記録と名簿は残る
   await p.click('[data-tn=cond]'); await p.selectOption('#seOutAdd', '5'); await p.waitForFunction(() => document.querySelectorAll('#seOutList button').length === 1);
-  const o5 = await p.evaluate(() => [SeatView._st.cands.length, document.querySelector('#seFrontAdd option[value="5"]') ? 1 : 0].join()) + ',' + G.appData_().per['1学期'].entry.kids.length;
-  ok(o5 === '0,0,' + NK, '外す：開いている案を閉じ、条件の一覧から抜け、名簿には残る：' + o5);
+  const o5 = await p.evaluate(() => [SeatView._st.cands.length, document.querySelector('#seTr [data-n="5"]') ? 1 : 0].join()) + ',' + G.appData_().per['1学期'].entry.kids.length;
+  await p.click('#seTraits'); ok(await p.locator('#seTr [data-n="5"]').count() === 0, '外す：名簿表からも抜ける'); await p.click('#trBack');
+  ok(/^0,[01],/.test(o5) && o5.endsWith(',' + NK), '外す：開いている案を閉じ、条件の一覧から抜け、名簿には残る：' + o5);
   await p.click('#seMake'); await p.waitForFunction(() => SeatView._st.cands.length === 3 && !SeatView._st.making);
   ok(await p.evaluate(nk => SeatView._st.cands.every(c => c.seats.indexOf(5) < 0 && c.seats.filter(Boolean).length === nk - 1), NK), '外す：案に入らない');
   await p.click('[data-tn=hist]'); await p.click('#seHist button >> nth=0');
