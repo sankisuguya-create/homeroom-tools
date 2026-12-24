@@ -684,6 +684,18 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
     window.google = { script: { get run() { return mk(); } } };
   });
   await p.goto('file://' + file);
+  // 列と行から作る（SeatEngine を直接）
+  const gr = await p.evaluate(() => {
+    const E = SeatEngine, bad = [];
+    for (let C = 2; C <= 10; C++) for (let R = 1; R <= 8; R++) {
+      const t = E.gridTpl(C, R), T = E.table(t);
+      if (E.count(t) !== C * R || T.cols !== C || T.rows !== R) bad.push([C, R, E.count(t), T.cols, T.rows].join());
+      for (const f of ['row', 'group']) { const D = E.desks(t, f); if (E.overlaps(D).length) bad.push(C + 'x' + R + f + ' 重なり'); if (D.some(d => { const v = d.a % 180 !== 0; return (d.x - (v ? 30 : 40)) % 20 || (d.y - (v ? 40 : 30)) % 20; })) bad.push(C + 'x' + R + f + ' 線'); }
+    }
+    const a = E.desks(E.gridTpl(8, 4), 'row'), b = E.desks(E.preset('標準', 32), 'row'); if (JSON.stringify(a) !== JSON.stringify(b)) bad.push('標準と違う');
+    return bad;
+  });
+  ok(!gr.length, '列と行：2〜10列×1〜8行のどれも、その列・行になり、線に乗り、重ならない：' + gr.slice(0, 4).join(' '));
   // 男女の席・左右対称（SeatEngine を直接）
   const mfr = await p.evaluate(() => {
     const E = SeatEngine, out = { bad: [], flip: [], ms: 0 };
@@ -1011,6 +1023,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   G.apiSetRoster(Array.from({ length: NK }, (_, i) => (i + 1) + '\t' + SEI[i] + ' ' + MEI[i % MEI.length]).join('\n'), '1学期');   // 貼り直しても性別は残る（この環境が持つ前の名簿も捨てる）
   await p.evaluate(() => { SeatView._st.cands = []; }); await p.click('text=読み直す'); await p.waitForTimeout(500);
   await p.click('.ap-tabs [data-tab=seat]'); await p.click('[data-tn=form]'); await p.click('#seTpl [data-t="標準"]');
+  await p.selectOption('#seCols', '5'); await p.selectOption('#seRows', '4');
+  ok(/机 20／児童 22人。2席足りない/.test(await p.textContent('#seGridNote')), '列と行：足りない席の数を、作る前に出す');
+  await p.selectOption('#seRows', '5'); await p.click('#seGridMake'); await p.waitForFunction(() => SeatView._st.tpl === '5列×5行');
+  ok(await p.getAttribute('#seTpl [data-t="5列×5行"]', 'aria-checked') === 'true' && G.readSeats_().tpls.some(t => t.name === '5列×5行'), '列と行：1押しで形ができ、選ばれる');
+  await p.click('#seGridMake'); ok(/もうある/.test(await p.textContent('#seGridNote')), '列と行：同じ名前の形は作り直さない');
+  await p.click('#seTpl [data-t="標準"]');
   ok(await p.isDisabled('#seSexFlip'), '男女の席：決めていない形では、左右対称に移すを押せない');
   await p.click('#seSexEdit'); await p.click('#edSexPair');
   const sexv = () => p.evaluate(() => SeatEngine.sexSeats(SeatView._ed.tpl).join(''));

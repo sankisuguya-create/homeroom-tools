@@ -184,6 +184,10 @@
     <div class="se-right" id="seSideSeat">
     <div class="se-side" id="seCards">
       <!-- data-on＝どのノードを選んだ時に出すか（board＝案を開いている時） -->
+      <div class="se-card" data-on="form"><h3>列と行から作る</h3>
+        <div class="se-btns"><select id="seCols" class="se-sel" aria-label="机の列の数（横）"></select><select id="seRows" class="se-sel" aria-label="机の行の数（縦）"></select></div>
+        <p class="se-note" id="seGridNote" aria-live="polite"></p>
+        <div class="se-row"><button type="button" id="seGridMake" class="b" data-tier="std" style="width:100%">この列と行で作る</button></div></div>
       <div class="se-card" data-on="form"><h3>教室の形</h3><p class="se-note" id="seTplNote"></p>
         <div class="se-tpls" id="seTpl" role="radiogroup" aria-label="教室の形"></div>
         <div class="se-row"><button type="button" id="seEdit" class="b" style="width:100%">この形を直して、新しい形を作る</button></div></div>
@@ -512,6 +516,17 @@ var SeatEngine = (function () {
       var f = { x: snap(p.x + 100), y: snap(p.y + 140), a: p.a };
       return { size: 4, forms: { row: f, group: { x: f.x, y: f.y, a: f.a } } };
     }) };
+  }
+
+  /* 横C列×縦R行の机から形を作る。左前から2列×2行を1つの班に。奇数の時は、右端の列が1列、後ろの行が1行の班になる（2×2なら「標準」と同じ間隔） */
+  function gridTpl(C, R) {
+    var t = { blocks: [] }, bw = 2 * W + 60, bh = 2 * DP + G + 60;
+    for (var i = 0; i < R; i += 2) for (var j = 0; j < C; j += 2) {
+      var c = Math.min(2, C - j), r = Math.min(2, R - i), B = newBlock(c * r, 100 + (j / 2) * bw + c * W / 2, 140 + (i / 2) * bh + (r * DP + (r - 1) * G) / 2);
+      if (c === 1 && r === 2) B.pts.row = [[0, -(DP + G) / 2, 0], [0, (DP + G) / 2, 0]];   // 前後の2人
+      t.blocks.push(B); snapBlock(t, t.blocks.length - 1, 'row'); snapBlock(t, t.blocks.length - 1, 'group');
+    }
+    return t;
   }
 
   /* 材料から計算の形を作る。
@@ -855,7 +870,7 @@ var SeatEngine = (function () {
     s.rows.forEach(function (r) { (r.far || []).forEach(function (b) { if (data[r.n] && data[b]) far.push([Math.min(r.n, b), Math.max(r.n, b)]); }); });
     return { data: data, far: far, title: s.title, at: s.at, n: Object.keys(data).length, miss: [], rest: kids.filter(function (k) { return !data[k.n]; }).map(function (k) { return k.n; }) };
   }
-  return { ITEMS: ITEMS, packCss: packCss, openCss: openCss, LEVELS: LEVELS, levels: levels, precheck: precheck, parseCss: parseCss, TYPES: TYPES, free: free, regular: regular, newBlock: newBlock, dropDesk: dropDesk, moveDesk: moveDesk, overlaps: overlaps, sexSeats: sexSeats, setSexSeats: setSexSeats, pairSex: pairSex, mirrorSex: mirrorSex, snapBlock: snapBlock, putDesk: putDesk, oldDesks: oldDesks, upgrade: upgrade, numberFromFront: numberFromFront, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, moveRange: moveRange, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
+  return { ITEMS: ITEMS, grid: grid, gridTpl: gridTpl, packCss: packCss, openCss: openCss, LEVELS: LEVELS, levels: levels, precheck: precheck, parseCss: parseCss, TYPES: TYPES, free: free, regular: regular, newBlock: newBlock, dropDesk: dropDesk, moveDesk: moveDesk, overlaps: overlaps, sexSeats: sexSeats, setSexSeats: setSexSeats, pairSex: pairSex, mirrorSex: mirrorSex, snapBlock: snapBlock, putDesk: putDesk, oldDesks: oldDesks, upgrade: upgrade, numberFromFront: numberFromFront, W: W, DP: DP, STEP: STEP, NEAR: NEAR, norm: norm, pasteSeats: pasteSeats, tableText: tableText, moveRange: moveRange, slot: slot, desks: desks, count: count, box: box, table: table, prep: prep,
     grid: grid, preset: preset, model: model, cost: cost, score: score, solve: solve, check: check, rot: rot };
 })();
 
@@ -932,7 +947,7 @@ var SeatView = (function () {
     return hit ? hit.id : '';
   }
   function go(node) {
-    ST.mode = 'tree'; ST.node = node; ST.sexMsg = ''; ST.sexErr = false; ST.pick = null; ST.sel = []; ST.msg = '';
+    ST.mode = 'tree'; ST.node = node; ST.sexMsg = ST.gridMsg = ''; ST.sexErr = ST.gridErr = false; ST.pick = null; ST.sel = []; ST.msg = '';
     ST.view = node === 'dec' && rounds().length ? toPlan(rounds()[0]) : null;
     var p = planOf(node); if (p) ST.ci = ST.cands.indexOf(p);
     render(); $('seCards').scrollTop = 0;
@@ -1170,6 +1185,7 @@ var SeatView = (function () {
     sel.value = names.indexOf(v) >= 0 ? v : names[0];
   }
   function renderTplSel() {
+    renderGrid();
     var t = tplOf(ST.tpl), n = E.count(t), k = kidsOf().length, box = $('seTpl'); box.innerHTML = '';
     tplNames().forEach(function (nm) {
       var x = tplOf(nm), b = document.createElement('button'), sv = svgEl('svg', {}), sp = document.createElement('span'), nb = document.createElement('b');
@@ -1184,6 +1200,25 @@ var SeatView = (function () {
     $('seSexNote').textContent = ST.sexMsg || (c.on ? c.text : 'この形では決めていません。男子の席・女子の席を決めると、案を作る時に必ず守ります。');
   }
 
+  // 列と行：初めは、いまの人数がちょうど入る数
+  function renderGrid() {
+    var c = $('seCols'), r = $('seRows'), k = kidsOf().length, g = E.grid(Math.max(1, k));
+    if (!c.options.length) [[c, 2, 10, '横 ', '列'], [r, 1, 8, '縦 ', '行']].forEach(function (q) { for (var i = q[1]; i <= q[2]; i++) { var o = document.createElement('option'); o.value = i; o.textContent = q[3] + i + q[4]; q[0].appendChild(o); } });
+    if (!ST.gridSet) { c.value = Math.min(10, g.C); r.value = Math.min(8, g.R); }
+    var n = c.value * r.value;
+    $('seGridNote').className = 'se-note' + (n < k || ST.gridErr ? ' warn' : '');
+    $('seGridNote').textContent = ST.gridMsg || '机 ' + n + '／児童 ' + k + '人' + (n < k ? '。' + (k - n) + '席足りない' : '') + (c.value % 2 || r.value % 2 ? '。2つずつ組むので、端に1列か1行の班ができる' : '');
+    $('seGridMake').disabled = ST.busy;
+  }
+  function gridMake() {
+    var C = +$('seCols').value, R = +$('seRows').value, name = C + '列×' + R + '行';
+    var pick = function (msg) { ST.busy = false; ST.gridErr = false; ST.gridMsg = msg; ST.tpl = name; put(KEY.tpl, name); render(); var b = $('seTpl').querySelector('[aria-checked=true]'); if (b) b.scrollIntoView({ block: 'nearest' }); };
+    ST.gridSet = true;
+    if (tplNames().indexOf(name) >= 0) { pick('「' + name + '」はもうあるので、それを選びました。'); return; }
+    ST.busy = true; ST.gridMsg = '保存中…'; render();
+    Promise.resolve(CTX.saveTpl(name, JSON.stringify({ blocks: E.gridTpl(C, R).blocks, g: 2 }))).then(function () { pick('「' + name + '」を作って選びました。'); },
+      function (err) { ST.busy = false; ST.gridErr = true; ST.gridMsg = '保存できませんでした：' + (err && err.message ? err.message : err); render(); });
+  }
   function sexCount(t) {
     var v = E.sexSeats(t), sx = sexOf(), c = function (a, k) { return a.filter(function (q) { return q === k; }).length; }, ks = kidsOf().map(function (n) { return sx[n] || ''; });
     var m = c(v, 'M'), f = c(v, 'F'), un = c(ks, '');
@@ -1679,7 +1714,7 @@ var SeatView = (function () {
       go(ST.cands.length ? pid(ST.cands[ST.ci]) : 'cond');
     });
     seg('seForm', function (v) { ST.form = v; put(KEY.form, v); ST.pick = null; ST.sel = []; render(); });
-    $('seTpl').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; ST.tpl = b.getAttribute('data-t'); ST.sexMsg = ''; put(KEY.tpl, ST.tpl); render(); });
+    $('seTpl').addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (!b) return; ST.tpl = b.getAttribute('data-t'); ST.sexMsg = ST.gridMsg = ''; put(KEY.tpl, ST.tpl); render(); });
     $('seMake').addEventListener('click', make);
     $('seSave').addEventListener('click', function () {
       var p = cur(); if (!p || ST.view || p.saved || ST.busy) return;
@@ -1717,6 +1752,8 @@ var SeatView = (function () {
       render();
     });
     $('seSexFlip').addEventListener('click', flipSaved);
+    ['seCols', 'seRows'].forEach(function (id) { $(id).addEventListener('change', function () { ST.gridSet = true; ST.gridMsg = ''; ST.gridErr = false; render(); }); });
+    $('seGridMake').addEventListener('click', gridMake);
     seg('edBrush', function (v) { ED.brush = v; render(); });
     [['edSexPair', function () { E.pairSex(ED.tpl); }], ['edSexFlip', function () { ED.sexMsg = flipText(E.mirrorSex(ED.tpl)); }],
       ['edSexSwap', function () { E.setSexSeats(ED.tpl, E.sexSeats(ED.tpl).map(function (v) { return v === 'M' ? 'F' : v === 'F' ? 'M' : ''; })); }], ['edSexClear', function () { E.setSexSeats(ED.tpl, []); }]
