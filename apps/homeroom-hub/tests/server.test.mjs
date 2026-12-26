@@ -7,9 +7,11 @@ const ID = 'A'.repeat(44), ID2 = 'B'.repeat(44), NOW = '2026-05-12T00:30:00Z';
 const code = distCode();
 const plain = x => JSON.parse(JSON.stringify(x));
 
-test('ほかのアプリのシートへ書き込む命令を持たない', () => {
-  const body = code.replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const w of ['setValue', 'appendRow', 'insertSheet', 'deleteRow', 'clearContent', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
+test('書き込む命令は、名簿を配る1か所（HubRoster.write と put）だけにある', () => {
+  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), only = body.replace(/  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/, m => { assert.match(m, /setValues/); return ''; });
+  assert.notEqual(only, body);
+  for (const w of ['setValue', 'clearContent', 'insertRows']) assert.ok(!only.includes(w), w);
+  for (const w of ['appendRow', 'insertSheet', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
 });
 test('画面から呼べる関数は function で宣言している', () => {
   const called = [...new Set([...distHtml().matchAll(/call\(\s*"(\w+)"/g)].map(m => m[1]))]; assert.ok(called.length >= 3, called.join());
@@ -82,4 +84,75 @@ test('中に入っているアプリ：?app= で開き、貼り忘れは伝え�
   assert.equal(g.ctx.doGet().title, '校務盤');
   assert.match(makeGas(code, { html: distHtml(), pages: {} }).ctx.doGet({ parameter: { app: 'grp' } }).getContent(), /「Group」という名前の HTML がありません/);
   assert.match(g.ctx.doGet().getContent(), /"self":"http:\/\/hub\.test\/"/);
+});
+
+/* ---- 名簿を配る ---- */
+const IDS = { hw: 'H'.repeat(44), note: 'N'.repeat(44), soc: 'S'.repeat(44), base: 'B'.repeat(44) };
+const kid = (n, name = `組子 ${String(n).padStart(2, '0')}`, mail = '') => [n, name, 'くみこ ' + 'あいうえおかきくけこ'[n % 10], n % 2 ? '男' : '女', mail], many = (n, f = kid) => Array.from({ length: n }, (_, i) => f(i + 1));
+const hwBook = rows => ({ '名簿': [['メールアドレス', '学年', '組', '番号', '氏名'], ...rows], '転入転出': [['番号', '最初に登校した日', '最後に登校する日']], '日の品目': [['日付', '枠', '名前']], '記録': [['日付', '番号', '枠1']] });
+const noteBook = rows => ({ '名簿': [['児童ID', '出席番号', '氏名', 'メール'], ...rows], '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者']] });
+const socBook = (rows = [], terms = [], edges = []) => ({ '名簿': [['出席番号', '氏名', '表示名', '匿名', '性別'], ...rows], '設定': [['学期', '最大出席番号', '除外番号'], ...terms], '指名': [['学期', 'A', 'B'], ...edges] });
+const baseBook = rows => ({ roster: [['メール', '学年', '組', '番号', '姓', '名', 'せい', 'めい', '学習者ID'], ...rows] });
+function world(books, props = {}) {
+  const b = {}, pr = { ...props }; for (const k in books) { b[IDS[k]] = books[k]; pr['app_' + k] = JSON.stringify({ url: 'https://example.com/' + k, sheet: IDS[k] }); }
+  const g = makeGas(code, { books: b, props: pr, now: NOW }), run = (d, go = null) => plain(g.ctx.apiRosterRun(d, go)), of = (r, id) => r.apps.find(a => a.id === id);
+  const push = d => { const r = run(d); return run(d, Object.fromEntries(r.apps.filter(a => a.n && !a.stop).map(a => [a.id, a.sig]))); };
+  return { g, run, push, of, b: books };
+}
+const D = rows => ({ grade: 5, cls: 1, rows });
+
+test('名簿：1回貼ると4つのアプリへ届く。見せるだけの時は1件も書かず、2回目は「同じ」になる', () => {
+  const w = world({ hw: hwBook([]), note: noteBook([]), soc: socBook([], [['1学期', '32', ''], ['2学期', '32', '']]), base: baseBook([['z@example.com', '4', '2', '1', '別', '子', '', '', 'Lzz']]) });
+  const rows = many(30, n => kid(n, undefined, `c${n}@example.com`)).filter(r => r[0] !== 7);
+  const see = w.run(D(rows)); assert.deepEqual(w.g.wrote, []); assert.equal(w.g.props.roster, undefined); assert.ok(see.draft);
+  const r = w.push(D(rows)); assert.ok(r.apps.every(a => a.did), JSON.stringify(r.apps));
+  assert.ok(w.g.wrote.every(x => /\/(名簿|roster|設定)$/.test(x)), w.g.wrote.join());
+  assert.deepEqual(w.b.hw['名簿'][1], ['c1@example.com', '5', '1', '1', '組子 01']); assert.equal(w.b.hw['名簿'].length, 30);
+  assert.deepEqual(w.b.note['名簿'][1], ['k2026n01', '1', '組子 01', 'c1@example.com']); assert.equal(new Set(w.b.note['名簿'].map(x => x[0])).size, 30);
+  assert.deepEqual(w.b.soc['名簿'][1].slice(0, 5), ['1', '組子 01', '', '', '男']); assert.deepEqual(w.b.soc['設定'].slice(1), [['1学期', '30', '7'], ['2学期', '30', '7']]);
+  assert.deepEqual(w.b.base.roster[1], ['z@example.com', '4', '2', '1', '別', '子', '', '', 'Lzz']); assert.deepEqual(w.b.base.roster[2], ['c1@example.com', '5', '1', '1', '組子', '01', 'くみこ', 'い', '']);
+  const n = w.g.wrote.length, again = w.run(null); assert.ok(again.apps.every(a => !a.n && !a.stop), JSON.stringify(again.apps)); assert.equal(w.g.wrote.length, n);
+  assert.deepEqual(plain(w.g.ctx.apiRoster()).list[0], [1, '組子 01']); assert.ok(!/組子|@/.test(JSON.stringify(again.boot)), '図に渡す物に氏名を入れない'); assert.equal(Object.keys(again.boot.roster.sent).length, 4);
+});
+test('名簿：1つのアプリに入っているメールは、ほかのアプリにも入る。前に貼ったよみも残る', () => {
+  const w = world({ hw: hwBook(many(3).map(k => [`m${k[0]}@example.com`, '5', '1', k[0], k[1]])), note: noteBook([]) });
+  w.push(D(many(3))); assert.equal(w.b.note['名簿'][2][3], 'm2@example.com');
+  w.push(D(many(3).map(k => [k[0], k[1], '', '', '']))); assert.equal(JSON.parse(w.g.props.roster).rows[0][2], 'くみこ い');
+});
+test('名簿：転入は足し、氏名の直しは見せてから直す。貼った名簿にいない児童は消さない', () => {
+  const have = many(5).map(k => ['', '5', '1', k[0], k[1]]), w = world({ hw: hwBook(have), note: noteBook(many(5).map(k => ['S' + k[0], k[0], k[1], ''])) });
+  w.b.note['記録'].push(['算数', 'S1', '1', '○', '', '']); w.b.hw['記録'].push(['2026/5/1', '1', '○']);
+  const want = [kid(1), kid(2), kid(3, '組子 参'), kid(4), kid(6)], see = w.run(D(want)); assert.match(w.of(see, 'hw').say.join(), /1人を足す（6 .*3番 組子 03→組子 参/); assert.match(w.of(see, 'hw').left.join(), /5番/);
+  w.push(D(want)); assert.deepEqual(w.b.note['名簿'].slice(1).map(r => r[0]), ['S1', 'S2', 'S3', 'S4', 'S5', 'k2026n06']); assert.equal(w.b.note['名簿'][3][2], '組子 参'); assert.equal(w.b.hw['名簿'].length, 7);
+});
+test('名簿：番号のずれ・別の学級は、記録があれば1件も書かずに止まる。記録が無ければ入れ替える', () => {
+  const old = many(6, n => kid(n, '前子 0' + n)), books = () => ({ hw: hwBook(old.map(k => ['', '4', '1', k[0], k[1]])), note: noteBook(old.map(k => ['S' + k[0], k[0], k[1], ''])), soc: socBook(old.map(k => [k[0], k[1]]), [['1学期', '6', '']], [['1学期', '1', '2']]), base: baseBook(old.map(k => [`o${k[0]}@example.com`, '5', '1', k[0], '前子', '0' + k[0], '', '', 'L' + k[0]])) });
+  let w = world(books()); w.b.hw['記録'].push(['2026-04-20', '1', '○']); w.b.note['記録'].push(['算数', 'S1', '1', '○', '', '']);
+  let r = w.push(D(many(6))); assert.ok(r.apps.every(a => a.stop), JSON.stringify(r.apps)); assert.deepEqual(w.g.wrote, []); assert.deepEqual(Object.keys(r.boot.roster.sent), []);
+  w = world(books()); w.b.hw['記録'].push(['2026-03-20', '1', '○']); r = w.push(D(many(6))); assert.ok(w.of(r, 'hw').did && w.of(r, 'note').did); assert.equal(w.b.hw['名簿'][1][4], '組子 01'); assert.equal(w.b.hw['名簿'].length, 7);
+  w = world({ hw: hwBook(many(5).map(k => ['', '5', '1', k[0], k[1]])) }); w.b.hw['記録'].push(['2026-05-01', '1', '○']);
+  r = w.push(D([kid(1), kid(2), kid(3), kid(4), kid(5, '新入 子'), kid(6, '組子 05')])); assert.match(w.of(r, 'hw').stop, /ずれています/); assert.deepEqual(w.g.wrote, []);
+});
+test('名簿：指名を入れた後の人間関係分析には、転入を勝手に足さない', () => {
+  const w = world({ soc: socBook(many(3).map(k => [k[0], k[1], 'あだ名', '', '']), [['1学期', '3', '']], [['1学期', '1', '2']]) }), r = w.push(D(many(4)));
+  assert.match(w.of(r, 'soc').left.join(), /4番/); assert.equal(w.b.soc['名簿'].length, 4); assert.deepEqual(w.b.soc['名簿'][1].slice(0, 5).map(String), ['1', '組子 01', 'あだ名', '', '男']); assert.equal(w.b.soc['設定'][1][1], '3');
+});
+test('名簿：学習BASEが前の年度のまま・同じメールが別の行にいる時は止まる。学習者IDには触らない', () => {
+  let w = world({ base: baseBook(many(4).map(k => [`c${k[0]}@example.com`, '4', '2', k[0], '組子', '0' + k[0], '', '', 'L' + k[0]])) }), r = w.push(D(many(4))); assert.match(w.of(r, 'base').stop, /前の年度/); assert.deepEqual(w.g.wrote, []);
+  w = world({ base: baseBook([['c1@example.com', '5', '1', '1', '組子', '01', '', '', 'L1'], ['x@example.com', '3', '1', '9', '他', '子', '', '', 'L9']]) }); r = w.push(D([kid(1), kid(2, '転入 子', 'x@example.com')])); assert.match(w.of(r, 'base').stop, /2番/);
+  w = world({ base: baseBook([['c1@example.com', '5', '1', '1', '組子', '01', '', '', 'L1']]) }); w.push(D([kid(1), kid(2)])); assert.equal(w.b.base.roster[1][8], 'L1'); assert.equal(w.b.base.roster[2][8], '');
+});
+test('名簿：見せた後に相手の名簿が変わったら、そのアプリには書かない。開けないシートがあっても、ほかへは届く', () => {
+  const w = world({ hw: hwBook([]), note: noteBook([]) }), r = w.run(D(many(3))), sig = Object.fromEntries(r.apps.filter(a => a.n).map(a => [a.id, a.sig]));
+  w.b.hw['名簿'].push(['', '5', '1', '1', '組子 01']); const o = w.run(D(many(3)), sig); assert.ok(w.of(o, 'hw').moved && !w.of(o, 'hw').did && w.of(o, 'note').did); assert.equal(o.boot.roster.sent.hw, undefined);
+  const x = makeGas(code, { books: { [IDS.note]: noteBook([]) }, now: NOW, props: { app_hw: JSON.stringify({ sheet: IDS.hw }), app_note: JSON.stringify({ sheet: IDS.note }) } }), s = plain(x.ctx.apiRosterRun(D(many(2)), null)); assert.match(s.apps[0].stop, /開けません/); assert.equal(s.apps[1].n, 1);
+});
+test('名簿：宿題チェックをもとにできる。年度が替わったら、古い名簿は配らない。消せる', () => {
+  const w = world({ hw: hwBook(many(3).map(k => [`m${k[0]}@example.com`, '5', '1', k[0], k[1]])), note: noteBook([]) }), r = w.run('hw'); assert.equal(r.me.rows.length, 3); assert.equal(r.me.grade, 5); assert.equal(w.of(r, 'note').n, 1);
+  const p = { roster: JSON.stringify({ v: 'a', fy: 2025, grade: 4, cls: 1, at: '2025-04-08', rows: many(2), sent: {} }), app_note: JSON.stringify({ sheet: IDS.note }) }, g = makeGas(code, { books: { [IDS.note]: noteBook([]) }, props: p, now: NOW });
+  assert.equal(plain(g.ctx.apiRosterRun(null, null)).old, true); assert.equal(plain(g.ctx.apiRoster()).st, 'old'); g.ctx.apiRosterForget(); assert.equal(g.props.roster, undefined); assert.equal(plain(g.ctx.apiRoster()).st, 'none');
+});
+test('名簿：式になる文字・重なった番号・多すぎる名簿を入れない', () => {
+  const w = world({ hw: hwBook([]) }); w.push(D([[1, '=IMPORTXML("x") 子', '', '', '']])); assert.ok(!/^=/.test(w.b.hw['名簿'][1][4]));
+  assert.throws(() => w.run(D([kid(1), kid(1)])), /2回/); assert.throws(() => w.run(D(many(61))), /60人/); assert.throws(() => w.run({ rows: many(2) }), /学年と組/); assert.throws(() => w.run(D([kid(1, 'あ', 'a@b'), kid(2, 'い', 'a@b')])), /同じメール/);
 });

@@ -24,6 +24,7 @@ var HubModel = (function () {
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
         read: a.read || "",
+        give: !!a.give,
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
@@ -133,7 +134,8 @@ var HubModel = (function () {
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    return { nodes: nodes, links: links, away: away, real: real };
+    var tap = catalog.tap && real(catalog.tap.a) ? { a: real(catalog.tap.a), what: catalog.tap.what } : null;
+    return { nodes: nodes, links: links, away: away, real: real, tap: tap };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */

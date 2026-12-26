@@ -1,8 +1,8 @@
 /* 校務盤（アプリのホームページ）のサーバー側。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
-   ほかのアプリのシートへは書き込まない（書き込む命令を、このファイルに置かない。tests/server.test.mjs が見張る） */
-var HUB_VER = 3;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
+   ほかのアプリへ書き込むのは、名簿を配る時だけ（roster.gs の HubRoster.write の1か所。tests/server.test.mjs が見張る） */
+var HUB_VER = 4;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_MAX_APPS = 60;
 
 /* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
@@ -37,7 +37,7 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, self: self, apps: apps, look: look, board: board };
+  return { ver: HUB_VER, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }

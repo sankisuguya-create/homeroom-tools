@@ -103,6 +103,73 @@ function thick() {
 function bonds() {
   return (MODEL && MODEL.ties) || [];
 }
+/* 名簿の線：アプリから出て、盤の面そのものに刺さる。名簿があれば差し込まれ、無ければ、抜けた線と空の口だけ */
+function tapSpot(w) {
+  return round({ x: TAP.x, y: TAP.y }, w, w * 0.24);
+}
+function tapOn(g) {
+  var w = TAP.w,
+    pts = bend(TAP.raw).map(function (p) {
+      return P(p[0], p[1], 2);
+    }),
+    hole = tapSpot(w),
+    al = g.globalAlpha;
+  shape(g, tapSpot(w + 10), 0);
+  g.fillStyle = pal.paper ? "#dfe6ef" : "#1d4371";
+  g.fill();
+  g.strokeStyle = pal.line;
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.save();
+  shape(g, hole, 0);
+  g.fillStyle = pal.paper ? "#8c9bb0" : "#050f20";
+  g.fill();
+  g.clip();
+  wall(g, hole, -DEEP, 0, -1, function () {
+    return pal.paper ? "#b4c0d0" : "#0a1d38";
+  });
+  g.restore();
+  if (!TAP.on) {
+    g.globalAlpha = al * 0.6;
+    g.setLineDash([6, 7]);
+    poly(g, pts);
+    g.strokeStyle = pal.line;
+    g.lineWidth = 1.8;
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = al;
+    return;
+  }
+  cable(g, pts, "cool", thick() * 1.5, 3 * k);
+  /* 差し込んだ頭：下の端は孔の中に入っている */
+  var head = tapSpot(w - 8);
+  wall(g, head, -1, 13, 1, function (v) {
+    return shade("#dcc692", 0.42 + 0.3 * v);
+  });
+  shape(g, head, 13);
+  g.fillStyle = "#dcc692";
+  g.fill();
+  var q = P(TAP.x, TAP.y, 13),
+    z = (k * Q * (w - 14)) / 24;
+  g.save();
+  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
+  g.translate(-12, -12);
+  g.strokeStyle = "#071426";
+  g.lineWidth = 2;
+  g.lineCap = g.lineJoin = "round";
+  g.stroke(TAPICON);
+  g.restore();
+}
+var TAPICON = new Path2D("M5 4h14v16H5zM8.500 9h7M8.500 12.500h7M8.500 16h4");
+function tapAt(X, Y) {
+  if (!TAP || sel || arr) return false;
+  var a = (X - cam.sx) / k,
+    b = (Y - cam.sy) / k / ST,
+    x = a * C + b * SN + cam.x,
+    y = -a * SN + b * C + cam.y,
+    r = Math.max(TAP.w / 2 + 6, 24 / k);
+  return Math.abs(x - TAP.x) < r && Math.abs(y - TAP.y) < r;
+}
 /* 直角の道を、横へ o だけずらした道 */
 function beside(raw, o) {
   function way(i) {
@@ -130,6 +197,7 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
+  if (TAP && TAP.on) (JOINT[TAP.a] = JOINT[TAP.a] || []).push({ tap: 1, x: TAP.raw[0][0], y: TAP.raw[0][1], u: 0, v: 1 });
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -168,7 +236,7 @@ function plug(g, id, front) {
     var l = j.l && LINKS[j.l];
     if (l && (l.how === "hand" || dead(l))) return;
     var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
-      w = thick() * (j.bond ? 0.8 : 1),
+      w = thick() * (j.bond ? 0.8 : j.tap ? 1.5 : 1),
       x = j.x - j.u * 9,
       y = j.y - j.v * 9;
     if (front && top > 2) socket(g, x, y, j.u, j.v, Math.min(1, top - 2), j.bond ? 4 : tone === "hot" ? 7 : 5, Math.min(4, Math.max(2, top - 1)));
@@ -295,6 +363,7 @@ function drawBack(time) {
     var l = LINKS[i];
     lineOn(g, l, time);
   });
+  if (TAP && NODES[TAP.a]) tapOn(g);
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -360,8 +429,20 @@ function mini(g, i, x, y, m) {
   cam = o;
   setCam();
 }
+function tapSay() {
+  var r = BOOT.roster;
+  return TAP.on ? "名簿：" + r.grade + "年" + r.cls + "組 " + r.n + "人" : "名簿を貼る所";
+}
 function drawHub() {
   clean(gu);
+  if (!sel && TAP && TAP.over) {
+    shape(gu, tapSpot(TAP.w + 10), 0);
+    gu.strokeStyle = pal.ink;
+    gu.lineWidth = 2.4;
+    gu.stroke();
+    var tq = P(TAP.x, TAP.y + TAP.w, 0);
+    label(gu, tapSay(), tq[0], tq[1] + 6);
+  }
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
       shape(gu, round(NODES[sel], NODES[sel].w + 18, NODES[sel].w * 0.22), 0);
@@ -402,19 +483,10 @@ function drawHub() {
     tag(gu, hover, c ? SAY[c](hover) : off[hover] ? "未接続" : why(hover).replace(/（.*）/, ""));
   }
 }
-function hint(g, t) {
-  var n = NODES[sel],
-    y =
-      Math.min.apply(
-        0,
-        round(n, n.w, n.w * 0.2).map(function (q) {
-          return P(q[0], q[1], topH(sel))[1];
-        }),
-      ) - 34,
-    x = P(n.x, n.y, 0)[0];
-  y = Math.max(4, y);
+function label(g, t, x, y) {
   g.font = "600 14px " + FONT;
   var w = g.measureText(t).width + 20;
+  x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
   g.beginPath();
   g.roundRect(x - w / 2, y, w, 26, 8);
   g.fillStyle = pal.card;
@@ -426,6 +498,18 @@ function hint(g, t) {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(t, x, y + 14);
+}
+function hint(g, t) {
+  var n = NODES[sel],
+    y =
+      Math.min.apply(
+        0,
+        round(n, n.w, n.w * 0.2).map(function (q) {
+          return P(q[0], q[1], topH(sel))[1];
+        }),
+      ) - 34,
+    x = P(n.x, n.y, 0)[0];
+  label(g, t, x, Math.max(4, y));
 }
 /* 主役と選択肢をつなぐ弦（画面の座標） */
 function wirePt(w, raw) {
@@ -598,7 +682,7 @@ function tick(t) {
   moving = tw < 1 || !!(drag && drag.on);
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!(TAP && TAP.over);
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
@@ -618,7 +702,7 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!(TAP && TAP.over);
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
@@ -720,7 +804,7 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("");
+        .join("") + (TAP ? '<button data-ros>' + esc(tapSay()) + "</button>" : "");
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -767,6 +851,7 @@ function render() {
                 return '<button class="sr" data-act="' + c + '">' + esc(SAY[c](sel)) + "</button>";
               })
               .join("")) +
+      (!off[sel] && NODES[sel].give && NODES[sel].ros ? bt("data-ros", "roster", "名簿を反映する", 1) : TAP && sel === TAP.a ? bt("data-ros", "roster", TAP.on ? "盤の名簿を見る" : "名簿を盤に貼る", !TAP.on) : "") +
       bt("data-back", "map", "図にもどる") +
       "</div>";
   if (!off[sel])
@@ -1117,8 +1202,13 @@ B.addEventListener("pointermove", function (e) {
         f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
+        over = !!(f && f.tap),
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
       hot = nh;
+      if (over !== !!(TAP && TAP.over)) {
+        if (TAP) TAP.over = over;
+        hubOnly();
+      }
       if (!sel && h !== hover) {
         hover = h;
         kb = false;
@@ -1150,6 +1240,10 @@ B.addEventListener("pointerup", function (e) {
     f = probe(e.clientX - r.left, e.clientY - r.top);
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
+    return;
+  }
+  if (f && f.tap) {
+    roster(true);
     return;
   }
   if (!sel) {

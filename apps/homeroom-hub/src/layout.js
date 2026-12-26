@@ -132,9 +132,9 @@ var HubLayout = (function () {
       var n = nodes[id];
       if (!n.big) return;
       b.x0 = Math.min(b.x0, n.x - 140);
-      b.x1 = Math.max(b.x1, n.x + 140);
+      b.x1 = Math.max(b.x1, n.x + 200); /* 右と手前は、名簿の線が刺さる所の分だけ広く */
       b.y0 = Math.min(b.y0, n.y - 140);
-      b.y1 = Math.max(b.y1, n.y + 140);
+      b.y1 = Math.max(b.y1, n.y + 200);
     });
     return b;
   }
@@ -172,7 +172,7 @@ var HubLayout = (function () {
     [0, -1],
   ];
 
-  function route(nodes, links, board, ties) {
+  function route(nodes, links, board, ties, tap) {
     var x0 = Math.ceil((board.x0 + 12) / G),
       x1 = Math.floor((board.x1 - 12) / G),
       y0 = Math.ceil((board.y0 + 12) / G),
@@ -246,6 +246,24 @@ var HubLayout = (function () {
           }
         }
       return true;
+    }
+    /* 名簿の線：中心のアプリの手前の面から出て、右手前の角の、盤の面に刺さる。そこは、ほかの線を通さない */
+    if (tap && nodes[tap.a]) {
+      var tn = nodes[tap.a],
+        r0 = tn.w / 2;
+      tap.w = 42;
+      tap.x = tn.x + r0 + 48;
+      tap.y = tn.y + r0 + 48;
+      tap.raw = [
+        [tn.x + 2 * G, tn.y + r0 + 9],
+        [tn.x + 2 * G, tap.y],
+        [tap.x - tap.w / 2 + 6, tap.y],
+      ];
+      walk(tap.raw, function (s) {
+        wall[s] = tap.a;
+      });
+      for (var tx = Math.ceil((tap.x - 32) / G); tx <= (tap.x + 32) / G; tx++) for (var ty = Math.ceil((tap.y - 32) / G); ty <= (tap.y + 32) / G; ty++) wall[id(tx, ty)] = tap.a;
+      plug(tn, tap.raw[0]);
     }
     var rest = [];
     Object.keys(links).forEach(function (j) {
@@ -450,7 +468,7 @@ var HubLayout = (function () {
       .map(function (i) {
         return { a: i, b: nodes[i].bond, at: nodes[i].bondAt };
       });
-    route(nodes, model.links, b, model.ties);
+    route(nodes, model.links, b, model.ties, model.tap);
     return b;
   }
   return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea };

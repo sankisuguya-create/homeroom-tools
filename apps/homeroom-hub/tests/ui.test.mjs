@@ -2,10 +2,11 @@
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { gas, open, urls, ALL, ID, ID2, ID3, linked } from './page.mjs';
+import { sampleBook } from './gas-mock.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest・font・move を書くと、その部分だけ。書かなければ全部
+const only = process.argv[2] || ''; // flow・size・rest・font・move・roster を書くと、その部分だけ。書かなければ全部
 const part = n => !only || only === n;
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
@@ -26,7 +27,7 @@ if (part('flow')) {
 console.log('初めて開いた時');
 { const g = gas({}), { p, errors, close } = await open(browser, g);
   ok('登録の案内が出る', await p.isVisible('#first')); ok('中に入っている2つだけがはまり、ほかは孔', (await p.evaluate(() => Object.keys(HUB_TEST.NODES).filter(i => HUB_TEST.NODES[i].url).join())) === 'grp,clock');
-  await p.click('#first button'); await p.click('summary'); await p.fill('#paste', '宿題チェック　https://example.com/hw\nノート評価: https://example.com/note\nなぞ https://example.com/z\nCSS\n'); await p.click('#bulkgo'); await wait(p, 300);
+  await p.click('#first button'); await p.click('#apps summary'); await p.fill('#paste', '宿題チェック　https://example.com/hw\nノート評価: https://example.com/note\nなぞ https://example.com/z\nCSS\n'); await p.click('#bulkgo'); await wait(p, 300);
   ok('まとめて貼ると、読めた分だけ入り、残りを知らせる', !!g.props.app_hw && !!g.props.app_note && /なぞ.*CSS/.test(await p.textContent('#bulk')), await p.textContent('#bulk'));
   await p.click('#appsx'); await wait(p, 200); ok('はまったアプリが押せる（同じアプリの画面も）', (await aim(p)).n === 15 && !(await aim(p)).bad.length, await aim(p)); ok('案内は消える', !(await p.isVisible('#first')));
   await focus(p, 'clock'); await p.evaluate(() => document.querySelector('#mid [data-act=open]').click()); ok('時計は、登録しなくても開く', (await p.evaluate(() => window.opened.join())) === 'http://hub.test/?app=clock', await p.evaluate(() => window.opened));
@@ -109,8 +110,29 @@ console.log('字の形・押せる大きさ');
   ok('日本語のページだと宣言する', await p.evaluate(() => document.documentElement.lang) === 'ja');
   ok('端末まかせの名前を先頭に置かない', /^"?BIZ UDPGothic/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily)));
   ok('図の字も同じ並び', await p.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.font = '16px ' + getComputedStyle(document.body).fontFamily; const want = g.font; return HUB_TEST.font() === want; }));
-  await see('図'); await p.click('#cfg'); await see('設定'); await p.click('#move'); await wait(p, 800); await see('配置を変える'); await p.click('[data-do=quit]'); await wait(p); await p.click('#reg'); await p.click('#add'); await p.click('[data-tie]'); await p.click('summary'); await see('アプリの管理'); await p.click('#appsx');
+  await see('図'); await p.click('#cfg'); await see('設定'); await p.click('#move'); await wait(p, 800); await see('配置を変える'); await p.click('[data-do=quit]'); await wait(p); await p.click('#reg'); await p.click('#add'); await p.click('[data-tie]'); await p.click('#apps summary'); await see('アプリの管理'); await p.click('#appsx');
   await focus(p, 'hw'); await see('主役の画面'); ok('エラーなし', !errors.length, errors); await close(); }
+
+}
+if (part('roster')) {
+console.log('名簿：1回貼って、配る');
+{ const note = { '名簿': [['児童ID', '出席番号', '氏名', 'メール']], '記録': [['教科']] }, hw = sampleBook(), pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
+  const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.TAP, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: t.on, x: q[0] + r.left, y: q[1] + r.top }; });
+  let q = await tap(); ok('貼る前は、盤の口が空いている', !q.on); await p.mouse.click(q.x, q.y); await wait(p, 300); ok('盤の口を押すと、名簿の画面が開く', await p.isVisible('#rospaste'));
+  const paste = (n, edit = x => x) => ['CSS席替え\t3年1組\t2026年度', '番号\t名前\t性別\tk1:問題行動\tk2:学力しんどさ\tk3:賢い\tk7:長欠\t離す', ...Array.from({ length: n }, (_, i) => [i + 1, edit('児童' + String(i + 1).padStart(2, '0'), i + 1), i % 2 ? '女' : '男', 2, 1, 0, 0, '3'].join('\t'))].join('\n');
+  await p.fill('#rospaste', paste(31)); await wait(p, 400); let t = await p.textContent('#rosout'); ok('貼るだけで、アプリごとに何が変わるかが出る', /3年1組　31人/.test(t) && /宿題チェック1人を足す/.test(t) && /ノート評価31人を足す/.test(t) && !g.wrote.length, t.slice(0, 300)); ok('配慮の程度の入った文を、画面に残さない', (await p.inputValue('#rospaste')) === '');
+  await p.click('#rosgo'); await wait(p, 400); t = await p.textContent('#rosout'); ok('1回押すと、全部に届く', note['名簿'].length === 32 && hw['名簿'].length === 32 && note['名簿'][1][3] === 's01@example.com' && /反映しました/.test(await p.textContent('#rossay')), t.slice(0, 300)); ok('覚えた名簿に、配慮の程度は無い', !/k1|問題/.test(g.props.roster));
+  await p.click('#rosx'); await wait(p, 300); q = await tap(); ok('盤に刺さる', q.on === 1); ok('届いたアプリは上がらない', await p.evaluate(() => HUB_TEST.hgt('note')) === 0);
+  pr.app_note = g.props.app_note; g.props.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID3 }); await p.reload(); await wait(p, 700);
+  { const r = JSON.parse(g.props.roster); delete r.sent.note; g.props.roster = JSON.stringify(r); g.props.app_note = pr.app_note; await p.reload(); await wait(p, 900); ok('まだ届いていないアプリは上がり、理由を言う', await p.evaluate(() => HUB_TEST.hgt('note')) === 40); await focus(p, 'note'); ok('　', /新しい名簿が、まだ届いていません/.test(await p.textContent('#mid'))); await p.click('#mid [data-ros]'); await wait(p, 400); ok('そこから名簿の画面へ行ける', /31人/.test(await p.textContent('#rosnow'))); }
+  if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary');
+  await p.fill('#rospaste', '学年\t組\t番号\t氏名\n3\t1\t1\t甲 一\n3\t2\t1\t乙 二'); await wait(p, 200); ok('学年の名簿なら、組を選べる', (await p.locator('[data-set]').count()) === 2); await p.click('[data-set="1"]'); await wait(p, 300); ok('　選んだ組だけになる', /3年2組　1人/.test(await p.textContent('#rosout')));
+  await p.fill('#rospaste', '番号\t氏名\n1\t甲 一\n2\t<b>乙</b>'); await wait(p, 200); ok('学年と組が無ければ聞く', await p.isVisible('#rosgc')); ok('　名前の文字は命令として働かない', !(await p.$('#rosout td b'))); await p.fill('#rosgc [name=g]', '３'); await p.click('#rosgc button'); await wait(p, 300); ok('　全角でも読む', /3年1組　2人/.test(await p.textContent('#rosout')));
+  await p.fill('#rospaste', 'あいう 1\n'); await wait(p, 200); ok('読めない時は、理由を出す', !!(await p.$('#rosout [role=alert]')) || await p.isVisible('#rosgc')); await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#ros')));
+  { const w = p; await w.goto('http://hub.test/?app=grp'); await wait(w, 400); ok('グループ分けは、開くだけで名簿が入っている', (await w.evaluate(() => JSON.parse(localStorage.getItem('group-maker-v1')).roster.length)) === 31); const s = JSON.parse(g.props.roster); s.rows.pop(); g.props.roster = JSON.stringify(s); await w.evaluate(() => { const S = JSON.parse(localStorage.getItem('group-maker-v1')); S.apart = [['-1', '-2'], ['-3', '-31']]; localStorage.setItem('group-maker-v1', JSON.stringify(S)); }); await w.reload(); await wait(w, 400); const S = await w.evaluate(() => JSON.parse(localStorage.getItem('group-maker-v1'))); ok('　名簿が変われば追い、離す組合せは残る', S.roster.length === 30 && S.apart.length === 1, S.apart);
+    await w.evaluate(() => { document.querySelector('#dSet').open = true; }); await w.click('#swHw'); ok('　切れば、手で直せる', await w.isVisible('#pasteBox')); }
+  ok('エラーなし', !errors.length, errors); await close(); }
+for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, close } = await open(browser, gas(), { width: w, height: h }); await p.click('#rosb'); await p.fill('#rospaste', '学年\t組\t番号\t氏名\n3\t1\t1\t甲 一'); await wait(p, 400); const small = await p.evaluate(() => [...document.querySelectorAll('#ros button,#ros summary,#ros textarea')].filter(e => e.checkVisibility()).map(e => [e.textContent.slice(0, 9), e.getBoundingClientRect()]).filter(x => x[1].height < 43.5 || x[1].width < 43.5).map(x => x[0])); ok(`${w}×${h}：押せる物は44px以上で、横にはみ出さない`, !small.length && await p.evaluate(() => document.querySelector('#ros').scrollWidth <= innerWidth), small); await close(); }
 
 }
 if (part('move')) {
@@ -118,8 +140,8 @@ console.log('配置を変える');
 { const g = gas(), { p, errors, close } = await open(browser, g), cell = i => p.evaluate(i => String(HUB_TEST.NODES[i].cell), i), start = async () => { await p.click('#cfg'); await p.click('#move'); await wait(p, 800); };
   await start(); ok('設定から入れる', await p.isVisible('#bar')); ok('変える前は保存を押せない', await p.isDisabled('[data-do=save]'));
   await p.click('[data-app=note]'); await p.click('[data-cell="-2,-1"]'); ok('押して、空きへ移す', await cell('note') === '-2,-1', await cell('note'));
-  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.note, l = T.LINKS['css>note'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
   await p.click('[data-app=base]'); await p.click('[data-app=grp]'); ok('アプリの上なら入れ替わる', await cell('base') === '-1,-1' && await cell('grp') === '1,1');
+  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.grp, l = T.LINKS['css>grp'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
   await p.click('[data-app=css]'); ok('中心は、道具の列には置けない', await p.isDisabled('[data-app=plan]')); await p.keyboard.press('Escape'); ok('Escape で選び直せる', !(await p.isDisabled('[data-app=plan]')));
   ok('アプリがある端は縮められない', await p.isDisabled('[data-edge="0,-1"]')); await p.click('[data-edge="0,1"]'); await p.click('[data-edge="3,1"]'); ok('広げられる', await p.isVisible('[data-cell="-3,2"]'));
   const a = await p.locator('[data-app=once]').boundingBox(), b = await p.locator('[data-cell="-3,2"]').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 20, b.y + 20, { steps: 5 });

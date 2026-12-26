@@ -2,6 +2,7 @@
 var KINDS = [["send", "提出・連絡"], ["tie", "人間関係・座席"], ["learn", "学習・評価"], ["tool", "道具（右の列）"]], editing = null, draft = null, readable = 0;
 
 function manage(v, id) {
+  if (v) roster(false);
   if (!v) { $("apps").hidden = true; $("reg").setAttribute("aria-expanded", "false"); editing = draft = null; return; }
   $("apps").hidden = false; $("reg").setAttribute("aria-expanded", "true");
   editing = id || null; draft = id ? copy(id) : null; list();
@@ -35,7 +36,7 @@ function form(a) {
   if (!st && a.kind !== "out") {
     h += '<label>アプリのURL<input name="url" inputmode="url" value="' + esc(d.url) + '" placeholder="' + (a.same ? esc(called(a.same)) + "と同じなら、空のまま" : "https://") + '"></label>';
     if (a.page) h += '<p class="sub">校務盤に入っているので、URLは空のままで使えます。ほかの場所に置いた物を使う時だけ貼ってください</p>';
-    if ((a.read || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、いまの様子が図に出ます。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || "") + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
+    if ((a.read || a.give || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、' + (a.give ? "校務盤の名簿を配れます" + (a.read ? "。いまの様子も図に出ます" : "") : "いまの様子が図に出ます") + '。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || (a.give ? "quiet" : "")) + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
   }
   if (a.custom && !st) h += '<fieldset><legend>つながり（手で写す物）</legend>' + (d.links || []).map(function (l, i) {
     return '<p class="fld lk"><select name="to' + i + '" aria-label="相手">' + every().filter(function (x) { return x.id !== a.id; }).map(function (x) { return opt(x.id, x.name, l.to); }).join("") + '</select><select name="dir' + i + '" aria-label="向き">' + opt("from", "から受け取る", l.dir) + opt("to", "へ送る", l.dir) + '</select><input name="what' + i + '" maxlength="20" placeholder="渡す物（名簿など）" aria-label="渡す物" value="' + esc(l.what) + '"><button type="button" data-cut="' + i + '" aria-label="このつながりを外す">✕</button></p>';

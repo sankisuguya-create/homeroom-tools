@@ -32,15 +32,15 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 #now{border-color:transparent;font-weight:400;color:var(--sub)}#reg[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #first,#stop{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}#first p{margin:0}#stop{bottom:auto;top:12px;z-index:8;border-color:var(--bad);color:var(--bad);font-weight:700}
 #toast{z-index:9;max-width:calc(100% - 24px)}
-#apps{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:8px 12px 40px}#apps .in{max-width:760px;margin:0 auto}#apps h2{font-size:19px;margin:0}#apps ul{list-style:none;margin:0;padding:0}#apps li{border-bottom:1px dashed var(--line)}
+.full{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:8px 12px 40px}.full .in{max-width:760px;margin:0 auto}.full h2{font-size:19px;margin:0}.full ul{list-style:none;margin:0;padding:0}.full li{border-bottom:1px dashed var(--line)}
 .rw{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-radius:10px;padding:0 10px;text-align:left}.rw:hover{background:rgba(127,165,220,.16)}.rw b{flex:1}.rw span{font-size:14px;font-weight:400;color:var(--sub)}.rw img,.rw .ch{width:30px;height:30px;flex:none}.rw .ch{display:grid;place-items:center;border:2px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700}
-#apps form{display:grid;gap:12px;padding:6px 10px 18px 52px}#apps label{display:grid;gap:4px;font-size:14px;color:var(--sub)}#apps input,#apps select,#paste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}#apps :is(input,select,textarea):focus-visible{outline:3px solid var(--hot);outline-offset:1px}
-#apps .sub{margin:0;font-size:14px;color:var(--sub)}#apps .fld{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0;font-size:14px}#apps fieldset{border:1px dashed var(--line);border-radius:12px;margin:0;padding:8px 12px 12px;display:grid;gap:8px;justify-items:start}#apps legend{font-size:14px;color:var(--sub);padding:0 6px}#apps .lk{display:grid;grid-template-columns:1fr 1fr 1.2fr 44px;width:100%;gap:6px}#apps .lk button{padding:0}
+.full form{display:grid;gap:12px;padding:6px 10px 18px 52px}.full label{display:grid;gap:4px;font-size:14px;color:var(--sub)}.full input,.full select,#paste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.full :is(input,select,textarea):focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+.full .sub{margin:0;font-size:14px;color:var(--sub)}.full .fld{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0;font-size:14px}.full fieldset{border:1px dashed var(--line);border-radius:12px;margin:0;padding:8px 12px 12px;display:grid;gap:8px;justify-items:start}.full legend{font-size:14px;color:var(--sub);padding:0 6px}.full .lk{display:grid;grid-template-columns:1fr 1fr 1.2fr 44px;width:100%;gap:6px}.full .lk button{padding:0}
 #err,#probe,#bulk{font-size:14px;color:var(--hot);font-weight:700}#paste{min-height:110px;padding:8px 10px;resize:vertical}.tools{display:grid;gap:10px;margin:12px 0}.tools details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}.tools summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}.tools details>*:not(summary){margin:0 0 12px}
-@media(max-width:760px){header{overflow-x:auto}header button{white-space:nowrap}#now{display:none}#apps form{padding-left:10px}#apps .lk{grid-template-columns:1fr 1fr}#apps .lk button{grid-column:2;justify-self:end;width:44px}}
+@media(max-width:760px){header{overflow-x:auto}header button{white-space:nowrap}#now{display:none}.full form{padding-left:10px}.full .lk{grid-template-columns:1fr 1fr}.full .lk button{grid-column:2;justify-self:end;width:44px}}
 @media(max-width:760px){.many .mini:not(.wait):not(.fail):not(.did) small{display:none}}
 #brand{display:flex;align-items:center;gap:8px;margin:0 8px 0 4px;font-size:18px;color:var(--ink);white-space:nowrap}#brand img{width:36px;height:36px}@media(max-width:760px){#brand{display:none}}
-#apps .fld>button{min-width:128px}#apps .tools .fld>button{width:232px;padding:0 8px;white-space:nowrap}
+.full .fld>button{min-width:128px}.full .tools .fld>button{width:232px;padding:0 8px;white-space:nowrap}
 .ldots{display:inline-block;width:1.6em;text-align:left}.ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
 @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.ldots::after{animation:none;content:'...'}#back{transition:none}}
@@ -50,11 +50,16 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 #bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}#bar p{margin:0 8px 0 0;font-size:15px;width:400px}#bar button{width:128px;padding:0;white-space:nowrap}#bar button:disabled{opacity:.4;cursor:default}
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
 #lay[inert]>:not(#bar){opacity:.45}
+.full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
+.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}#rosb[aria-expanded=true]{background:var(--ink);color:var(--bg)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
 /* ▲ src/style.css ここまで ▲ */
 </style>
-<header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
+<header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="apps" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
+<details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
+<p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
 <ul id="rows"></ul>
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
 <details><summary>URLをまとめて貼る・ほかの先生に渡す</summary><p class="sub">1行に1つ、「宿題チェック　https://…」の形で貼ります</p><textarea id="paste" aria-label="アプリの名前とURL"></textarea><p class="fld"><button id="bulkgo" type="button" class="main">この内容で登録する</button><button id="share" type="button">登録したURLをコピーする</button></p><p id="bulk" role="status"></p></details></div></div></section>
@@ -73,6 +78,8 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
+           give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
+     tap   名簿の線。a のアプリから、盤そのものに刺さる。盤に貼った名簿は、give のアプリと、中に入っているグループ分けへ配られる
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
@@ -80,11 +87,11 @@ var HUB_CATALOG = {
   apps: [
     { id: "c4", name: "C4th", kind: "out", cell: [0, -1], icon: "c4" },
     { id: "css", name: "CSS", kind: "core", cell: [0, 0] },
-    { id: "hw", name: "宿題チェック", kind: "send", cell: [-1, 0], read: "homework" },
+    { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", kind: "learn", cell: [1, 0] },
-    { id: "base", name: "学習BASE", kind: "learn", cell: [1, 1] },
-    { id: "soc", name: "人間関係分析", kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
+    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [1, 0] },
+    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
+    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc", bondAt: 26 },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], page: "grp" },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
@@ -92,6 +99,7 @@ var HUB_CATALOG = {
     { id: "map", name: "配置図", kind: "tool", cell: [2, 2] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
+  tap: { a: "css", what: "名簿" },
   links: [
     {
       a: "c4",
@@ -103,44 +111,6 @@ var HUB_CATALOG = {
       path: [
         [0, -201],
         [0, -127],
-      ],
-    },
-    {
-      a: "css",
-      b: "hw",
-      what: "名簿とメール",
-      icons: ["roster", "mail"],
-      how: "plan",
-      note: "配慮事項・住所・生年月日・事案は送りません",
-      path: [
-        [-127, 0],
-        [-201, 0],
-      ],
-    },
-    {
-      a: "css",
-      b: "note",
-      what: "番号と氏名",
-      icons: ["roster"],
-      how: "plan",
-      note: "メールは送りません",
-      path: [
-        [127, 0],
-        [201, 0],
-      ],
-    },
-    {
-      a: "css",
-      b: "base",
-      what: "名簿とメール",
-      icons: ["roster", "mail"],
-      how: "plan",
-      note: "配慮事項・住所・生年月日・事案は送りません",
-      path: [
-        [127, 54],
-        [164, 54],
-        [164, 285],
-        [201, 285],
       ],
     },
     {
@@ -160,8 +130,8 @@ var HUB_CATALOG = {
     {
       a: "css",
       b: "grp",
-      what: "名簿・離す組合せ",
-      icons: ["roster", "apart"],
+      what: "離す組合せ",
+      icons: ["apart"],
       how: "plan",
       note: "離す理由は送りません",
       path: [
@@ -237,6 +207,7 @@ var HubModel = (function () {
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
         read: a.read || "",
+        give: !!a.give,
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
@@ -346,7 +317,8 @@ var HubModel = (function () {
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    return { nodes: nodes, links: links, away: away, real: real };
+    var tap = catalog.tap && real(catalog.tap.a) ? { a: real(catalog.tap.a), what: catalog.tap.what } : null;
+    return { nodes: nodes, links: links, away: away, real: real, tap: tap };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */
@@ -501,9 +473,9 @@ var HubLayout = (function () {
       var n = nodes[id];
       if (!n.big) return;
       b.x0 = Math.min(b.x0, n.x - 140);
-      b.x1 = Math.max(b.x1, n.x + 140);
+      b.x1 = Math.max(b.x1, n.x + 200); /* 右と手前は、名簿の線が刺さる所の分だけ広く */
       b.y0 = Math.min(b.y0, n.y - 140);
-      b.y1 = Math.max(b.y1, n.y + 140);
+      b.y1 = Math.max(b.y1, n.y + 200);
     });
     return b;
   }
@@ -541,7 +513,7 @@ var HubLayout = (function () {
     [0, -1],
   ];
 
-  function route(nodes, links, board, ties) {
+  function route(nodes, links, board, ties, tap) {
     var x0 = Math.ceil((board.x0 + 12) / G),
       x1 = Math.floor((board.x1 - 12) / G),
       y0 = Math.ceil((board.y0 + 12) / G),
@@ -615,6 +587,24 @@ var HubLayout = (function () {
           }
         }
       return true;
+    }
+    /* 名簿の線：中心のアプリの手前の面から出て、右手前の角の、盤の面に刺さる。そこは、ほかの線を通さない */
+    if (tap && nodes[tap.a]) {
+      var tn = nodes[tap.a],
+        r0 = tn.w / 2;
+      tap.w = 42;
+      tap.x = tn.x + r0 + 48;
+      tap.y = tn.y + r0 + 48;
+      tap.raw = [
+        [tn.x + 2 * G, tn.y + r0 + 9],
+        [tn.x + 2 * G, tap.y],
+        [tap.x - tap.w / 2 + 6, tap.y],
+      ];
+      walk(tap.raw, function (s) {
+        wall[s] = tap.a;
+      });
+      for (var tx = Math.ceil((tap.x - 32) / G); tx <= (tap.x + 32) / G; tx++) for (var ty = Math.ceil((tap.y - 32) / G); ty <= (tap.y + 32) / G; ty++) wall[id(tx, ty)] = tap.a;
+      plug(tn, tap.raw[0]);
     }
     var rest = [];
     Object.keys(links).forEach(function (j) {
@@ -819,7 +809,7 @@ var HubLayout = (function () {
       .map(function (i) {
         return { a: i, b: nodes[i].bond, at: nodes[i].bondAt };
       });
-    route(nodes, model.links, b, model.ties);
+    route(nodes, model.links, b, model.ties, model.tap);
     return b;
   }
   return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea };
@@ -928,6 +918,7 @@ var iconFace = "icon",
   Q,
   pal = {},
   wires = [],
+  TAP = null /* 盤に刺さる、名簿の線 */,
   toastT;
 var HOME = { yaw: 17, tilt: 52 },
   view = { yaw: 17, tilt: 52 },
@@ -1076,17 +1067,18 @@ function missing(i) {
 }
 function level(i) {
   var n = NODES[i];
-  return n.tool || n.out || off[i] ? 0 : missing(i).length ? 2 : n.left ? 1 : 0;
+  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
     m = missing(i).map(function (j) {
       return LINKS[j].what;
     }),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
   if (n.tool || n.out || off[i]) return "";
-  return v === 2 ? "先に取り込む：" + m.join("・") + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
+  return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
   return [0, 15, 40][level(i)];
@@ -1610,6 +1602,7 @@ function probe(X, Y) {
     return c ? { n: sel, c: c } : null;
   }
   if (hover && spread(hover) && (c = ctlAt(X, Y, hover, topH(hover), false))) return { n: hover, c: c };
+  if (tapAt(X, Y)) return { tap: 1 };
   var f = find(X, Y);
   if (!f || f.l) return f;
   return { n: f.n, c: off[f.n] || NODES[f.n].out ? "face" : ctlAt(X, Y, f.n, topH(f.n), false) || "face" };
@@ -1958,6 +1951,73 @@ function thick() {
 function bonds() {
   return (MODEL && MODEL.ties) || [];
 }
+/* 名簿の線：アプリから出て、盤の面そのものに刺さる。名簿があれば差し込まれ、無ければ、抜けた線と空の口だけ */
+function tapSpot(w) {
+  return round({ x: TAP.x, y: TAP.y }, w, w * 0.24);
+}
+function tapOn(g) {
+  var w = TAP.w,
+    pts = bend(TAP.raw).map(function (p) {
+      return P(p[0], p[1], 2);
+    }),
+    hole = tapSpot(w),
+    al = g.globalAlpha;
+  shape(g, tapSpot(w + 10), 0);
+  g.fillStyle = pal.paper ? "#dfe6ef" : "#1d4371";
+  g.fill();
+  g.strokeStyle = pal.line;
+  g.lineWidth = 1.2;
+  g.stroke();
+  g.save();
+  shape(g, hole, 0);
+  g.fillStyle = pal.paper ? "#8c9bb0" : "#050f20";
+  g.fill();
+  g.clip();
+  wall(g, hole, -DEEP, 0, -1, function () {
+    return pal.paper ? "#b4c0d0" : "#0a1d38";
+  });
+  g.restore();
+  if (!TAP.on) {
+    g.globalAlpha = al * 0.6;
+    g.setLineDash([6, 7]);
+    poly(g, pts);
+    g.strokeStyle = pal.line;
+    g.lineWidth = 1.8;
+    g.stroke();
+    g.setLineDash([]);
+    g.globalAlpha = al;
+    return;
+  }
+  cable(g, pts, "cool", thick() * 1.5, 3 * k);
+  /* 差し込んだ頭：下の端は孔の中に入っている */
+  var head = tapSpot(w - 8);
+  wall(g, head, -1, 13, 1, function (v) {
+    return shade("#dcc692", 0.42 + 0.3 * v);
+  });
+  shape(g, head, 13);
+  g.fillStyle = "#dcc692";
+  g.fill();
+  var q = P(TAP.x, TAP.y, 13),
+    z = (k * Q * (w - 14)) / 24;
+  g.save();
+  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
+  g.translate(-12, -12);
+  g.strokeStyle = "#071426";
+  g.lineWidth = 2;
+  g.lineCap = g.lineJoin = "round";
+  g.stroke(TAPICON);
+  g.restore();
+}
+var TAPICON = new Path2D("M5 4h14v16H5zM8.500 9h7M8.500 12.500h7M8.500 16h4");
+function tapAt(X, Y) {
+  if (!TAP || sel || arr) return false;
+  var a = (X - cam.sx) / k,
+    b = (Y - cam.sy) / k / ST,
+    x = a * C + b * SN + cam.x,
+    y = -a * SN + b * C + cam.y,
+    r = Math.max(TAP.w / 2 + 6, 24 / k);
+  return Math.abs(x - TAP.x) < r && Math.abs(y - TAP.y) < r;
+}
 /* 直角の道を、横へ o だけずらした道 */
 function beside(raw, o) {
   function way(i) {
@@ -1985,6 +2045,7 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
+  if (TAP && TAP.on) (JOINT[TAP.a] = JOINT[TAP.a] || []).push({ tap: 1, x: TAP.raw[0][0], y: TAP.raw[0][1], u: 0, v: 1 });
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -2023,7 +2084,7 @@ function plug(g, id, front) {
     var l = j.l && LINKS[j.l];
     if (l && (l.how === "hand" || dead(l))) return;
     var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
-      w = thick() * (j.bond ? 0.8 : 1),
+      w = thick() * (j.bond ? 0.8 : j.tap ? 1.5 : 1),
       x = j.x - j.u * 9,
       y = j.y - j.v * 9;
     if (front && top > 2) socket(g, x, y, j.u, j.v, Math.min(1, top - 2), j.bond ? 4 : tone === "hot" ? 7 : 5, Math.min(4, Math.max(2, top - 1)));
@@ -2150,6 +2211,7 @@ function drawBack(time) {
     var l = LINKS[i];
     lineOn(g, l, time);
   });
+  if (TAP && NODES[TAP.a]) tapOn(g);
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -2215,8 +2277,20 @@ function mini(g, i, x, y, m) {
   cam = o;
   setCam();
 }
+function tapSay() {
+  var r = BOOT.roster;
+  return TAP.on ? "名簿：" + r.grade + "年" + r.cls + "組 " + r.n + "人" : "名簿を貼る所";
+}
 function drawHub() {
   clean(gu);
+  if (!sel && TAP && TAP.over) {
+    shape(gu, tapSpot(TAP.w + 10), 0);
+    gu.strokeStyle = pal.ink;
+    gu.lineWidth = 2.4;
+    gu.stroke();
+    var tq = P(TAP.x, TAP.y + TAP.w, 0);
+    label(gu, tapSay(), tq[0], tq[1] + 6);
+  }
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
       shape(gu, round(NODES[sel], NODES[sel].w + 18, NODES[sel].w * 0.22), 0);
@@ -2257,19 +2331,10 @@ function drawHub() {
     tag(gu, hover, c ? SAY[c](hover) : off[hover] ? "未接続" : why(hover).replace(/（.*）/, ""));
   }
 }
-function hint(g, t) {
-  var n = NODES[sel],
-    y =
-      Math.min.apply(
-        0,
-        round(n, n.w, n.w * 0.2).map(function (q) {
-          return P(q[0], q[1], topH(sel))[1];
-        }),
-      ) - 34,
-    x = P(n.x, n.y, 0)[0];
-  y = Math.max(4, y);
+function label(g, t, x, y) {
   g.font = "600 14px " + FONT;
   var w = g.measureText(t).width + 20;
+  x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
   g.beginPath();
   g.roundRect(x - w / 2, y, w, 26, 8);
   g.fillStyle = pal.card;
@@ -2281,6 +2346,18 @@ function hint(g, t) {
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(t, x, y + 14);
+}
+function hint(g, t) {
+  var n = NODES[sel],
+    y =
+      Math.min.apply(
+        0,
+        round(n, n.w, n.w * 0.2).map(function (q) {
+          return P(q[0], q[1], topH(sel))[1];
+        }),
+      ) - 34,
+    x = P(n.x, n.y, 0)[0];
+  label(g, t, x, Math.max(4, y));
 }
 /* 主役と選択肢をつなぐ弦（画面の座標） */
 function wirePt(w, raw) {
@@ -2453,7 +2530,7 @@ function tick(t) {
   moving = tw < 1 || !!(drag && drag.on);
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!(TAP && TAP.over);
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
@@ -2473,7 +2550,7 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!(TAP && TAP.over);
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
@@ -2575,7 +2652,7 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("");
+        .join("") + (TAP ? '<button data-ros>' + esc(tapSay()) + "</button>" : "");
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -2622,6 +2699,7 @@ function render() {
                 return '<button class="sr" data-act="' + c + '">' + esc(SAY[c](sel)) + "</button>";
               })
               .join("")) +
+      (!off[sel] && NODES[sel].give && NODES[sel].ros ? bt("data-ros", "roster", "名簿を反映する", 1) : TAP && sel === TAP.a ? bt("data-ros", "roster", TAP.on ? "盤の名簿を見る" : "名簿を盤に貼る", !TAP.on) : "") +
       bt("data-back", "map", "図にもどる") +
       "</div>";
   if (!off[sel])
@@ -2972,8 +3050,13 @@ B.addEventListener("pointermove", function (e) {
         f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
+        over = !!(f && f.tap),
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
       hot = nh;
+      if (over !== !!(TAP && TAP.over)) {
+        if (TAP) TAP.over = over;
+        hubOnly();
+      }
       if (!sel && h !== hover) {
         hover = h;
         kb = false;
@@ -3005,6 +3088,10 @@ B.addEventListener("pointerup", function (e) {
     f = probe(e.clientX - r.left, e.clientY - r.top);
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
+    return;
+  }
+  if (f && f.tap) {
+    roster(true);
     return;
   }
   if (!sel) {
@@ -3170,6 +3257,7 @@ $("lay").addEventListener("click", function (e) {
 var KINDS = [["send", "提出・連絡"], ["tie", "人間関係・座席"], ["learn", "学習・評価"], ["tool", "道具（右の列）"]], editing = null, draft = null, readable = 0;
 
 function manage(v, id) {
+  if (v) roster(false);
   if (!v) { $("apps").hidden = true; $("reg").setAttribute("aria-expanded", "false"); editing = draft = null; return; }
   $("apps").hidden = false; $("reg").setAttribute("aria-expanded", "true");
   editing = id || null; draft = id ? copy(id) : null; list();
@@ -3203,7 +3291,7 @@ function form(a) {
   if (!st && a.kind !== "out") {
     h += '<label>アプリのURL<input name="url" inputmode="url" value="' + esc(d.url) + '" placeholder="' + (a.same ? esc(called(a.same)) + "と同じなら、空のまま" : "https://") + '"></label>';
     if (a.page) h += '<p class="sub">校務盤に入っているので、URLは空のままで使えます。ほかの場所に置いた物を使う時だけ貼ってください</p>';
-    if ((a.read || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、いまの様子が図に出ます。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || "") + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
+    if ((a.read || a.give || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、' + (a.give ? "校務盤の名簿を配れます" + (a.read ? "。いまの様子も図に出ます" : "") : "いまの様子が図に出ます") + '。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || (a.give ? "quiet" : "")) + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
   }
   if (a.custom && !st) h += '<fieldset><legend>つながり（手で写す物）</legend>' + (d.links || []).map(function (l, i) {
     return '<p class="fld lk"><select name="to' + i + '" aria-label="相手">' + every().filter(function (x) { return x.id !== a.id; }).map(function (x) { return opt(x.id, x.name, l.to); }).join("") + '</select><select name="dir' + i + '" aria-label="向き">' + opt("from", "から受け取る", l.dir) + opt("to", "へ送る", l.dir) + '</select><input name="what' + i + '" maxlength="20" placeholder="渡す物（名簿など）" aria-label="渡す物" value="' + esc(l.what) + '"><button type="button" data-cut="' + i + '" aria-label="このつながりを外す">✕</button></p>';
@@ -3268,9 +3356,117 @@ $("apps").addEventListener("click", function (e) {
   }
 });
 /* ▲ src/manage.js ここまで ▲ */
+/* ▼ src/roster.js から。直すのは src のほう ▼ */
+/* 名簿：1回貼って、登録してある全部のアプリへ配る画面。貼った文はこの場で読み、要る列（番号・氏名・よみ・性別・メール）だけを残して捨てる */
+var ROS = { draft: null, sets: null, res: null, busy: false, turn: 0 };
+var HubPaste = (function () {
+  function half(s) { return String(s == null ? "" : s).normalize("NFKC").trim(); }
+  function bare(s) { return half(s).replace(/\s/g, ""); }
+  function two(s) { var m = /^(\d{1,2})[組年番]?$/.exec(bare(s)); return m ? +m[1] : 0; }
+  var COL = [["mail", /メール|mail|アドレス/i], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sk", /^せい$/], ["mk", /^めい$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /番号$|^番$|^no\.?$/i]];
+  /* 返す：{ sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
+  function read(text) {
+    var v = String(text).replace(/\r\n?/g, "\n").split("\n").map(function (l) { return l.split("\t").map(function (c) { c = c.trim(); return /^".*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"').trim() : c; }); }).filter(function (r) { return r.some(Boolean); });
+    var c = null, at = -1, g0 = 0, c0 = 0;
+    for (var i = 0; i < Math.min(6, v.length) && !c; i++) {
+      var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (t[COL[k][0]] === undefined && COL[k][1].test(bare(h))) { t[COL[k][0]] = j; n++; break; } });
+      if ((t.name !== undefined || t.sei !== undefined) && !v[i].some(function (x) { return /^\d+$/.test(half(x)); })) { c = t; at = i; }
+      else { var m = /(\d{1,2})年\s*(\d{1,2})組/.exec(half(v[i].join(" "))); if (m) { g0 = +m[1]; c0 = +m[2]; } }
+    }
+    if (!c) { /* 見出しが無い時：値の形から決める */
+      c = {}; at = -1; var w = Math.max.apply(null, [0].concat(v.map(function (r) { return r.length; })));
+      var most = function (j, f) { var a = v.map(function (r) { return half(r[j]); }).filter(Boolean); return a.length && a.filter(f).length / a.length > 0.8; };
+      for (var j = 0; j < w; j++) {
+        if (c.mail === undefined && most(j, function (x) { return x.indexOf("@") > 0; })) c.mail = j;
+        else if (c.sex === undefined && most(j, function (x) { return /^(男|女)子?$/.test(x); })) c.sex = j;
+        else if (most(j, function (x) { return /^\d{1,2}$/.test(x); })) c.no = j; /* 学年・組・番号と並ぶ時は、最後の数字の列が番号 */
+        else if (most(j, function (x) { return /^[ぁ-んァ-ヶー\s]+$/.test(x); })) { if (c.kana === undefined) c.kana = j; }
+        else if (c.name === undefined && most(j, function (x) { return /[^\d\s.\-@A-Za-z_]/.test(x); })) c.name = j;
+      }
+      if (c.name === undefined && c.kana !== undefined) { c.name = c.kana; delete c.kana; }
+    }
+    if (c.name === undefined && c.sei === undefined) return { sets: [], err: "氏名の列が見つかりません。見出しに「氏名」のある名簿を、見出しごと貼ってください" };
+    var by = {}, order = [], err = "";
+    v.slice(at + 1).forEach(function (r) {
+      var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = (c.sei !== undefined ? q("sei") + " " + q("mei") : q("name")).replace(/\s+/g, " ").trim(); if (!name) return;
+      var g = two(q("grade")) || g0, k = two(q("cls")) || c0, id = g + "-" + k, s = by[id]; if (!s) { s = by[id] = { grade: g, cls: k, rows: [], seen: {} }; order.push(s); }
+      var no = c.no === undefined ? s.rows.length + 1 : two(q("no")); if (!no) { err = err || name + "の番号が読めません"; return; }
+      if (s.seen[no]) { err = err || (k ? k + "組の" : "") + no + "番が2回あります"; return; } s.seen[no] = 1;
+      var sex = q("sex").charAt(0); s.rows.push([no, name, c.sk !== undefined ? (q("sk") + " " + q("mk")).trim() : q("kana"), sex === "男" || sex === "女" ? sex : "", q("mail").indexOf("@") > 0 ? q("mail") : ""]);
+    });
+    order.forEach(function (s) { delete s.seen; s.rows.sort(function (a, b) { return a[0] - b[0]; }); });
+    if (!order.length && !err) err = "児童が1人も読めませんでした";
+    return { sets: err ? [] : order, err: err };
+  }
+  return { read: read };
+})();
+
+function roster(v) {
+  if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
+  panel(false); manage(false); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
+  $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
+  if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show();
+}
+/* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
+function ask(draft, want) {
+  var my = ++ROS.turn; ROS.busy = true; ROS.err = ""; ROS.draft = draft; show(want ? "反映しています" : "いまの名簿とくらべています");
+  call("apiRosterRun", [draft, want], function (r) {
+    if (my !== ROS.turn) { if (r.boot) BOOT = r.boot; return; }
+    ROS.busy = false; if (r.need) { ROS.draft = r.need; ROS.res = null; show(); return; }
+    ROS.res = r; ROS.draft = r.draft ? r.me : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
+  }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
+}
+function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
+function show(wait, done) {
+  var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
+  $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
+  if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
+  if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
+  if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";
+  if (me && me.rows) {
+    var no = me.rows.filter(function (x) { return !x[4]; });
+    h += "<h3>" + (ROS.draft ? "貼った名簿：" : "") + (me.grade && me.cls ? me.grade + "年" + me.cls + "組　" : "") + me.rows.length + "人</h3>";
+    if (!me.grade || !me.cls) h += '<form id="rosgc" class="fld"><label>学年<input name="g" inputmode="numeric" maxlength="1" value="' + esc(me.grade || (b && b.grade) || "") + '"></label><label>組<input name="c" inputmode="numeric" maxlength="2" value="' + esc(me.cls || (b && b.cls) || "") + '"></label><button class="main">次へ</button></form>';
+    if (r) h += '<ul class="ros">' + r.apps.map(function (a) {
+      var s = a.none ? "シートが未登録です" : a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
+      return '<li class="' + (a.stop ? "stop" : a.none ? "none" : a.did ? "did" : a.n ? "todo" : "") + '"><b>' + esc(a.name) + "</b><span>" + esc(s) + a.left.map(function (x) { return "<small>" + esc(x) + "</small>"; }).join("") + "</span>" + (a.none ? '<button type="button" data-reg="' + a.id + '">登録する</button>' : "") + "</li>";
+    }).join("") + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
+    if (r && no.length) h += '<p class="sub">メールの分からない児童：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "。メールの列のある名簿を貼るか、どれかのアプリに入っていれば、ほかのアプリにも入ります</p>";
+    if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
+    h += "<details><summary>名簿の中身を見る</summary><table>" + me.rows.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + (x[4] ? "メールあり" : "") + "</td></tr>"; }).join("") + "</table></details>";
+  }
+  $("rosout").innerHTML = h; $("ros").setAttribute("aria-busy", !!wait);
+  if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : "反映しました") : "";
+  $("rosdel").hidden = !b;
+}
+$("rospaste").addEventListener("input", function () {
+  var t = this.value; this.value = ""; if (!t.trim()) return; /* 配慮の程度など、要らない列を画面に残さない */
+  var r = HubPaste.read(t); ROS.turn++; ROS.busy = false; ROS.res = null; ROS.draft = null; ROS.sets = null; ROS.err = r.err;
+  if (r.sets.length > 1) ROS.sets = r.sets; else if (r.sets.length) return took2(r.sets[0]);
+  show();
+});
+$("ros").addEventListener("submit", function (e) {
+  e.preventDefault(); var f = e.target.elements, g = +f.g.value.normalize("NFKC"), c = +f.c.value.normalize("NFKC");
+  if (!(g >= 1 && g <= 6 && c >= 1)) { ROS.err = "学年と組を、数字で入れてください"; show(); return; }
+  took2({ grade: g, cls: c, rows: ROS.draft.rows });
+});
+$("ros").addEventListener("click", function (e) {
+  var b = e.target.closest("button"); if (!b || ROS.busy && b.id !== "rosx") return; var d = b.dataset;
+  if (b.id === "rosx") { roster(false); $("rosb").focus(); }
+  else if (b.id === "roshw") ask("hw", null);
+  else if (d.set !== undefined) took2(ROS.sets[+d.set]);
+  else if (d.reg) { roster(false); manage(true, d.reg); }
+  else if (b.id === "rosno") { ROS.draft = ROS.res = null; if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show(); }
+  else if (b.id === "rosgo") { var sig = {}; ROS.res.apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; }); ask(ROS.draft, sig); }
+  else if (b.id === "rosdel") {
+    if (!d.sure) { d.sure = 1; b.textContent = "もう一度押すと消えます"; return; }
+    call("apiRosterForget", [], function (x) { delete d.sure; b.textContent = "校務盤から名簿を消す"; BOOT = x; ROS.res = ROS.draft = null; rebuild(); show(); toast("校務盤から消しました。各アプリの名簿は、そのままです"); }, toast);
+  }
+});
+/* ▲ src/roster.js ここまで ▲ */
 /* ▼ src/main.js から。直すのは src のほう ▼ */
 /* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 3; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 4; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
 /* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
 HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
@@ -3299,6 +3495,7 @@ function rebuild() {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], s = STATUS[i] || {};
     if (!n.out && !n.url) off[i] = 1;
+    n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0; /* 校務盤の名簿が、まだ届いていない */
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
@@ -3308,6 +3505,7 @@ function rebuild() {
     for (var j = 1; j < l.p.length; j++) { s += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(s); }
     l.L = s;
   });
+  TAP = MODEL.tap; if (TAP) TAP.on = BOOT.roster && !BOOT.roster.old ? 1 : 0;
   joints();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
@@ -3319,7 +3517,7 @@ function rebuild() {
 /* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと */
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
-  var list = Object.keys(NODES).filter(function (i) { return NODES[i].sheet; }).map(function (i) { return { id: i, read: NODES[i].read, sheet: NODES[i].sheet }; });
+  var list = Object.keys(NODES).filter(function (i) { return NODES[i].sheet; }).map(function (i) { return { id: i, read: NODES[i].read || (NODES[i].give ? "quiet" : ""), sheet: NODES[i].sheet }; });
   if (!list.length) { $("now").hidden = true; return; }
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
   call("apiStatus", [list], function (r) {
@@ -3351,11 +3549,11 @@ function bars() {
     document.querySelectorAll("[data-" + x[0] + "]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset[x[0]] === x[1]); });
   });
 }
-function panel(v) { $("panel").hidden = !v; $("cfg").setAttribute("aria-expanded", v); if (v) manage(false); }
+function panel(v) { $("panel").hidden = !v; $("cfg").setAttribute("aria-expanded", v); if (v) { manage(false); roster(false); } }
 function again() { open = null; hover = null; if (sel) { tw = calm ? 1 : 0; render(); fly(); } else { render(); go(); } }
 
 document.addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#lay")) return;
+  var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#ros") || b.closest("#lay")) return;
   var d = b.dataset, set = d.face || d.btn || d.tags || d.mode || d.skin || d.flow || d.paper;
   if (set) {
     if (d.mode) mode = d.mode; else if (d.face) face = d.face === "screen" ? "screen" : iconFace; else if (d.btn) { iconFace = d.btn; if (face !== "screen") face = iconFace; }
@@ -3368,6 +3566,7 @@ document.addEventListener("click", function (e) {
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
   else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); }
+  else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
   else if (d.act) act(sel, d.act);
@@ -3380,7 +3579,7 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
-  if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home();
+  if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home();
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n; hot = null; kb = true; lift(); go(); });
 $("keys").addEventListener("focusout", function () { hover = null; go(); });
@@ -3391,7 +3590,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get TAP() { return TAP; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

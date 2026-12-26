@@ -330,8 +330,8 @@ def hub_targets():
     if page.count("/* @icons */") != 1:
         raise SystemExit("homeroom-hub の Index.html に /* @icons */ が1つありません")
     page = page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";")
-    parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs")]
-    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
+    parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs", "roster.gs")]
+    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
                                      + "\n\n".join(parts) + "\n")
     yield HUB / "dist" / "Index.html", page
     # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を、GAS の HTML ファイルとして持たせる

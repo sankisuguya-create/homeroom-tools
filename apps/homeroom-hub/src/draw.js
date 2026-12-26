@@ -83,6 +83,7 @@ var iconFace = "icon",
   Q,
   pal = {},
   wires = [],
+  TAP = null /* 盤に刺さる、名簿の線 */,
   toastT;
 var HOME = { yaw: 17, tilt: 52 },
   view = { yaw: 17, tilt: 52 },
@@ -231,17 +232,18 @@ function missing(i) {
 }
 function level(i) {
   var n = NODES[i];
-  return n.tool || n.out || off[i] ? 0 : missing(i).length ? 2 : n.left ? 1 : 0;
+  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
     m = missing(i).map(function (j) {
       return LINKS[j].what;
     }),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
   if (n.tool || n.out || off[i]) return "";
-  return v === 2 ? "先に取り込む：" + m.join("・") + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
+  return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
   return [0, 15, 40][level(i)];
@@ -765,6 +767,7 @@ function probe(X, Y) {
     return c ? { n: sel, c: c } : null;
   }
   if (hover && spread(hover) && (c = ctlAt(X, Y, hover, topH(hover), false))) return { n: hover, c: c };
+  if (tapAt(X, Y)) return { tap: 1 };
   var f = find(X, Y);
   if (!f || f.l) return f;
   return { n: f.n, c: off[f.n] || NODES[f.n].out ? "face" : ctlAt(X, Y, f.n, topH(f.n), false) || "face" };
