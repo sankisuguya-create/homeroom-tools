@@ -27,7 +27,7 @@
   python3 scripts/build.py
   python3 scripts/build.py --check
 """
-import sys, pathlib, re, hashlib
+import sys, pathlib, re, hashlib, base64
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTE = ROOT / "apps" / "note-assessment"
@@ -65,6 +65,22 @@ PAGES = [
     (CLOCK_SRC / "sounds.html", CLOCK_DIST / "sounds.html", [CLOCK_SRC], True),
     (GROUP_SRC / "Index.html", GROUP_DIST / "Index.html", [GROUP_SRC], True),
 ]
+
+# ファイルで開くページのタブのアイコン。外部通信なしを守るため、絵を文字にして1枚の中に持たせる（正本は校務盤の src/icons）
+TAB_ICONS = {
+    CLOCK_DIST / "Index.html": "clock",
+    GROUP_DIST / "Index.html": "grp",
+}
+
+def with_tab_icon(dest: pathlib.Path, page: str) -> str:
+    name = TAB_ICONS.get(dest)
+    if not name:
+        return page
+    svg = (ROOT / "apps" / "homeroom-hub" / "src" / "icons" / (name + ".svg")).read_bytes()
+    link = '<link rel="icon" href="data:image/svg+xml;base64,%s">\n' % base64.b64encode(svg).decode()
+    if "<title>" not in page:
+        raise SystemExit("<title> が無いので、アイコンを入れる所が決まらない: " + str(dest))
+    return page.replace("<title>", link + "<title>", 1)  # 2つ目からは、映す窓を作る文字の中
 
 # 「外部通信なし」ページの禁止パターン。発信・読み込みどちらの形も拾う。
 OFFLINE_PATTERNS = [
@@ -334,7 +350,7 @@ def main():
                 print("  × %-18s 外部参照があります: %s" % (dest.name, "、".join(hits)))
                 bad.append(str(dest.relative_to(ROOT)) + "（外部通信禁止なのに外部参照あり）")
                 continue
-        write_or_check(dest, body, check, bad)
+        write_or_check(dest, with_tab_icon(dest, body), check, bad)
 
     for dest, built in gas_targets():
         write_or_check(dest, built, check, bad)

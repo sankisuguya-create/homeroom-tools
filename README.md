@@ -51,6 +51,7 @@ node --test apps/sociometry/tests/core.test.mjs
 node apps/sociometry/tests/ui.test.mjs
 node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
 node apps/homeroom-hub/tests/ui.test.mjs
+node --test shared/icons/tab-icon.test.mjs
 ```
 
 `dist/`を直しても次のビルドで上書きされます。変更は各`src/`または`shared/`へ入れます。
