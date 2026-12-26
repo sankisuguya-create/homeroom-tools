@@ -2,7 +2,7 @@
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリのシートへは書き込まない（書き込む命令を、このファイルに置かない。tests/server.test.mjs が見張る） */
-var HUB_VER = 1;            /* 画面とのやりとりの形の版。変えたら src/app.js の HUB_WANT も同じ数にする */
+var HUB_VER = 2;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_MAX_APPS = 60;
 
 function doGet() {
@@ -17,12 +17,14 @@ function doGet() {
 }
 
 function hubBoot_() {
-  var all = PropertiesService.getUserProperties().getProperties(), apps = {}, look = {};
+  var all = PropertiesService.getUserProperties().getProperties(), apps = {}, look = {}, board = null;
   Object.keys(all).forEach(function (k) {
-    try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
+    try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
-  return { ver: HUB_VER, apps: apps, look: look };
+  return { ver: HUB_VER, apps: apps, look: look, board: board };
 }
+
+function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }
 
 /* 受け取った登録を、決まった項目だけに作り直す（知らない項目・長すぎる文字・https 以外のURLは入れない） */
 function hubClean_(id, r) {
@@ -36,7 +38,7 @@ function hubClean_(id, r) {
   if (/^x/.test(id)) {
     o.name = text(r.name, 20); if (!o.name) throw new Error("アプリの名前を入れてください。");
     o.kind = ["send", "tie", "learn", "tool"].indexOf(r.kind) >= 0 ? r.kind : "tool";
-    if (Array.isArray(r.cell) && r.cell.length === 2 && r.cell.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; })) o.cell = r.cell;
+    if (hubCell_(r.at)) o.at = r.at;
     o.links = (Array.isArray(r.links) ? r.links : []).slice(0, 6).filter(function (l) { return l && /^[a-z][a-z0-9]{0,19}$/.test(String(l.to)) && l.to !== id; })
       .map(function (l) { return { to: String(l.to), dir: l.dir === "from" ? "from" : "to", what: text(l.what, 20) }; });
   }
@@ -59,6 +61,21 @@ function apiSaveApps(map) {
     if (Object.keys(put).length) props.setProperties(put, false);
     del.forEach(function (k) { props.deleteProperty(k); });
   } finally { lock.releaseLock(); }
+  return hubBoot_();
+}
+
+/* 盤の広さと、アプリの置き場を覚える。null なら、はじめの配置に戻す */
+function apiSaveBoard(board) {
+  var props = PropertiesService.getUserProperties();
+  if (board === null) { props.deleteProperty("board"); return hubBoot_(); }
+  var a = board && board.area, at = {}, n = 0;
+  if (!Array.isArray(a) || a.length !== 4 || !a.every(function (v, i) { return typeof v === "number" && v % 1 === 0 && Math.abs(v) <= (i < 2 ? 8 : 4); }) || a[0] > a[1] || a[2] > a[3]) throw new Error("盤の広さが読めません。");
+  Object.keys(board.at || {}).forEach(function (id) {
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !hubCell_(board.at[id])) throw new Error("アプリの置き場が読めません。");
+    if (++n > HUB_MAX_APPS * 2) throw new Error("置き場が多すぎます。");
+    at[id] = board.at[id];
+  });
+  props.setProperty("board", JSON.stringify({ area: a, at: at }));
   return hubBoot_();
 }
 

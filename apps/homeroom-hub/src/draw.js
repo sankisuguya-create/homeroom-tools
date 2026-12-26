@@ -69,6 +69,7 @@ var iconFace = "icon",
   kb = false,
   off = {},
   sel = null,
+  arr = null /* 配置を変えている間だけ、その控え（arrange.js） */,
   open = null,
   raf = 0,
   last = 0,
@@ -119,7 +120,8 @@ function fitAll(v) {
   var a = v.yaw * RAD,
     b = v.tilt * RAD,
     X = 0,
-    Y = 0;
+    Y = 0,
+    m = arr ? inset() : [0, 0, 0, 0]; /* 上・右・下・左に空ける幅 */
   var cx = (BOARD.x0 + BOARD.x1) / 2,
     cy = (BOARD.y0 + BOARD.y1) / 2,
     hw = (BOARD.x1 - BOARD.x0) / 2 + 4,
@@ -133,12 +135,13 @@ function fitAll(v) {
     X = Math.max(X, Math.abs(x * Math.cos(a) - y * Math.sin(a)));
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
-  return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: W / 2, sy: H / 2, k: Math.min((W / 2 - 10) / X, (H / 2 - 16) / Y), f: 0 };
+  return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y), f: 0 };
 }
 function narrow() {
   return W <= 760;
 }
 function target() {
+  if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 90 });
   if (!sel) return fitAll(view);
   var n = NODES[sel],
     s = narrow();

@@ -54,7 +54,7 @@ test('登録：URLとシートを確かめ、1件でも読めなければ1件も
     assert.throws(() => g.ctx.apiSaveApps({ css: { url: 'https://a.example' }, note: bad })); assert.equal(g.props.app_css, undefined);
   }
   assert.throws(() => g.ctx.apiSaveApps({ x1: { name: ' ' } }));
-  g.ctx.apiSaveApps({ x1: { name: '学年だより', kind: 'send', cell: [-1, -2], links: [{ to: 'css', dir: 'from', what: '名簿' }, { to: 'x1' }] } });
+  g.ctx.apiSaveApps({ x1: { name: '学年だより', kind: 'send', at: [-1, -2], links: [{ to: 'css', dir: 'from', what: '名簿' }, { to: 'x1' }] } });
   assert.equal(JSON.parse(g.props.app_x1).links.length, 1);
   g.ctx.apiSaveApps({ x1: null }); assert.equal(g.props.app_x1, undefined); assert.ok(g.props.app_hw);
   const many = {}; for (let i = 0; i < 61; i++) many['x' + i] = { name: 'a' }; assert.throws(() => g.ctx.apiSaveApps(many), /60/);
@@ -66,4 +66,11 @@ test('最初の画面に、登録を安全に埋め込む', () => {
   const g = makeGas(code, { html: '<script>var HUB_BOOT="__HUB_BOOT__";</script>', props: { app_x1: JSON.stringify({ name: '</script><b>$&' }), app_z: 'こわれた', look: '{"skin":"clay"}' } });
   const s = g.ctx.doGet().getContent(); assert.equal(s.match(/<\/script>/g).length, 1);
   const boot = JSON.parse(s.match(/HUB_BOOT=(.*);<\/script>/)[1]); assert.equal(boot.apps.x1.name, '</script><b>$&'); assert.equal(boot.look.skin, 'clay'); assert.ok(!boot.apps.z);
+});
+
+test('配置：広さと置き場を覚え、読めない物は書かない。null ではじめに戻す', () => {
+  const g = makeGas(code), b = { area: [-3, 2, -1, 2], at: { hw: [-3, 2] } };
+  assert.deepEqual(plain(g.ctx.apiSaveBoard({ ...b, 余分: 1 })).board, b);
+  for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
+  assert.deepEqual(JSON.parse(g.props.board), b); assert.equal(plain(g.ctx.apiSaveBoard(null)).board, null); assert.equal(g.props.board, undefined);
 });

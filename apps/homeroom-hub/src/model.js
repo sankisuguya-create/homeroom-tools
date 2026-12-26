@@ -1,13 +1,15 @@
 /* 台帳（catalog.js）と、先生の登録（ユーザーのプロパティ）を合わせて、図に出すアプリとつながりを決める。画面に触らない。
-   先生の登録 saved = { id: { st, into, url, sheet, name, kind, links:[{to,dir,what}], cell } }
+   先生の登録 saved = { id: { st, into, url, sheet, name, kind, links:[{to,dir,what}], at } }（at … 足した時に決めた置き場）
+   先生の配置 board = { area:[左,右,上,下], at:{ id:[横,縦] } }
      st … ""=使う / "rest"=しまう / "into"=ほかのアプリにまとめた（into がまとめた先） */
 var HubModel = (function () {
   function own(o, k) {
     return Object.prototype.hasOwnProperty.call(o, k);
   }
 
-  function build(catalog, saved) {
+  function build(catalog, saved, board) {
     saved = saved || {};
+    var seats = (board && board.at) || {};
     var all = {},
       order = [],
       went = {},
@@ -19,6 +21,7 @@ var HubModel = (function () {
         name: a.name,
         kind: a.kind || "tool",
         cell: a.cell || null,
+        spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
         read: a.read || "",
         icon: a.icon || "",
@@ -47,7 +50,9 @@ var HubModel = (function () {
       })
       .forEach(function (id) {
         var s = saved[id];
-        add({ id: id, name: s.name, kind: s.kind, cell: s.cell }, true);
+        /* cell は前の版の形。道具の列だけ、番号の付け方が違う */
+        var old = !s.cell ? null : s.kind !== "tool" ? s.cell : s.cell[0] === 0 ? [2, s.cell[1]] : null;
+        add({ id: id, name: s.name, kind: s.kind, cell: s.at || old }, true);
       });
 
     /* まとめた先をたどる。輪になっている・先が無い時は、図から消すだけにして止まらない */
@@ -66,6 +71,7 @@ var HubModel = (function () {
       if (to && all[id].kind === "core") {
         all[to].kind = "core";
         all[to].cell = all[id].cell;
+        all[to].spot = all[id].spot;
         all[to].moved = true;
       }
     });
@@ -81,6 +87,10 @@ var HubModel = (function () {
       if (n.bond) {
         n.url = n.url || all[s].url;
         n.sheet = n.sheet || all[s].sheet;
+      }
+      if (own(seats, n.spot)) {
+        n.cell = seats[n.spot];
+        n.set = true;
       }
       n.big = n.kind === "core";
       n.tool = n.kind === "tool";

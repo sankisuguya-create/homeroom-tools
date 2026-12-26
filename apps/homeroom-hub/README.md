@@ -26,7 +26,8 @@
 1. URL を開き、最初の1回だけ「許可」する（スプレッドシートを読むため）
 2. 「アプリの管理」で、使うアプリの URL を貼って保存する。1行に1つ「宿題チェック　https://…」の形で、まとめて貼ることもできる
 3. 宿題チェックは「記録のスプレッドシートのURL」も貼ると、残りの人数と提出物の件数が図に出る。「読めるか確かめる」で確かめられる
-4. 使わないアプリは「しまう」。アプリがほかのアプリに置きかわった時は「まとめる」（線が付け替わる）。一覧に無いアプリは「足す」
+4. 置き場は「設定」→「配置を変える」で決める。アプリを押して、移す先を押す（引きずってもよい。アプリの上なら入れ替わる）。盤の端の＋と－で広さを変える。線は自動で引き直され、「保存する」で先生ごとに覚える
+5. 使わないアプリは「しまう」。アプリがほかのアプリに置きかわった時は「まとめる」（線が付け替わる）。一覧に無いアプリは「足す」
 
 グループ分けと教室の時計は、いまファイルで配っているので、ウェブに置くまで URL を登録できない。
 
@@ -38,13 +39,13 @@
 | アイコン | `src/icons/<アプリの記号>.svg`・`.png`（置くだけで入る） |
 | このアプリのアイコン（`hub` はこのアプリの分） | `src/icons/hub.svg`、タブ用に `icon.png`（192×192） |
 | 台帳と登録の合成／置き場と線の通り道 | `src/model.js`／`src/layout.js` |
-| 図・動き・管理画面・つなぎ役 | `src/draw.js`・`src/figure.js`・`src/manage.js`・`src/main.js` |
+| 図・動き・配置を変える画面・管理画面・つなぎ役 | `src/draw.js`・`src/figure.js`・`src/arrange.js`・`src/manage.js`・`src/main.js` |
 | サーバー（読み取りは `read.gs`） | `src/server/` |
 
 ```
 python3 scripts/build.py
 node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
-node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font を付けると、その部分だけ
+node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font・move を付けると、その部分だけ
 ```
 
 設計の決定は [docs/design.md](docs/design.md)、個人情報の置き場は [docs/pii-map.md](docs/pii-map.md)。
