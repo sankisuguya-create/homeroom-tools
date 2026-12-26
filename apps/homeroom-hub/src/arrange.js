@@ -30,7 +30,7 @@ function arrangeOff(say) {
   arr = null; $("lay").hidden = true; $("lay").innerHTML = ""; heads(false);
   rebuild(); fly(); if (say) toast(say); $("cfg").focus({ preventScroll: true });
 }
-function arrangeEsc() { if (arr.pick) { arr.pick = null; grid(); } else if (!changes()) arrangeOff(); else { arr.say = "変更を保存するか、やめるかを選んでください"; bar(); } }
+function arrangeEsc() { if (arr.busy) return; if (arr.pick) { arr.pick = null; grid(); } else if (!changes()) arrangeOff(); else { arr.say = "変更を保存するか、やめるかを選んでください"; bar(); } }
 
 /* 変えた配置で、図と線を作り直す */
 function relay(board) {
@@ -59,7 +59,10 @@ function widened(e, by) {
   return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return HubLayout.fits(NODES[i], NODES[i].cell, a); }) ? a : null;
 }
 
+/* 保存の返事を待つ間は、盤を触れなくする。待つ間に動かした分が、保存されないまま消えるため */
+function hold(v) { arr.busy = v; $("lay").inert = v; if (v) grab1 = null; }
 function bar() {
+  if (arr.busy) return;
   var n = changes(), b = $("bar"), t = arr.say || (arr.pick ? "「" + name(arr.pick) + "」を移す先を押してください。アプリの上なら入れ替わります" : n ? "変更 " + n + "件（まだ保存していません）" : "動かすアプリを押してから、移す先を押します。端の＋と－で盤の広さを変えます");
   if (!b) {
     b = document.createElement("div"); b.id = "bar";
@@ -117,7 +120,7 @@ addEventListener("pointerup", function (e) {
 });
 addEventListener("pointercancel", function () { if (grab1 && grab1.on && arr) { arr.pick = null; grid(); } grab1 = null; });
 $("lay").addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b || !arr) return; if (dropped) { dropped = false; return; } var d = b.dataset;
+  var b = e.target.closest("button"); if (!b || !arr || arr.busy) return; if (dropped) { dropped = false; return; } var d = b.dataset;
   if (d.cell) {
     var c = d.cell.split(",").map(Number); arr.say = "";
     if (arr.pick === d.app && d.app) { arr.pick = null; grid(); }
@@ -128,8 +131,8 @@ $("lay").addEventListener("click", function (e) {
   else if (d.edge) { var x = d.edge.split(",").map(Number), a = widened(x[0], x[1]); if (a) relay({ area: a, at: arr.board.at }); }
   else if (d.do === "quit") arrangeOff();
   else if (d.do === "first") { arr.pick = null; relay(null); arr.reset = sum(arr.board); }
-  else if (d.do === "save" && !arr.busy) {
-    arr.busy = true; b.disabled = true; busy($("bar").querySelector("p"), "保存しています");
-    call("apiSaveBoard", [arr.reset === sum(arr.board) ? null : arr.board], function (r) { BOOT = r; arrangeOff("配置を保存しました"); }, function (t) { if (!arr) return; arr.busy = false; arr.say = "保存できませんでした：" + t; bar(); });
+  else if (d.do === "save") {
+    arr.pick = null; grid(); hold(true); b.disabled = true; busy($("bar").querySelector("p"), "保存しています");
+    call("apiSaveBoard", [arr.reset === sum(arr.board) ? null : arr.board], function (r) { hold(false); BOOT = r; arrangeOff("配置を保存しました"); }, function (t) { hold(false); arr.say = "保存できませんでした：" + t; bar(); b.focus({ preventScroll: true }); });
   }
 });

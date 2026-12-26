@@ -40,3 +40,4 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 .edge{position:absolute;transform:translate(-50%,-50%);display:flex;gap:8px}.edge.v{flex-direction:column}.edge button{width:44px;padding:0;font-size:20px;line-height:1;background:var(--card)}#lay button:disabled{cursor:default}.edge button:disabled{opacity:.35}
 #bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}#bar p{margin:0 8px 0 0;font-size:15px;width:400px}#bar button{width:128px;padding:0;white-space:nowrap}#bar button:disabled{opacity:.4;cursor:default}
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
+#lay[inert]>:not(#bar){opacity:.45}
