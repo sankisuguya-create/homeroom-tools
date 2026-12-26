@@ -92,7 +92,8 @@ function grid() {
 }
 
 /* 引きずる：8px 動いたら、つかんだことにする。離した場所の下にある置き場へ移す */
-var grab1 = null, dropped = 0;
+var grab1 = null, dropped = false; /* dropped：引きずって離した時に続けて届く click だけを無視する印。次に押したら消す（時間では消さない。速く押した分を捨てるため） */
+["pointerdown", "keydown"].forEach(function (v) { addEventListener(v, function () { dropped = false; }, true); });
 $("lay").addEventListener("pointerdown", function (e) {
   var b = e.target.closest("[data-app]"); if (!b || e.button || grab1) return;
   grab1 = { b: b, id: b.dataset.app, x: e.clientX, y: e.clientY, p: e.pointerId };
@@ -111,12 +112,12 @@ function under(e) { var x = document.elementFromPoint(e.clientX, e.clientY), c =
 addEventListener("pointerup", function (e) {
   var g = grab1; if (!g || e.pointerId !== g.p) return; grab1 = null;
   if (!g.on || !arr) return;
-  dropped = Date.now(); var t = under(e); arr.pick = null;
+  dropped = true; var t = under(e); arr.pick = null;
   if (t) moveTo(g.id, t.dataset.cell.split(",").map(Number)); else grid();
 });
 addEventListener("pointercancel", function () { if (grab1 && grab1.on && arr) { arr.pick = null; grid(); } grab1 = null; });
 $("lay").addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b || !arr || Date.now() - dropped < 60) return; var d = b.dataset;
+  var b = e.target.closest("button"); if (!b || !arr) return; if (dropped) { dropped = false; return; } var d = b.dataset;
   if (d.cell) {
     var c = d.cell.split(",").map(Number); arr.say = "";
     if (arr.pick === d.app && d.app) { arr.pick = null; grid(); }
