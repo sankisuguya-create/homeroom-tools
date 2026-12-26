@@ -27,14 +27,16 @@ function exportTerm(subject, term){
   const rows = [head];
 
   Roster.all().forEach(st => {
-    const per = [], counts = {n:0, total:0, off:0, skip:0, c:0, d:0};
+    const per = [], vals = [], counts = {n:0, total:0, off:0, skip:0, c:0, d:0};
     units.forEach(u => {
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
       counts.n += s.n; counts.total += s.total; counts.off += s.off;
       counts.skip += s.skip; counts.c += s.c; counts.d += s.d;
-      per.push(meetsRate_(s) ? (Final.unitValue(subject, st.id, u.name) || s.provSym || "-") : "-");
+      const f = meetsRate_(s) ? Final.unitValue(subject, st.id, u.name) : null;
+      per.push(meetsRate_(s) ? (f || s.provSym || "-") : "-");
+      if(meetsRate_(s)) vals.push(Aggregate.settledValue(s, f, R));
     });
-    const t = Aggregate.termValue(per, R);
+    const t = Aggregate.termValue(vals, R);
     rows.push([st.no, st.name].concat(per).concat([
       t.v ? symbolOf(t.v) : "", t.rank || "",
       Final.termRank(subject, st.id, term) || "",
@@ -91,7 +93,7 @@ function exportAllSubjects(term){
       const per = units.map(u => {
         const s = Aggregate.summarize((bySubj[n] || {})[st.id] || {}, u, R);
         if(!meetsRate_(s)) return null;
-        return Final.unitValue(n, st.id, u.name) || s.provSym;
+        return Aggregate.settledValue(s, Final.unitValue(n, st.id, u.name), R);
       });
       const t = Aggregate.termValue(per, R);
       const chosen = Final.termRank(n, st.id, term) || t.rank || "";

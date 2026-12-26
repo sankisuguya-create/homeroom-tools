@@ -1049,7 +1049,24 @@ const Store = (function(){
 const STAT_NAMES = ["後半の中央値", "全体の中央値", "後半の平均値", "平均値",
                     "内側の平均値", "最頻値", "最高"];
 
+/* 平均で出す代表値。端数が出るので、記号にする時は四捨五入する。
+   それ以外（中央値など）は、段の間に落ちたら下側を採る。 */
+const MEAN_STATS = ["後半の平均値", "平均値", "内側の平均値"];
+
 const Aggregate = (function(){
+
+  const isMean_ = R => MEAN_STATS.indexOf(R.stat) >= 0;
+
+  /* 端数のある値を段（整数）にする。切り捨てると、A+ が11回と A が1回の児童
+     （平均 9.92）が A になり、評定が B まで落ちる。1e-9 は割り算の誤差のぶん。 */
+  function toLevel(v, R){
+    if(v == null) return null;
+    return isMean_(R || Config.rule()) ? Math.round(v + 1e-9) : Math.floor(v);
+  }
+  /* 児童どうしを比べる値。平均の時は、画面に出ている記号の段でそろえる
+     （同じ記号の2人に差が付いて見えないように）。それ以外は値のまま。 */
+  function compareVal(v, R){ return v != null && isMean_(R) ? toLevel(v, R) : v; }
+  function toSym(v, R){ return v == null ? null : symbolOf(toLevel(v, R)); }
 
   function medianVal(a){
     if(!a.length) return null;
@@ -1112,7 +1129,7 @@ const Aggregate = (function(){
     return {
       n: entered.length, total: u.to - u.from + 1, off: off, skip: skip,
       prov: prov,
-      provSym: symbolOfMedian(prov),
+      provSym: toSym(prov, R),
       all:  medianVal(scored),
       high: scored.length ? Math.max.apply(null, scored) : null,
       top:  vals.filter(isTopVal).length,
@@ -1131,17 +1148,28 @@ const Aggregate = (function(){
     return v >= R.aFrom ? "A" : v <= R.cTo ? "C" : "B";
   }
 
-  /* 学期のまとめ。単元の確定値（採用があればそれ、なければ仮値）から出す。 */
-  function termValue(settledSyms, R){
+  /* 学期のまとめに渡す、単元1つぶんの値。採用があればそれ、なければ仮値。
+     平均で出す時は、仮値を端数のまま渡す（単元と学期で2回丸めない）。
+     採用した記号が仮値と同じ時も端数を使う。採用を押しただけで評定が動かないように。
+     教師が仮値と違う記号を採用した時は、その記号の値をそのまま使う。 */
+  function settledValue(s, adopted, R){
     R = R || Config.rule();
-    const vals = settledSyms.filter(Boolean).map(valueOfSym).filter(v => v != null);
+    if(isMean_(R) && s.prov != null && (!adopted || adopted === s.provSym)) return s.prov;
+    return valueOfSym(adopted || s.provSym);
+  }
+
+  /* 学期のまとめ。settled は settledValue の並び（評価しない単元は null）。
+     記号のままでも受け取る。丸めるのはここの1回だけ。 */
+  function termValue(settled, R){
+    R = R || Config.rule();
+    const vals = settled.map(x => typeof x === "number" ? x : valueOfSym(x)).filter(v => v != null);
     if(!vals.length) return {v: null, rank: null};
     let v;
     if(R.stat === "最頻値")           v = modeVal(vals);
     else if(R.stat === "最後の単元")    v = vals[vals.length - 1];
-    else if(R.stat === "平均値")       v = Math.floor(meanVal(vals));
-    else if(R.stat === "内側の平均値")  v = Math.floor(trimmedMeanVal(vals));
-    else                             v = Math.floor(medianVal(vals));
+    else if(R.stat === "平均値")       v = toLevel(meanVal(vals), R);
+    else if(R.stat === "内側の平均値")  v = toLevel(trimmedMeanVal(vals), R);
+    else                             v = toLevel(medianVal(vals), R);
     return {v: v, rank: rankOf(v, R)};
   }
 
@@ -1196,7 +1224,7 @@ const Aggregate = (function(){
   }
 
   return {medianVal, modeVal, meanVal, trimmedMeanVal,
-          summarize, rankOf, termValue, foldRows, unitsForStudent};
+          toLevel, toSym, compareVal, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
 })();
 
 /* ==================================================================
@@ -1822,13 +1850,13 @@ function unitRow_(subject, u, st, rr, R){
 /* 学級の真ん中からの差を段数で出す。29人ぶんを1人ずつ見比べなくても、
    外れているところだけ見に行ける。中央値を使うのは、1人の突出で
    基準そのものが動かないようにするため。 */
-function midOfRows_(rows){
+function midOfRows_(rows, R){
   const provs = [];
-  rows.forEach(r => { if(r.provVal != null) provs.push(r.provVal); });
+  rows.forEach(r => { if(r.provVal != null) provs.push(Aggregate.compareVal(r.provVal, R)); });
   return {val: Aggregate.medianVal(provs), provs: provs};
 }
-function diffFromMid_(r, mid){
-  return (mid == null || r.provVal == null) ? null : Math.round(r.provVal - mid);
+function diffFromMid_(r, mid, R){
+  return (mid == null || r.provVal == null) ? null : Math.round(Aggregate.compareVal(r.provVal, R) - mid);
 }
 
 /* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。
@@ -1843,8 +1871,8 @@ function apiUnitTable(subject, unitName, forceRefresh){
   const raw  = Store.rawAll(subject, !forceRefresh);  // 記号だけでなく更新者まで持つ
   const R    = Config.rule();
   const rows = Roster.all().map(st => unitRow_(subject, u, st, raw[st.id], R));
-  const mid  = midOfRows_(rows);
-  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val); });
+  const mid  = midOfRows_(rows, R);
+  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val, R); });
   const provs = mid.provs;
 
   /* rows[].n はこの単元ぶんの記入数なので、和を取れば記入率が出る。
@@ -1877,7 +1905,7 @@ function ruleText_(R){
   const a = (R.aFrom != null) ? symbolOf(R.aFrom) : "？（A下限が不正）";
   const c = (R.cTo   != null) ? symbolOf(R.cTo)   : "？（C上限が不正）";
   return "A ≧ " + a + " / C ≦ " + c
-       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : "")
+       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : MEAN_STATS.indexOf(stat) >= 0 ? "（端数は最後に四捨五入）" : "")
        + (R.withD ? "" : " ／ D を除く") + (R.withC ? "" : " ／ C を除く");
 }
 
@@ -1907,7 +1935,7 @@ function apiSaveAsUnit(subject, unitName, studentId, no, sym){
     return {provVal: Aggregate.summarize(rec, u, R).prov};
   });
   const row = unitRow_(subject, u, st, raw[st.id], R);
-  row.diff = diffFromMid_(row, midOfRows_(provs).val);
+  row.diff = diffFromMid_(row, midOfRows_(provs, R).val, R);
   return {ok:true, row:row, savedSym:res.sym, no:Number(no)};
 }
 
@@ -2026,14 +2054,15 @@ function apiTermTable(subject, term, forceRefresh, sim){
   const allReasons = Meta.reasonsFor(subject, "学期:");
   const reasons = {};
   const rows = Roster.all().map(st => {
-    const per = units.map(u => {
+    const vals = [];                       // まとめに使う値（平均の時は端数のまま）
+    const per = units.map(u => {           // 画面に出す記号
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
       if(!meetsRate_(s)) return null;
       const f = Final.unitValue(subject, st.id, u.name);
-      if(f) return f;
-      return s.provSym;
+      vals.push(Aggregate.settledValue(s, f, R));
+      return f || s.provSym;
     });
-    const t = Aggregate.termValue(per, R);
+    const t = Aggregate.termValue(vals, R);
     const rm = allReasons[st.id + "|学期:" + term];
     if(rm) reasons[st.id] = rm;
     return {
@@ -2357,7 +2386,7 @@ function apiStudentCarte(studentId){
       const per = us.map(u => {
         const s = Aggregate.summarize(rec, u, R);
         if(!meetsRate_(s)) return null;
-        return Final.unitValue(sn, st.id, u.name) || s.provSym;
+        return Aggregate.settledValue(s, Final.unitValue(sn, st.id, u.name), R);
       });
       const tv = Aggregate.termValue(per, R);
       return {
@@ -2415,14 +2444,16 @@ function exportTerm(subject, term){
   const rows = [head];
 
   Roster.all().forEach(st => {
-    const per = [], counts = {n:0, total:0, off:0, skip:0, c:0, d:0};
+    const per = [], vals = [], counts = {n:0, total:0, off:0, skip:0, c:0, d:0};
     units.forEach(u => {
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
       counts.n += s.n; counts.total += s.total; counts.off += s.off;
       counts.skip += s.skip; counts.c += s.c; counts.d += s.d;
-      per.push(meetsRate_(s) ? (Final.unitValue(subject, st.id, u.name) || s.provSym || "-") : "-");
+      const f = meetsRate_(s) ? Final.unitValue(subject, st.id, u.name) : null;
+      per.push(meetsRate_(s) ? (f || s.provSym || "-") : "-");
+      if(meetsRate_(s)) vals.push(Aggregate.settledValue(s, f, R));
     });
-    const t = Aggregate.termValue(per, R);
+    const t = Aggregate.termValue(vals, R);
     rows.push([st.no, st.name].concat(per).concat([
       t.v ? symbolOf(t.v) : "", t.rank || "",
       Final.termRank(subject, st.id, term) || "",
@@ -2479,7 +2510,7 @@ function exportAllSubjects(term){
       const per = units.map(u => {
         const s = Aggregate.summarize((bySubj[n] || {})[st.id] || {}, u, R);
         if(!meetsRate_(s)) return null;
-        return Final.unitValue(n, st.id, u.name) || s.provSym;
+        return Aggregate.settledValue(s, Final.unitValue(n, st.id, u.name), R);
       });
       const t = Aggregate.termValue(per, R);
       const chosen = Final.termRank(n, st.id, term) || t.rank || "";
@@ -2565,7 +2596,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_8af99dd8c78e";
+const SERVER_BUILD = "BUILD_4736fa26b8d1";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。

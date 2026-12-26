@@ -11,7 +11,24 @@
 const STAT_NAMES = ["後半の中央値", "全体の中央値", "後半の平均値", "平均値",
                     "内側の平均値", "最頻値", "最高"];
 
+/* 平均で出す代表値。端数が出るので、記号にする時は四捨五入する。
+   それ以外（中央値など）は、段の間に落ちたら下側を採る。 */
+const MEAN_STATS = ["後半の平均値", "平均値", "内側の平均値"];
+
 const Aggregate = (function(){
+
+  const isMean_ = R => MEAN_STATS.indexOf(R.stat) >= 0;
+
+  /* 端数のある値を段（整数）にする。切り捨てると、A+ が11回と A が1回の児童
+     （平均 9.92）が A になり、評定が B まで落ちる。1e-9 は割り算の誤差のぶん。 */
+  function toLevel(v, R){
+    if(v == null) return null;
+    return isMean_(R || Config.rule()) ? Math.round(v + 1e-9) : Math.floor(v);
+  }
+  /* 児童どうしを比べる値。平均の時は、画面に出ている記号の段でそろえる
+     （同じ記号の2人に差が付いて見えないように）。それ以外は値のまま。 */
+  function compareVal(v, R){ return v != null && isMean_(R) ? toLevel(v, R) : v; }
+  function toSym(v, R){ return v == null ? null : symbolOf(toLevel(v, R)); }
 
   function medianVal(a){
     if(!a.length) return null;
@@ -74,7 +91,7 @@ const Aggregate = (function(){
     return {
       n: entered.length, total: u.to - u.from + 1, off: off, skip: skip,
       prov: prov,
-      provSym: symbolOfMedian(prov),
+      provSym: toSym(prov, R),
       all:  medianVal(scored),
       high: scored.length ? Math.max.apply(null, scored) : null,
       top:  vals.filter(isTopVal).length,
@@ -93,17 +110,28 @@ const Aggregate = (function(){
     return v >= R.aFrom ? "A" : v <= R.cTo ? "C" : "B";
   }
 
-  /* 学期のまとめ。単元の確定値（採用があればそれ、なければ仮値）から出す。 */
-  function termValue(settledSyms, R){
+  /* 学期のまとめに渡す、単元1つぶんの値。採用があればそれ、なければ仮値。
+     平均で出す時は、仮値を端数のまま渡す（単元と学期で2回丸めない）。
+     採用した記号が仮値と同じ時も端数を使う。採用を押しただけで評定が動かないように。
+     教師が仮値と違う記号を採用した時は、その記号の値をそのまま使う。 */
+  function settledValue(s, adopted, R){
     R = R || Config.rule();
-    const vals = settledSyms.filter(Boolean).map(valueOfSym).filter(v => v != null);
+    if(isMean_(R) && s.prov != null && (!adopted || adopted === s.provSym)) return s.prov;
+    return valueOfSym(adopted || s.provSym);
+  }
+
+  /* 学期のまとめ。settled は settledValue の並び（評価しない単元は null）。
+     記号のままでも受け取る。丸めるのはここの1回だけ。 */
+  function termValue(settled, R){
+    R = R || Config.rule();
+    const vals = settled.map(x => typeof x === "number" ? x : valueOfSym(x)).filter(v => v != null);
     if(!vals.length) return {v: null, rank: null};
     let v;
     if(R.stat === "最頻値")           v = modeVal(vals);
     else if(R.stat === "最後の単元")    v = vals[vals.length - 1];
-    else if(R.stat === "平均値")       v = Math.floor(meanVal(vals));
-    else if(R.stat === "内側の平均値")  v = Math.floor(trimmedMeanVal(vals));
-    else                             v = Math.floor(medianVal(vals));
+    else if(R.stat === "平均値")       v = toLevel(meanVal(vals), R);
+    else if(R.stat === "内側の平均値")  v = toLevel(trimmedMeanVal(vals), R);
+    else                             v = toLevel(medianVal(vals), R);
     return {v: v, rank: rankOf(v, R)};
   }
 
@@ -158,7 +186,7 @@ const Aggregate = (function(){
   }
 
   return {medianVal, modeVal, meanVal, trimmedMeanVal,
-          summarize, rankOf, termValue, foldRows, unitsForStudent};
+          toLevel, toSym, compareVal, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
 })();
 
 /* ==================================================================

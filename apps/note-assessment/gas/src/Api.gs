@@ -318,13 +318,13 @@ function unitRow_(subject, u, st, rr, R){
 /* 学級の真ん中からの差を段数で出す。29人ぶんを1人ずつ見比べなくても、
    外れているところだけ見に行ける。中央値を使うのは、1人の突出で
    基準そのものが動かないようにするため。 */
-function midOfRows_(rows){
+function midOfRows_(rows, R){
   const provs = [];
-  rows.forEach(r => { if(r.provVal != null) provs.push(r.provVal); });
+  rows.forEach(r => { if(r.provVal != null) provs.push(Aggregate.compareVal(r.provVal, R)); });
   return {val: Aggregate.medianVal(provs), provs: provs};
 }
-function diffFromMid_(r, mid){
-  return (mid == null || r.provVal == null) ? null : Math.round(r.provVal - mid);
+function diffFromMid_(r, mid, R){
+  return (mid == null || r.provVal == null) ? null : Math.round(Aggregate.compareVal(r.provVal, R) - mid);
 }
 
 /* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。
@@ -339,8 +339,8 @@ function apiUnitTable(subject, unitName, forceRefresh){
   const raw  = Store.rawAll(subject, !forceRefresh);  // 記号だけでなく更新者まで持つ
   const R    = Config.rule();
   const rows = Roster.all().map(st => unitRow_(subject, u, st, raw[st.id], R));
-  const mid  = midOfRows_(rows);
-  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val); });
+  const mid  = midOfRows_(rows, R);
+  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val, R); });
   const provs = mid.provs;
 
   /* rows[].n はこの単元ぶんの記入数なので、和を取れば記入率が出る。
@@ -373,7 +373,7 @@ function ruleText_(R){
   const a = (R.aFrom != null) ? symbolOf(R.aFrom) : "？（A下限が不正）";
   const c = (R.cTo   != null) ? symbolOf(R.cTo)   : "？（C上限が不正）";
   return "A ≧ " + a + " / C ≦ " + c
-       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : "")
+       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : MEAN_STATS.indexOf(stat) >= 0 ? "（端数は最後に四捨五入）" : "")
        + (R.withD ? "" : " ／ D を除く") + (R.withC ? "" : " ／ C を除く");
 }
 
@@ -403,7 +403,7 @@ function apiSaveAsUnit(subject, unitName, studentId, no, sym){
     return {provVal: Aggregate.summarize(rec, u, R).prov};
   });
   const row = unitRow_(subject, u, st, raw[st.id], R);
-  row.diff = diffFromMid_(row, midOfRows_(provs).val);
+  row.diff = diffFromMid_(row, midOfRows_(provs, R).val, R);
   return {ok:true, row:row, savedSym:res.sym, no:Number(no)};
 }
 
@@ -522,14 +522,15 @@ function apiTermTable(subject, term, forceRefresh, sim){
   const allReasons = Meta.reasonsFor(subject, "学期:");
   const reasons = {};
   const rows = Roster.all().map(st => {
-    const per = units.map(u => {
+    const vals = [];                       // まとめに使う値（平均の時は端数のまま）
+    const per = units.map(u => {           // 画面に出す記号
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
       if(!meetsRate_(s)) return null;
       const f = Final.unitValue(subject, st.id, u.name);
-      if(f) return f;
-      return s.provSym;
+      vals.push(Aggregate.settledValue(s, f, R));
+      return f || s.provSym;
     });
-    const t = Aggregate.termValue(per, R);
+    const t = Aggregate.termValue(vals, R);
     const rm = allReasons[st.id + "|学期:" + term];
     if(rm) reasons[st.id] = rm;
     return {
@@ -853,7 +854,7 @@ function apiStudentCarte(studentId){
       const per = us.map(u => {
         const s = Aggregate.summarize(rec, u, R);
         if(!meetsRate_(s)) return null;
-        return Final.unitValue(sn, st.id, u.name) || s.provSym;
+        return Aggregate.settledValue(s, Final.unitValue(sn, st.id, u.name), R);
       });
       const tv = Aggregate.termValue(per, R);
       return {
