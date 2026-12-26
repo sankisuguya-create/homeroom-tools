@@ -1,0 +1,47 @@
+// GAS の代わり。シートは文字の2次元の配列で持ち、書き込む命令が呼ばれたら記録する
+import fs from 'node:fs';
+import vm from 'node:vm';
+export function makeGas(code, { books = {}, props = {}, html = '', now = null } = {}) {
+  const wrote = [];
+  class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle() { return this; } addMetaTag() { return this; } }
+  const sheet = (id, n, rows) => ({
+    getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)),
+    getRange: (r, c, h, w) => ({
+      getDisplayValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => String((rows[r - 1 + i] || [])[c - 1 + j] ?? ''))),
+      setValues: () => wrote.push(id + '/' + n), setValue: () => wrote.push(id + '/' + n)
+    }),
+    appendRow: () => wrote.push(id + '/' + n)
+  });
+  const RealDate = Date;
+  class FakeDate extends RealDate { constructor(...a) { super(...(a.length || !now ? a : [now])); } }
+  const ctx = vm.createContext({
+    Math, JSON, Object, Array, String, Number, RegExp, Error, console, Date: FakeDate,
+    HtmlService: { createHtmlOutputFromFile: () => new Out(html), createHtmlOutput: s => new Out(s) },
+    PropertiesService: { getUserProperties: () => ({ getProperties: () => ({ ...props }), setProperties: o => Object.assign(props, o), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
+    LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+    Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
+    SpreadsheetApp: { openById: id => { if (!books[id]) throw new Error('You do not have permission'); return { getSheetByName: n => books[id][n] ? sheet(id, n, books[id][n]) : null }; } }
+  });
+  vm.runInContext(code, ctx);
+  return { ctx, props, wrote };
+}
+export const distCode = () => fs.readFileSync(new URL('../dist/Code.gs', import.meta.url), 'utf8');
+export const distHtml = () => fs.readFileSync(new URL('../dist/Index.html', import.meta.url), 'utf8');
+
+// 架空の学級（30人）。名前は「児童01」の形だけを使う
+const no = i => String(i).padStart(2, '0');
+export function sampleBook(day = '2026-05-12') {
+  const kids = Array.from({ length: 30 }, (_, i) => i + 1);
+  return {
+    '名簿': [['メールアドレス', '学年', '組', '番号', '氏名'], ...kids.map(i => [`s${no(i)}@example.com`, '3', '1', String(i), '児童' + no(i)])],
+    '転入転出': [['番号', '最初に登校した日', '最後に登校する日'], ['30', '', '2026-05-01']],
+    '品目': [['枠', '名前', 'アイコン', 'いつも出す', '色']],
+    '日の品目': [['日付', '枠', '名前'], [day, '1', '漢字ドリル'], [day, '2', '計算ドリル']],
+    '記録': [['日付', '番号', '枠1', '枠2'], ['2026-05-11', '1', '忘', ''],
+      ...kids.filter(i => ![5, 12, 18].includes(i)).map(i => [day, String(i), '○ 8:12', i === 26 ? '忘' : i === 9 ? '*休' : '○ 8:13'])],
+    '欠席': [['日付', '番号'], [day, '18'], ['2026-05-11', '5']],
+    '免除': [['開始日', '終了日', '番号', '枠', 'メモ'], ['', '', '12', '2', '']],
+    '一回の提出物': [['ID', '名前', '締切', 'タグ', '作成日', '完了日', '通知の確認', '提出済みの番号', '対象外の番号'],
+      ['f1', '懇談の希望', '', '', '2026-05-01', '', '', kids.slice(0, 20).join(','), ''], ['f2', '集金', '', '', '2026-05-02', '', '', kids.join(','), ''], ['f3', '保険', '', '', '2026-05-02', '2026-05-09', '済', '1', ''], ['f4', '去年', '', '', '2025-05-02', '', '', '1', '']]
+  };
+}

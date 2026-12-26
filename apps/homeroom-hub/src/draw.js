@@ -1,0 +1,1004 @@
+/* 図を描く部品：箱・孔・線・ミニ画面・光。Index.html の1つの閉じた範囲に、figure.js・manage.js・main.js と並べて差し込む */
+var FONT = 'system-ui,"Hiragino Sans","BIZ UDPGothic","Yu Gothic UI",sans-serif',
+  $ = function (i) {
+    return document.getElementById(i);
+  },
+  RAD = Math.PI / 180;
+var D = 285,
+  GAPH = 3,
+  DEEP = 24,
+  TINT = {
+    neon: { send: ["#1fd0ff", "#12c4ff"], tie: ["#ff4fae", "#ff4fae"], learn: ["#b8ff2e", "#a2f000"] },
+    clay: { send: ["#3f97e8", "#3f97e8"], tie: ["#f5b8d6", "#f5b8d6"], learn: ["#c7e58a", "#c7e58a"] },
+  };
+function hue(n) {
+  return n.big || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
+}
+/* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
+var NODES = {},
+  LINKS = {},
+  BOARD = { x0: -666, x1: 666, y0: -391, y1: 391 };
+var ICON = {
+  roster: '<circle cx="8" cy="8" r="3"/><path d="M3 19c0-3 2-5 5-5s5 2 5 5M16 7h5M16 12h5M17 17h4"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>',
+  care: '<path d="M12 20S4 15 4 9.500A4 4 0 0 1 12 8a4 4 0 0 1 8 1.500C20 15 12 20 12 20z"/>',
+  apart: '<circle cx="7" cy="12" r="2.500"/><circle cx="17" cy="12" r="2.500"/><path d="M12 4v16M4 6 2 4M20 6l2-2"/>',
+  mix: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  seat: '<rect x="4" y="5" width="6" height="5" rx="1"/><rect x="14" y="5" width="6" height="5" rx="1"/><rect x="4" y="14" width="6" height="5" rx="1"/><rect x="14" y="14" width="6" height="5" rx="1"/>',
+  absent: '<circle cx="10" cy="8" r="3"/><path d="M4 19c0-3 2.500-5 6-5M15 14l6 6M21 14l-6 6"/>',
+  paste: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/>',
+  plug: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
+  check: '<path d="m5 13 4 4L19 7"/>',
+  bang: '<path d="M12 5v9M12 19v.01"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  map: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 12H4M20 12h-5M12 9V4M12 20v-5"/>',
+};
+function ic(i) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[i] + "</svg>";
+}
+function bend(p) {
+  var o = [p[0]];
+  for (var i = 1; i < p.length - 1; i++) {
+    var a = p[i - 1],
+      b = p[i],
+      c = p[i + 1],
+      la = Math.hypot(b[0] - a[0], b[1] - a[1]),
+      lc = Math.hypot(c[0] - b[0], c[1] - b[1]),
+      q = Math.min(22, la / 2, lc / 2),
+      s = [b[0] + ((a[0] - b[0]) * q) / la, b[1] + ((a[1] - b[1]) * q) / la],
+      e = [b[0] + ((c[0] - b[0]) * q) / lc, b[1] + ((c[1] - b[1]) * q) / lc];
+    for (var j = 0; j <= 6; j++) {
+      var t = j / 6,
+        u = 1 - t;
+      o.push([u * u * s[0] + 2 * u * t * b[0] + t * t * e[0], u * u * s[1] + 2 * u * t * b[1] + t * t * e[1]]);
+    }
+  }
+  o.push(p[p.length - 1]);
+  return o;
+}
+var iconFace = "icon",
+  mode = "near",
+  skin = "black",
+  face = "screen",
+  tags = "0",
+  hot = null,
+  rise = 0,
+  riseT = 0,
+  flow = "dot",
+  kb = false,
+  off = {},
+  sel = null,
+  open = null,
+  raf = 0,
+  last = 0,
+  calm = matchMedia("(prefers-reduced-motion:reduce)").matches,
+  B = $("back"),
+  U = $("hub"),
+  gu = U.getContext("2d"),
+  gb = B.getContext("2d"),
+  W,
+  H,
+  Q,
+  pal = {},
+  wires = [],
+  toastT;
+var HOME = { yaw: 17, tilt: 52 },
+  view = { yaw: 17, tilt: 52 },
+  cam = { yaw: 17, tilt: 52, k: 1, x: 0, y: 0, sx: 0, sy: 0, f: 0 },
+  from = null,
+  goal = null,
+  tw = 1;
+var C, SN, ST, CT, k, quarter, tc, ts;
+function name(i) {
+  return NODES[i].name;
+}
+/* まだ動いていない線：どちらかのアプリが未接続か、受け渡しをまだ作っていない */
+function dead(l) {
+  return !!(off[l.a] || off[l.b] || l.how === "plan");
+}
+function setCam() {
+  var a = cam.yaw * RAD,
+    b = cam.tilt * RAD;
+  C = Math.cos(a);
+  SN = Math.sin(a);
+  ST = Math.sin(b);
+  CT = Math.cos(b);
+  if (cam.tilt > 89.9) CT = 0;
+  k = cam.k;
+  quarter = Math.round(cam.yaw / 90) * 90;
+  tc = Math.cos((cam.yaw - quarter) * RAD);
+  ts = Math.sin((cam.yaw - quarter) * RAD);
+}
+function P(x, y, h) {
+  x -= cam.x;
+  y -= cam.y;
+  return [cam.sx + (x * C - y * SN) * k, cam.sy + ((x * SN + y * C) * ST - (h || 0) * CT) * k];
+}
+function fitAll(v) {
+  var a = v.yaw * RAD,
+    b = v.tilt * RAD,
+    X = 0,
+    Y = 0;
+  var cx = (BOARD.x0 + BOARD.x1) / 2,
+    cy = (BOARD.y0 + BOARD.y1) / 2,
+    hw = (BOARD.x1 - BOARD.x0) / 2 + 4,
+    hh = (BOARD.y1 - BOARD.y0) / 2 + 6;
+  [
+    [1, 1],
+    [1, -1],
+  ].forEach(function (s) {
+    var x = s[0] * hw,
+      y = s[1] * hh;
+    X = Math.max(X, Math.abs(x * Math.cos(a) - y * Math.sin(a)));
+    Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
+  });
+  return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: W / 2, sy: H / 2, k: Math.min((W / 2 - 10) / X, (H / 2 - 16) / Y), f: 0 };
+}
+function narrow() {
+  return W <= 760;
+}
+function target() {
+  if (!sel) return fitAll(view);
+  var n = NODES[sel],
+    s = narrow();
+  var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
+  var q = Math.round(view.yaw / 90) * 90;
+  return {
+    yaw: mode === "plan" ? q : s ? q + 6 : q + Math.max(-12, Math.min(20, view.yaw - q)),
+    tilt: mode === "plan" ? 90 : Math.max(48, view.tilt),
+    x: n.x,
+    y: n.y,
+    sx: W / 2 + (s && mode === "near" ? 26 : 0),
+    sy: H * (s ? 0.18 : 0.36) + (face === "layer" && mode === "near" ? 24 : 0),
+    k: px / n.w,
+    f: 1,
+  };
+}
+function homeYaw() {
+  return W < H * 0.8 ? 73 : 17;
+}
+function fly(now) {
+  goal = target();
+  if (now || calm) {
+    for (var i in goal) cam[i] = goal[i];
+    tw = 1;
+    from = null;
+  } else {
+    from = {};
+    for (var j in cam) from[j] = cam[j];
+    tw = 0;
+  }
+  go();
+}
+function round(n, w, rr) {
+  var a = [],
+    m = w / 2 - rr;
+  [
+    [1, 1, 0],
+    [-1, 1, 90],
+    [-1, -1, 180],
+    [1, -1, 270],
+  ].forEach(function (c) {
+    for (var j = 0; j <= 6; j++) {
+      var t = (c[2] + j * 15) * RAD;
+      a.push([n.x + c[0] * m + Math.cos(t) * rr, n.y + c[1] * m + Math.sin(t) * rr]);
+    }
+  });
+  return a;
+}
+function shade(c, f) {
+  return (
+    "rgb(" +
+    [1, 3, 5]
+      .map(function (i) {
+        return Math.round(parseInt(c.substr(i, 2), 16) * f);
+      })
+      .join() +
+    ")"
+  );
+}
+function poly(g, a) {
+  g.beginPath();
+  a.forEach(function (p, i) {
+    i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]);
+  });
+}
+function shape(g, p, h) {
+  poly(
+    g,
+    p.map(function (q) {
+      return P(q[0], q[1], h);
+    }),
+  );
+  g.closePath();
+}
+function local(n, u, v, h) {
+  var q = -quarter * RAD,
+    c = Math.cos(q),
+    d = Math.sin(q);
+  return P(n.x + u * c - v * d, n.y + u * d + v * c, h);
+}
+/* 高さ＝手の要り方。2＝いつもと違う手が要る（届いていない・止まった）、1＝いつもの仕事、0＝することなし（床とぴったり） */
+function missing(i) {
+  return Object.keys(LINKS).filter(function (j) {
+    var l = LINKS[j];
+    return l.b === i && !dead(l) && (l.st === "wait" || l.st === "fail");
+  });
+}
+function level(i) {
+  var n = NODES[i];
+  return n.tool || n.out || off[i] ? 0 : missing(i).length ? 2 : n.left ? 1 : 0;
+}
+function why(i) {
+  var n = NODES[i],
+    m = missing(i).map(function (j) {
+      return LINKS[j].what;
+    }),
+    v = level(i),
+    c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
+  if (n.tool || n.out || off[i]) return "";
+  return v === 2 ? "先に取り込む：" + m.join("・") + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
+}
+function hgt(i) {
+  return [0, 15, 40][level(i)];
+}
+/* 壁：dir=1 は手前を向く面（箱の側面）、-1 は奥の面（孔の内側） */
+function wall(g, p, h0, h1, dir, paint) {
+  p.forEach(function (q, j) {
+    var w = p[(j + 1) % p.length],
+      nx = w[1] - q[1],
+      ny = q[0] - w[0],
+      m = Math.hypot(nx, ny);
+    if (m < 0.01) return;
+    nx /= m;
+    ny /= m;
+    var fw = nx * SN + ny * C,
+      rt = nx * C - ny * SN;
+    if (fw * dir <= 0) return;
+    poly(g, [P(q[0], q[1], h1), P(w[0], w[1], h1), P(w[0], w[1], h0), P(q[0], q[1], h0)]);
+    g.closePath();
+    g.fillStyle = g.strokeStyle = paint(Math.max(0, fw * 0.93 - rt * 0.36));
+    g.fill();
+    if (tw >= 1) {
+      g.lineWidth = 0.8;
+      g.stroke();
+    }
+  });
+}
+function gap(id) {
+  return off[id] || NODES[id].out || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
+}
+function hole(g, id) {
+  var n = NODES[id],
+    G = gap(id),
+    p = round(n, n.w + G * 2, n.w * 0.2 + G * 0.8);
+  if (n.out) {
+    g.setLineDash([6, 6]);
+    shape(g, p, 0);
+    g.strokeStyle = pal.sub;
+    g.lineWidth = 1.5;
+    g.stroke();
+    g.setLineDash([]);
+    return;
+  }
+  var paper = pal.paper;
+  g.save();
+  shape(g, p, 0);
+  g.fillStyle = paper ? "#8c9bb0" : "#050f20";
+  g.fill();
+  g.clip();
+  wall(g, p, -DEEP, 0, -1, function () {
+    return paper ? "#b4c0d0" : "#0a1d38";
+  });
+  g.restore();
+  if (off[id]) {
+    shape(g, p, 0);
+    g.strokeStyle = paper ? "#97a7be" : "#2d5484";
+    g.lineWidth = 1.3;
+    g.stroke();
+  }
+}
+function block(g, id, lift, small) {
+  var n = NODES[id],
+    o = off[id],
+    empty = o || n.out,
+    h = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
+    p = round(n, n.w, n.w * 0.2),
+    fill = hue(n);
+  if (!empty) {
+    var side = function (v) {
+      if (n.big || fill === "#14161b") {
+        var q = Math.round(6 + 52 * Math.pow(v, 6));
+        return "rgb(" + q + "," + (q + 2) + "," + (q + 7) + ")";
+      }
+      return shade(fill, 0.44 + 0.24 * v);
+    };
+    if (!lift) {
+      g.save();
+      shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
+      g.clip();
+      wall(g, p, -DEEP, Math.min(h, 0) + 0.01, 1, side);
+      g.restore();
+    } else {
+      poly(
+        g,
+        p.map(function (q) {
+          q = P(q[0], q[1], 0);
+          return [q[0] + 4 * k, q[1] + 16 * k];
+        }),
+      );
+      g.closePath();
+      g.fillStyle = "rgba(0,0,0," + Math.min(0.3, lift / 120) + ")";
+      g.fill();
+    }
+    if (h > 0) wall(g, p, lift ? Math.max(0, lift - 4) : 0, h, 1, side);
+    shape(g, p, h);
+    g.fillStyle = fill;
+    g.fill();
+    if (n.big) {
+      var a = n.w / 2,
+        c0 = local(n, -a, -a, h),
+        c1 = local(n, a, a, h),
+        m = P(n.x, n.y, h),
+        gr = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]);
+      gr.addColorStop(0, "#3b3f49");
+      gr.addColorStop(0.38, "#17191f");
+      gr.addColorStop(1, "#050608");
+      g.fillStyle = gr;
+      g.fill();
+      g.save();
+      g.clip();
+      var gl = g.createLinearGradient(c0[0], c0[1], m[0], m[1]);
+      gl.addColorStop(0, "rgba(255,255,255,.26)");
+      gl.addColorStop(1, "rgba(255,255,255,.05)");
+      poly(g, [local(n, -a, -a, h), local(n, a * 0.55, -a, h), local(n, -a * 0.55, a, h), local(n, -a, a, h)]);
+      g.fillStyle = gl;
+      g.fill();
+      g.restore();
+      if (h > 0) {
+        var rim = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]);
+        rim.addColorStop(0, "#fff");
+        rim.addColorStop(0.5, "#8f96a3");
+        rim.addColorStop(1, "#dfe4ec");
+        g.strokeStyle = rim;
+        shape(g, p, h);
+        g.lineWidth = 1.8;
+        g.stroke();
+        g.globalAlpha *= 0.5;
+        shape(g, round(n, n.w - 20, n.w * 0.15), h);
+        g.lineWidth = 0.9;
+        g.stroke();
+        g.globalAlpha *= 2;
+      }
+    } else if (fill === "#14161b") {
+      var b0 = local(n, -n.w / 2, -n.w / 2, h),
+        b1 = local(n, n.w / 2, n.w / 2, h),
+        bg = g.createLinearGradient(b0[0], b0[1], b1[0], b1[1]);
+      bg.addColorStop(0, "#30343e");
+      bg.addColorStop(0.5, "#181a20");
+      bg.addColorStop(1, "#0c0d11");
+      g.fillStyle = bg;
+      g.fill();
+      if (h > 0) {
+        g.strokeStyle = "rgba(233,238,248,.62)";
+        g.lineWidth = 1.2;
+        g.stroke();
+      }
+    } else if (h > 0 && !n.tool) {
+      g.strokeStyle = "rgba(255,255,255,.55)";
+      g.lineWidth = 1.1;
+      g.stroke();
+    }
+  }
+  if (!lift && !small && sel && mode === "plan") {
+    if (cam.f > 0.98) return;
+    g.globalAlpha = 1 - cam.f;
+  }
+  faceOn(g, id, h, small);
+  g.globalAlpha = 1;
+}
+/* ===== ノードの顔 =====
+   面の上に、そのアプリの画面を小さく描く（光っている数＝残りの数）。下の帯は押せる部品。座標は、どのノードも一辺150に直して使う */
+function c0(x, y, q) {
+  return "M" + (x - q) + " " + y + "a" + q + " " + q + " 0 1 0 " + 2 * q + " 0a" + q + " " + q + " 0 1 0 " + -2 * q + " 0";
+}
+var GLYPH = {
+  css: "M6 3h13v18H6zM3.500 7.500H6M3.500 12H6M3.500 16.500H6" + c0(12.5, 9.5, 2.3) + "M8.500 17c0-2.500 1.700-3.800 4-3.800s4 1.300 4 3.800",
+  hw: "M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM9 3v18M11.500 12l2 2 3.500-4",
+  once: "M4 13v6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6h-5a3 3 0 0 1-6 0zM7 9.500h10M8.500 6h7",
+  note: "M13 4H4v16h11v-4M7 8h4M7 12h3M20 5l-7 8-1 3 3-1 7-8z",
+  base: "M3 20h4.500v-5H12v-5h4.500V5H21",
+  soc: c0(6, 7, 2.5) + c0(18, 9, 2.5) + c0(11, 18, 2.5) + "M8.500 7.400l7 1.200M7 9.300l3 6.400M16.500 11l-4 5",
+  seat: "M3 4h7v5H3zM14 15h7v5h-7zM14 6h3a2 2 0 0 1 2 2v4M16.500 9.500 19 12l2.500-2.500M10 18H7a2 2 0 0 1-2-2v-4M2.500 14.500 5 12l2.500 2.500",
+  grp: c0(6, 6, 2) + c0(11, 6, 2) + c0(8.5, 10.5, 2) + c0(14, 15, 2) + c0(19, 15, 2) + c0(16.5, 19.5, 2),
+  c4: "M6 5h12v16H6zM9.500 5V3h5v2M12 10v6M9.500 13.500 12 16l2.500-2.500",
+  plan: "M4 6h16v14H4zM4 10h16M8 3.500V7M16 3.500V7M8 14h3M13.500 14h3",
+  clock: c0(12, 12, 8.5) + "M12 7v5l3.500 2",
+  map: "M4 4h16v16H4zM4 11h7V4M11 15v5M15 11h5",
+  print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  off: "M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
+  open: "M8 16 16 8M9.500 8H16v6.500",
+  sync: "M19 11a7 7 0 0 0-12.500-3.500M5 4v4h4M5 13a7 7 0 0 0 12.500 3.500M19 20v-4h-4",
+};
+Object.keys(GLYPH).forEach(function (i) {
+  GLYPH[i] = new Path2D(GLYPH[i]);
+});
+/* 本物のアイコンがあるアプリは、それを色を変えずに使う（design/app-icons・homework-scan・learning-base・school-timetable から） */
+var PIC = {};
+Object.keys(REAL).forEach(function (i) {
+  var m = new Image();
+  m.onload = function () {
+    PIC[i] = m;
+    go();
+  };
+  m.src = REAL[i];
+});
+function glyph(g, i, x, y, z, col, w) {
+  if (PIC[i]) {
+    g.drawImage(PIC[i], x - z / 2, y - z / 2, z, z);
+    return;
+  }
+  if (!GLYPH[i]) {
+    g.save();
+    g.beginPath();
+    g.roundRect(x - z * 0.42, y - z * 0.42, z * 0.84, z * 0.84, z * 0.2);
+    g.strokeStyle = g.fillStyle = col;
+    g.lineWidth = Math.max(1, z * 0.045);
+    g.stroke();
+    g.font = "700 " + z * 0.5 + "px " + FONT;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(name(i).charAt(0), x, y + z * 0.03);
+    g.restore();
+    return;
+  }
+  g.save();
+  g.translate(x - z / 2, y - z / 2);
+  g.scale(z / 24, z / 24);
+  g.strokeStyle = col;
+  g.lineWidth = w || 1.6;
+  g.lineCap = g.lineJoin = "round";
+  g.stroke(GLYPH[i]);
+  g.restore();
+}
+function tint(id) {
+  var n = NODES[id],
+    dark = n.big || (skin === "black" && n.c),
+    acc = n.big ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
+  return {
+    ink: dark ? "#eef2f9" : n.tool || n.out ? pal.ink : "#071426",
+    dim: dark ? "rgba(225,232,246,.3)" : n.tool || n.out ? (pal.paper ? "rgba(23,39,63,.32)" : "rgba(238,245,255,.34)") : "rgba(7,20,38,.3)",
+    acc: acc,
+    on: dark ? "#0b0d12" : n.tool || n.out ? (pal.paper ? "#fff" : "#143258") : hue(n),
+  };
+}
+function box(g, x, y, w, h, q) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, q);
+}
+/* 現状を読めないアプリは、ミニ画面にしてもアイコンのまま（作り物の様子を出さない） */
+function shown(id) {
+  var n = NODES[id];
+  return face === "screen" && !n.cells && n.screen !== "clock" ? "icon" : face;
+}
+function needs(i) {
+  return Object.keys(LINKS).filter(function (j) {
+    var l = LINKS[j];
+    return l.b === i && l.how === "auto";
+  });
+}
+function waiting(i) {
+  return needs(i).filter(function (j) {
+    var l = LINKS[j];
+    return !dead(l) && (l.st === "wait" || l.st === "fail");
+  });
+}
+/* 押せる部品。「いま取り込む」「自動」は、受け取るアプリがその画面を持っていると「ハブ連携」に書いている時だけ出す */
+function slots(i, big) {
+  var n = NODES[i];
+  if (off[i] || n.out) return [];
+  var sync = n.pull && waiting(i).length,
+    auto = n.auto !== undefined && needs(i).length,
+    o = [];
+  if (sync) o.push("sync");
+  if (auto && (big || !sync)) o.push("auto");
+  o.push("open");
+  return o;
+}
+/* ミニ画面：読んだマスの並び（光っている数＝残りの数）。時計だけは、いまの時刻 */
+function screen(g, id, t) {
+  var n = NODES[id],
+    s = n.cells;
+  if (n.screen === "clock") {
+    var d = new Date(),
+      m = d.getMinutes(),
+      hand = function (a, l, w, c) {
+        g.beginPath();
+        g.moveTo(0, -22);
+        g.lineTo(Math.sin(a) * l, -22 - Math.cos(a) * l);
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.lineCap = "round";
+        g.stroke();
+      };
+    g.beginPath();
+    g.arc(0, -22, 36, 0, 7);
+    g.strokeStyle = t.dim;
+    g.lineWidth = 3;
+    g.stroke();
+    hand((((d.getHours() % 12) + m / 60) * Math.PI) / 6, 18, 5, t.acc);
+    hand((m * Math.PI) / 30, 28, 3.5, t.acc);
+    return;
+  }
+  if (!s) return;
+  var c = Math.min(s.cols, s.n),
+    r = Math.ceil(s.n / c),
+    q = c > 6 ? 3 : 4,
+    w = Math.min(34, (120 - q * (c - 1)) / c),
+    h = Math.min(w * 1.3, (74 - q * (r - 1)) / r),
+    x0 = -(c * w + (c - 1) * q) / 2,
+    y0 = -22 - (r * h + (r - 1) * q) / 2;
+  for (var i = 0; i < s.n; i++) {
+    box(g, x0 + (i % c) * (w + q), y0 + ((i / c) | 0) * (h + q), w, h, Math.min(4, h / 3));
+    if (s.on.indexOf(i) >= 0) {
+      g.fillStyle = t.acc;
+      g.fill();
+    } else {
+      g.strokeStyle = t.dim;
+      g.lineWidth = 1.6;
+      g.stroke();
+    }
+  }
+}
+/* 光らせるのは「届いていない物がある」時だけ。開くは輪郭だけで、主役になった時に塗る */
+function controls(g, id, t, q, y, h) {
+  var W = (132 - (q.length - 1) * 7) / q.length,
+    z = Math.min(h, W * 0.62),
+    big = id === sel || spread(id);
+  q.forEach(function (c, i) {
+    var x = -66 + i * (W + 7),
+      mx = x + W / 2,
+      my = y + h / 2,
+      l = hot && hot.n === id && hot.c === c;
+    box(g, x, y, W, h, Math.min(14, h / 2));
+    if (l) {
+      g.fillStyle = t.dim;
+      g.fill();
+    }
+    if (c === "open") {
+      if (big) {
+        g.fillStyle = t.acc;
+        g.fill();
+      } else {
+        g.strokeStyle = l ? t.ink : t.dim;
+        g.lineWidth = 1.8;
+        g.stroke();
+      }
+      var oc = big ? t.on : t.ink;
+      if (shown(id) === "icon") glyph(g, "open", mx, my, z * 0.95, oc, 2.2);
+      else {
+        glyph(g, id, mx - z * 0.38, my, z * 0.82, oc, 2);
+        glyph(g, "open", mx + z * 0.44, my, z * 0.78, oc, 2.4);
+      }
+    } else if (c === "sync") {
+      var w = waiting(id),
+        bad = w.some(function (j) {
+          return LINKS[j].st === "fail";
+        });
+      if (bad) {
+        g.strokeStyle = t.acc;
+        g.lineWidth = 2.4;
+        g.setLineDash([5, 4]);
+        g.stroke();
+        g.setLineDash([]);
+      } else {
+        g.fillStyle = t.acc;
+        g.fill();
+      }
+      var f = bad ? t.acc : t.on;
+      glyph(g, "sync", mx - z * 0.3, my, z * 0.72, f, 2.4);
+      g.fillStyle = f;
+      g.font = "700 " + z * 0.6 + "px " + FONT;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(bad ? "!" : w.length, mx + z * 0.42, my + 1);
+    } else {
+      var a = NODES[id].auto,
+        tw0 = z * 1.55,
+        hh = z * 0.8;
+      if (big) {
+        g.strokeStyle = t.dim;
+        g.lineWidth = 1.5;
+        g.stroke();
+      }
+      box(g, mx - tw0 / 2, my - hh / 2, tw0, hh, hh / 2);
+      g.strokeStyle = a ? t.acc : t.dim;
+      g.lineWidth = 2.2;
+      g.stroke();
+      g.beginPath();
+      g.arc(mx + (a ? 1 : -1) * (tw0 / 2 - hh / 2), my, hh / 2 - 4, 0, 7);
+      g.fillStyle = a ? t.acc : t.dim;
+      g.fill();
+    }
+    if (l) {
+      box(g, x - 1, y - 1, W + 2, h + 2, Math.min(15, h / 2 + 1));
+      g.strokeStyle = t.ink;
+      g.lineWidth = 2.2;
+      g.stroke();
+    }
+  });
+}
+function plane(g, id, h, f) {
+  var n = NODES[id],
+    q = P(n.x, n.y, h),
+    z = (k * Q * n.w) / 150;
+  g.save();
+  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
+  f(tint(id));
+  g.restore();
+}
+function spread(id) {
+  return face === "layer" && CT > 0.05 && !off[id] && !NODES[id].out && (id === sel || (!sel && id === hover));
+}
+function faceOn(g, id, h, small) {
+  var n = NODES[id],
+    o = off[id];
+  plane(g, id, h, function (t) {
+    if (o) {
+      g.globalAlpha *= 0.42;
+      glyph(g, id, 0, small ? -10 : 0, small ? 74 : 84, pal.paper ? "#1f3048" : "#9db4d3", 1.5);
+      return;
+    }
+    if (small) {
+      var pl = mode === "plan";
+      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.big ? t.ink : t.acc, 1.7);
+      if (pl) {
+        g.fillStyle = t.ink;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = "600 20px " + FONT;
+        var w = g.measureText(name(id)).width;
+        if (w > 134) g.font = "600 " + (20 * 134) / w + "px " + FONT;
+        g.fillText(name(id), 0, 46);
+      }
+      return;
+    }
+    if (n.out) {
+      glyph(g, id, 0, 0, 84, t.ink, 1.3);
+      return;
+    }
+    var fc = shown(id);
+    if (fc === "screen" || (face === "layer" && mode === "plan" && id === sel)) {
+      screen(g, id, t);
+      controls(g, id, t, slots(id, id === sel), 30, 32);
+    } else if (fc === "icon") {
+      glyph(g, id, 0, -20, 84, n.big ? t.ink : t.acc, 1.4);
+      if (n.left) pip(g, n.left, t);
+      controls(g, id, t, slots(id, id === sel), 34, 28);
+    } else if (!spread(id) || rise < 0.05) {
+      glyph(g, id, 0, 0, 100, n.big ? t.ink : t.acc, 1.3);
+      if (n.left) pip(g, n.left, t);
+    }
+  });
+}
+function pip(g, v, t) {
+  box(g, 38, -66, 28, 24, 12);
+  g.fillStyle = t.acc;
+  g.fill();
+  g.fillStyle = t.on;
+  g.font = "700 17px " + FONT;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(v, 52, -53);
+}
+/* 重なる板：下＝アプリ、中＝いまの様子、上＝押せる部品 */
+function gapL(id) {
+  return id === sel ? 30 : 40;
+}
+function sheets(g, id, h) {
+  var n = NODES[id],
+    t = tint(id),
+    G = (gapL(id) * rise * n.w) / 150,
+    p = round(n, n.w, n.w * 0.2),
+    corner = [3, 10, 17, 24];
+  [1, 2].forEach(function (i) {
+    var a = h + G * i;
+    g.setLineDash([3, 4]);
+    g.strokeStyle = pal.sub;
+    g.lineWidth = 1;
+    corner.forEach(function (c) {
+      poly(g, [P(p[c][0], p[c][1], a - G), P(p[c][0], p[c][1], a - 3)]);
+      g.stroke();
+    });
+    g.setLineDash([]);
+    wall(g, p, a - 4, a, 1, function () {
+      return i === 2 ? "#4b5160" : "#343946";
+    });
+    shape(g, p, a);
+    g.fillStyle = i === 1 ? "rgba(20,24,33,.9)" : "rgba(28,33,45,.94)";
+    g.fill();
+    g.strokeStyle = i === 2 ? tint(id).acc : "rgba(233,238,248,.5)";
+    if (!n.big && skin !== "black" && n.c) g.strokeStyle = hue(n);
+    g.lineWidth = 1.3;
+    g.stroke();
+    plane(g, id, a, function () {
+      var c = n.big ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
+        u = { ink: "#eef2f9", dim: "rgba(225,232,246,.32)", acc: c, on: "#141821" };
+      if (i === 1) {
+        g.translate(0, 20);
+        screen(g, id, u);
+      } else controls(g, id, u, slots(id, id === sel), -34, 68);
+    });
+  });
+}
+function ctlAt(X, Y, id, h, big) {
+  var n = NODES[id],
+    a = (X - cam.sx) / k,
+    b = ((Y - cam.sy) / k + h * CT) / ST,
+    x = a * C + b * SN + cam.x - n.x,
+    y = -a * SN + b * C + cam.y - n.y,
+    q = -quarter * RAD,
+    c = Math.cos(q),
+    d = Math.sin(q),
+    u = ((x * c + y * d) * 150) / n.w,
+    v = ((-x * d + y * c) * 150) / n.w;
+  if (Math.abs(u) > 75 || Math.abs(v) > 75) return null;
+  var s = slots(id, big),
+    top = spread(id);
+  if (!s.length || (face === "layer" && !top && !(mode === "plan" && id === sel)) || (!top && v < 24) || (top && Math.abs(v) > 42)) return "face";
+  return s[Math.max(0, Math.min(s.length - 1, Math.floor(((u + 70) / 140) * s.length)))];
+}
+function topH(id) {
+  var h = hgt(id) + (id === sel ? hubLift() || 0 : 0);
+  return spread(id) ? h + (2 * gapL(id) * rise * NODES[id].w) / 150 : h;
+}
+/* 何に触れているか：部品 → 面 → 線 */
+function probe(X, Y) {
+  var c;
+  if (sel) {
+    if (off[sel] || NODES[sel].out || tw < 1) return null;
+    c = ctlAt(X, Y, sel, topH(sel), true);
+    return c ? { n: sel, c: c } : null;
+  }
+  if (hover && spread(hover) && (c = ctlAt(X, Y, hover, topH(hover), false))) return { n: hover, c: c };
+  var f = find(X, Y);
+  if (!f || f.l) return f;
+  return { n: f.n, c: off[f.n] || NODES[f.n].out ? "face" : ctlAt(X, Y, f.n, topH(f.n), false) || "face" };
+}
+var SAY = {
+  open: function () {
+    return "開く";
+  },
+  sync: function (i) {
+    return (
+      "いま取り込む：" +
+      waiting(i)
+        .map(function (j) {
+          return LINKS[j].what;
+        })
+        .join("・")
+    );
+  },
+  auto: function (i) {
+    return "自動で取り込む：" + (NODES[i].auto ? "入" : "切") + "（変えるのはアプリの中）";
+  },
+};
+/* 押した部品の仕事は、どれもアプリを開くこと。ハブは、ほかのアプリの記録を書きかえない */
+function act(i, c) {
+  if (c === "sync") {
+    var w = waiting(i);
+    visit(i, "import", LINKS[w[0]].a);
+  } else visit(i, c === "auto" ? "auto" : "");
+}
+function visit(i, what, from) {
+  var u = NODES[i].url;
+  if (!u) return;
+  if (what) u += (u.indexOf("?") < 0 ? "?" : "&") + "hub=" + what + (from ? "&from=" + encodeURIComponent(from) : "");
+  var w = window.open(u, "_blank");
+  if (!w) {
+    toast("新しいタブを開けませんでした。ブラウザの「ポップアップを許可」を押してください");
+    return;
+  }
+  try {
+    w.opener = null;
+  } catch (e) {
+    /* 別の場所のページなら、もともと触れない */
+  }
+}
+/* 名前の札：文字は傾けず、面の外に引き出す */
+function tag(g, id, extra) {
+  var n = NODES[id],
+    a = P.apply(
+      null,
+      (function () {
+        var q = -quarter * RAD,
+          c = Math.cos(q),
+          d = Math.sin(q),
+          u = -n.w * 0.3,
+          v = n.w * 0.5;
+        return [n.x + u * c - v * d, n.y + u * d + v * c, 0];
+      })(),
+    ),
+    x = a[0] - 16,
+    y = a[1] + 20;
+  g.save();
+  g.font = "600 14px " + FONT;
+  var t = name(id),
+    w = g.measureText(t).width + 24,
+    e = 0;
+  if (extra) {
+    g.font = "400 14px " + FONT;
+    e = g.measureText(extra).width + 12;
+  }
+  var W0 = w + e + 20,
+    X = Math.max(6, Math.min(W - W0 - 6, x - W0 / 2)),
+    Y = Math.min(H - 32, y);
+  g.strokeStyle = pal.sub;
+  g.setLineDash([3, 3]);
+  g.lineWidth = 1;
+  poly(g, [a, [Math.max(X + 8, Math.min(X + W0 - 8, x)), Y]]);
+  g.stroke();
+  g.setLineDash([]);
+  g.beginPath();
+  g.arc(a[0], a[1], 2.5, 0, 7);
+  g.fillStyle = pal.ink;
+  g.fill();
+  g.beginPath();
+  g.roundRect(X, Y, W0, 26, 8);
+  g.fillStyle = pal.card;
+  g.fill();
+  g.strokeStyle = pal.line;
+  g.stroke();
+  g.textBaseline = "middle";
+  g.textAlign = "left";
+  g.fillStyle = pal.ink;
+  g.font = "600 14px " + FONT;
+  g.fillText(t, X + 34, Y + 14);
+  glyph(g, id, X + 19, Y + 13, 19, pal.ink, 1.9);
+  if (extra) {
+    g.fillStyle = pal.sub;
+    g.font = "400 14px " + FONT;
+    g.fillText(extra, X + 22 + w, Y + 14);
+  }
+  g.restore();
+}
+function lift() {
+  cancelAnimationFrame(riseT);
+  if (face !== "layer") {
+    rise = 0;
+    return;
+  }
+  rise = calm ? 1 : 0.02;
+  var t0 = performance.now(),
+    f = function (t) {
+      rise = Math.min(1, Math.max(0.02, (t - t0) / 180));
+      rise = 1 - Math.pow(1 - rise, 3);
+      if (!raf && (hover || sel)) drawHub();
+      if (rise < 1) riseT = requestAnimationFrame(f);
+    };
+  if (!calm) riseT = requestAnimationFrame(f);
+}
+function at(l, s) {
+  var j = 1;
+  while (j < l.len.length - 1 && s > l.len[j]) j++;
+  var t = (s - l.len[j - 1]) / (l.len[j] - l.len[j - 1]);
+  return [l.p[j - 1][0] + (l.p[j][0] - l.p[j - 1][0]) * t, l.p[j - 1][1] + (l.p[j][1] - l.p[j - 1][1]) * t, j];
+}
+/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し */
+function cable(g, a, tone, w, drop) {
+  var pp = pal.paper,
+    st = function (dx, dy, c, wd) {
+      poly(
+        g,
+        a.map(function (p) {
+          return [p[0] + dx, p[1] + dy];
+        }),
+      );
+      g.strokeStyle = c;
+      g.lineWidth = wd;
+      g.stroke();
+    };
+  g.save();
+  g.lineCap = "butt";
+  if (moving) {
+    w *= tone === "hot" ? 1.5 : tone === "bad" ? 1.1 : 0.72;
+    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? "#c4685c" : pp ? "#9aabc2" : "#4a6e9f", w);
+    g.restore();
+    return;
+  }
+  if (tone === "hot" && flow === "pump") {
+    w *= 1.5;
+    st(1, drop + 1, pp ? "rgba(40,60,90,.18)" : "rgba(3,12,28,.5)", w);
+    st(0, 0, pal.tube, w);
+    st(0, 0, pal.water, w * 0.4);
+  } else if (tone === "hot") {
+    w *= 1.5;
+    st(1, drop + 1, pp ? "rgba(40,60,90,.22)" : "rgba(3,12,28,.55)", w);
+    st(0, 0, pp ? "#8a7748" : "#b9a673", w);
+    st(0, 0, pp ? "#4a4029" : "#2b2a25", w * 0.7);
+    st(-w * 0.1, -w * 0.24, pp ? "rgba(255,255,255,.4)" : "rgba(255,248,225,.3)", Math.max(0.8, w * 0.1));
+  } else {
+    w *= tone === "bad" ? 1.1 : 0.72;
+    st(1, drop, pp ? "rgba(40,60,90,.16)" : "rgba(3,12,28,.5)", w);
+    st(0, 0, tone === "bad" ? (pp ? "#b3483e" : "#c4685c") : pp ? "#9aabc2" : "#4a6e9f", w);
+  }
+  g.restore();
+}
+/* 光の粒：尾を引いて送り先へ流れる。pt(u) は送り元0〜送り先1、L は長さ、see(u) は隠れていない所 */
+/* 光：線の上を滑る小さな部品。描き直しはしない */
+var fresh = 0,
+  asleep = false,
+  napT;
+function light(pt, l, see, w) {
+  if (!(l.amp > 0)) return;
+  var N = 48,
+    q = [],
+    px = 0,
+    i;
+  for (i = 0; i <= N; i++) {
+    q.push(pt(i / N));
+    if (i) px += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
+  }
+  if (px < 12) return;
+  /* 陰に入る所と両端では、大きさ0にして消す（動かすのは transform だけ） */
+  var dur = Math.max(1800, (px / 45) * 1000),
+    now = performance.now(),
+    make = function (size, cls, lag) {
+      var kf = q.map(function (p, n) {
+          return {
+            transform:
+              "translate(" +
+              (p[0] - size / 2).toFixed(1) +
+              "px," +
+              (p[1] - size / 2).toFixed(1) +
+              "px) scale(" +
+              (n === 0 || n === N || (see && !see(n / N)) ? 0 : 1) +
+              ")",
+          };
+        }),
+        e = document.createElement("i");
+      e.className = cls;
+      if (size !== 4) e.style.width = e.style.height = size + "px";
+      $("lights").appendChild(e);
+      var an = e.animate(kf, { duration: dur, iterations: Infinity, fill: "both" });
+      e._d = dur;
+      e._lag = lag;
+      an.currentTime = (now + dur * 2 - lag) % dur;
+      if (asleep || calm) {
+        an.pause();
+        an.currentTime = (dur * 2.3 - lag) % dur;
+      }
+    };
+  var two = [0, 1].map(function (n) {
+    return (n * dur) / 2;
+  });
+  if (flow !== "pump") {
+    two.forEach(function (g) {
+      make(4, "", g);
+    });
+    return;
+  }
+  /* 管のふくらみの上に水の芯を通し、水のふくらみを重ねる。輪郭は管の両わきにだけ残り、進む向きには閉じない */
+  var gap = (w / px) * dur,
+    seg = "",
+    on = false;
+  if (px < 150) two = [0];
+  q.forEach(function (p, n) {
+    var v = !see || see(n / N);
+    if (v) seg += (on ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+    on = v;
+  });
+  var v = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  v.innerHTML = '<path d="' + seg + '" stroke-width="' + (w * 0.4).toFixed(1) + '"/>';
+  $("lights").appendChild(v);
+  [
+    ["tube", [1.1, 1.55, 1.85, 1.55, 1.1], 0.4],
+    ["water", [0.62, 1.02, 1.28, 1.02, 0.62], 0.36],
+  ].forEach(function (c) {
+    two.forEach(function (g) {
+      c[1].forEach(function (z, j) {
+        make(Math.round(z * w * 10) / 10, c[0], g + j * c[2] * gap + (c[0] === "water" ? 0.08 * gap : 0));
+      });
+    });
+  });
+}

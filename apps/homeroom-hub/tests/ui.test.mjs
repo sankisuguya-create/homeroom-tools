@@ -1,0 +1,99 @@
+// 画面の試験：node apps/homeroom-hub/tests/ui.test.mjs（Playwright が要る。先に python3 scripts/build.py）
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { gas, open, urls, ALL, ID, ID2, ID3, linked } from './page.mjs';
+const req = createRequire(import.meta.url);
+let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
+const browser = await pw.chromium.launch();
+const only = process.argv[2] || ''; // flow・size・rest を書くと、その部分だけ。書かなければ全部
+const part = n => !only || only === n;
+let ng = 0;
+const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
+const wait = (p, ms = 650) => p.waitForTimeout(ms);
+const focus = async (p, id) => { await p.evaluate(i => document.querySelector(`#keys [data-n="${i}"]`).click(), id); await wait(p); };
+/* 部品の真ん中・四すみ寄りを指して、狙ったアプリの部品に当たるか */
+const aim = p => p.evaluate(() => { const T = window.HUB_TEST, bad = []; let n = 0;
+  for (const i in T.NODES) { const s = T.slots(i, false); s.forEach((c, k) => { for (const f of [.25, .5, .75]) { const w = (132 - (s.length - 1) * 7) / s.length, q = T.at(i, -66 + k * (w + 7) + w * f, 46), r = T.probe(q[0], q[1]); n++; if (!r || r.n !== i || r.c !== c) bad.push([i, c, r && r.n, r && r.c]); } }); }
+  return { n, bad }; });
+/* 主役の画面：左右の相手どうし・主役・下の言葉が重ならず、画面からはみ出さないか */
+const near = p => p.evaluate(() => { const S = document.querySelector('#stage').getBoundingClientRect(), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, bad = [];
+  const w = window.HUB_TEST.wires(), mid = box(document.querySelector('#mid'));
+  const t = [...document.querySelectorAll('.mini')].map((e, i) => { const r = [...e.querySelectorAll('span,small')].map(box); return { i, b: [Math.min(...r.map(x => x[0])), r[0][1], Math.max(...r.map(x => x[2])), r[r.length - 1][3]] }; });
+  t.forEach(a => { if (a.b[0] < S.left - 1 || a.b[2] > S.right + 1 || a.b[1] < S.top - 1 || a.b[3] > S.bottom + 1) bad.push(['はみ出し', a.i, a.b]); const h = (p, q) => Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1; if (h(a.b, mid)) bad.push(['下の言葉と重なる', a.i]); t.forEach(c => { if (c.i > a.i && h(a.b, c.b)) bad.push(['重なる', a.i, c.i]); }); });
+  return { n: w.length, bad }; });
+
+if (part('flow')) {
+console.log('初めて開いた時');
+{ const g = gas({}), { p, errors, close } = await open(browser, g);
+  ok('登録の案内が出る', await p.isVisible('#first')); ok('孔だけの図になる', (await aim(p)).n === 0);
+  await p.click('#first button'); await p.click('summary'); await p.fill('#paste', '宿題チェック　https://example.com/hw\nノート評価: https://example.com/note\nなぞ https://example.com/z\nCSS\n'); await p.click('#bulkgo'); await wait(p, 300);
+  ok('まとめて貼ると、読めた分だけ入り、残りを知らせる', !!g.props.app_hw && !!g.props.app_note && /なぞ.*CSS/.test(await p.textContent('#bulk')), await p.textContent('#bulk'));
+  await p.click('#appsx'); await wait(p, 200); ok('はまったアプリが押せる（同じアプリの画面も）', (await aim(p)).n === 9 && !(await aim(p)).bad.length, await aim(p)); ok('案内は消える', !(await p.isVisible('#first')));
+  await focus(p, 'clock'); ok('ファイルで配っているアプリは、そう伝える', /ファイルで配っている/.test(await p.textContent('#mid')));
+  ok('エラーなし', !errors.length, errors); await close(); }
+
+console.log('いまの様子と、押した時');
+{ const g = gas(), { p, errors, close } = await open(browser, g);
+  let a = await aim(p); ok('部品の押し違いなし（' + a.n + '点）', !a.bad.length, a.bad);
+  const n = await p.evaluate(() => ({ hw: HUB_TEST.NODES.hw.left, once: HUB_TEST.NODES.once.left, h: HUB_TEST.hgt('hw'), base: HUB_TEST.hgt('base'), now: document.querySelector('#now').textContent }));
+  ok('宿題の残り3人・提出物の残り1件が高さに出る', n.hw === 3 && n.once === 1 && n.h === 15 && n.base === 0 && n.now === '9:30 の様子', n);
+  const q = await p.evaluate(() => HUB_TEST.at('note', 0, 46)), s = await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().top);
+  await p.mouse.click(q[0], q[1] + s); ok('「開く」で、登録したURLが開く', (await p.evaluate(() => opened[0])) === 'https://example.com/note');
+  for (const [y, t] of [[17, 52], [73, 52], [130, 40], [200, 60], [290, 35], [0, 90]]) { await p.evaluate(v => HUB_TEST.setView(...v), [y, t]); await wait(p, 80); a = await aim(p); ok(`角度 ${y}・${t} でも押し違いなし`, a.bad.length === 0, a.bad.slice(0, 3)); }
+  await p.evaluate(() => document.querySelector('#home').click()); await wait(p); await focus(p, 'css');
+  await p.click('.mini[data-l="css>seat"]'); ok('手で貼る線は、やり方を伝える', /席替え用にコピー/.test(await p.textContent('#note')));
+  await p.click('#note [data-go]'); ok('そこから相手のアプリも開ける', (await p.evaluate(() => opened[1])) === 'https://example.com/seat' || (await p.evaluate(() => opened[1])) === 'https://example.com/soc');
+  ok('エラーなし', !errors.length, errors); await close(); }
+
+console.log('自動でつながった時（「ハブ連携」シート）');
+{ const pr = urls(ALL); pr.app_css = JSON.stringify({ url: 'https://example.com/css', sheet: ID2 }); pr.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x?a=1', sheet: ID3, links: [{ to: 'css', dir: 'from', what: '名簿' }] });
+  const books = structuredClone(linked), g = gas(pr, books), { p, errors, close } = await open(browser, g);
+  ok('届いていない時は高く上がり、光が流れる', (await p.evaluate(() => HUB_TEST.hgt('x1'))) === 40 && (await p.evaluate(() => document.querySelectorAll('#lights i').length)) > 0);
+  await focus(p, 'x1'); ok('「いま取り込む」が出る', await p.evaluate(() => HUB_TEST.slots('x1', true).join() === 'sync,auto,open'));
+  await p.click('.mini[data-l="css>x1"]'); await p.click('#note [data-pull]'); ok('取り込みは、受け取るアプリの画面を開く', (await p.evaluate(() => opened[0])) === 'https://example.com/x?a=1&hub=import&from=css', await p.evaluate(() => opened));
+  books[ID3]['ハブ連携'][4][2] = '7'; await p.evaluate(() => document.querySelector('#now').click()); await wait(p); ok('戻って読み直すと「届きました」', /届きました/.test(await p.textContent('.mini[data-l="css>x1"]')), await p.textContent('.mini[data-l="css>x1"]'));
+  books[ID3]['ハブ連携'].push(['止めた', 'css', '12番が<b>違います']); await p.evaluate(() => document.querySelector('#now').click()); await wait(p); await p.click('.mini[data-l="css>x1"]'); ok('止まった時は、理由が見える', /1件も書かずに止まっています.*12番が<b>違います/.test(await p.textContent('#note')), await p.textContent('#note'));
+  ok('ハブは1件も書いていない', !g.wrote.length); ok('エラーなし', !errors.length, errors); await close(); }
+
+console.log('足す・まとめる・しまう・消す');
+{ const g = gas(), { p, errors, close } = await open(browser, g);
+  const at = () => p.evaluate(() => Object.fromEntries(Object.values(HUB_TEST.NODES).map(n => [n.id, [n.x, n.y]]))), was = await at();
+  await p.click('#reg'); await p.click('#add'); await p.fill('[name=name]', '<img src=x>'); await p.fill('[name=url]', 'http://だめ'); await p.click('[data-tie]'); await p.fill('[name=what0]', '名簿'); await p.click('form [type=submit]'); await wait(p, 300);
+  ok('読めないURLは、入力を残したまま理由を出す', /https/.test(await p.textContent('#err')) && (await p.inputValue('[name=name]')) === '<img src=x>');
+  await p.fill('[name=url]', 'https://example.com/n'); await p.click('form [type=submit]'); await wait(p, 300);
+  const key = Object.keys(g.props).find(k => /^app_x/.test(k)), id = key.slice(4); ok('足すと、置き場を覚える', Array.isArray(JSON.parse(g.props[key]).cell), g.props[key]);
+  const now = await at(); ok('前からあるアプリは動かない', Object.keys(was).every(i => String(was[i]) === String(now[i]))); ok('名前の文字は命令として働かない', !(await p.$('#rows img[src="x"]')));
+  await p.click('[data-row=grp]'); await p.click('[data-st=into]'); await p.click('form [type=submit]'); await wait(p, 200); ok('まとめる先を選ばないと保存しない', /選んで/.test(await p.textContent('#err')));
+  await p.selectOption('[name=into]', 'seat'); await p.click('form [type=submit]'); await wait(p, 300); ok('まとめると、線が付け替わる', await p.evaluate(() => !HUB_TEST.NODES.grp && !!HUB_TEST.LINKS['hw>seat'])); ok('一覧に、まとめた先が出る', /席替えにまとめた/.test(await p.textContent('[data-row=grp]')));
+  await p.click('[data-row=print]'); await p.click('[data-st=rest]'); await p.click('form [type=submit]'); await wait(p, 300); ok('しまう', await p.evaluate(() => !HUB_TEST.NODES.print) && JSON.parse(g.props.app_print).url);
+  await p.click(`[data-row=${id}]`); await p.click('[data-del]'); ok('1回押しただけでは消えない', !!g.props[key]); await p.click('[data-del]'); await wait(p, 300); ok('2回目で消える', !g.props[key]);
+  await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#apps'))); ok('エラーなし', !errors.length, errors); await close(); }
+
+}
+if (part('rest')) {
+console.log('見た目の設定');
+{ const g = gas(); let o = await open(browser, g), p = o.p; await p.click('#cfg'); for (const s of ['[data-skin=clay]', '[data-flow=pump]', '[data-paper="1"]', '[data-tags="1"]', '[data-btn=layer]', '[data-mode=plan]']) await p.click('#panel ' + s); await p.click('header [data-face=icon]'); await wait(p, 900);
+  ok('先生ごとに覚える', g.props.look === JSON.stringify({ face: 'icon', btn: 'layer', tags: '1', mode: 'plan', skin: 'clay', flow: 'pump', paper: '1' }), g.props.look); await o.close();
+  o = await open(browser, g); p = o.p; ok('開き直しても残る', await p.evaluate(() => document.body.classList.contains('paper') && document.querySelector('header [data-face=icon]').getAttribute('aria-pressed') === 'true')); await focus(p, 'css'); ok('真上の画面も崩れない', !(await near(p)).bad.length, await near(p)); ok('エラーなし', !o.errors.length, o.errors); await o.close(); }
+
+}
+if (part('size')) {
+console.log('相手が多い時・画面の大きさ');
+{ const pr = urls(ALL); for (let i = 1; i <= 8; i++) pr['app_x' + i] = JSON.stringify({ name: '追加のアプリ' + i, kind: i % 4 ? 'send' : 'tool', url: 'https://example.com/' + i, links: [{ to: i < 5 ? 'css' : 'hw', dir: i % 2 ? 'from' : 'to', what: '名簿と連絡先' }] });
+  for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 600], [390, 844]]) for (const more of [0, 1]) {
+    const { p, errors, close } = await open(browser, gas(more ? pr : urls(ALL)), { width: w, height: h }), a = await aim(p); ok(`${w}×${h}${more ? '・8個足した時' : ''}：押し違いなし`, !a.bad.length, a.bad);
+    ok('　横にはみ出さない', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    for (const i of ['css', 'hw', 'soc']) { await focus(p, i); const r = await near(p); ok(`　${i} の相手 ${r.n} 件が読める`, !r.bad.length, r.bad); await p.evaluate(() => document.querySelector('[data-back]').click()); await wait(p, 600); }
+    ok('　エラーなし', !errors.length, errors); await close();
+  } }
+
+}
+if (part('rest')) {
+console.log('版ちがい・読めない時・負担');
+{ const g = gas(); g.ctx.HUB_VER = 9; let o = await open(browser, g); ok('版がそろっていない時は、はっきり出す', /版がそろっていません/.test(await o.p.textContent('#stop')) && await o.p.isVisible('#stop')); await o.close();
+  const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid')); await o.close();
+  o = await open(browser, gas()); const c = await o.p.context().newCDPSession(o.p); await c.send('Performance.enable'); await c.send('Emulation.setCPUThrottlingRate', { rate: 6 }); const m = async () => { const r = await c.send('Performance.getMetrics'); return r.metrics.find(x => x.name === 'TaskDuration').value; }; await wait(o.p, 500); const a = await m(); await wait(o.p, 4000); const load = (await m() - a) / 4; ok(`置いてある間の負担 ${(load * 100).toFixed(1)}%（6倍遅い条件）`, load < .08, load); await o.close(); }
+
+}
+await browser.close();
+console.log(ng ? `\n${ng}件が通らなかった` : '\nすべて通った'); process.exit(ng ? 1 : 0);

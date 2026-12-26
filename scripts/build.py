@@ -10,6 +10,7 @@
   apps/child-support/src/
   apps/classroom-clock/src/
   apps/group-maker/src/
+  apps/homeroom-hub/src/
 
 生成物:
   apps/note-assessment/gas/generated/
@@ -21,6 +22,7 @@
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
   apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
+  apps/homeroom-hub/dist/        （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
 
   python3 scripts/build.py
   python3 scripts/build.py --check
@@ -298,6 +300,26 @@ def socio_targets():
     head = "// 生成物：apps/sociometry/src から scripts/build.py が作る。GAS には、このファイル1つを「コード.gs」に貼る（HTML ファイルは要らない）\n"
     yield SOCIO / "dist" / "Code.gs", head + code + tail
 
+HUB = ROOT / "apps" / "homeroom-hub"
+
+def hub_targets():
+    """homeroom-hub の GAS 一式。アイコンは src/icons/<アプリの記号>.svg・.png をそのまま文字にして持たせる
+    （アイコンを足す時は、ファイルを置くだけでよい）。"""
+    import base64, json
+    src = HUB / "src"
+    kinds = {".svg": "image/svg+xml", ".png": "image/png"}
+    icons = {f.stem: "data:%s;base64,%s" % (kinds[f.suffix], base64.b64encode(f.read_bytes()).decode())
+             for f in sorted((src / "icons").iterdir()) if f.suffix in kinds}
+    page = html_doc(render(src / "Index.html", [src]))
+    if page.count("/* @icons */") != 1:
+        raise SystemExit("homeroom-hub の Index.html に /* @icons */ が1つありません")
+    page = page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";")
+    parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs")]
+    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
+                                     + "\n\n".join(parts) + "\n")
+    yield HUB / "dist" / "Index.html", page
+    yield HUB / "dist" / "appsscript.json", (src / "server" / "appsscript.json").read_text(encoding="utf-8")
+
 def main():
     check = "--check" in sys.argv
     check_css_dups()
@@ -335,6 +357,11 @@ def main():
         write_or_check(dest, built, check, bad)
         if not check:
             print("  %-18s ← sociometry/src（HTML を同梱）" % ("dist/" + dest.name))
+
+    for dest, built in hub_targets():
+        write_or_check(dest, built, check, bad)
+        if not check:
+            print("  %-18s ← homeroom-hub/src" % ("dist/" + dest.name))
 
     if bad:
         print("\n" + ("正本と一致しない生成物" if check else "作れなかった生成物") + ":\n  " + "\n  ".join(bad))
