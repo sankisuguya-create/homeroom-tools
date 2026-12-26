@@ -455,6 +455,19 @@ ok("中央値が段の間なら下を採る", "Aggregate.medianVal([5,6]) === 5.
 ok("平均値も出せる", "Aggregate.meanVal([4,5,6]) === 5");
 ok("内側の平均は最大最小を1つずつ落とす",
    "Aggregate.trimmedMeanVal([1,5,5,5,15]) === 5 && Aggregate.meanVal([1,5,5,5,15]) === 6.2");
+ok("平均の端数は四捨五入する（A+ 11回と A 1回 → A+）",
+   "(function(){var r={};for(var i=1;i<=12;i++)r[i]=i===1?'A':'A+';var R=Object.assign({},Config.rule(),{stat:'平均値'});" +
+   "var s=Aggregate.summarize(r,{from:1,to:12},R);return s.prov<10 && s.provSym==='A+';})()");
+ok("単元の端数のまま学期へ渡し、丸めるのは最後の1回だけ",
+   "(function(){var R=Object.assign({},Config.rule(),{stat:'平均値'});" +      // 9.6 と 9.6 と 9.0 → 9.4 → A（先に丸めると 9.67 → A+）
+   "var t=Aggregate.termValue([9.6,9.6,9].map(function(v){return Aggregate.settledValue({prov:v,provSym:Aggregate.toSym(v,R)},null,R);}),R);" +
+   "return symbolOf(t.v)==='A' && t.rank==='B';})()");
+ok("仮値と同じ記号を採用しても評定は動かず、違う記号ならその値を使う",
+   "(function(){var R=Object.assign({},Config.rule(),{stat:'平均値'}),s={prov:9.6,provSym:'A+'};" +
+   "return Aggregate.settledValue(s,'A+',R)===9.6 && Aggregate.settledValue(s,'B',R)===valueOfSym('B');})()");
+ok("中央値のまとめは、これまでどおり下側を採る",
+   "(function(){var R=Config.rule(),s={prov:9.5,provSym:Aggregate.toSym(9.5,R)};" +
+   "return s.provSym==='A' && Aggregate.settledValue(s,null,R)===9 && Aggregate.termValue([9,10],R).v===9;})()");
 ok("3つ未満なら落とさない", "Aggregate.trimmedMeanVal([4,6]) === 5");
 
 console.log("■ 単元評価を児童に返すか");

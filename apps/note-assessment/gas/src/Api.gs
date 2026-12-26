@@ -358,7 +358,7 @@ function apiUnitTable(subject, unitName, forceRefresh){
   });
 
   return {ok:true, unit:u, rows:rows, rule:R, ruleText: ruleText_(R),
-          mid: symbolOfMedian(mid.val), midN: provs.length,
+          mid: Aggregate.toSym(mid.val, R), midN: provs.length,
           fillRate: possible ? entered / possible : 0, rateMin: RATE_MIN,
           reasons: reasons, reflections: refls,
           lessonTitles: Meta.lessonTitles(subject),
@@ -373,7 +373,7 @@ function ruleText_(R){
   const a = (R.aFrom != null) ? symbolOf(R.aFrom) : "？（A下限が不正）";
   const c = (R.cTo   != null) ? symbolOf(R.cTo)   : "？（C上限が不正）";
   return "A ≧ " + a + " / C ≦ " + c
-       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : "")
+       + " ／ 代表値：" + stat + (stat === "後半の中央値" ? "（後半 1/" + R.late + "）" : MEAN_STATS.indexOf(stat) >= 0 ? "（端数は最後に四捨五入）" : "")
        + (R.withD ? "" : " ／ D を除く") + (R.withC ? "" : " ／ C を除く");
 }
 
@@ -522,14 +522,15 @@ function apiTermTable(subject, term, forceRefresh, sim){
   const allReasons = Meta.reasonsFor(subject, "学期:");
   const reasons = {};
   const rows = Roster.all().map(st => {
-    const per = units.map(u => {
+    const vals = [];                       // まとめに使う値（平均の時は端数のまま）
+    const per = units.map(u => {           // 画面に出す記号
       const s = Aggregate.summarize(all[st.id] || {}, u, R);
       if(!meetsRate_(s)) return null;
       const f = Final.unitValue(subject, st.id, u.name);
-      if(f) return f;
-      return s.provSym;
+      vals.push(Aggregate.settledValue(s, f, R));
+      return f || s.provSym;
     });
-    const t = Aggregate.termValue(per, R);
+    const t = Aggregate.termValue(vals, R);
     const rm = allReasons[st.id + "|学期:" + term];
     if(rm) reasons[st.id] = rm;
     return {
@@ -853,7 +854,7 @@ function apiStudentCarte(studentId){
       const per = us.map(u => {
         const s = Aggregate.summarize(rec, u, R);
         if(!meetsRate_(s)) return null;
-        return Final.unitValue(sn, st.id, u.name) || s.provSym;
+        return Aggregate.settledValue(s, Final.unitValue(sn, st.id, u.name), R);
       });
       const tv = Aggregate.termValue(per, R);
       return {
