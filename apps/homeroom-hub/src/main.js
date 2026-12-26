@@ -117,6 +117,7 @@ setInterval(function () { var m = new Date().getMinutes(); if (m === minute || d
 /* 試験から中を見るための窓口 */
 window.HUB_TEST = { get NODES() { return NODES; }, get LINKS() { return LINKS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
+$("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && BOOT.ver !== HUB_WANT) { $("stop").hidden = false; $("stop").textContent = "貼ったファイルの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。Code.gs と Index.html を、同じ回の物に貼り直してください"; }
 refresh(true);

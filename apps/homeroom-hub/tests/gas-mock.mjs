@@ -1,9 +1,9 @@
 // GAS の代わり。シートは文字の2次元の配列で持ち、書き込む命令が呼ばれたら記録する
 import fs from 'node:fs';
 import vm from 'node:vm';
-export function makeGas(code, { books = {}, props = {}, html = '', now = null } = {}) {
+export function makeGas(code, { books = {}, props = {}, html = '', now = null, script = {} } = {}) {
   const wrote = [];
-  class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle() { return this; } addMetaTag() { return this; } }
+  class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle() { return this; } addMetaTag() { return this; } setFaviconUrl(u) { this.icon = u; return this; } }
   const sheet = (id, n, rows) => ({
     getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)),
     getRange: (r, c, h, w) => ({
@@ -17,7 +17,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', now = null } 
   const ctx = vm.createContext({
     Math, JSON, Object, Array, String, Number, RegExp, Error, console, Date: FakeDate,
     HtmlService: { createHtmlOutputFromFile: () => new Out(html), createHtmlOutput: s => new Out(s) },
-    PropertiesService: { getUserProperties: () => ({ getProperties: () => ({ ...props }), setProperties: o => Object.assign(props, o), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => script[k] || null }), getUserProperties: () => ({ getProperties: () => ({ ...props }), setProperties: o => Object.assign(props, o), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
     SpreadsheetApp: { openById: id => { if (!books[id]) throw new Error('You do not have permission'); return { getSheetByName: n => books[id][n] ? sheet(id, n, books[id][n]) : null }; } }

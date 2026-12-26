@@ -1,6 +1,6 @@
 /* apps/homeroom-hub/src/server/ の Code.gs・read.gs をつないで scripts/build.py が作る。正本を直すこと。 */
 
-/* 校務の設計図（アプリのホームページ）のサーバー側。
+/* 校務盤（アプリのホームページ）のサーバー側。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリのシートへは書き込まない（書き込む命令を、このファイルに置かない。tests/server.test.mjs が見張る） */
@@ -10,8 +10,12 @@ var HUB_MAX_APPS = 60;
 function doGet() {
   var page = HtmlService.createHtmlOutputFromFile("Index").getContent();
   var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
-  return HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
-    .setTitle("校務の設計図").addMetaTag("viewport", "width=device-width, initial-scale=1");
+  var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
+    .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
+  /* タブのアイコン：配る人がドライブに置いた icon.png の ID。ここで作ると、使う先生全員にドライブの許可を求めることになるので、手で置く */
+  var icon = PropertiesService.getScriptProperties().getProperty("HUB_ICON_ID");
+  if (/^[\w-]{20,}$/.test(icon || "")) try { out.setFaviconUrl("https://drive.google.com/uc?export=view&id=" + icon + "&.png"); } catch (e) { /* アイコンが無くても開く */ }
+  return out;
 }
 
 function hubBoot_() {
