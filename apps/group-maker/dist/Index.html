@@ -641,6 +641,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     run.withSuccessHandler(function (r) {
       hwState = r.st;
       if (r.st === 'ok' && S.hw) hwTake(r.list);
+      else if (S.hw && S.roster.length) hwTake([]); // 昨年度のまま・消した時：前に校務盤から入れた名簿では組まない（手で直した名簿は S.hw が切れているので残る）
       hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
     }).withFailureHandler(function (e) {
       hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
@@ -658,7 +659,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     S.apart = S.apart.map(function (p) { return [go(p[0]), go(p[1])]; }).filter(function (p) { return p[0] && p[1]; });
     var same = had === Object.keys(m).sort().join();
     save(); renderEdit(); renderAbsent(); renderApart();
-    if (!same) { S.hist = []; shuffle(); } // 人が増えた・減った時だけ組み直す
+    if (!same) { S.hist = []; save(); shuffle(); } // 人が増えた・減った時だけ組み直す
   }
   $('swHw').onclick = function () { S.hw = !S.hw; save(); if (S.hw) hwRead(); else { hwUi(); render(); } };
 

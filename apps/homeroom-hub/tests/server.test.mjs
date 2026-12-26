@@ -157,6 +157,20 @@ test('名簿：式になる文字・重なった番号・多すぎる名簿を�
   assert.throws(() => w.run(D([kid(1), kid(1)])), /2回/); assert.throws(() => w.run(D(many(61))), /60人/); assert.throws(() => w.run({ rows: many(2) }), /学年と組/); assert.throws(() => w.run(D([kid(1, 'あ', 'a@b'), kid(2, 'い', 'a@b')])), /同じメール/);
 });
 
+test('名簿：メールの欄に、式やメールでない物を入れない', () => {
+  const w = world({ hw: hwBook([]) }); w.push(D([kid(1, undefined, '=HYPERLINK("http://x/@y")'), kid(2, undefined, '+a@example.com'), kid(3, undefined, "'a@example.com"), kid(4, undefined, '=a@example.com'), kid(5, undefined, 'S05.x@example.com')]));
+  assert.deepEqual(w.b.hw['名簿'].slice(1).map(r => r[0]), ['', '', '', '', 's05.x@example.com']);
+});
+test('名簿：メールを補うのは、同じ学級と確かめられる時だけ。別の学級の同姓同名のメールは入れない', () => {
+  const mail = (books, props) => { const w = world({ ...books, soc: socBook() }, props), r = w.run(D([kid(1), kid(2)])); return r.me.rows.map(x => x[4]); }, b = (g, c, m = 'x@example.com') => baseBook([[m, g, c, '9', '組子', '01', '', '', '']]);
+  assert.deepEqual(mail({ base: b('3', '1') }), ['', '']); assert.deepEqual(mail({ base: b('5', '2') }), ['', '']); assert.deepEqual(mail({ base: b('5', '1') }), ['x@example.com', '']);
+  assert.deepEqual(mail({ hw: hwBook([['x@example.com', '3', '2', '1', '組子 01']]) }), ['', '']);
+  const note = c => ({ ...noteBook([['S1', '1', '組子 01', 'n@example.com']]), '設定': [['キー', '値'], ['学級', c], ['年度', '2026']] }); assert.deepEqual(mail({ note: note('3年3組') }), ['', '']); assert.deepEqual(mail({ note: note('5年1組') }), ['n@example.com', '']);
+  const had = (g, c, fy = 2026) => ({ roster: JSON.stringify({ v: 'a', fy, grade: g, cls: c, at: '', rows: [[1, '組子 01', '', '', 'h@example.com']], sent: {} }) }); assert.deepEqual(mail({}, had(4, 1)), ['', '']); assert.deepEqual(mail({}, had(5, 1, 2025)), ['', '']); assert.deepEqual(mail({}, had(5, 1)), ['h@example.com', '']);
+  const prev = (now, ...rows) => ({ base: { ...baseBook(now), roster_2025: baseBook(rows).roster } }), one = ['p@example.com', '4', '3', '9', '組子', '01', '', '', '']; assert.deepEqual(mail(prev([], one)), ['p@example.com', '']);
+  assert.deepEqual(mail(prev([], one, ['', '4', '1', '2', '組子', '01', '', '', ''])), ['', ''], '同じ学年に2人'); assert.deepEqual(mail(prev([['p@example.com', '5', '2', '3', '組子', '01', '', '', '']], one)), ['', ''], '今年度は別の組にいる');
+});
+
 /* ---- 年度替わり：全校の名簿を貼る ---- */
 const APR = new Date('2027-04-06T09:00:00+09:00'), SH = ['メール', '学年', '組', '番号', '姓', '名', 'せい', 'めい', '学習者ID'];
 /* 前の年度の全校：1〜6年×2組×10人。児童は入学年度と通し番号で見分ける（c<学年>x<n>） */

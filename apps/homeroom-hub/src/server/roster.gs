@@ -8,7 +8,7 @@ var HubRoster = (function () {
   function str(v) { return String(v == null ? "" : v).trim(); }
   function num(v) { var s = str(v).normalize("NFKC").replace(/[組番年]$/, ""); return /^\d{1,2}$/.test(s) ? Number(s) : 0; }
   function key(s) { return str(s).normalize("NFKC").replace(/\s+/g, ""); }
-  function mail(v) { var s = str(v).normalize("NFKC").toLowerCase(); return /^[^\s@]+@[^\s@]+$/.test(s) ? s : ""; }
+  function mail(v) { var s = str(v).normalize("NFKC").toLowerCase(); return /^[a-z0-9_][a-z0-9._+\-]*@[a-z0-9][a-z0-9.\-]*$/.test(s) ? s : ""; } /* 式（= や + で始まる物）や、メールでない物は入れない */
   function text(v, n) { return str(v).replace(/\s+/g, " ").replace(/^[=+\-@']+/, "").slice(0, n); } /* 式として働く文字を先頭に残さない */
 
   /* 画面から来た名簿を、決まった形だけに作り直す */
@@ -232,10 +232,23 @@ var HubRoster = (function () {
 
   var APP = { hw: homework, note: note, soc: relation, base: base }, TAB = { hw: "名簿", note: "名簿", soc: "名簿", base: "roster" };
 
-  /* 貼った名簿に無いメールを、もう持っているアプリから補う。同じ氏名が2人いる時は使わない */
-  function mails(id, book, year) {
-    var list = id === "base" ? baseRead(book).all.concat(book.getSheetByName("roster_" + (year - 1)) ? baseRead(book, "roster_" + (year - 1)).all : []) : id === "note" ? kids(grid(tab(book, "名簿"), 4), { no: 1, name: 2, mail: 3 }) : id === "hw" ? kids(grid(tab(book, "名簿"), 5), { no: 3, name: 4, mail: 0 }) : [], o = {};
-    list.forEach(function (x) { if (!x.mail) return; var k = key(x.name); o[k] = o[k] && o[k] !== x.mail ? "2" : x.mail; });
+  /* 貼った名簿に無いメールを、もう持っているアプリから補う。氏名だけでは別の学級の同姓同名を取り違えるので、
+     同じ学年・組と確かめられる行だけを使う。学習BASEは、前の年度の1つ下の学年に1人だけいる氏名も使う（今年度の名簿の同じ学年に、もういる氏名は使わない）。
+     同じ氏名が2人いる時は使わない */
+  function mails(id, book, me, year) {
+    var o = {}, title = me.grade + "年" + me.cls + "組";
+    function mine(x) { return x.grade === me.grade && room(x.cls) === room(me.cls); }
+    function take(list) { var seen = {}; list.forEach(function (x) { var k = key(x.name); (seen[k] = seen[k] || []).push(x); }); Object.keys(seen).forEach(function (k) { if (seen[k].length === 1 && seen[k][0].mail) o[k] = seen[k][0].mail; }); }
+    if (id === "hw") take(kids(grid(tab(book, "名簿"), 5), { no: 3, name: 4, mail: 0 }).filter(function (x) { return mine({ grade: num(x.row[1]), cls: x.row[2] }); }));
+    if (id === "note" && !noteLate(book, year) && confs(book).some(function (r) { return str(r[0]) === "学級" && str(r[1]) === title; })) take(kids(grid(tab(book, "名簿"), 4), { no: 1, name: 2, mail: 3 }));
+    if (id === "base") {
+      var b = baseRead(book), prev = "roster_" + (year - 1), here = {};
+      if (book.getSheetByName(prev)) {
+        b.all.forEach(function (x) { if (x.grade === me.grade) here[key(x.name)] = 1; });
+        take(baseRead(book, prev).all.filter(function (x) { return x.grade === me.grade - 1 && !here[key(x.name)]; }));
+      }
+      take(b.all.filter(function (x) { return mine({ grade: x.grade, cls: x.row[b.c.cls] }); }));
+    }
     return o;
   }
   function plan(id, book, me, year, month) { return APP[id](book, me, year, month); }
@@ -281,10 +294,13 @@ function apiRosterRun(draft, go) {
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
   if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
   var lost = {}, keep = {};
-  (was ? was.rows : []).forEach(function (r) { keep[HubRoster.key(r[1])] = r; });
+  /* 前に貼った名簿から補うのも、同じ年度・同じ学級の時だけ。同じ氏名が2人いれば補わない */
+  function once(rows) { var n = {}; rows.forEach(function (r) { var k = HubRoster.key(r[1]); n[k] = (n[k] || 0) + 1; }); return n; }
+  var many = once(me.rows), had = was && was.fy === y.fy && was.grade === me.grade && was.cls === me.cls ? was.rows : [], twice = once(had);
+  had.forEach(function (r) { var k = HubRoster.key(r[1]); if (twice[k] === 1 && many[k] === 1) keep[k] = r; });
   me.rows.forEach(function (r) { var k = keep[HubRoster.key(r[1])]; if (k) [2, 3, 4].forEach(function (i) { r[i] = r[i] || k[i]; }); });
   if (all6) me.rows.forEach(function (r) { r[4] = r[4] || all6.who[HubRoster.spot(me.grade, me.cls, r[0])] || ""; });
-  Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id], y.fy); } catch (e) { return; } me.rows.forEach(function (r) { var x = m[HubRoster.key(r[1])]; if (!r[4] && x && x !== "2" && !lost[x]) r[4] = x; }); });
+  Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id], me, y.fy); } catch (e) { return; } me.rows.forEach(function (r) { var k = HubRoster.key(r[1]); if (!r[4] && many[k] === 1 && m[k]) r[4] = m[k]; }); });
   me.rows.forEach(function (r) { if (r[4]) { if (lost[r[4]]) throw new Error("同じメールが2人に付いています：" + lost[r[4]] + "番・" + r[0] + "番。"); lost[r[4]] = r[0]; } });
 
   var body = JSON.stringify([y.fy, me.grade, me.cls, me.rows]), same = was && JSON.stringify([was.fy, was.grade, was.cls, was.rows]) === body, sent = same && was.sent || {}, v2 = same ? was.v : now.getTime().toString(36);
