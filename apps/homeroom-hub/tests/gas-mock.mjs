@@ -15,6 +15,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
       getRange: (r, c, h = 1, w = 1) => ({
         getDisplayValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => cellOf((rows[r - 1 + i] || [])[c - 1 + j]))),
         setValues: v => { assertShape(v, h, w); v.forEach((a, i) => a.forEach((x, j) => put(r + i, c + j, x))); trim(); mark(); },
+        getFormulas: () => Array.from({ length: h }, () => Array(w).fill('')),
         setValue: v => { put(r, c, v); mark(); },
         clearContent: () => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; trim(); mark(); }
       })
@@ -29,7 +30,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     ScriptApp: { getService: () => ({ getUrl: () => self }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
-    SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); return { getSheetByName: n => books[id][n] ? sheet(id, n, books[id][n]) : null }; } }
+    SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
   });
   vm.runInContext(code, ctx);
   return { ctx, props, wrote };

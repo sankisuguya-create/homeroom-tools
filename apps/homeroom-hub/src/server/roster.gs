@@ -80,13 +80,23 @@ var HubRoster = (function () {
     d.fix.forEach(function (f) { p.cells.push([f.h.at, c.name + 1, f.r[1]]); });
     d.mail.forEach(function (f) { p.cells.push([f.h.at, c.mail + 1, f.r[4]]); });
     if (d.add.length) p.put.push([tail(v, [0, 1, 3, 4]) + 1, 1, d.add.map(line)]);
-    talk(p, d); return p;
+    talk(p, d);
+    var up = old ? [] : have.filter(function (h) { return num(h.row[1]) !== me.grade || num(h.row[2]) !== me.cls; }); /* クラス替えなしの持ち上がりは、氏名が同じでも学年と組だけが変わる */
+    if (up.length) { up.forEach(function (h) { p.cells.push([h.at, 2, me.grade], [h.at, 3, me.cls]); }); p.say.push("学年と組を" + me.grade + "年" + me.cls + "組にする"); }
+    return p;
   }
 
+  function confs(book) { return grid(tab(book, "設定"), 2); }
+  function noteLate(book, year) { var y = confs(book).filter(function (r) { return str(r[0]) === "年度"; })[0], n = y ? Number(y[1]) : 0; return n && n < year ? "ノート評価が" + n + "年度のままです。シートのメニュー「ノート評価」→「年度を保存して進める」を押してください" : ""; }
+  function socLate(book, year) { var m = /(\d{4})年度/.exec(book.getName()); return m && +m[1] < year ? m[1] + "年度のシートです。人間関係分析の「設定」→「シートを替える」で今年度のシートを作り、そのURLを登録し直してください" : ""; }
+  /* 年度替わりに、名簿を配る前に済ませること。済んでいれば "" */
+  function late(id, book, year) { return id === "note" ? noteLate(book, year) : id === "soc" ? socLate(book, year) : ""; }
   function note(book, me, year) {
     var s = tab(book, "名簿", 1), v = grid(s, 4), p = start(), c = { no: 1, name: 2, mail: 3 }, have = kids(v, c), d = compare(have, me.rows), ids = {};
     if (!/児童ID/.test(str((v[0] || [])[0]))) throw new Error("「名簿」の見出しが違います。ちがうスプレッドシートかもしれません");
+    var late = noteLate(book, year); if (late) { p.stop = late + "。1件も書いていません"; return p; }
     v.forEach(function (r) { ids[str(r[0])] = 1; });
+    var title = me.grade + "年" + me.cls + "組"; confs(book).forEach(function (r, i) { if (str(r[0]) === "学級" && /^\d{1,2}年\d{1,2}組$/.test(str(r[1])) && str(r[1]) !== title) { p.conf = [[i + 1, 2, [[title]]]]; p.say.push("学級名を" + title + "にする"); } });
     function line(r) { var b = "k" + year + "n" + ("0" + r[0]).slice(-2), id = b, i = 2; while (ids[id]) id = b + "x" + i++; ids[id] = 1; return [id, r[0], r[1], r[4]]; }
     if (d.swap || d.shift.length) {
       var rec = tab(book, "記録");
@@ -103,6 +113,7 @@ var HubRoster = (function () {
   function relation(book, me, year, month) {
     var s = tab(book, "名簿", 1), conf = tab(book, "設定", 1), v = grid(s, 12), p = start(), c = { no: 0, name: 1, mail: -1 }, have = kids(v, c);
     var rows = me.rows.map(function (r) { return r.slice(0, 4).concat(""); }), d = compare(have, rows), sex = [];
+    var past = socLate(book, year); if (past) { p.stop = past + "。1件も書いていません"; return p; }
     var used = grid(tab(book, "指名", 1), 2).slice(1).some(function (r) { return num(r[1]); });
     rows.forEach(function (r) { var h = have.filter(function (x) { return x.no === r[0] && key(x.name) === key(r[1]); })[0]; if (h && r[3] && !str(h.row[4])) sex.push({ h: h, r: r }); });
     if (used) {
@@ -131,8 +142,8 @@ var HubRoster = (function () {
 
   /* 学習BASE：学校のほかの学級と一緒に使う名簿なので、この学級の行を足す・直すだけ。入れ替えはしない。学習者IDには触らない（空の行は、学習BASEが自分で付ける） */
   var HEAD = { lid: ["学習者ID", "lid"], mail: ["メール", "email", "mail"], grade: ["学年"], cls: ["組"], no: ["番号"], sei: ["姓"], mei: ["名"], seiKana: ["せい"], meiKana: ["めい"], name: ["氏名", "名前"] };
-  function baseRead(book) {
-    var s = tab(book, "roster", 1), v = grid(s), c = {}, head = (v[0] || []).map(str);
+  function baseRead(book, name) {
+    var s = tab(book, name || "roster", 1), v = grid(s), c = {}, head = (v[0] || []).map(str);
     Object.keys(HEAD).forEach(function (k) { c[k] = -1; HEAD[k].forEach(function (h) { if (c[k] < 0) c[k] = head.indexOf(h); }); });
     if (c.mail < 0 || c.grade < 0 || c.cls < 0 || c.no < 0 || (c.sei < 0 && c.name < 0)) throw new Error("「roster」の見出しが読めません。ちがうスプレッドシートかもしれません");
     var all = [];
@@ -142,42 +153,106 @@ var HubRoster = (function () {
     });
     return { v: v, c: c, all: all, w: head.length };
   }
+  function two(t) { var a = str(t).split(/\s+/); return [a[0] || "", a.slice(1).join(" ")]; }
+  function fill(c, o, r) { var n = two(r[1]), y = two(r[2]); if (c.sei >= 0) { o[c.sei] = n[0]; if (c.mei >= 0) o[c.mei] = n[1]; } else o[c.name] = r[1]; if (y[1]) { if (c.seiKana >= 0) o[c.seiKana] = y[0]; if (c.meiKana >= 0) o[c.meiKana] = y[1]; } return o; }
   function base(book, me) {
     var b = baseRead(book), c = b.c, p = start(), have = [], other = [];
     b.all.forEach(function (x) { (x.grade === me.grade && x.cls === me.cls ? have : other).push(x); });
     var known = have.filter(function (x) { return x.no && x.name; }), d = compare(known, me.rows), names = {}, mails = {}; other.forEach(function (x) { names[key(x.name)] = 1; if (x.mail) mails[x.mail] = x; });
-    if (d.swap || (!known.length && me.rows.filter(function (r) { return names[key(r[1])]; }).length * 2 > me.rows.length)) { p.stop = "学習BASEの名簿が、前の年度のままのようです。学校全体で使う名簿なので、年度の切りかえをしてから反映してください。1件も書いていません"; return p; }
+    if (d.swap || (!known.length && me.rows.filter(function (r) { return names[key(r[1])]; }).length * 2 > me.rows.length)) { p.stop = "学習BASEの名簿が、前の年度のままのようです。校務システムの全校の名簿（1〜6年）を貼ると、前の年度の名簿を残して、全学級を入れ替えます。1件も書いていません"; return p; }
     if (d.shift.length) { p.stop = SHIFT; return p; }
     var dup = d.add.filter(function (r) { return r[4] && (mails[r[4]] || have.some(function (x) { return x.mail === r[4]; })); });
     if (dup.length) { p.stop = "同じメールの児童が、学習BASEの別の行にいます：" + dup.map(function (r) { return r[0] + "番"; }).join("・") + "。1件も書いていません"; return p; }
-    function two(t) { var a = str(t).split(/\s+/); return [a[0] || "", a.slice(1).join(" ")]; }
-    function fill(o, r) { var n = two(r[1]), y = two(r[2]); if (c.sei >= 0) { o[c.sei] = n[0]; if (c.mei >= 0) o[c.mei] = n[1]; } else o[c.name] = r[1]; if (y[1]) { if (c.seiKana >= 0) o[c.seiKana] = y[0]; if (c.meiKana >= 0) o[c.meiKana] = y[1]; } return o; }
-    d.fix.forEach(function (f) { var o = fill({}, f.r.slice(0, 2).concat("")); Object.keys(o).forEach(function (k) { p.cells.push([f.h.at, +k + 1, o[k]]); }); });
+    function filled(o, r) { return fill(c, o, r); }
+    d.fix.forEach(function (f) { var o = filled({}, f.r.slice(0, 2).concat("")); Object.keys(o).forEach(function (k) { p.cells.push([f.h.at, +k + 1, o[k]]); }); });
     d.mail = d.mail.filter(function (f) { return !mails[f.r[4]]; });
     d.mail.forEach(function (f) { p.cells.push([f.h.at, c.mail + 1, f.r[4]]); });
-    if (d.add.length) p.put.push([b.v.length + 1, 1, d.add.map(function (r) { var o = []; for (var i = 0; i < b.w; i++) o.push(""); o[c.mail] = r[4]; o[c.grade] = me.grade; o[c.cls] = me.cls; o[c.no] = r[0]; return fill(o, r); })]);
+    if (d.add.length) p.put.push([b.v.length + 1, 1, d.add.map(function (r) { var o = []; for (var i = 0; i < b.w; i++) o.push(""); o[c.mail] = r[4]; o[c.grade] = me.grade; o[c.cls] = me.cls; o[c.no] = r[0]; return filled(o, r); })]);
     talk(p, d); if (p.cells.length || p.put.length) p.left.push("学習BASEの画面に出るまで、長くて6時間かかります"); return p;
+  }
+
+  /* 学習BASEを、全校の名簿とくらべる。all = [[学年, 組, 番号, 氏名, よみ, メール, 児童コード]]
+       年度替わり（1つ下の学年に同じ児童がいる方が多い）… 前の年度の名簿を roster_<前年度> に写してから、全員を入れ替える。メールと学習者IDは同じ児童から引き継ぐ
+       それ以外 … いない児童を足し、空いているメールを入れるだけ。組や番号の違いは直さずに知らせる
+     who は 学年-組-番号 → メール（ほかのアプリの名簿にも使う） */
+  function room(v) { return str(v).normalize("NFKC").replace(/\s+/g, "").replace(/組$/, "").replace(/^0+(?=\d)/, ""); }
+  function spot(g, c, n) { return g + "-" + room(c) + "-" + n; }
+  function cleanSchool(list) {
+    var a = (Array.isArray(list) ? list : []).map(function (r) { return [num(r[0]), text(room(r[1]), 20), num(r[2]) || "", text(r[3], 40), text(r[4], 60), mail(r[5]), /^[A-Za-z0-9_-]{4,20}$/.test(str(r[6])) ? str(r[6]).toLowerCase() : ""]; }).filter(function (r) { return r[0] >= 1 && r[0] <= 6 && r[3]; });
+    if (a.length > 2000) throw new Error("全校の名簿が大きすぎます（2000人まで）。"); return a;
+  }
+  function school(book, all, year, month) {
+    var p = start(), b = baseRead(book), c = b.c, prev = "roster_" + (year - 1), kept = book.getSheetByName(prev), from = b.all, who = {}; p.who = who;
+    if (!from.length && kept) from = baseRead(book, prev).all;
+    function local(m) { return m.split("@")[0]; }
+    function bag(list, f) { var o = {}; list.forEach(function (x) { var k = f(x); if (k) (o[k] = o[k] || []).push(x); }); return o; }
+    var byCode = bag(from, function (x) { return x.mail && local(x.mail); }), byName = bag(from, function (x) { return x.grade + key(x.name); }), mine = bag(all, function (r) { return r[0] + key(r[3]); });
+    function find(r, g) { /* 児童コード → 学年と氏名（同じ学年に同姓同名がいれば使わない） */
+      var h = r[6] && byCode[r[6]]; if (h && h.length === 1) return h[0]; var m = r[5] && byCode[local(r[5])]; if (m && m.length === 1 && m[0].mail === r[5]) return m[0];
+      h = byName[g + key(r[3])]; return h && h.length === 1 && mine[r[0] + key(r[3])].length === 1 ? h[0] : null;
+    }
+    var up = 0, stay = 0; all.forEach(function (r) { var h = find(r, r[0]) || find(r, r[0] - 1); if (h && h.grade === r[0] - 1) up++; else if (h && h.grade === r[0]) stay++; });
+    var turn = !b.all.length || up > stay, once = {}, hit = all.map(function (r) { var h = find(r, turn ? r[0] - 1 : r[0]); if (!h || once[h.at]) return null; once[h.at] = 1; return h; }); /* 1人の記録を2人に引き継がない */
+    /* 児童コードがメールの @ の前と同じ学校なら、新しい児童のメールも組み立てられる。いまの名簿の20人以上で、ほぼ全員がそうなっている時だけ使う */
+    var seen = 0, fit = 0, dom = {}; all.forEach(function (r, i) { var h = byName[(turn ? r[0] - 1 : r[0]) + key(r[3])]; h = h && h.length === 1 ? h[0] : null; if (!r[6] || !h || !h.mail) return; seen++; if (local(h.mail) === r[6]) { fit++; var d = h.mail.split("@")[1]; dom[d] = (dom[d] || 0) + 1; } });
+    var at = Object.keys(dom).sort(function (x, y) { return dom[y] - dom[x]; })[0], guess = seen >= 20 && fit / seen >= 0.95 && dom[at] / fit >= 0.95, made = 0;
+    var mails = all.map(function (r, i) { var m = r[5] || (hit[i] && hit[i].mail); if (!m && guess && r[6]) { m = r[6] + "@" + at; made++; } return m || ""; }), used = {}, twice = [];
+    function name(r) { return r[0] + "年" + r[1] + (/^\d+$/.test(r[1]) ? "組" : "") + (r[2] ? r[2] + "番" : " " + r[3]); }
+    function some(a) { return a.slice(0, 6).join("・") + (a.length > 6 ? " ほか" + (a.length - 6) + "人" : ""); }
+    mails.forEach(function (m, i) { if (!m) return; if (used[m] !== undefined) twice.push(name(all[used[m]]) + "と" + name(all[i])); used[m] = i; });
+    if (twice.length) { p.stop = "同じメールの児童がいます：" + some(twice) + "。1件も書いていません"; return p; }
+    all.forEach(function (r, i) { if (r[2]) who[spot(r[0], r[1], r[2])] = mails[i]; });
+    function line(r, m, lid) { var o = []; for (var i = 0; i < b.w; i++) o.push(""); o[c.mail] = m; o[c.grade] = r[0]; o[c.cls] = r[1]; o[c.no] = r[2]; if (c.lid >= 0) o[c.lid] = lid; return fill(c, o, [r[2], r[3], r[4]]); }
+    var none = all.filter(function (r, i) { return !mails[i]; }), late = "学習BASEの画面に出るまで、長くて6時間かかります";
+    if (!turn) {
+      var here = bag(b.all, function (x) { return spot(x.grade, x.row[c.cls], x.no || ""); }), taken = {}, add = [], odd = [], fillIn = 0; b.all.forEach(function (x) { if (x.mail) taken[x.mail] = 1; });
+      all.forEach(function (r, i) {
+        var h = hit[i], q = here[spot(r[0], r[1], r[2])];
+        if (h) { if (h.grade !== r[0] || room(h.row[c.cls]) !== r[1] || (h.no || "") !== r[2]) odd.push(name(r)); else if (!h.mail && mails[i] && !taken[mails[i]]) { p.cells.push([h.at, c.mail + 1, mails[i]]); fillIn++; } }
+        else if ((r[2] && q) || (byName[r[0] + key(r[3])] || []).length || (mails[i] && taken[mails[i]])) odd.push(name(r));
+        else add.push(line(r, mails[i], ""));
+      });
+      if (add.length) { p.put.push([b.v.length + 1, 1, add]); p.say.push(add.length + "人を足す"); } if (fillIn) p.say.push("メールを入れる：" + fillIn + "人");
+      if (odd.length) p.left.push("組・番号・氏名のどれかが、学習BASEの名簿と違います。直していません：" + some(odd)); if (p.say.length) p.left.push(late); return p;
+    }
+    if (b.all.length && (month < 4 || month > 6)) { p.stop = "全校の入れ替えは、4〜6月だけできます（前の年度の名簿として残すため）。貼った表の学年と、いまの名簿が1年ずれています。1件も書いていません"; return p; }
+    var grades = {}, lack = []; all.forEach(function (r) { grades[r[0]] = (grades[r[0]] || 0) + 1; }); for (var g = 2; g <= 6; g++) if (!grades[g] && from.some(function (x) { return x.grade === g - 1; })) lack.push(g + "年");
+    if (lack.length) { p.stop = "貼った表に" + lack.join("・") + "がいません。全校の名簿を入れ替えるので、1〜6年をまとめて貼ってください。1件も書いていません"; return p; }
+    var sheet = book.getSheetByName("roster"); if (b.v.length > 1 && sheet.getRange(1, 1, b.v.length, b.w).getFormulas().some(function (r) { return r.some(Boolean); })) { p.stop = "「roster」が数式で作られているので、書き換えられません。1件も書いていません"; return p; }
+    if (kept && b.all.length && baseRead(book, prev).all.length * 2 < b.all.length) { p.stop = "「" + prev + "」シートが、もうあります。人数が少なく、前の年度の名簿か確かめられないので止めました。1件も書いていません"; return p; }
+    p.turn = { keep: kept || !b.all.length ? "" : prev, was: b.v.length, w: b.w, rows: all.map(function (r, i) { return line(r, mails[i], hit[i] && c.lid >= 0 ? str(hit[i].row[c.lid]) : ""); }) };
+    p.say.push("全校" + all.length + "人に入れ替える（" + Object.keys(grades).map(function (x) { return x + "年" + grades[x]; }).join("・") + "）"); if (p.turn.keep) p.say.push("前の年度の名簿は「" + prev + "」シートに残す");
+    p.left.push("前の年度の記録につながる児童：" + hit.filter(Boolean).length + "人");
+    var cut = all.filter(function (r, i) { return r[0] > 1 && !hit[i]; }); if (cut.length) p.left.push("つながらない児童（転入か、同姓同名）：" + some(cut.map(name)));
+    if (!grades[1]) p.left.push("1年がまだいません。後から、1年の入った全校の名簿を貼り直せば足せます");
+    if (made) p.left.push("新しい児童" + made + "人のメールは、ほかの児童と同じ決まり（児童コード@" + at + "）で入れます");
+    if (none.length) p.left.push("メールの分からない児童：" + some(none.map(name)));
+    p.left.push(late, "担任の替わった分は、学習BASEの「teachers」シートで直してください"); return p;
   }
 
   var APP = { hw: homework, note: note, soc: relation, base: base }, TAB = { hw: "名簿", note: "名簿", soc: "名簿", base: "roster" };
 
   /* 貼った名簿に無いメールを、もう持っているアプリから補う。同じ氏名が2人いる時は使わない */
-  function mails(id, book) {
-    var list = id === "base" ? baseRead(book).all : id === "note" ? kids(grid(tab(book, "名簿"), 4), { no: 1, name: 2, mail: 3 }) : id === "hw" ? kids(grid(tab(book, "名簿"), 5), { no: 3, name: 4, mail: 0 }) : [], o = {};
+  function mails(id, book, year) {
+    var list = id === "base" ? baseRead(book).all.concat(book.getSheetByName("roster_" + (year - 1)) ? baseRead(book, "roster_" + (year - 1)).all : []) : id === "note" ? kids(grid(tab(book, "名簿"), 4), { no: 1, name: 2, mail: 3 }) : id === "hw" ? kids(grid(tab(book, "名簿"), 5), { no: 3, name: 4, mail: 0 }) : [], o = {};
     list.forEach(function (x) { if (!x.mail) return; var k = key(x.name); o[k] = o[k] && o[k] !== x.mail ? "2" : x.mail; });
     return o;
   }
   function plan(id, book, me, year, month) { return APP[id](book, me, year, month); }
-  function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0); }
+  function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0) + (p.turn ? 1 : 0); }
   function write(id, book, p) {
-    var s = book.getSheetByName(TAB[id]);
+    var s = book.getSheetByName(TAB[id]), t = p.turn;
+    if (t) { /* 先に写しを作って確かめ、新しい名簿を上から置いてから、余った行だけを空ける（名簿が空になる時間を作らない） */
+      if (t.keep) { s.copyTo(book).setName(t.keep); SpreadsheetApp.flush(); if (book.getSheetByName(t.keep).getLastRow() !== t.was) throw new Error("前の年度の名簿の写しを作れなかったので、入れ替えていません"); }
+      put(s, [2, 1, t.rows]); if (t.was > t.rows.length + 1) s.getRange(t.rows.length + 2, 1, t.was - t.rows.length - 1, t.w).clearContent();
+    }
     p.wipe.forEach(function (w) { s.getRange(w[0], w[1], w[2], w[3]).clearContent(); });
     p.put.forEach(function (w) { put(s, w); });
     p.cells.forEach(function (c) { s.getRange(c[0], c[1]).setValue(c[2]); });
     (p.conf || []).forEach(function (w) { put(book.getSheetByName("設定"), w); });
   }
   function put(s, w) { var need = w[0] + w[2].length - 1 - s.getMaxRows(); if (need > 0) s.insertRowsAfter(s.getMaxRows(), need); s.getRange(w[0], w[1], w[2].length, w[2][0].length).setValues(w[2]); }
-  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key };
+  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key, late: late, school: school, cleanSchool: cleanSchool, spot: spot };
 })();
 
 function hubYear_(now) { var d = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd").split("-"); return { fy: +d[0] - (+d[1] < 4 ? 1 : 0), month: +d[1] }; }
@@ -189,7 +264,7 @@ function hubGive_(all) {
 }
 
 /* 名簿の画面が呼ぶ、ただ1つの口。
-     draft … 貼った名簿 { grade, cls, rows }／"hw"＝宿題チェックの名簿をもとにする／null＝覚えてある名簿
+     draft … 貼った名簿 { grade, cls, rows, school:全校の表（学習BASEにだけ使い、覚えない） }／"hw"＝宿題チェックの名簿をもとにする／null＝覚えてある名簿
      go    … null＝見せるだけ（1件も書かない）／{ アプリ: 見せた時の印 }＝書く。印が違う（見せた後に相手が変わった）アプリには書かず、いまの差を見せ直す */
 function apiRosterRun(draft, go) {
   var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), books = {}, bad = {}, apps = hubGive_(all), me;
@@ -201,11 +276,15 @@ function apiRosterRun(draft, go) {
     if (!draft.rows.length) throw new Error("宿題チェックの「名簿」に、児童がいません。");
     if (!draft.grade || !draft.cls) return { need: draft, apps: [] };
   }
-  if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was; else return { me: null, old: !!was, apps: [], boot: hubBoot_() };
+  if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was;
+  else return { me: null, old: !!was, apps: [], boot: hubBoot_(), steps: ["note", "soc"].filter(function (id) { return books[id] || bad[id]; }).map(function (id) { var t = bad[id] || ""; if (!t) try { t = HubRoster.late(id, books[id], y.fy); } catch (e) { t = String(e && e.message || e).slice(0, 200); } return { id: id, name: HUB_GIVE[id], say: t }; }) };
+  var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
+  if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
   var lost = {}, keep = {};
   (was ? was.rows : []).forEach(function (r) { keep[HubRoster.key(r[1])] = r; });
   me.rows.forEach(function (r) { var k = keep[HubRoster.key(r[1])]; if (k) [2, 3, 4].forEach(function (i) { r[i] = r[i] || k[i]; }); });
-  Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id]); } catch (e) { return; } me.rows.forEach(function (r) { var x = m[HubRoster.key(r[1])]; if (!r[4] && x && x !== "2" && !lost[x]) r[4] = x; }); });
+  if (all6) me.rows.forEach(function (r) { r[4] = r[4] || all6.who[HubRoster.spot(me.grade, me.cls, r[0])] || ""; });
+  Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id], y.fy); } catch (e) { return; } me.rows.forEach(function (r) { var x = m[HubRoster.key(r[1])]; if (!r[4] && x && x !== "2" && !lost[x]) r[4] = x; }); });
   me.rows.forEach(function (r) { if (r[4]) { if (lost[r[4]]) throw new Error("同じメールが2人に付いています：" + lost[r[4]] + "番・" + r[0] + "番。"); lost[r[4]] = r[0]; } });
 
   var body = JSON.stringify([y.fy, me.grade, me.cls, me.rows]), same = was && JSON.stringify([was.fy, was.grade, was.cls, was.rows]) === body, sent = same && was.sent || {}, v2 = same ? was.v : now.getTime().toString(36);
@@ -216,7 +295,7 @@ function apiRosterRun(draft, go) {
       if (!a.sheet) { o.none = true; return o; }
       if (bad[a.id]) { o.stop = bad[a.id]; return o; }
       try {
-        var p = HubRoster.plan(a.id, books[a.id], me, y.fy, y.month); o.sig = JSON.stringify(p); o.say = p.say; o.left = p.left; o.stop = p.stop; o.n = HubRoster.size(p);
+        var p = a.id === "base" && all6 ? all6 : HubRoster.plan(a.id, books[a.id], me, y.fy, y.month); o.sig = JSON.stringify(p); o.say = p.say; o.left = p.left; o.stop = p.stop; o.n = HubRoster.size(p);
         if (go && o.n && !p.stop && go[a.id] !== undefined) {
           if (go[a.id] !== o.sig) o.moved = true;
           else { HubRoster.write(a.id, books[a.id], p); SpreadsheetApp.flush(); o.did = true; o.n = 0; }

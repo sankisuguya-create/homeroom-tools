@@ -51,14 +51,14 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
 #lay[inert]>:not(#bar){opacity:.45}
 .full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
-.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}#rosb[aria-expanded=true]{background:var(--ink);color:var(--bg)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
+ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}#rosb[aria-expanded=true]{background:var(--ink);color:var(--bg)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
 /* ▲ src/style.css ここまで ▲ */
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
 
 <div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
-<details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
+<details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
 <ul id="rows"></ul>
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
@@ -3363,13 +3363,21 @@ var HubPaste = (function () {
   function half(s) { return String(s == null ? "" : s).normalize("NFKC").trim(); }
   function bare(s) { return half(s).replace(/\s/g, ""); }
   function two(s) { var m = /^(\d{1,2})[組年番]?$/.exec(bare(s)); return m ? +m[1] : 0; }
-  var COL = [["mail", /メール|mail|アドレス/i], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sk", /^せい$/], ["mk", /^めい$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /番号$|^番$|^no\.?$/i]];
-  /* 返す：{ sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
+  var COL = [["skip", /^正式(?!名前$)|保護者|緊急|兄弟/], ["full", /^正式名前$/], ["mail", /メール|mail|アドレス/i], ["code", /^(生徒コード|児童コード|児童ID|児童番号|学籍番号)$/i], ["sk", /^(せい|姓(ふりがな|よみ))$/], ["mk", /^(めい|名(ふりがな|よみ))$/], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /^(出席|名簿)?番号?$|^no\.?$/i]];
+  /* タブ区切り。セルの中の改行（Excel は "…" で囲む）で行を割らない */
+  function cells(text) { var rows = [], row = [], cell = "", q = false, head = true, t = String(text).replace(/\r\n?/g, "\n");
+    for (var i = 0; i < t.length; i++) { var ch = t[i];
+      if (q) { if (ch !== '"') cell += ch === "\n" ? " " : ch; else if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else if (ch === '"' && head && /^"(?:[^"]|"")*"(?=[\t\n]|$)/.test(t.slice(i, i + 4000))) { q = true; head = false; }
+      else if (ch === "\t" || ch === "\n") { row.push(cell.trim()); cell = ""; head = true; if (ch === "\n") { rows.push(row); row = []; } }
+      else { cell += ch; head = false; } }
+    row.push(cell.trim()); rows.push(row); return rows; }
+  /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
   function read(text) {
-    var v = String(text).replace(/\r\n?/g, "\n").split("\n").map(function (l) { return l.split("\t").map(function (c) { c = c.trim(); return /^".*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"').trim() : c; }); }).filter(function (r) { return r.some(Boolean); });
+    var v = cells(text).filter(function (r) { return r.some(Boolean); });
     var c = null, at = -1, g0 = 0, c0 = 0;
     for (var i = 0; i < Math.min(6, v.length) && !c; i++) {
-      var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (t[COL[k][0]] === undefined && COL[k][1].test(bare(h))) { t[COL[k][0]] = j; n++; break; } });
+      var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (COL[k][1].test(bare(h))) { if (COL[k][0] !== "skip" && t[COL[k][0]] === undefined) { t[COL[k][0]] = j; n++; } break; } });
       if ((t.name !== undefined || t.sei !== undefined) && !v[i].some(function (x) { return /^\d+$/.test(half(x)); })) { c = t; at = i; }
       else { var m = /(\d{1,2})年\s*(\d{1,2})組/.exec(half(v[i].join(" "))); if (m) { g0 = +m[1]; c0 = +m[2]; } }
     }
@@ -3386,16 +3394,20 @@ var HubPaste = (function () {
       if (c.name === undefined && c.kana !== undefined) { c.name = c.kana; delete c.kana; }
     }
     if (c.name === undefined && c.sei === undefined) return { sets: [], err: "氏名の列が見つかりません。見出しに「氏名」のある名簿を、見出しごと貼ってください" };
-    var by = {}, order = [], err = "";
+    var by = {}, order = [], err = "", school = [], many = {}, kana = function (q) { return (q("sk") + " " + q("mk")).trim() || q("kana"); };
+    if (c.grade !== undefined && c.cls !== undefined) v.slice(at + 1).forEach(function (r) { var g = two(r[c.grade]); if (g) many[g] = 1; });
+    many = Object.keys(many).length > 1;
     v.slice(at + 1).forEach(function (r) {
-      var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = (c.sei !== undefined ? q("sei") + " " + q("mei") : q("name")).replace(/\s+/g, " ").trim(); if (!name) return;
+      var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = ((q("sei") + " " + q("mei")).trim() || q("name") || q("full")).replace(/\s+/g, " ").trim(); if (!name) return;
+      if (many) { school.push([two(q("grade")), q("cls"), two(q("no")) || "", name, kana(q), q("mail").indexOf("@") > 0 ? q("mail") : "", q("code").split("@")[0]]); if (!two(q("cls")) || !two(q("no"))) return; } /* 特別支援学級など、組が数字でない児童は全校の表にだけ入れる */
       var g = two(q("grade")) || g0, k = two(q("cls")) || c0, id = g + "-" + k, s = by[id]; if (!s) { s = by[id] = { grade: g, cls: k, rows: [], seen: {} }; order.push(s); }
       var no = c.no === undefined ? s.rows.length + 1 : two(q("no")); if (!no) { err = err || name + "の番号が読めません"; return; }
       if (s.seen[no]) { err = err || (k ? k + "組の" : "") + no + "番が2回あります"; return; } s.seen[no] = 1;
-      var sex = q("sex").charAt(0); s.rows.push([no, name, c.sk !== undefined ? (q("sk") + " " + q("mk")).trim() : q("kana"), sex === "男" || sex === "女" ? sex : "", q("mail").indexOf("@") > 0 ? q("mail") : ""]);
+      var sex = q("sex").charAt(0); s.rows.push([no, name, kana(q), sex === "男" || sex === "女" ? sex : "", q("mail").indexOf("@") > 0 ? q("mail") : ""]);
     });
     order.forEach(function (s) { delete s.seen; s.rows.sort(function (a, b) { return a[0] - b[0]; }); });
     if (!order.length && !err) err = "児童が1人も読めませんでした";
+    order.sort(function (a, b) { return a.grade - b.grade || a.cls - b.cls; }); if (many) order.forEach(function (s) { s.school = school; });
     return { sets: err ? [] : order, err: err };
   }
   return { read: read };
@@ -3405,7 +3417,7 @@ function roster(v) {
   if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
   $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
-  if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show();
+  if (BOOT.roster) ask(null, null); else show();
 }
 /* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
 function ask(draft, want) {
@@ -3413,7 +3425,7 @@ function ask(draft, want) {
   call("apiRosterRun", [draft, want], function (r) {
     if (my !== ROS.turn) { if (r.boot) BOOT = r.boot; return; }
     ROS.busy = false; if (r.need) { ROS.draft = r.need; ROS.res = null; show(); return; }
-    ROS.res = r; ROS.draft = r.draft ? r.me : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
+    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
@@ -3422,6 +3434,7 @@ function show(wait, done) {
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
   if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
   if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
+  if (b && b.old && r && r.steps && !ROS.draft && !ROS.sets) h += '<h3>今年度の名簿に替える手順</h3><ol class="ros">' + r.steps.map(function (s) { return '<li class="' + (s.say ? "todo" : "did") + '"><b>' + esc(s.name) + "</b><span>" + esc(s.say || "済んでいます") + "</span>" + (s.say && s.id === "soc" ? '<button type="button" data-reg="soc">登録し直す</button>' : "") + "</li>"; }).join("") + '<li class="todo"><b>校務盤</b><span>校務システムの全校の名簿を、下の枠に貼る<small>学習BASEは全学級が入れ替わり、前の年度の名簿も残ります。ほかのアプリには、選んだ組が入ります</small></span></li></ol>';
   if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";
   if (me && me.rows) {
     var no = me.rows.filter(function (x) { return !x[4]; });
@@ -3456,7 +3469,7 @@ $("ros").addEventListener("click", function (e) {
   else if (b.id === "roshw") ask("hw", null);
   else if (d.set !== undefined) took2(ROS.sets[+d.set]);
   else if (d.reg) { roster(false); manage(true, d.reg); }
-  else if (b.id === "rosno") { ROS.draft = ROS.res = null; if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show(); }
+  else if (b.id === "rosno") { ROS.draft = ROS.res = null; if (BOOT.roster) ask(null, null); else show(); }
   else if (b.id === "rosgo") { var sig = {}; ROS.res.apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; }); ask(ROS.draft, sig); }
   else if (b.id === "rosdel") {
     if (!d.sure) { d.sure = 1; b.textContent = "もう一度押すと消えます"; return; }
@@ -3590,7 +3603,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get TAP() { return TAP; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get TAP() { return TAP; }, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

@@ -4,13 +4,21 @@ var HubPaste = (function () {
   function half(s) { return String(s == null ? "" : s).normalize("NFKC").trim(); }
   function bare(s) { return half(s).replace(/\s/g, ""); }
   function two(s) { var m = /^(\d{1,2})[組年番]?$/.exec(bare(s)); return m ? +m[1] : 0; }
-  var COL = [["mail", /メール|mail|アドレス/i], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sk", /^せい$/], ["mk", /^めい$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /番号$|^番$|^no\.?$/i]];
-  /* 返す：{ sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
+  var COL = [["skip", /^正式(?!名前$)|保護者|緊急|兄弟/], ["full", /^正式名前$/], ["mail", /メール|mail|アドレス/i], ["code", /^(生徒コード|児童コード|児童ID|児童番号|学籍番号)$/i], ["sk", /^(せい|姓(ふりがな|よみ))$/], ["mk", /^(めい|名(ふりがな|よみ))$/], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /^(出席|名簿)?番号?$|^no\.?$/i]];
+  /* タブ区切り。セルの中の改行（Excel は "…" で囲む）で行を割らない */
+  function cells(text) { var rows = [], row = [], cell = "", q = false, head = true, t = String(text).replace(/\r\n?/g, "\n");
+    for (var i = 0; i < t.length; i++) { var ch = t[i];
+      if (q) { if (ch !== '"') cell += ch === "\n" ? " " : ch; else if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else if (ch === '"' && head && /^"(?:[^"]|"")*"(?=[\t\n]|$)/.test(t.slice(i, i + 4000))) { q = true; head = false; }
+      else if (ch === "\t" || ch === "\n") { row.push(cell.trim()); cell = ""; head = true; if (ch === "\n") { rows.push(row); row = []; } }
+      else { cell += ch; head = false; } }
+    row.push(cell.trim()); rows.push(row); return rows; }
+  /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
   function read(text) {
-    var v = String(text).replace(/\r\n?/g, "\n").split("\n").map(function (l) { return l.split("\t").map(function (c) { c = c.trim(); return /^".*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"').trim() : c; }); }).filter(function (r) { return r.some(Boolean); });
+    var v = cells(text).filter(function (r) { return r.some(Boolean); });
     var c = null, at = -1, g0 = 0, c0 = 0;
     for (var i = 0; i < Math.min(6, v.length) && !c; i++) {
-      var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (t[COL[k][0]] === undefined && COL[k][1].test(bare(h))) { t[COL[k][0]] = j; n++; break; } });
+      var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (COL[k][1].test(bare(h))) { if (COL[k][0] !== "skip" && t[COL[k][0]] === undefined) { t[COL[k][0]] = j; n++; } break; } });
       if ((t.name !== undefined || t.sei !== undefined) && !v[i].some(function (x) { return /^\d+$/.test(half(x)); })) { c = t; at = i; }
       else { var m = /(\d{1,2})年\s*(\d{1,2})組/.exec(half(v[i].join(" "))); if (m) { g0 = +m[1]; c0 = +m[2]; } }
     }
@@ -27,16 +35,20 @@ var HubPaste = (function () {
       if (c.name === undefined && c.kana !== undefined) { c.name = c.kana; delete c.kana; }
     }
     if (c.name === undefined && c.sei === undefined) return { sets: [], err: "氏名の列が見つかりません。見出しに「氏名」のある名簿を、見出しごと貼ってください" };
-    var by = {}, order = [], err = "";
+    var by = {}, order = [], err = "", school = [], many = {}, kana = function (q) { return (q("sk") + " " + q("mk")).trim() || q("kana"); };
+    if (c.grade !== undefined && c.cls !== undefined) v.slice(at + 1).forEach(function (r) { var g = two(r[c.grade]); if (g) many[g] = 1; });
+    many = Object.keys(many).length > 1;
     v.slice(at + 1).forEach(function (r) {
-      var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = (c.sei !== undefined ? q("sei") + " " + q("mei") : q("name")).replace(/\s+/g, " ").trim(); if (!name) return;
+      var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = ((q("sei") + " " + q("mei")).trim() || q("name") || q("full")).replace(/\s+/g, " ").trim(); if (!name) return;
+      if (many) { school.push([two(q("grade")), q("cls"), two(q("no")) || "", name, kana(q), q("mail").indexOf("@") > 0 ? q("mail") : "", q("code").split("@")[0]]); if (!two(q("cls")) || !two(q("no"))) return; } /* 特別支援学級など、組が数字でない児童は全校の表にだけ入れる */
       var g = two(q("grade")) || g0, k = two(q("cls")) || c0, id = g + "-" + k, s = by[id]; if (!s) { s = by[id] = { grade: g, cls: k, rows: [], seen: {} }; order.push(s); }
       var no = c.no === undefined ? s.rows.length + 1 : two(q("no")); if (!no) { err = err || name + "の番号が読めません"; return; }
       if (s.seen[no]) { err = err || (k ? k + "組の" : "") + no + "番が2回あります"; return; } s.seen[no] = 1;
-      var sex = q("sex").charAt(0); s.rows.push([no, name, c.sk !== undefined ? (q("sk") + " " + q("mk")).trim() : q("kana"), sex === "男" || sex === "女" ? sex : "", q("mail").indexOf("@") > 0 ? q("mail") : ""]);
+      var sex = q("sex").charAt(0); s.rows.push([no, name, kana(q), sex === "男" || sex === "女" ? sex : "", q("mail").indexOf("@") > 0 ? q("mail") : ""]);
     });
     order.forEach(function (s) { delete s.seen; s.rows.sort(function (a, b) { return a[0] - b[0]; }); });
     if (!order.length && !err) err = "児童が1人も読めませんでした";
+    order.sort(function (a, b) { return a.grade - b.grade || a.cls - b.cls; }); if (many) order.forEach(function (s) { s.school = school; });
     return { sets: err ? [] : order, err: err };
   }
   return { read: read };
@@ -46,7 +58,7 @@ function roster(v) {
   if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
   $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
-  if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show();
+  if (BOOT.roster) ask(null, null); else show();
 }
 /* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
 function ask(draft, want) {
@@ -54,7 +66,7 @@ function ask(draft, want) {
   call("apiRosterRun", [draft, want], function (r) {
     if (my !== ROS.turn) { if (r.boot) BOOT = r.boot; return; }
     ROS.busy = false; if (r.need) { ROS.draft = r.need; ROS.res = null; show(); return; }
-    ROS.res = r; ROS.draft = r.draft ? r.me : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
+    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
@@ -63,6 +75,7 @@ function show(wait, done) {
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
   if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
   if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
+  if (b && b.old && r && r.steps && !ROS.draft && !ROS.sets) h += '<h3>今年度の名簿に替える手順</h3><ol class="ros">' + r.steps.map(function (s) { return '<li class="' + (s.say ? "todo" : "did") + '"><b>' + esc(s.name) + "</b><span>" + esc(s.say || "済んでいます") + "</span>" + (s.say && s.id === "soc" ? '<button type="button" data-reg="soc">登録し直す</button>' : "") + "</li>"; }).join("") + '<li class="todo"><b>校務盤</b><span>校務システムの全校の名簿を、下の枠に貼る<small>学習BASEは全学級が入れ替わり、前の年度の名簿も残ります。ほかのアプリには、選んだ組が入ります</small></span></li></ol>';
   if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";
   if (me && me.rows) {
     var no = me.rows.filter(function (x) { return !x[4]; });
@@ -97,7 +110,7 @@ $("ros").addEventListener("click", function (e) {
   else if (b.id === "roshw") ask("hw", null);
   else if (d.set !== undefined) took2(ROS.sets[+d.set]);
   else if (d.reg) { roster(false); manage(true, d.reg); }
-  else if (b.id === "rosno") { ROS.draft = ROS.res = null; if (BOOT.roster && !BOOT.roster.old) ask(null, null); else show(); }
+  else if (b.id === "rosno") { ROS.draft = ROS.res = null; if (BOOT.roster) ask(null, null); else show(); }
   else if (b.id === "rosgo") { var sig = {}; ROS.res.apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; }); ask(ROS.draft, sig); }
   else if (b.id === "rosdel") {
     if (!d.sure) { d.sure = 1; b.textContent = "もう一度押すと消えます"; return; }

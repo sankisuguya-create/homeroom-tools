@@ -156,3 +156,51 @@ test('名簿：式になる文字・重なった番号・多すぎる名簿を�
   const w = world({ hw: hwBook([]) }); w.push(D([[1, '=IMPORTXML("x") 子', '', '', '']])); assert.ok(!/^=/.test(w.b.hw['名簿'][1][4]));
   assert.throws(() => w.run(D([kid(1), kid(1)])), /2回/); assert.throws(() => w.run(D(many(61))), /60人/); assert.throws(() => w.run({ rows: many(2) }), /学年と組/); assert.throws(() => w.run(D([kid(1, 'あ', 'a@b'), kid(2, 'い', 'a@b')])), /同じメール/);
 });
+
+/* ---- 年度替わり：全校の名簿を貼る ---- */
+const APR = new Date('2027-04-06T09:00:00+09:00'), SH = ['メール', '学年', '組', '番号', '姓', '名', 'せい', 'めい', '学習者ID'];
+/* 前の年度の全校：1〜6年×2組×10人。児童は入学年度と通し番号で見分ける（c<学年>x<n>） */
+const uid = (g, n) => `7${g}${String(n).padStart(4, '0')}`, nameOf = (g, n) => ['学' + '一二三四五六七'[g], '子' + String(n).padStart(2, '0')];
+const lastYear = () => [1, 2, 3, 4, 5, 6].flatMap(g => Array.from({ length: 20 }, (_, i) => [`${uid(g, i)}@s.example.com`, String(g), String(i < 10 ? 1 : 2), String(i % 10 + 1), ...nameOf(g, i), '', '', `L${g}x${i}`]));
+/* 今年度：学年が1つ上がり、組は1人おきに入れ替わる。1年は新しい児童 */
+const thisYear = (code = true, first = true) => [...(first ? [0] : []), 1, 2, 3, 4, 5].flatMap(g => Array.from({ length: 20 }, (_, i) => [g + 1, i % 2 ? '1' : '2', Math.floor(i / 2) + 1, nameOf(g, i).join(' '), '', '', code ? uid(g, i) : '']));
+const mineOf = s => ({ grade: 4, cls: 2, rows: s.filter(r => r[0] === 4 && r[1] === '2').map(r => [r[2], r[3], '', '男', '']), school: s });
+function april(o = {}) {
+  const b = { [IDS.hw]: hwBook([['', '3', '1', '1', '前 子']]), [IDS.note]: { ...noteBook([['S1', '1', '前 子', '']]), '設定': [['キー', '値'], ['学級', '3年3組'], ['年度', '2027']] }, [IDS.soc]: { ...socBook([], [['1学期', '32', '']]), $name: 'ソシオメトリ分析（2027年度）' }, [IDS.base]: { roster: [SH, ...lastYear()] } };
+  const g = makeGas(code, { books: b, now: o.now || APR, props: { ...Object.fromEntries(Object.entries(IDS).map(([k, v]) => ['app_' + k, JSON.stringify({ sheet: v })])), ...o.props } }), run = (d, go = null) => plain(g.ctx.apiRosterRun(d, go)), of = (r, id) => r.apps.find(a => a.id === id);
+  return { g, b, run, of, push: d => { const r = run(d); return run(d, Object.fromEntries(r.apps.filter(a => a.n && !a.stop).map(a => [a.id, a.sig]))); } };
+}
+test('年度替わり：全校の名簿を1回貼ると、前の年度を残して全学級が入れ替わり、記録のつながり（メール・学習者ID）は同じ児童に付いて行く', () => {
+  const w = april(), s = thisYear(), see = w.run(mineOf(s)); assert.deepEqual(w.g.wrote, []); assert.match(w.of(see, 'base').say.join(), /全校120人.*roster_2026/); assert.match(w.of(see, 'base').left.join(), /つながる児童：100人/);
+  const r = w.push(mineOf(s)); assert.ok(r.apps.every(a => a.did), JSON.stringify(r.apps.map(a => a.stop)));
+  const now = w.b[IDS.base].roster; assert.deepEqual(w.b[IDS.base].roster_2026, [SH, ...lastYear()]); assert.equal(now.length, 121);
+  for (const x of now.slice(1)) if (x[1] !== '1') { const was = lastYear().find(y => y[4] === x[4] && y[5] === x[5]); assert.equal(x[0], was[0]); assert.equal(x[8], was[8]); assert.equal(+x[1], +was[1] + 1); }
+  const one = now.filter(x => x[1] === '1'); assert.equal(one.length, 20); assert.ok(one.every(x => /^70\d{4}@s\.example\.com$/.test(x[0]) && x[8] === ''), '新1年は、メールは決まりどおり、学習者IDは空');
+  assert.match(w.b[IDS.hw]['名簿'][1][0], /@s\.example\.com$/, '自分の組のメールも、全校の名簿から入る'); assert.equal(w.b[IDS.note]['設定'][1][1], '4年2組');
+  const n = w.g.wrote.length; w.push(mineOf(s)); assert.equal(w.g.wrote.length, n, '2回目は何も書かない'); assert.ok(!/学三|7\d{5}/.test(JSON.stringify(Object.keys(JSON.parse(w.g.props.roster)))) && JSON.parse(w.g.props.roster).rows.length === 10, '全校の名簿は覚えない');
+});
+test('年度替わり：児童コードが無くても、学年と氏名でつなぐ。同姓同名は、取り違えずに空けて知らせる', () => {
+  const w = april(), s = thisYear(false); const roster = w.b[IDS.base].roster, a = roster.filter(r => r[1] === '3'); a[1][4] = a[0][4]; a[1][5] = a[0][5]; s.filter(r => r[0] === 4)[1][3] = s.filter(r => r[0] === 4)[0][3];
+  const r = w.push(mineOf(s)); assert.ok(w.of(r, 'base').did); assert.match(w.of(r, 'base').left.join() + w.of(w.run(mineOf(s)), 'base').left.join(), /つながらない|メール/);
+  const two = w.b[IDS.base].roster.filter(x => x[1] === '4' && x[5] === '子00'); assert.equal(two.length, 2); assert.ok(two.every(x => x[0] === '' && x[8] === ''));
+});
+test('年度替わり：足りない学年・3月・年の途中・見覚えのない写しでは、1件も書かずに止まる', () => {
+  let w = april(), r = w.push(mineOf(thisYear().filter(x => x[0] !== 5))); assert.match(w.of(r, 'base').stop, /5年がいません/); assert.ok(!w.g.wrote.some(x => x.startsWith(IDS.base)));
+  for (const d of ['2027-03-25', '2027-09-10']) { w = april({ now: new Date(d + 'T09:00:00+09:00') }); r = w.push(mineOf(thisYear())); assert.match(w.of(r, 'base').stop, /4〜6月/); assert.ok(!w.g.wrote.some(x => x.startsWith(IDS.base))); }
+  w = april(); w.b[IDS.base].roster_2026 = [SH, lastYear()[0]]; r = w.push(mineOf(thisYear())); assert.match(w.of(r, 'base').stop, /もうあります/); assert.equal(w.b[IDS.base].roster.length, 121);
+});
+test('年度替わり：1年と特別支援学級。後から貼り直せば足りない児童だけ足す。違う組は直さずに知らせる', () => {
+  const w = april(), s = thisYear(true, false); s.find(x => x[0] === 6)[1] = 'ひまわり'; let r = w.push(mineOf(s)); assert.ok(w.of(r, 'base').did); assert.equal(w.b[IDS.base].roster.length, 101); assert.ok(w.b[IDS.base].roster.some(x => x[2] === 'ひまわり' && x[8]));
+  const t = thisYear(); t.find(x => x[0] === 6)[1] = 'ひまわり'; t.find(x => x[0] === 5)[2] = 40; r = w.push(mineOf(t)); assert.equal(w.b[IDS.base].roster.length, 121); assert.match(w.of(r, 'base').left.join(), /5年2組40番/); assert.equal(w.b[IDS.base].roster_2026.length, 121);
+});
+test('年度替わり：学習BASEを先に手で空けていても、前の年度の名簿からメールを引き継ぐ', () => {
+  const w = april(), s = mineOf(thisYear(false)); delete s.school; w.b[IDS.base].roster_2026 = w.b[IDS.base].roster; w.b[IDS.base].roster = [SH]; const r = w.push(s); assert.ok(w.of(r, 'base').did); assert.ok(w.b[IDS.base].roster.slice(1).every(x => /@s\.example/.test(x[0])));
+});
+test('年度替わり：ノート評価と人間関係分析は、前の年度のままなら書かず、先にすることを言う。名簿が古い時は手順を出す', () => {
+  const w = april({ props: { roster: JSON.stringify({ v: 'a', fy: 2026, grade: 3, cls: 3, at: '2026-04-08', rows: [[1, '前 子', '', '', '']], sent: {} }) } }); w.b[IDS.note]['設定'][2][1] = '2026'; w.b[IDS.soc].$name = 'ソシオメトリ分析（2026年度）';
+  const o = w.run(null); assert.ok(o.old); assert.deepEqual(o.steps.map(x => !!x.say), [true, true]); const r = w.push(mineOf(thisYear())); assert.match(w.of(r, 'note').stop, /年度を保存して進める/); assert.match(w.of(r, 'soc').stop, /今年度のシート/); assert.ok(!w.g.wrote.some(x => x.startsWith(IDS.note) || x.startsWith(IDS.soc)));
+  w.b[IDS.note]['設定'][2][1] = '2027'; w.b[IDS.soc].$name = 'ソシオメトリ分析（2027年度）'; const again = w.run(null); assert.ok(w.of(again, 'note').n && w.of(again, 'soc').n, '済ませて開き直せば、貼り直さずに配れる');
+});
+test('持ち上がり：氏名が同じでも、宿題チェックの学年と組を直す', () => {
+  const w = world({ hw: hwBook(many(5).map(k => ['', '4', '2', k[0], k[1]])) }); w.push(D(many(5))); assert.ok(w.b.hw['名簿'].slice(1).every(r => r[1] === '5' && r[2] === '1'));
+});
