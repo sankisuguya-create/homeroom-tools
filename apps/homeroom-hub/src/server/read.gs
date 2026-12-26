@@ -46,6 +46,9 @@ var HubRead = (function () {
 
   /* 一回の提出物：まだそろっていない件数 */
   function forms(sheet, today) {
+    need(sheet("名簿"), "名簿"); need(sheet("日の品目"), "日の品目");
+    /* 宿題チェックは、このシートを初めて使った時に作る。無いのは故障ではないが、「0件」とも言わない */
+    if (!sheet("一回の提出物")) return { say: "一回の提出物は、まだ使っていません" };
     var nos = roster(sheet, today), lo = yearStart(today), list = [];
     body(sheet("一回の提出物")).forEach(function (r) {
       if (!str(r[0]) || str(r[5]) || day(r[4]) < lo) return;
@@ -53,7 +56,7 @@ var HubRead = (function () {
       list.push(nos.some(function (n) { return !ok[n]; }));
     });
     var on = []; list.forEach(function (v, i) { if (v) on.push(i); });
-    return { left: on.length, unit: "件", say: on.length ? "" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
+    return { left: on.length, unit: "件", say: on.length ? "" : list.length ? "集めている提出物は、全員そろいました" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
   }
 
   /* 「ハブ連携」シート：アプリの側が、決まった形で書いておく（docs/contract.md）。[種類, 項目, 値] の行 */

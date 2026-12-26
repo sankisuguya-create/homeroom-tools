@@ -33,6 +33,13 @@ test('読めないアプリがあっても、ほかのアプリの様子は届�
   const r = plain(g.ctx.apiStatus([{ id: 'x', read: '', sheet: 'C'.repeat(44) }, { id: 'y', read: 'homework', sheet: ID2 }, { id: 'z', read: '', sheet: ID2 }, { id: 'hw', read: 'homework', sheet: ID }])).apps;
   assert.match(r.x.err, /権限/); assert.match(r.y.err, /ちがうスプレッドシート/); assert.match(r.z.err, /ハブ連携/); assert.equal(r.hw.left, 3);
 });
+test('提出物：ちがうファイルは知らせ、まだ使っていない・全員そろった・集めていないを言い分ける', () => {
+  const b = sampleBook(), ask = book => plain(makeGas(code, { books: { [ID]: book }, now: NOW }).ctx.apiStatus([{ id: 'f', read: 'forms', sheet: ID }])).apps.f, name = '一回の提出物';
+  assert.match(ask({ 'シート1': [['a']] }).err, /ちがうスプレッドシート/);
+  const { [name]: rows, ...none } = b, r = ask(none); assert.match(r.say, /まだ使っていません/); assert.equal(r.left, undefined);
+  assert.match(ask({ ...none, [name]: [rows[0]] }).say, /ありません/);
+  assert.match(ask({ ...none, [name]: rows.map((x, i) => i ? [...x.slice(0, 7), Array.from({ length: 40 }, (_, k) => k + 1).join(','), ''] : x) }).say, /全員そろいました/);
+});
 test('「ハブ連携」シートを読む。きょうの物でなければ、残りの数は出さない', () => {
   const rows = [['種類', '項目', '値'], ['更新', '', '2026-05-12 08:20'], ['残り', '人', '4'], ['マス', '6', '30:1,3,99'], ['送る', 'seat', '7'], ['受ける', 'css', '3'], ['止めた', 'css', '12番の氏名が違います'], ['取り込み画面', '', '1'], ['自動', '入', ''], ['知らない', 'a', 'b']];
   const g = makeGas(code, { books: { [ID]: { 'ハブ連携': rows } }, now: NOW }), ask = () => plain(g.ctx.apiStatus([{ id: 'n', read: '', sheet: ID }])).apps.n;
