@@ -33,7 +33,7 @@
 
 1. 「アプリの管理」で、宿題チェック・ノート評価・人間関係分析・学習BASE の「記録のスプレッドシートのURL」を登録しておく（最初の1回だけ。編集できる人のアカウントで）
 2. CSS で「名簿」→ 自分の組 →「名簿の管理」→「席替え用にコピー」を押す
-3. 校務盤の「名簿」（または CSS の線が刺さっている盤の口）を開き、枠に貼る。アプリごとに何が変わるかが出る
+3. 校務盤の「名簿」（または盤の、CSS の脇にある金色の小さなノード）を開き、枠に貼る。アプリごとに何が変わるかが出る
 4. 「○つのアプリに反映する」を押す。グループ分けは、次に開いた時から同じ名簿になる
 
 - Excel の名簿でもよい（見出しごと）。学年の名簿を貼ると、組を選べる。宿題チェックの名簿をもとにもできる
@@ -81,7 +81,7 @@
 ```
 python3 scripts/build.py
 node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
-node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font・move・roster を付けると、その部分だけ
+node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font・move・roster・back を付けると、その部分だけ
 ```
 
 設計の決定は [docs/design.md](docs/design.md)、個人情報の置き場は [docs/pii-map.md](docs/pii-map.md)。

@@ -31,13 +31,14 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 [hidden]{display:none!important}
 #now{border-color:transparent;font-weight:400;color:var(--sub)}#reg[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #first,#stop{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}#first p{margin:0}#stop{bottom:auto;top:12px;z-index:8;border-color:var(--bad);color:var(--bad);font-weight:700}
+#flip{position:absolute;right:12px;top:12px;z-index:2}#flip[hidden]{display:none}
 #toast{z-index:9;max-width:calc(100% - 24px)}
 .full{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:8px 12px 40px}.full .in{max-width:760px;margin:0 auto}.full h2{font-size:19px;margin:0}.full ul{list-style:none;margin:0;padding:0}.full li{border-bottom:1px dashed var(--line)}
 .rw{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-radius:10px;padding:0 10px;text-align:left}.rw:hover{background:rgba(127,165,220,.16)}.rw b{flex:1}.rw span{font-size:14px;font-weight:400;color:var(--sub)}.rw img,.rw .ch{width:30px;height:30px;flex:none}.rw .ch{display:grid;place-items:center;border:2px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700}
 .full form{display:grid;gap:12px;padding:6px 10px 18px 52px}.full label{display:grid;gap:4px;font-size:14px;color:var(--sub)}.full input,.full select,#paste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.full :is(input,select,textarea):focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .full .sub{margin:0;font-size:14px;color:var(--sub)}.full .fld{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0;font-size:14px}.full fieldset{border:1px dashed var(--line);border-radius:12px;margin:0;padding:8px 12px 12px;display:grid;gap:8px;justify-items:start}.full legend{font-size:14px;color:var(--sub);padding:0 6px}.full .lk{display:grid;grid-template-columns:1fr 1fr 1.2fr 44px;width:100%;gap:6px}.full .lk button{padding:0}
 #err,#probe,#bulk{font-size:14px;color:var(--hot);font-weight:700}#paste{min-height:110px;padding:8px 10px;resize:vertical}.tools{display:grid;gap:10px;margin:12px 0}.tools details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}.tools summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}.tools details>*:not(summary){margin:0 0 12px}
-@media(max-width:760px){header{overflow-x:auto}header button{white-space:nowrap}#now{display:none}.full form{padding-left:10px}.full .lk{grid-template-columns:1fr 1fr}.full .lk button{grid-column:2;justify-self:end;width:44px}}
+@media(max-width:760px){header{overflow-x:auto}header>*{flex:none}header button{white-space:nowrap}#now{display:none}.full form{padding-left:10px}.full .lk{grid-template-columns:1fr 1fr}.full .lk button{grid-column:2;justify-self:end;width:44px}}
 @media(max-width:760px){.many .mini:not(.wait):not(.fail):not(.did) small{display:none}}
 #brand{display:flex;align-items:center;gap:8px;margin:0 8px 0 4px;font-size:18px;color:var(--ink);white-space:nowrap}#brand img{width:36px;height:36px}@media(max-width:760px){#brand{display:none}}
 .full .fld>button{min-width:128px}.full .tools .fld>button{width:232px;padding:0 8px;white-space:nowrap}
@@ -56,7 +57,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><button id="flip" type="button">裏を見る</button><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
@@ -74,45 +75,34 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
              gone:true … 使わなくなった（図から消える） / gone:"css" … css にまとめた（つながりは css へ付け替わる）
            cell … 図の中の置き場 [横, 縦]（中心が [0, 0]、横2は段の細かい道具の列）。書かなければ、つながる相手の近くの空きに自動で入る。
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
-           kind … core=中心 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
+           kind … core=名簿のもと（黒いつやの板） / paste=名簿を貼る所 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
+           beside … そのアプリの脇に付く小さなノード。自分の置き場は持たず、相手が動けば一緒に動く
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
            give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
-     tap   名簿の線。a のアプリから、盤そのものに刺さる。盤に貼った名簿は、give のアプリと、中に入っているグループ分けへ配られる
+     feed  名簿の小さなノード（kind:"paste"）から、盤の裏の配線で名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
+           quiet … 盤の表に線を引かない（アプリを押した時の画面にだけ出す）。CSS は、どのアプリとも直接つながっていない
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
   apps: [
-    { id: "c4", name: "C4th", kind: "out", cell: [0, -1], icon: "c4" },
-    { id: "css", name: "CSS", kind: "core", cell: [0, 0] },
+    { id: "css", name: "CSS", kind: "core", cell: [-2, -1] },
+    { id: "ros", name: "名簿", kind: "paste", beside: "css" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [1, 0] },
-    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
+    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0] },
+    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 0] },
     { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc", bondAt: 26 },
-    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], page: "grp" },
+    { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
     { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 2] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
-  tap: { a: "css", what: "名簿" },
   links: [
-    {
-      a: "c4",
-      b: "css",
-      what: "名簿",
-      icons: ["roster"],
-      how: "hand",
-      note: "C4thの名簿をコピーして、CSSに貼ります",
-      path: [
-        [0, -201],
-        [0, -127],
-      ],
-    },
     {
       a: "css",
       b: "seat",
@@ -120,12 +110,7 @@ var HUB_CATALOG = {
       icons: ["care", "apart"],
       how: "hand",
       note: "CSSの「席替え用にコピー」を押して、席替えに貼ります",
-      path: [
-        [-127, 54],
-        [-164, 54],
-        [-164, 253],
-        [-201, 253],
-      ],
+      quiet: true,
     },
     {
       a: "css",
@@ -134,12 +119,7 @@ var HUB_CATALOG = {
       icons: ["apart"],
       how: "plan",
       note: "離す理由は送りません",
-      path: [
-        [-127, -54],
-        [-164, -54],
-        [-164, -285],
-        [-201, -285],
-      ],
+      quiet: true,
     },
     {
       a: "soc",
@@ -148,10 +128,7 @@ var HUB_CATALOG = {
       icons: ["mix"],
       how: "plan",
       note: "3学期の終わりに使います",
-      path: [
-        [0, 201],
-        [0, 127],
-      ],
+      quiet: true,
     },
     {
       a: "seat",
@@ -173,8 +150,10 @@ var HUB_CATALOG = {
       how: "plan",
       note: "送るのは番号だけです",
       path: [
-        [-285, -84],
-        [-285, -201],
+        [-201, -28.5],
+        [-142.5, -28.5],
+        [-142.5, -285],
+        [-84, -285],
       ],
     },
   ],
@@ -206,8 +185,10 @@ var HubModel = (function () {
         cell: a.cell || null,
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
+        beside: a.beside || "",
         read: a.read || "",
         give: !!a.give,
+        feed: !!(a.give || a.feed),
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
@@ -250,7 +231,7 @@ var HubModel = (function () {
       }
       return own(all, id) ? id : "";
     }
-    /* 中心のアプリをまとめた時は、まとめた先が中心の置き場と役目を引き継ぐ */
+    /* 名簿のもと（CSS）をまとめた時は、まとめた先がその置き場と役目を引き継ぐ */
     order.forEach(function (id) {
       var to = own(went, id) && real(id);
       if (to && all[id].kind === "core") {
@@ -277,10 +258,12 @@ var HubModel = (function () {
         n.cell = seats[n.spot];
         n.set = true;
       }
-      n.big = n.kind === "core";
+      n.core = n.kind === "core";
+      n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";
-      n.c = n.tool || n.out ? "" : n.kind;
+      n.beside = n.beside && !own(went, real(n.beside)) ? real(n.beside) : "";
+      n.c = n.tool || n.out || n.paste ? "" : n.kind;
       nodes[id] = n;
     });
 
@@ -303,6 +286,7 @@ var HubModel = (function () {
         (l.icons || []).forEach(function (i) {
           if (old.icons.indexOf(i) < 0 && old.icons.length < 3) old.icons.push(i);
         });
+        if (!l.quiet) old.quiet = false;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -314,11 +298,20 @@ var HubModel = (function () {
         icons: (l.icons || []).slice(),
         how: l.how,
         note: l.note || "",
+        quiet: !!l.quiet,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    var tap = catalog.tap && real(catalog.tap.a) ? { a: real(catalog.tap.a), what: catalog.tap.what } : null;
-    return { nodes: nodes, links: links, away: away, real: real, tap: tap };
+    /* 名簿の配線：貼る所から、受け取るアプリへ。盤の裏を通る */
+    var feeds = {},
+      paste = Object.keys(nodes).filter(function (id) {
+        return nodes[id].paste;
+      })[0];
+    if (paste)
+      Object.keys(nodes).forEach(function (id) {
+        if (nodes[id].feed) feeds[id] = { a: paste, b: id };
+      });
+    return { nodes: nodes, links: links, away: away, real: real, feeds: feeds };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */
@@ -347,7 +340,7 @@ var HubLayout = (function () {
     G = D / 10,
     ROW = 192;
   function size(n) {
-    return n.big ? 236 : n.tool ? 116 : 150;
+    return n.paste ? 84 : n.tool ? 116 : 150;
   }
   /* 盤の範囲 [左の列, 右の列, 上の段, 下の段]。横2の列だけは、道具を多く並べられるように段が細かい */
   var AREA = [-2, 2, -1, 1],
@@ -373,9 +366,9 @@ var HubLayout = (function () {
     }
     return out;
   }
-  /* そのアプリを、そこに置けるか。中心のアプリは大きいので、段の細かい列には入らない */
-  function fits(n, c, a) {
-    if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger) || (n.big && c[0] === FINE)) return false;
+  /* そこが、置ける場所か */
+  function fits(c, a) {
+    if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger)) return false;
     if (c[0] < a[0] || c[0] > a[1]) return false;
     return c[0] === FINE ? fine(a).indexOf(c[1]) >= 0 : c[1] >= a[2] && c[1] <= a[3];
   }
@@ -405,12 +398,15 @@ var HubLayout = (function () {
     function key(c) {
       return c[0] + "," + c[1];
     }
+    var pets = Object.keys(nodes).filter(function (id) {
+      return nodes[id].beside && nodes[nodes[id].beside];
+    });
     /* 先生が決めた置き場を先に取る。同じ場所を2つが使う時は、後のアプリを近い空きへ */
     [true, false].forEach(function (set) {
       Object.keys(nodes).forEach(function (id) {
         var n = nodes[id];
-        if (!!n.set !== set) return;
-        if (fits(n, n.cell, LIMIT) && !used[key(n.cell)]) {
+        if (!!n.set !== set || pets.indexOf(id) >= 0) return;
+        if (fits(n.cell, LIMIT) && !used[key(n.cell)]) {
           used[key(n.cell)] = id;
           put(n, n.cell);
         } else later.push(id);
@@ -457,6 +453,7 @@ var HubLayout = (function () {
     /* 盤は、決めた範囲と、置いてある全部のアプリを含む大きさにする */
     Object.keys(nodes).forEach(function (id) {
       var c = nodes[id].cell;
+      if (pets.indexOf(id) >= 0) return;
       a[0] = Math.min(a[0], c[0]);
       a[1] = Math.max(a[1], c[0]);
       if (c[0] !== FINE) {
@@ -469,13 +466,20 @@ var HubLayout = (function () {
         }
     });
     var b = { x0: a[0] * D - 96, x1: a[1] * D + 96, y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
-    Object.keys(nodes).forEach(function (id) {
-      var n = nodes[id];
-      if (!n.big) return;
-      b.x0 = Math.min(b.x0, n.x - 140);
-      b.x1 = Math.max(b.x1, n.x + 200); /* 右と手前は、名簿の線が刺さる所の分だけ広く */
-      b.y0 = Math.min(b.y0, n.y - 140);
-      b.y1 = Math.max(b.y1, n.y + 200);
+    /* 脇に付くノード：相手と隣の列の間。右が板の端なら左、どちらも無ければ板を広げる。
+       段の細かい列は上下が詰まっていて、左をふさぐと線の出口が無くなる。その列の左の口は、いつも空けておく */
+    pets.forEach(function (id) {
+      var n = nodes[id],
+        m = nodes[n.beside],
+        s = m.cell[0] === FINE - 1 ? -1 : 1;
+      n.w = size(n);
+      n.cell = null;
+      var far = SIDE + n.w / 2 + 12;
+      if (s > 0 && m.x + far > b.x1 && m.cell[0] !== FINE && m.x - far >= b.x0) s = -1;
+      if (s > 0) b.x1 = Math.max(b.x1, m.x + far);
+      else b.x0 = Math.min(b.x0, m.x - far);
+      n.x = m.x + s * SIDE;
+      n.y = m.y;
     });
     return b;
   }
@@ -506,6 +510,8 @@ var HubLayout = (function () {
     });
     return out;
   }
+  /* 脇に付くノードと相手の、中心どうしの間。相手からの線が見える分だけ離す */
+  var SIDE = 155;
   var DIR = [
     [1, 0],
     [-1, 0],
@@ -513,7 +519,8 @@ var HubLayout = (function () {
     [0, -1],
   ];
 
-  function route(nodes, links, board, ties, tap) {
+  /* tree … 裏の配線。1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
+  function route(nodes, links, board, ties, tree) {
     var x0 = Math.ceil((board.x0 + 12) / G),
       x1 = Math.floor((board.x1 - 12) / G),
       y0 = Math.ceil((board.y0 + 12) / G),
@@ -588,29 +595,12 @@ var HubLayout = (function () {
         }
       return true;
     }
-    /* 名簿の線：中心のアプリの手前の面から出て、右手前の角の、盤の面に刺さる。そこは、ほかの線を通さない */
-    if (tap && nodes[tap.a]) {
-      var tn = nodes[tap.a],
-        r0 = tn.w / 2;
-      tap.w = 42;
-      tap.x = tn.x + r0 + 48;
-      tap.y = tn.y + r0 + 48;
-      tap.raw = [
-        [tn.x + 2 * G, tn.y + r0 + 9],
-        [tn.x + 2 * G, tap.y],
-        [tap.x - tap.w / 2 + 6, tap.y],
-      ];
-      walk(tap.raw, function (s) {
-        wall[s] = tap.a;
-      });
-      for (var tx = Math.ceil((tap.x - 32) / G); tx <= (tap.x + 32) / G; tx++) for (var ty = Math.ceil((tap.y - 32) / G); ty <= (tap.y + 32) / G; ty++) wall[id(tx, ty)] = tap.a;
-      plug(tn, tap.raw[0]);
-    }
     var rest = [];
     Object.keys(links).forEach(function (j) {
       var l = links[j],
         a = nodes[l.a],
         b = nodes[l.b];
+      if (l.quiet) return;
       if (clear(l.path, a, b)) {
         l.raw = l.path;
         lay(l.raw);
@@ -654,7 +644,7 @@ var HubLayout = (function () {
     }
     var base = [edge, spot, mouth],
       least = null;
-    for (var turn = 0; turn < 5 && (!least || least.n); turn++) {
+    for (var turn = 0; turn < (tree ? 1 : 5) && (!least || least.n); turn++) {
       edge = same(base[0]);
       spot = same(base[1]);
       mouth = base[2];
@@ -727,6 +717,7 @@ var HubLayout = (function () {
         return g[0] >= x0 && g[0] <= x1 && g[1] >= y0 && g[1] <= y1;
       }
       function start(n, q) {
+        if (tree) return q.off * 0.35;
         return q.off * 0.35 + free(n, q.p) * 25;
       }
       ports(b).forEach(function (q) {
@@ -734,6 +725,7 @@ var HubLayout = (function () {
       });
       ports(a).forEach(function (q) {
         if (!inside(q.g) || wall[id(q.g[0], q.g[1])] !== undefined) return;
+        if (tree && mouth[a.id] && mouth[a.id][0] + "" !== q.p + "") return;
         var s = id(q.g[0], q.g[1]) * 4 + q.d,
           c = start(a, q);
         if (cost[s] === undefined || c < cost[s]) {
@@ -765,7 +757,7 @@ var HubLayout = (function () {
           if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
           var q = id(nx, ny);
           if (wall[q] !== undefined) continue;
-          var c = cost[s] + 1 + (t === d ? 0 : 3) + (edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
+          var c = cost[s] + (tree && edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 0.1 : 1) + (t === d ? 0 : 3) + (tree ? 0 : edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;
@@ -809,7 +801,8 @@ var HubLayout = (function () {
       .map(function (i) {
         return { a: i, b: nodes[i].bond, at: nodes[i].bondAt };
       });
-    route(nodes, model.links, b, model.ties, model.tap);
+    route(nodes, model.links, b, model.ties);
+    route(nodes, model.feeds, b, [], true); /* 裏の配線。表の線とは別の面なので、重なってよい */
     return b;
   }
   return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea };
@@ -848,7 +841,8 @@ var D = 285,
     clay: { send: ["#3f97e8", "#3f97e8"], tie: ["#f5b8d6", "#f5b8d6"], learn: ["#c7e58a", "#c7e58a"] },
   };
 function hue(n) {
-  return n.big || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
+  if (n.paste) return "#dcc692";
+  return n.core || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
 /* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
 var NODES = {},
@@ -918,7 +912,6 @@ var iconFace = "icon",
   Q,
   pal = {},
   wires = [],
-  TAP = null /* 盤に刺さる、名簿の線 */,
   toastT;
 var HOME = { yaw: 17, tilt: 52 },
   view = { yaw: 17, tilt: 52 },
@@ -941,7 +934,7 @@ function setCam() {
   SN = Math.sin(a);
   ST = Math.sin(b);
   CT = Math.cos(b);
-  if (cam.tilt > 89.9) CT = 0;
+  if (Math.abs(cam.tilt) > 89.9) CT = 0;
   k = cam.k;
   quarter = Math.round(cam.yaw / 90) * 90;
   tc = Math.cos((cam.yaw - quarter) * RAD);
@@ -1067,7 +1060,7 @@ function missing(i) {
 }
 function level(i) {
   var n = NODES[i];
-  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
+  return n.tool || n.out || n.paste || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
@@ -1077,10 +1070,12 @@ function why(i) {
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
+  if (n.paste) return rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
+  if (NODES[i].paste) return floatH();
   return [0, 15, 40][level(i)];
 }
 /* 壁：dir=1 は手前を向く面（箱の側面）、-1 は奥の面（孔の内側） */
@@ -1110,6 +1105,7 @@ function gap(id) {
   return off[id] || NODES[id].out || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
 function hole(g, id) {
+  if (NODES[id].paste) return; /* 盤の上に浮いていて、孔は無い */
   var n = NODES[id],
     G = gap(id),
     p = round(n, n.w + G * 2, n.w * 0.2 + G * 0.8);
@@ -1140,6 +1136,7 @@ function hole(g, id) {
   }
 }
 function block(g, id, lift, small) {
+  if (NODES[id].paste) return drawPaste(g, id);
   var n = NODES[id],
     o = off[id],
     empty = o || n.out,
@@ -1148,7 +1145,7 @@ function block(g, id, lift, small) {
     fill = hue(n);
   if (!empty) {
     var side = function (v) {
-      if (n.big || fill === "#14161b") {
+      if (n.core || fill === "#14161b") {
         var q = Math.round(6 + 52 * Math.pow(v, 6));
         return "rgb(" + q + "," + (q + 2) + "," + (q + 7) + ")";
       }
@@ -1176,7 +1173,7 @@ function block(g, id, lift, small) {
     shape(g, p, h);
     g.fillStyle = fill;
     g.fill();
-    if (n.big) {
+    if (n.core) {
       var a = n.w / 2,
         c0 = local(n, -a, -a, h),
         c1 = local(n, a, a, h),
@@ -1252,11 +1249,11 @@ var GLYPH = {
   soc: c0(6, 7, 2.5) + c0(18, 9, 2.5) + c0(11, 18, 2.5) + "M8.500 7.400l7 1.200M7 9.300l3 6.400M16.500 11l-4 5",
   seat: "M3 4h7v5H3zM14 15h7v5h-7zM14 6h3a2 2 0 0 1 2 2v4M16.500 9.500 19 12l2.500-2.500M10 18H7a2 2 0 0 1-2-2v-4M2.500 14.500 5 12l2.500 2.500",
   grp: c0(6, 6, 2) + c0(11, 6, 2) + c0(8.5, 10.5, 2) + c0(14, 15, 2) + c0(19, 15, 2) + c0(16.5, 19.5, 2),
-  c4: "M6 5h12v16H6zM9.500 5V3h5v2M12 10v6M9.500 13.500 12 16l2.500-2.500",
   plan: "M4 6h16v14H4zM4 10h16M8 3.500V7M16 3.500V7M8 14h3M13.500 14h3",
   clock: c0(12, 12, 8.5) + "M12 7v5l3.500 2",
   map: "M4 4h16v16H4zM4 11h7V4M11 15v5M15 11h5",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  ros: "M6 5h12v16H6zM9.500 5V3h5v2M9 11h6M9 14.500h6",
   off: "M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
   open: "M8 16 16 8M9.500 8H16v6.500",
   sync: "M19 11a7 7 0 0 0-12.500-3.500M5 4v4h4M5 13a7 7 0 0 0 12.500 3.500M19 20v-4h-4",
@@ -1304,8 +1301,8 @@ function glyph(g, i, x, y, z, col, w) {
 }
 function tint(id) {
   var n = NODES[id],
-    dark = n.big || (skin === "black" && n.c),
-    acc = n.big ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
+    dark = n.core || (skin === "black" && n.c),
+    acc = n.core ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
   return {
     ink: dark ? "#eef2f9" : n.tool || n.out ? pal.ink : "#071426",
     dim: dark ? "rgba(225,232,246,.3)" : n.tool || n.out ? (pal.paper ? "rgba(23,39,63,.32)" : "rgba(238,245,255,.34)") : "rgba(7,20,38,.3)",
@@ -1337,7 +1334,7 @@ function waiting(i) {
 /* 押せる部品。「いま取り込む」「自動」は、受け取るアプリがその画面を持っていると「ハブ連携」に書いている時だけ出す */
 function slots(i, big) {
   var n = NODES[i];
-  if (off[i] || n.out) return [];
+  if (off[i] || n.out || n.paste) return [];
   var sync = n.pull && waiting(i).length,
     auto = n.auto !== undefined && needs(i).length,
     o = [];
@@ -1479,12 +1476,16 @@ function plane(g, id, h, f) {
   g.restore();
 }
 function spread(id) {
-  return face === "layer" && CT > 0.05 && !off[id] && !NODES[id].out && (id === sel || (!sel && id === hover));
+  return face === "layer" && CT > 0.05 && !off[id] && !NODES[id].out && !NODES[id].paste && (id === sel || (!sel && id === hover));
 }
 function faceOn(g, id, h, small) {
   var n = NODES[id],
     o = off[id];
   plane(g, id, h, function (t) {
+    if (n.paste) {
+      glyph(g, id, 0, 0, 104, BOOT.roster ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      return;
+    }
     if (o) {
       g.globalAlpha *= 0.42;
       glyph(g, id, 0, small ? -10 : 0, small ? 74 : 84, pal.paper ? "#1f3048" : "#9db4d3", 1.5);
@@ -1492,7 +1493,7 @@ function faceOn(g, id, h, small) {
     }
     if (small) {
       var pl = mode === "plan";
-      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.big ? t.ink : t.acc, 1.7);
+      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.core ? t.ink : t.acc, 1.7);
       if (pl) {
         g.fillStyle = t.ink;
         g.textAlign = "center";
@@ -1513,11 +1514,11 @@ function faceOn(g, id, h, small) {
       screen(g, id, t);
       controls(g, id, t, slots(id, id === sel), 30, 32);
     } else if (fc === "icon") {
-      glyph(g, id, 0, -20, 84, n.big ? t.ink : t.acc, 1.4);
+      glyph(g, id, 0, -20, 84, n.core ? t.ink : t.acc, 1.4);
       if (n.left) pip(g, n.left, t);
       controls(g, id, t, slots(id, id === sel), 34, 28);
     } else if (!spread(id) || rise < 0.05) {
-      glyph(g, id, 0, 0, 100, n.big ? t.ink : t.acc, 1.3);
+      glyph(g, id, 0, 0, 100, n.core ? t.ink : t.acc, 1.3);
       if (n.left) pip(g, n.left, t);
     }
   });
@@ -1559,11 +1560,11 @@ function sheets(g, id, h) {
     g.fillStyle = i === 1 ? "rgba(20,24,33,.9)" : "rgba(28,33,45,.94)";
     g.fill();
     g.strokeStyle = i === 2 ? tint(id).acc : "rgba(233,238,248,.5)";
-    if (!n.big && skin !== "black" && n.c) g.strokeStyle = hue(n);
+    if (!n.core && skin !== "black" && n.c) g.strokeStyle = hue(n);
     g.lineWidth = 1.3;
     g.stroke();
     plane(g, id, a, function () {
-      var c = n.big ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
+      var c = n.core ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
         u = { ink: "#eef2f9", dim: "rgba(225,232,246,.32)", acc: c, on: "#141821" };
       if (i === 1) {
         g.translate(0, 20);
@@ -1596,13 +1597,13 @@ function topH(id) {
 /* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
+  if (backside() && !sel) return (c = underAt(X, Y)) ? { n: c, c: "face" } : null;
   if (sel) {
     if (off[sel] || NODES[sel].out || tw < 1) return null;
     c = ctlAt(X, Y, sel, topH(sel), true);
     return c ? { n: sel, c: c } : null;
   }
   if (hover && spread(hover) && (c = ctlAt(X, Y, hover, topH(hover), false))) return { n: hover, c: c };
-  if (tapAt(X, Y)) return { tap: 1 };
   var f = find(X, Y);
   if (!f || f.l) return f;
   return { n: f.n, c: off[f.n] || NODES[f.n].out ? "face" : ctlAt(X, Y, f.n, topH(f.n), false) || "face" };
@@ -1855,7 +1856,23 @@ function lights() {
   });
   $("lights").textContent = "";
   if (moving || leaving || arr) return;
-  if (!sel)
+  if (backside() && !sel) {
+    FEEDS.forEach(function (f) {
+      if (f.amp)
+        light(
+          function (u) {
+            var p = at(f, u * f.L);
+            return P(p[0], p[1], -THICK - 2);
+          },
+          f,
+          null,
+          thick() * 1.5,
+        );
+    });
+    return;
+  }
+  if (!sel) {
+    pour();
     flowing().forEach(function (i) {
       var l = LINKS[i];
       light(
@@ -1870,7 +1887,7 @@ function lights() {
         thick() * 1.5,
       );
     });
-  else
+  } else
     wires.forEach(function (w) {
       var l = LINKS[w.id];
       if (l.st !== "fail" && l.how !== "hand" && !dead(l))
@@ -1951,73 +1968,6 @@ function thick() {
 function bonds() {
   return (MODEL && MODEL.ties) || [];
 }
-/* 名簿の線：アプリから出て、盤の面そのものに刺さる。名簿があれば差し込まれ、無ければ、抜けた線と空の口だけ */
-function tapSpot(w) {
-  return round({ x: TAP.x, y: TAP.y }, w, w * 0.24);
-}
-function tapOn(g) {
-  var w = TAP.w,
-    pts = bend(TAP.raw).map(function (p) {
-      return P(p[0], p[1], 2);
-    }),
-    hole = tapSpot(w),
-    al = g.globalAlpha;
-  shape(g, tapSpot(w + 10), 0);
-  g.fillStyle = pal.paper ? "#dfe6ef" : "#1d4371";
-  g.fill();
-  g.strokeStyle = pal.line;
-  g.lineWidth = 1.2;
-  g.stroke();
-  g.save();
-  shape(g, hole, 0);
-  g.fillStyle = pal.paper ? "#8c9bb0" : "#050f20";
-  g.fill();
-  g.clip();
-  wall(g, hole, -DEEP, 0, -1, function () {
-    return pal.paper ? "#b4c0d0" : "#0a1d38";
-  });
-  g.restore();
-  if (!TAP.on) {
-    g.globalAlpha = al * 0.6;
-    g.setLineDash([6, 7]);
-    poly(g, pts);
-    g.strokeStyle = pal.line;
-    g.lineWidth = 1.8;
-    g.stroke();
-    g.setLineDash([]);
-    g.globalAlpha = al;
-    return;
-  }
-  cable(g, pts, "cool", thick() * 1.5, 3 * k);
-  /* 差し込んだ頭：下の端は孔の中に入っている */
-  var head = tapSpot(w - 8);
-  wall(g, head, -1, 13, 1, function (v) {
-    return shade("#dcc692", 0.42 + 0.3 * v);
-  });
-  shape(g, head, 13);
-  g.fillStyle = "#dcc692";
-  g.fill();
-  var q = P(TAP.x, TAP.y, 13),
-    z = (k * Q * (w - 14)) / 24;
-  g.save();
-  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
-  g.translate(-12, -12);
-  g.strokeStyle = "#071426";
-  g.lineWidth = 2;
-  g.lineCap = g.lineJoin = "round";
-  g.stroke(TAPICON);
-  g.restore();
-}
-var TAPICON = new Path2D("M5 4h14v16H5zM8.500 9h7M8.500 12.500h7M8.500 16h4");
-function tapAt(X, Y) {
-  if (!TAP || sel || arr) return false;
-  var a = (X - cam.sx) / k,
-    b = (Y - cam.sy) / k / ST,
-    x = a * C + b * SN + cam.x,
-    y = -a * SN + b * C + cam.y,
-    r = Math.max(TAP.w / 2 + 6, 24 / k);
-  return Math.abs(x - TAP.x) < r && Math.abs(y - TAP.y) < r;
-}
 /* 直角の道を、横へ o だけずらした道 */
 function beside(raw, o) {
   function way(i) {
@@ -2037,6 +1987,7 @@ function joints() {
   JOINT = {};
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i];
+    if (l.quiet) return;
     [
       [l.a, l.raw[0], l.raw[1]],
       [l.b, l.raw[l.raw.length - 1], l.raw[l.raw.length - 2]],
@@ -2045,7 +1996,6 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
-  if (TAP && TAP.on) (JOINT[TAP.a] = JOINT[TAP.a] || []).push({ tap: 1, x: TAP.raw[0][0], y: TAP.raw[0][1], u: 0, v: 1 });
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -2084,7 +2034,7 @@ function plug(g, id, front) {
     var l = j.l && LINKS[j.l];
     if (l && (l.how === "hand" || dead(l))) return;
     var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
-      w = thick() * (j.bond ? 0.8 : j.tap ? 1.5 : 1),
+      w = thick() * (j.bond ? 0.8 : 1),
       x = j.x - j.u * 9,
       y = j.y - j.v * 9;
     if (front && top > 2) socket(g, x, y, j.u, j.v, Math.min(1, top - 2), j.bond ? 4 : tone === "hot" ? 7 : 5, Math.min(4, Math.max(2, top - 1)));
@@ -2166,7 +2116,11 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
-  wall(g, bd, -14, 0, 1, function () {
+  if (backside()) {
+    drawUnder(g, bd);
+    return;
+  }
+  wall(g, bd, -THICK, 0, 1, function () {
     return pal.edge;
   });
   shape(g, bd, 0);
@@ -2192,6 +2146,7 @@ function drawBack(time) {
     g.lineTo(A1[0], A1[1]);
   }
   g.stroke();
+  soak(g, bd);
   g.restore();
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -2208,10 +2163,8 @@ function drawBack(time) {
     });
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i];
-    lineOn(g, l, time);
+    if (!LINKS[i].quiet) lineOn(g, LINKS[i], time);
   });
-  if (TAP && NODES[TAP.a]) tapOn(g);
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -2233,7 +2186,7 @@ function drawBack(time) {
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
-      hidden(LINKS[i]);
+      if (!LINKS[i].quiet) hidden(LINKS[i]);
     });
     if (sel && mode === "near" && !leaving) soften();
   }
@@ -2258,7 +2211,7 @@ function related(l) {
 function flowing() {
   return Object.keys(LINKS).filter(function (i) {
     var l = LINKS[i];
-    return !dead(l) && l.how !== "hand" && l.st !== "fail" && (sel ? related(l) : l.amp > 0);
+    return !dead(l) && l.how !== "hand" && l.st !== "fail" && (sel ? related(l) : l.amp > 0 && !l.quiet);
   });
 }
 function clean(c) {
@@ -2277,19 +2230,16 @@ function mini(g, i, x, y, m) {
   cam = o;
   setCam();
 }
-function tapSay() {
-  var r = BOOT.roster;
-  return TAP.on ? "名簿：" + r.grade + "年" + r.cls + "組 " + r.n + "人" : "名簿を貼る所";
-}
 function drawHub() {
   clean(gu);
-  if (!sel && TAP && TAP.over) {
-    shape(gu, tapSpot(TAP.w + 10), 0);
-    gu.strokeStyle = pal.ink;
-    gu.lineWidth = 2.4;
-    gu.stroke();
-    var tq = P(TAP.x, TAP.y + TAP.w, 0);
-    label(gu, tapSay(), tq[0], tq[1] + 6);
+  if (backside()) {
+    if (hover && !sel) {
+      shape(gu, round(NODES[hover], NODES[hover].w + 8, NODES[hover].w * 0.22), -FOOT);
+      gu.strokeStyle = pal.ink;
+      gu.lineWidth = 2.6;
+      gu.stroke();
+    }
+    return;
   }
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
@@ -2530,7 +2480,7 @@ function tick(t) {
   moving = tw < 1 || !!(drag && drag.on);
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover || !!(TAP && TAP.over);
+  var need = !!sel || !!hover;
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
@@ -2550,7 +2500,7 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover || !!(TAP && TAP.over);
+  var need = !!sel || !!hover;
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
@@ -2652,7 +2602,8 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("") + (TAP ? '<button data-ros>' + esc(tapSay()) + "</button>" : "");
+        .join("");
+  flipSay();
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -2699,7 +2650,7 @@ function render() {
                 return '<button class="sr" data-act="' + c + '">' + esc(SAY[c](sel)) + "</button>";
               })
               .join("")) +
-      (!off[sel] && NODES[sel].give && NODES[sel].ros ? bt("data-ros", "roster", "名簿を反映する", 1) : TAP && sel === TAP.a ? bt("data-ros", "roster", TAP.on ? "盤の名簿を見る" : "名簿を盤に貼る", !TAP.on) : "") +
+      (!off[sel] && NODES[sel].give && NODES[sel].ros ? bt("data-ros", "roster", "名簿を反映する", 1) : n.core && NODES.ros ? bt("data-ros", "roster", BOOT.roster && !BOOT.roster.old ? "盤の名簿を見る" : "名簿を盤に貼る", !BOOT.roster || BOOT.roster.old) : "") +
       bt("data-back", "map", "図にもどる") +
       "</div>";
   if (!off[sel])
@@ -2948,6 +2899,10 @@ function place() {
   });
 });
 function focusOn(i, o) {
+  if (NODES[i].paste || (backside() && !sel)) {
+    roster(true);
+    return;
+  }
   leaving = false;
   tw = calm ? 1 : 0;
   sel = i;
@@ -3025,6 +2980,7 @@ function find(X, Y) {
     bd = 18;
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i];
+    if (l.quiet) return;
     for (var s = 0; s <= l.L; s += 6) {
       var p = at(l, s),
         q = P(p[0], p[1], 0),
@@ -3050,13 +3006,8 @@ B.addEventListener("pointermove", function (e) {
         f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
-        over = !!(f && f.tap),
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
       hot = nh;
-      if (over !== !!(TAP && TAP.over)) {
-        if (TAP) TAP.over = over;
-        hubOnly();
-      }
       if (!sel && h !== hover) {
         hover = h;
         kb = false;
@@ -3076,22 +3027,21 @@ B.addEventListener("pointermove", function (e) {
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = Math.max(-90, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
   var d = drag;
   drag = null;
-  if (d && d.on) go();
+  if (d && d.on) {
+    settle();
+    go();
+  }
   if (!d || d.on) return;
   var r = B.getBoundingClientRect(),
     f = probe(e.clientX - r.left, e.clientY - r.top);
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
-    return;
-  }
-  if (f && f.tap) {
-    roster(true);
     return;
   }
   if (!sel) {
@@ -3103,6 +3053,7 @@ B.addEventListener("pointerup", function (e) {
 });
 B.addEventListener("pointercancel", function () {
   drag = null;
+  settle();
   go();
 });
 addEventListener("resize", function () {
@@ -3112,6 +3063,387 @@ addEventListener("resize", function () {
   if (arr) grid();
 });
 /* ▲ src/figure.js ここまで ▲ */
+/* ▼ src/under.js から。直すのは src のほう ▼ */
+/* 盤の裏：名簿の小さなノードから、名簿を受け取るアプリへの配線。表には引かない（CSS とは直接つながっていないため）。
+   傾き cam.tilt が負の時、盤を裏から見ている。上下に返すので、左右は表と同じ */
+var FEEDS = [],
+  THICK = 14 /* 板の厚み */,
+  FOOT = 24 /* 裏へ出ている、差し込み口の台の底 */;
+function backside() {
+  return cam.tilt < 0;
+}
+/* 名簿の届き方。[状態, 言葉] */
+function feedSay(id) {
+  var n = NODES[id],
+    on = BOOT.roster && !BOOT.roster.old;
+  if (!n.give) return !n.inner ? ["off", "登録したURLを開く"] : on ? ["done", "開くたびに同じ名簿"] : ["none", "名簿はまだ"];
+  if (!n.sheet) return ["off", "シートが未登録"];
+  return !on ? ["none", "名簿はまだ"] : n.ros ? ["wait", "まだ届いていない"] : ["done", "届いている"];
+}
+function rosSay() {
+  var r = BOOT.roster;
+  return !r ? "まだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組 " + r.n + "人";
+}
+function measure(l) {
+  var s = 0;
+  l.p = bend(l.raw);
+  l.len = [0];
+  for (var j = 1; j < l.p.length; j++) {
+    s += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]);
+    l.len.push(s);
+  }
+  l.L = s;
+}
+function feeds() {
+  FEEDS = Object.keys(MODEL.feeds).map(function (i) {
+    var f = MODEL.feeds[i];
+    f.st = feedSay(f.b)[0];
+    f.amp = f.st === "wait" ? 1 : 0;
+    measure(f);
+    return f;
+  });
+}
+/* 裏の面に、アイコンを裏返らない向きで描く */
+function flat(g, n, h, f) {
+  var q = P(n.x, n.y, h),
+    z = (k * Q * n.w) / 150;
+  g.save();
+  g.setTransform(tc * z, ts * ST * z, ts * z, -tc * ST * z, q[0] * Q, q[1] * Q);
+  f();
+  g.restore();
+}
+function drawUnder(g, bd) {
+  var pp = pal.paper,
+    face = pp ? "#cbd6e4" : "#0f2849",
+    to = { ros: 1 };
+  FEEDS.forEach(function (f) {
+    to[f.b] = 1;
+  });
+  /* 板の向こうに立っているアプリは、縁からのぞく側面だけ */
+  Object.keys(NODES).forEach(function (i) {
+    if (off[i] || NODES[i].out || NODES[i].paste || hgt(i) <= 0) return;
+    wall(g, round(NODES[i], NODES[i].w, NODES[i].w * 0.2), 0, hgt(i), 1, function (v) {
+      return shade(hue(NODES[i]), 0.5 + 0.3 * v);
+    });
+  });
+  wall(g, bd, -THICK, 0, 1, function () {
+    return pal.edge;
+  });
+  shape(g, bd, -THICK);
+  g.fillStyle = face;
+  g.fill();
+  /* 名簿を受け取らないアプリは、輪郭だけ */
+  Object.keys(NODES).forEach(function (i) {
+    if (to[i]) return;
+    var n = NODES[i];
+    g.globalAlpha = 0.34;
+    shape(g, round(n, n.w, n.w * 0.2), -THICK);
+    g.strokeStyle = pal.line;
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.globalAlpha = 0.22;
+    flat(g, n, -THICK, function () {
+      glyph(g, i, 0, 0, 72, pal.ink, 1.4);
+    });
+    g.globalAlpha = 1;
+  });
+  /* 幹は重なっているので、つながっている線を後から描いて上にする */
+  var rank = { off: 0, none: 1, done: 2, wait: 3 };
+  FEEDS.slice().sort(function (a, b) {
+    return rank[a.st] - rank[b.st];
+  }).forEach(function (f) {
+    var a = f.p.map(function (p) {
+      return P(p[0], p[1], -THICK - 2);
+    });
+    if (f.st === "wait" || f.st === "done") cable(g, a, f.st === "wait" ? "hot" : "cool", thick() * 1.25, 3 * k);
+    else {
+      g.save();
+      g.globalAlpha = f.st === "off" ? 0.45 : 0.9;
+      g.setLineDash([6, 7]);
+      poly(g, a);
+      g.strokeStyle = pal.line;
+      g.lineWidth = 1.8;
+      g.stroke();
+      g.restore();
+    }
+  });
+  Object.keys(to)
+    .filter(function (i) {
+      return NODES[i];
+    })
+    .sort(byDepth)
+    .reverse()
+    .forEach(function (i) {
+      var n = NODES[i],
+        p = round(n, n.w, n.w * 0.2),
+        lit = n.paste ? BOOT.roster && !BOOT.roster.old : feedSay(i)[0] !== "off",
+        c = n.paste && lit ? "#dcc692" : lit ? (pp ? "#f4f7fb" : "#24497a") : face;
+      wall(g, p, -FOOT, -THICK, 1, function (v) {
+        return shade(c, 0.5 + 0.25 * v);
+      });
+      shape(g, p, -FOOT);
+      g.fillStyle = c;
+      g.fill();
+      g.strokeStyle = pal.line;
+      g.lineWidth = 1.3;
+      if (!lit) g.setLineDash([5, 5]);
+      g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha = lit ? 1 : 0.45;
+      flat(g, n, -FOOT, function () {
+        glyph(g, i, 0, 0, 92, n.paste && lit ? "#071426" : pal.ink, 1.5);
+      });
+      g.globalAlpha = 1;
+    });
+  if (moving) return;
+  Object.keys(to).forEach(function (i) {
+    if (NODES[i]) under2(g, i, name(i), i === "ros" ? rosSay().replace(/。.*/, "") : feedSay(i)[1]);
+  });
+}
+/* 裏の名札：名前と、名簿の届き方の2行。台のすぐ下に置く */
+function under2(g, i, a, b) {
+  var n = NODES[i],
+    y = Math.max.apply(
+      0,
+      round(n, n.w, n.w * 0.2).map(function (q) {
+        return P(q[0], q[1], -FOOT)[1];
+      }),
+    ),
+    x = P(n.x, n.y, -FOOT)[0],
+    w,
+    one = narrow() /* 狭い画面では名前だけ。届き方は線の形で分かる */,
+    h = one ? 24 : 40;
+  g.font = "700 14px " + FONT;
+  w = g.measureText(a).width;
+  g.font = "400 13px " + FONT;
+  w = (one ? w : Math.max(w, g.measureText(b).width)) + 18;
+  x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
+  y = Math.min(H - h - 4, y - 10);
+  g.beginPath();
+  g.roundRect(x - w / 2, y, w, h, 8);
+  g.fillStyle = pal.card;
+  g.fill();
+  g.strokeStyle = i !== "ros" && feedSay(i)[0] === "wait" ? pal.hot : pal.line;
+  g.lineWidth = 1;
+  g.stroke();
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = pal.ink;
+  g.font = "700 14px " + FONT;
+  g.fillText(a, x, y + 12);
+  if (one) return;
+  g.fillStyle = pal.sub;
+  g.font = "400 13px " + FONT;
+  g.fillText(b, x, y + 29);
+}
+/* 裏で押した所にある、名簿の配線の相手 */
+function underAt(X, Y) {
+  var a = (X - cam.sx) / k,
+    b = ((Y - cam.sy) / k - FOOT * CT) / ST,
+    x = a * C + b * SN + cam.x,
+    y = -a * SN + b * C + cam.y;
+  return (
+    ["ros"]
+      .concat(
+        FEEDS.map(function (f) {
+          return f.b;
+        }),
+      )
+      .filter(function (i) {
+        var n = NODES[i],
+          r = n && Math.max(n.w / 2, 22 / k);
+        return n && Math.abs(x - n.x) <= r && Math.abs(y - n.y) <= r;
+      })[0] || ""
+  );
+}
+function flipSay() {
+  $("flip").hidden = !!(sel || arr);
+  $("flip").textContent = view.tilt < 0 ? "表を見る" : "裏を見る";
+}
+/* 真横（板が線になって読めない傾き）では止めず、近い方の面へ起こす */
+function settle() {
+  if (Math.abs(view.tilt) < 28) {
+    view.tilt = view.tilt < 0 ? -28 : 28;
+    fly();
+  }
+  flipSay();
+}
+/* ▲ src/under.js ここまで ▲ */
+/* ▼ src/pour.js から。直すのは src のほう ▼ */
+/* 名簿の通り道（盤の表）：CSS から線が伸びて、盤の上に浮いた名簿のノードに入り、そこから盤へ垂直に刺さる。
+   名簿を貼ってあれば、刺さった所から方眼づたいに、盤全体が名簿の色に染まる */
+var GOLD = "#dcc692";
+/* 浮く高さ。CSS の手前に来る角度では、CSS の「開く」に重ならないよう低くする */
+function floatH() {
+  var n = NODES[pasteId()],
+    m = n && NODES[n.beside],
+    s = m ? Math.sign(n.x - m.x) * SN : 0;
+  return 122 - 90 * Math.max(0, Math.min(1, (s - 0.3) / 0.5));
+}
+function pasteId() {
+  return Object.keys(NODES).filter(function (i) {
+    return NODES[i].paste;
+  })[0];
+}
+function filled() {
+  return !!BOOT.roster && !BOOT.roster.old;
+}
+/* CSS の縁から、浮いたノードの縁まで。真ん中で持ち上がる */
+function cord(n) {
+  var m = NODES[n.beside];
+  if (!m) return null;
+  var s = Math.sign(n.x - m.x),
+    a = m.x + (s * m.w) / 2,
+    b = n.x - (s * n.w) / 2,
+    out = [];
+  for (var i = 0; i <= 12; i++) {
+    var t = i / 12;
+    out.push([a + (b - a) * t, n.y, 3 + (floatH() - 9) * t * t * (3 - 2 * t)]);
+  }
+  return out;
+}
+/* 盤にしみた名簿。方眼は drawBack が作った道筋をそのまま塗り直すだけなので、軽い */
+function soak(g, bd) {
+  var i = pasteId();
+  if (!i || !filled()) return;
+  var n = NODES[i],
+    c = P(n.x, n.y, 0),
+    R = bd.reduce(function (r, q) {
+      q = P(q[0], q[1], 0);
+      return Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1]));
+    }, 1),
+    rgb = pal.paper ? "150,112,28," : "240,215,154,",
+    fade = function (a, b, d) {
+      var gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], R);
+      gr.addColorStop(0, "rgba(" + rgb + a + ")");
+      gr.addColorStop(0.3, "rgba(" + rgb + b + ")");
+      gr.addColorStop(1, "rgba(" + rgb + d + ")");
+      return gr;
+    };
+  g.save();
+  g.globalAlpha = 1;
+  g.strokeStyle = fade(0.85, 0.3, 0.14);
+  g.lineWidth = 1.2;
+  g.stroke();
+  shape(g, bd, 0);
+  g.fillStyle = fade(0.34, 0.08, 0.02);
+  g.fill();
+  g.restore();
+}
+function line3(g, a, col, w) {
+  poly(
+    g,
+    a.map(function (p) {
+      return P(p[0], p[1], p[2]);
+    }),
+  );
+  g.strokeStyle = col;
+  g.lineWidth = w;
+  g.stroke();
+}
+function tube(g, a) {
+  var w = thick() * 1.5;
+  line3(g, a, "#6f6038", w);
+  line3(g, a, GOLD, w * 0.72);
+  line3(g, a, "#fff3cf", w * 0.2);
+}
+function drawPaste(g, i) {
+  var n = NODES[i],
+    on = filled(),
+    p = round(n, n.w, n.w * 0.2),
+    c = cord(n),
+    pp = pal.paper;
+  g.save();
+  /* 床の影 */
+  shape(g, round(n, n.w * 0.9, n.w * 0.3), 0);
+  g.fillStyle = "rgba(0,0,0," + (pp ? 0.12 : 0.24) + ")";
+  g.fill();
+  /* 差し込み口 */
+  [
+    [15, pp ? "#8c9bb0" : "#050f20"],
+    [10, on ? GOLD : pp ? "#b4c0d0" : "#0a1d38"],
+  ].forEach(function (r) {
+    shape(g, round(n, r[0] * 2, r[0]), 0);
+    g.fillStyle = r[1];
+    g.fill();
+  });
+  g.lineCap = "butt";
+  if (on) {
+    if (CT > 0) tube(g, [[n.x, n.y, 0], [n.x, n.y, floatH() - 10]]);
+    if (c) tube(g, c);
+  } else if (c) {
+    g.setLineDash([6, 6]);
+    line3(g, c, pal.line, 1.8);
+    g.setLineDash([]);
+  }
+  if (on)
+    wall(g, p, floatH() - 12, floatH(), 1, function (v) {
+      return shade(GOLD, 0.44 + 0.24 * v);
+    });
+  shape(g, p, floatH());
+  g.fillStyle = on ? GOLD : pal.card;
+  g.fill();
+  g.strokeStyle = on ? "rgba(255,255,255,.6)" : pal.line;
+  g.lineWidth = 1.3;
+  if (!on) g.setLineDash([5, 5]);
+  g.stroke();
+  g.restore();
+  faceOn(g, i, floatH());
+}
+/* 光の粒：CSS → 名簿 → 盤へ落ち、方眼づたいに3方へ広がる */
+function pour() {
+  var i = pasteId();
+  if (!i || !filled()) return;
+  var n = NODES[i],
+    c = (cord(n) || []).concat([[n.x, n.y, floatH()], [n.x, n.y, 0]]),
+    nx = Math.round((BOARD.x1 - BOARD.x0) / 44.4),
+    ny = Math.round((BOARD.y1 - BOARD.y0) / 43.4),
+    dx = (BOARD.x1 - BOARD.x0) / nx,
+    dy = (BOARD.y1 - BOARD.y0) / ny,
+    X = BOARD.x0 + Math.round((n.x - BOARD.x0) / dx) * dx,
+    Y = BOARD.y0 + Math.round((n.y - BOARD.y0) / dy) * dy,
+    ex = n.x < (BOARD.x0 + BOARD.x1) / 2 ? BOARD.x1 - 20 : BOARD.x0 + 20,
+    ey = n.y < (BOARD.y0 + BOARD.y1) / 2 ? BOARD.y1 - 20 : BOARD.y0 + 20,
+    my = Y + Math.sign(ey - Y) * 3 * dy;
+  [
+    c,
+    [[X, Y, 0], [ex, Y, 0]],
+    [[X, Y, 0], [X, ey, 0]],
+    [[X, Y, 0], [X, my, 0], [ex, my, 0]],
+  ].forEach(function (a, j) {
+    var L = [0],
+      s = 0;
+    for (var q = 1; q < a.length; q++) L.push((s += Math.hypot(a[q][0] - a[q - 1][0], a[q][1] - a[q - 1][1], a[q][2] - a[q - 1][2])));
+    var on = function (u) {
+      var d = u * s,
+        q = 1;
+      while (q < L.length - 1 && L[q] < d) q++;
+      var t = L[q] > L[q - 1] ? (d - L[q - 1]) / (L[q] - L[q - 1]) : 0;
+      return [0, 1, 2].map(function (v) {
+        return a[q - 1][v] + (a[q][v] - a[q - 1][v]) * t;
+      });
+    };
+    light(
+      function (u) {
+        var p = on(u);
+        return P(p[0], p[1], p[2]);
+      },
+      { amp: 1, L: s },
+      j
+        ? function (u) {
+            /* アプリの下を通る間は見えない */
+            var p = on(u);
+            return !Object.keys(NODES).some(function (o) {
+              var m = NODES[o];
+              return !m.paste && Math.max(Math.abs(p[0] - m.x), Math.abs(p[1] - m.y)) < m.w / 2 + 6;
+            });
+          }
+        : null,
+      thick() * 1.5,
+    );
+  });
+}
+/* ▲ src/pour.js ここまで ▲ */
 /* ▼ src/arrange.js から。直すのは src のほう ▼ */
 /* 配置を変える：真上から見た盤で、アプリを押して移す先を押す（引きずってもよい）。盤の端の＋と－で広さを変える。
    線は、動かすたびに layout.js が引き直す。保存するまでは、この画面の中だけの変更 */
@@ -3121,7 +3453,7 @@ function inset() { /* 端の＋－と、下の帯のために空ける幅。[上
 function seats() { /* いま図にある全部の置き場。しまってあるアプリの分も、覚えたまま残す */
   var at = {}, old = (arr.board && arr.board.at) || {};
   Object.keys(old).forEach(function (i) { at[i] = old[i]; });
-  Object.keys(NODES).forEach(function (i) { at[NODES[i].spot] = NODES[i].cell; });
+  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 脇に付くノードは、置き場を持たない */
   return at;
 }
 function sum(b) { return JSON.stringify([b.area, Object.keys(b.at).sort().map(function (i) { return [i, b.at[i]]; })]); }
@@ -3153,17 +3485,17 @@ function relay(board) {
   arr.board = { area: BOARD.area.slice(), at: seats() }; fly(true); grid();
 }
 function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
-function sitting(c) { return Object.keys(NODES).filter(function (i) { return same(NODES[i].cell, c); })[0] || ""; }
+function sitting(c) { return Object.keys(NODES).filter(function (i) { return NODES[i].cell && same(NODES[i].cell, c); })[0] || ""; }
 /* id を c へ移せるか。先にほかのアプリがいれば入れ替えるので、相手が元の場所に入るかも見る */
 function canGo(id, c) {
   var o = sitting(c), a = arr.board.area;
-  return HubLayout.fits(NODES[id], c, a) && (!o || HubLayout.fits(NODES[o], NODES[id].cell, a));
+  return HubLayout.fits(c, a) && (!o || HubLayout.fits(NODES[id].cell, a));
 }
 function moveTo(id, c) {
   var o = sitting(c), at = seats(), was = NODES[id].cell;
   arr.pick = null;
   if (same(was, c)) { grid(); return; }
-  if (!canGo(id, c)) { arr.say = "「" + name(o && NODES[o].big ? o : id) + "」は大きいので、右の細かい列には置けません"; grid(); return; }
+  if (!canGo(id, c)) { grid(); return; }
   at[NODES[id].spot] = c; if (o) at[NODES[o].spot] = was;
   relay({ area: arr.board.area, at: at });
   var b = $("lay").querySelector('[data-app="' + id + '"]'); if (b) b.focus({ preventScroll: true });
@@ -3171,7 +3503,7 @@ function moveTo(id, c) {
 /* 端 e（0左 1右 2上 3下）を、by だけ外へ動かした広さ。できない時は null */
 function widened(e, by) {
   var a = arr.board.area.slice(); a[e] += (e % 2 ? 1 : -1) * by;
-  return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return HubLayout.fits(NODES[i], NODES[i].cell, a); }) ? a : null;
+  return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return !NODES[i].cell || HubLayout.fits(NODES[i].cell, a); }) ? a : null;
 }
 
 /* 保存の返事を待つ間は、盤を触れなくする。待つ間に動かした分が、保存されないまま消えるため */
@@ -3265,7 +3597,7 @@ function manage(v, id) {
 }
 function copy(id) { return JSON.parse(JSON.stringify(BOOT.apps[id] || {})); }
 function every() { /* 台帳のアプリと、先生が足したアプリ */
-  var a = HUB_CATALOG.apps.filter(function (x) { return !x.gone; }), has = {};
+  var a = HUB_CATALOG.apps.filter(function (x) { return !x.gone && x.kind !== "paste"; }), has = {};
   HUB_CATALOG.apps.forEach(function (x) { has[x.id] = 1; });
   return a.concat(Object.keys(BOOT.apps).filter(function (i) { return !has[i] && BOOT.apps[i].name; }).sort().map(function (i) { return { id: i, name: BOOT.apps[i].name, kind: BOOT.apps[i].kind, custom: 1 }; }));
 }
@@ -3507,19 +3839,16 @@ function rebuild() {
   NODES = MODEL.nodes; LINKS = MODEL.links; off = {};
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], s = STATUS[i] || {};
-    if (!n.out && !n.url) off[i] = 1;
+    if (!n.out && !n.paste && !n.url) off[i] = 1;
     n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0; /* 校務盤の名簿が、まだ届いていない */
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real), s = 0;
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real);
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
-    l.p = bend(l.raw); l.len = [0];
-    for (var j = 1; j < l.p.length; j++) { s += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(s); }
-    l.L = s;
+    if (!l.quiet) measure(l);
   });
-  TAP = MODEL.tap; if (TAP) TAP.on = BOOT.roster && !BOOT.roster.old ? 1 : 0;
-  joints();
+  feeds(); joints();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -3578,7 +3907,8 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); }
+  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); flipSay(); }
+  else if (b.id === "flip") { view.tilt = view.tilt < 0 ? HOME.tilt : -HOME.tilt; hover = null; flipSay(); fly(); }
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
@@ -3603,7 +3933,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get TAP() { return TAP; }, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get FEEDS() { return FEEDS; }, backside: backside, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

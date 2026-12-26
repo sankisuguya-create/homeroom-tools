@@ -6,7 +6,7 @@ function inset() { /* 端の＋－と、下の帯のために空ける幅。[上
 function seats() { /* いま図にある全部の置き場。しまってあるアプリの分も、覚えたまま残す */
   var at = {}, old = (arr.board && arr.board.at) || {};
   Object.keys(old).forEach(function (i) { at[i] = old[i]; });
-  Object.keys(NODES).forEach(function (i) { at[NODES[i].spot] = NODES[i].cell; });
+  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 脇に付くノードは、置き場を持たない */
   return at;
 }
 function sum(b) { return JSON.stringify([b.area, Object.keys(b.at).sort().map(function (i) { return [i, b.at[i]]; })]); }
@@ -38,17 +38,17 @@ function relay(board) {
   arr.board = { area: BOARD.area.slice(), at: seats() }; fly(true); grid();
 }
 function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
-function sitting(c) { return Object.keys(NODES).filter(function (i) { return same(NODES[i].cell, c); })[0] || ""; }
+function sitting(c) { return Object.keys(NODES).filter(function (i) { return NODES[i].cell && same(NODES[i].cell, c); })[0] || ""; }
 /* id を c へ移せるか。先にほかのアプリがいれば入れ替えるので、相手が元の場所に入るかも見る */
 function canGo(id, c) {
   var o = sitting(c), a = arr.board.area;
-  return HubLayout.fits(NODES[id], c, a) && (!o || HubLayout.fits(NODES[o], NODES[id].cell, a));
+  return HubLayout.fits(c, a) && (!o || HubLayout.fits(NODES[id].cell, a));
 }
 function moveTo(id, c) {
   var o = sitting(c), at = seats(), was = NODES[id].cell;
   arr.pick = null;
   if (same(was, c)) { grid(); return; }
-  if (!canGo(id, c)) { arr.say = "「" + name(o && NODES[o].big ? o : id) + "」は大きいので、右の細かい列には置けません"; grid(); return; }
+  if (!canGo(id, c)) { grid(); return; }
   at[NODES[id].spot] = c; if (o) at[NODES[o].spot] = was;
   relay({ area: arr.board.area, at: at });
   var b = $("lay").querySelector('[data-app="' + id + '"]'); if (b) b.focus({ preventScroll: true });
@@ -56,7 +56,7 @@ function moveTo(id, c) {
 /* 端 e（0左 1右 2上 3下）を、by だけ外へ動かした広さ。できない時は null */
 function widened(e, by) {
   var a = arr.board.area.slice(); a[e] += (e % 2 ? 1 : -1) * by;
-  return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return HubLayout.fits(NODES[i], NODES[i].cell, a); }) ? a : null;
+  return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return !NODES[i].cell || HubLayout.fits(NODES[i].cell, a); }) ? a : null;
 }
 
 /* 保存の返事を待つ間は、盤を触れなくする。待つ間に動かした分が、保存されないまま消えるため */

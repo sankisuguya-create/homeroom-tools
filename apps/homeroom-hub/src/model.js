@@ -23,8 +23,10 @@ var HubModel = (function () {
         cell: a.cell || null,
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
+        beside: a.beside || "",
         read: a.read || "",
         give: !!a.give,
+        feed: !!(a.give || a.feed),
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
@@ -67,7 +69,7 @@ var HubModel = (function () {
       }
       return own(all, id) ? id : "";
     }
-    /* 中心のアプリをまとめた時は、まとめた先が中心の置き場と役目を引き継ぐ */
+    /* 名簿のもと（CSS）をまとめた時は、まとめた先がその置き場と役目を引き継ぐ */
     order.forEach(function (id) {
       var to = own(went, id) && real(id);
       if (to && all[id].kind === "core") {
@@ -94,10 +96,12 @@ var HubModel = (function () {
         n.cell = seats[n.spot];
         n.set = true;
       }
-      n.big = n.kind === "core";
+      n.core = n.kind === "core";
+      n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";
-      n.c = n.tool || n.out ? "" : n.kind;
+      n.beside = n.beside && !own(went, real(n.beside)) ? real(n.beside) : "";
+      n.c = n.tool || n.out || n.paste ? "" : n.kind;
       nodes[id] = n;
     });
 
@@ -120,6 +124,7 @@ var HubModel = (function () {
         (l.icons || []).forEach(function (i) {
           if (old.icons.indexOf(i) < 0 && old.icons.length < 3) old.icons.push(i);
         });
+        if (!l.quiet) old.quiet = false;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -131,11 +136,20 @@ var HubModel = (function () {
         icons: (l.icons || []).slice(),
         how: l.how,
         note: l.note || "",
+        quiet: !!l.quiet,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    var tap = catalog.tap && real(catalog.tap.a) ? { a: real(catalog.tap.a), what: catalog.tap.what } : null;
-    return { nodes: nodes, links: links, away: away, real: real, tap: tap };
+    /* 名簿の配線：貼る所から、受け取るアプリへ。盤の裏を通る */
+    var feeds = {},
+      paste = Object.keys(nodes).filter(function (id) {
+        return nodes[id].paste;
+      })[0];
+    if (paste)
+      Object.keys(nodes).forEach(function (id) {
+        if (nodes[id].feed) feeds[id] = { a: paste, b: id };
+      });
+    return { nodes: nodes, links: links, away: away, real: real, feeds: feeds };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */

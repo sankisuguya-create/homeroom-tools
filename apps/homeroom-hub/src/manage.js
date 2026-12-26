@@ -10,7 +10,7 @@ function manage(v, id) {
 }
 function copy(id) { return JSON.parse(JSON.stringify(BOOT.apps[id] || {})); }
 function every() { /* 台帳のアプリと、先生が足したアプリ */
-  var a = HUB_CATALOG.apps.filter(function (x) { return !x.gone; }), has = {};
+  var a = HUB_CATALOG.apps.filter(function (x) { return !x.gone && x.kind !== "paste"; }), has = {};
   HUB_CATALOG.apps.forEach(function (x) { has[x.id] = 1; });
   return a.concat(Object.keys(BOOT.apps).filter(function (i) { return !has[i] && BOOT.apps[i].name; }).sort().map(function (i) { return { id: i, name: BOOT.apps[i].name, kind: BOOT.apps[i].kind, custom: 1 }; }));
 }

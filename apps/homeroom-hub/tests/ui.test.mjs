@@ -101,6 +101,21 @@ console.log('版ちがい・読めない時・負担');
   o = await open(browser, gas()); const c = await o.p.context().newCDPSession(o.p); await c.send('Performance.enable'); await c.send('Emulation.setCPUThrottlingRate', { rate: 6 }); const m = async () => { const r = await c.send('Performance.getMetrics'); return r.metrics.find(x => x.name === 'TaskDuration').value; }; await wait(o.p, 500); const a = await m(); await wait(o.p, 4000); const load = (await m() - a) / 4; ok(`置いてある間の負担 ${(load * 100).toFixed(1)}%（6倍遅い条件）`, load < .08, load); await o.close(); }
 
 }
+if (part('back')) {
+console.log('盤の裏');
+for (const [w, h] of [[1366, 768], [390, 844]]) { const pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 }); const g = gas(pr), { p, errors, close } = await open(browser, g, { width: w, height: h });
+  const spot = i => p.evaluate(i => { const n = HUB_TEST.NODES[i], q = HUB_TEST.P(n.x, n.y, -24), r = document.querySelector('#stage').getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top]; }, i), back = () => p.evaluate(() => HUB_TEST.backside());
+  ok(w + '：はじめは表', !(await back())); { const q = await p.evaluate(() => { const n = HUB_TEST.NODES.ros, a = HUB_TEST.P(n.x, n.y, HUB_TEST.hgt('ros')), r = document.querySelector('#stage').getBoundingClientRect(); return [a, HUB_TEST.probe(...a), r.left, r.top]; }); ok('　盤の上に浮いた名簿のノードを指すと当たる', q[1] && q[1].n === 'ros', q); } await p.click('#flip'); await wait(p, 800); ok('　「裏を見る」で裏返る', await back() && (await p.textContent('#flip')) === '表を見る');
+  ok('　名簿を受け取る5つへ配線がある', (await p.evaluate(() => HUB_TEST.FEEDS.map(f => f.b).sort().join())) === 'base,grp,hw,note,soc'); ok('　貼る前は、届いた線が無い', await p.evaluate(() => HUB_TEST.FEEDS.every(f => f.st === 'none' || f.st === 'off')));
+  for (const i of ['ros', 'hw', 'grp']) { const q = await spot(i); ok('　' + i + ' を指すと当たる', (await p.evaluate(([x, y]) => { const r = document.querySelector('#stage').getBoundingClientRect(), f = HUB_TEST.probe(x - r.left, y - r.top); return f && f.n; }, q)) === i); }
+  { const q = await spot('ros'); await p.mouse.click(...q); await wait(p, 300); ok('　裏の名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#rospaste')); await p.keyboard.press('Escape'); await wait(p, 200); }
+  await p.click('#flip'); await wait(p, 800); ok('　「表を見る」で戻る', !(await back()) && !(await aim(p)).bad.length);
+  if (w > 760) { const m = async (y0, y1) => { await p.mouse.move(60, y0); await p.mouse.down(); await p.mouse.move(60, y1, { steps: 8 }); await p.mouse.up(); await wait(p, 700); };
+    await m(300, 60 + 640); const a = await p.evaluate(() => HUB_TEST.view.tilt); await m(700, 80); await m(700, 80); const b = await p.evaluate(() => HUB_TEST.view.tilt);
+    ok('　引いても裏へ回り、真横では止まらない', a * b < 0 && Math.abs(a) >= 28 && Math.abs(b) >= 28, [a, b]); await p.click('#home'); await wait(p, 800); ok('　「もとの角度」は表', !(await back())); }
+  ok('　エラーなし', !errors.length, errors); await close(); }
+
+}
 if (part('font')) {
 console.log('字の形・押せる大きさ');
 { const { p, errors, close } = await open(browser, gas()), cdp = await p.context().newCDPSession(p); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
@@ -117,12 +132,12 @@ console.log('字の形・押せる大きさ');
 if (part('roster')) {
 console.log('名簿：1回貼って、配る');
 { const note = { '名簿': [['児童ID', '出席番号', '氏名', 'メール']], '記録': [['教科']] }, hw = sampleBook(), pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
-  const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.TAP, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: t.on, x: q[0] + r.left, y: q[1] + r.top }; });
-  let q = await tap(); ok('貼る前は、盤の口が空いている', !q.on); await p.mouse.click(q.x, q.y); await wait(p, 300); ok('盤の口を押すと、名簿の画面が開く', await p.isVisible('#rospaste'));
+  const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.NODES.ros, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: +(HUB_TEST.why('ros') !== 'まだ貼っていません'), x: q[0] + r.left, y: q[1] + r.top }; });
+  let q = await tap(); ok('貼る前は、名簿のノードが空いている', !q.on); await p.mouse.click(q.x, q.y); await wait(p, 300); ok('名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#rospaste'));
   const paste = (n, edit = x => x) => ['CSS席替え\t3年1組\t2026年度', '番号\t名前\t性別\tk1:問題行動\tk2:学力しんどさ\tk3:賢い\tk7:長欠\t離す', ...Array.from({ length: n }, (_, i) => [i + 1, edit('児童' + String(i + 1).padStart(2, '0'), i + 1), i % 2 ? '女' : '男', 2, 1, 0, 0, '3'].join('\t'))].join('\n');
   await p.fill('#rospaste', paste(31)); await wait(p, 400); let t = await p.textContent('#rosout'); ok('貼るだけで、アプリごとに何が変わるかが出る', /3年1組　31人/.test(t) && /宿題チェック1人を足す/.test(t) && /ノート評価31人を足す/.test(t) && !g.wrote.length, t.slice(0, 300)); ok('配慮の程度の入った文を、画面に残さない', (await p.inputValue('#rospaste')) === '');
   await p.click('#rosgo'); await wait(p, 400); t = await p.textContent('#rosout'); ok('1回押すと、全部に届く', note['名簿'].length === 32 && hw['名簿'].length === 32 && note['名簿'][1][3] === 's01@example.com' && /反映しました/.test(await p.textContent('#rossay')), t.slice(0, 300)); ok('覚えた名簿に、配慮の程度は無い', !/k1|問題/.test(g.props.roster));
-  await p.click('#rosx'); await wait(p, 300); q = await tap(); ok('盤に刺さる', q.on === 1); ok('届いたアプリは上がらない', await p.evaluate(() => HUB_TEST.hgt('note')) === 0);
+  await p.click('#rosx'); await wait(p, 300); q = await tap(); ok('名簿のノードがはまる', q.on === 1); ok('届いたアプリは上がらない', await p.evaluate(() => HUB_TEST.hgt('note')) === 0);
   pr.app_note = g.props.app_note; g.props.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID3 }); await p.reload(); await wait(p, 700);
   { const r = JSON.parse(g.props.roster); delete r.sent.note; g.props.roster = JSON.stringify(r); g.props.app_note = pr.app_note; await p.reload(); await wait(p, 900); ok('まだ届いていないアプリは上がり、理由を言う', await p.evaluate(() => HUB_TEST.hgt('note')) === 40); await focus(p, 'note'); ok('　', /新しい名簿が、まだ届いていません/.test(await p.textContent('#mid'))); await p.click('#mid [data-ros]'); await wait(p, 400); ok('そこから名簿の画面へ行ける', /31人/.test(await p.textContent('#rosnow'))); }
   if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary');
@@ -143,10 +158,10 @@ if (part('move')) {
 console.log('配置を変える');
 { const g = gas(), { p, errors, close } = await open(browser, g), cell = i => p.evaluate(i => String(HUB_TEST.NODES[i].cell), i), start = async () => { await p.click('#cfg'); await p.click('#move'); await wait(p, 800); };
   await start(); ok('設定から入れる', await p.isVisible('#bar')); ok('変える前は保存を押せない', await p.isDisabled('[data-do=save]'));
-  await p.click('[data-app=note]'); await p.click('[data-cell="-2,-1"]'); ok('押して、空きへ移す', await cell('note') === '-2,-1', await cell('note'));
-  await p.click('[data-app=base]'); await p.click('[data-app=grp]'); ok('アプリの上なら入れ替わる', await cell('base') === '-1,-1' && await cell('grp') === '1,1');
-  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.grp, l = T.LINKS['css>grp'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
-  await p.click('[data-app=css]'); ok('中心は、道具の列には置けない', await p.isDisabled('[data-app=plan]')); await p.keyboard.press('Escape'); ok('Escape で選び直せる', !(await p.isDisabled('[data-app=plan]')));
+  await p.click('[data-app=note]'); await p.click('[data-cell="-1,-1"]'); ok('押して、空きへ移す', await cell('note') === '-1,-1', await cell('note'));
+  await p.click('[data-app=base]'); await p.click('[data-app=grp]'); ok('アプリの上なら入れ替わる', await cell('base') === '0,-1' && await cell('grp') === '1,0');
+  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.grp, l = T.LINKS['hw>grp'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
+  await p.click('[data-app=css]'); await p.click('[data-cell="-2,1"]'); ok('CSS を動かすと、名簿のノードも脇に付いて来る', await p.evaluate(() => { const c = HUB_TEST.NODES.css, r = HUB_TEST.NODES.ros; return r.y === c.y && Math.abs(r.x - c.x) < 160 && c.cell[1] === 1; })); await p.click('[data-app=css]'); await p.keyboard.press('Escape'); ok('Escape で選び直せる', await p.isVisible('#bar')); await p.click('[data-cell="-2,-1"]');
   ok('アプリがある端は縮められない', await p.isDisabled('[data-edge="0,-1"]')); await p.click('[data-edge="0,1"]'); await p.click('[data-edge="3,1"]'); ok('広げられる', await p.isVisible('[data-cell="-3,2"]'));
   const a = await p.locator('[data-app=once]').boundingBox(), b = await p.locator('[data-cell="-3,2"]').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 20, b.y + 20, { steps: 5 });
   await p.evaluate(() => addEventListener('pointerup', () => setTimeout(() => { const e = document.querySelector('[data-edge="2,1"]'); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.click(); window.soon = !!document.querySelector('[data-cell="-3,-2"]'); }, 5), { once: true })); await p.mouse.up(); await wait(p, 100);
@@ -156,8 +171,8 @@ console.log('配置を変える');
   const late = await p.evaluate(() => { const c = q => document.querySelector(q).click(), was = String(HUB_TEST.NODES.note.cell); c('#lay [data-do=save]'); const shut = document.querySelector('#lay').inert; c('[data-app=note]'); c('[data-cell="1,-1"]'); c('[data-do=quit]'); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return shut && String(HUB_TEST.NODES.note.cell) === was && !document.querySelector('#lay').hidden && /保存しています/.test(document.querySelector('#bar p').textContent); });
   ok('保存している間は、動かせない（動かした分が消えないように）', late); await wait(p); ok('保存が終わると、触れるように戻る', !(await p.evaluate(() => document.querySelector('#lay').inert))); const s = JSON.parse(g.props.board); ok('保存すると覚える', String(s.area) === '-3,2,-1,2' && String(s.at.once) === '-3,2' && !(await p.isVisible('#lay')), s);
   ok('動かした後も押し違いなし', !(await aim(p)).bad.length); for (const i of ['css', 'hw', 'once']) { await focus(p, i); const r = await near(p); ok(`　${i} の相手 ${r.n} 件が読める`, !r.bad.length, r.bad); await p.evaluate(() => document.querySelector('[data-back]').click()); await wait(p); }
-  await start(); await p.click('[data-app=note]'); await p.click('[data-app=hw]'); await p.click('[data-do=quit]'); await wait(p); ok('やめると、元のまま', await cell('note') === '-2,-1');
-  await start(); await p.click('[data-do=first]'); ok('はじめの配置に戻る', await cell('note') === '1,0'); await p.click('#lay [data-do=save]'); await wait(p); ok('戻したことも覚える', g.props.board === undefined, g.props.board);
+  await start(); await p.click('[data-app=note]'); await p.click('[data-app=hw]'); await p.click('[data-do=quit]'); await wait(p); ok('やめると、元のまま', await cell('note') === '-1,-1');
+  await start(); await p.click('[data-do=first]'); ok('はじめの配置に戻る', await cell('note') === '0,0'); await p.click('#lay [data-do=save]'); await wait(p); ok('戻したことも覚える', g.props.board === undefined, g.props.board);
   ok('エラーなし', !errors.length, errors); await close(); }
 for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 600], [390, 844]]) { const { p, errors, close } = await open(browser, gas({ ...urls(ALL), board: JSON.stringify({ area: [-3, 3, -2, 2], at: {} }) }), { width: w, height: h }); await p.click('#cfg'); await p.click('#move'); await wait(p, 800);
   const bad = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), S = box(document.querySelector('#stage')), all = [...document.querySelectorAll('#lay button')].map(e => [e.getAttribute('aria-label') || e.textContent, box(e)]), o = []; all.forEach(([n, r], i) => { if (r.left < S.left - 1 || r.right > S.right + 1 || r.top < S.top - 1 || r.bottom > S.bottom + 1) o.push(['はみ出し', n]); all.slice(i + 1).forEach(([m, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) o.push(['重なり', n, m]); }); }); return o; });

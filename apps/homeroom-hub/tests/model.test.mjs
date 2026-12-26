@@ -19,7 +19,7 @@ function sound(m, name, most = 28) {
     const a = m.nodes[i], b = m.nodes[j];
     assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= (a.w + b.w) / 2 + 10, `${name}: ${i} と ${j} が重なる`);
   }
-  for (const [k, l] of [...Object.entries(m.links), ...m.ties.map(t => [t.a + '=' + t.b, t])]) {
+  const walk = (k, l, seg) => {
     assert.ok(l.raw && l.raw.length >= 2, `${name}: ${k} に線がない`);
     for (let i = 1; i < l.raw.length; i++) {
       const [p, q] = [l.raw[i - 1], l.raw[i]];
@@ -31,12 +31,13 @@ function sound(m, name, most = 28) {
       }
       seg.push({ k, p, q });
     }
-  }
-  /* 名簿の線：板の上に刺さり、アプリにも、ほかの線にも重ならない */
-  if (m.tap) { const c = m.tap, r = c.w / 2, near = (p, q, x, y, d) => Math.max(Math.min(p[0], q[0]) - x, x - Math.max(p[0], q[0]), Math.min(p[1], q[1]) - y, y - Math.max(p[1], q[1])) < d;
-    assert.ok(c.x - r > m.board.x0 && c.x + r < m.board.x1 && c.y - r > m.board.y0 && c.y + r < m.board.y1, `${name}: 名簿の口が板の外`);
-    for (const i of ids) { const n = m.nodes[i]; assert.ok(Math.max(Math.abs(c.x - n.x), Math.abs(c.y - n.y)) > (n.w + c.w) / 2, `${name}: 名簿の口が ${i} に重なる`); }
-    for (const s of seg) { assert.ok(!near(s.p, s.q, c.x, c.y, r), `${name}: ${s.k} が名簿の口の上を通る`); for (let i = 1; i < c.raw.length; i++) for (let u = 0; u <= 10; u++) { const a = c.raw[i - 1], b = c.raw[i]; assert.ok(!near(s.p, s.q, a[0] + (b[0] - a[0]) * u / 10, a[1] + (b[1] - a[1]) * u / 10, 8), `${name}: ${s.k} が名簿の線に重なる`); } } }
+  };
+  for (const [k, l] of Object.entries(m.links)) if (l.quiet) assert.ok(!l.raw, `${name}: ${k} が表に引かれている`); else walk(k, l, seg);
+  for (const t of m.ties) walk(t.a + '=' + t.b, t, seg);
+  /* 盤の裏の配線：名簿のノードから出て、受け取るアプリの縁で終わる */
+  for (const [i, f] of Object.entries(m.feeds)) { walk('裏:' + i, f, []); const [s, e] = [f.raw[0], f.raw[f.raw.length - 1]], at = (n, p) => Math.max(Math.abs(p[0] - n.x), Math.abs(p[1] - n.y)) - n.w / 2; assert.ok(at(m.nodes[f.a], s) < 20 && at(m.nodes[i], e) < 20, `${name}: 裏の線が ${i} に届かない`); }
+  /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
+  for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(n.y === c.y && Math.abs(n.x - c.x) < 160, `${name}: ${i} が ${n.beside} の脇にいない`); } }
   let over = 0;
   for (const s of seg) for (const t of seg) if (s.k < t.k) {
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
@@ -61,7 +62,7 @@ test('アプリを1つずつ15個まで足しても、前からあるアプリ�
   for (let i = 0; i < 15; i++) {
     saved['x' + String(100 + i)] = app('追加' + i, kinds[i % 5], [to[i % 5], i % 2 ? 'to' : 'from'], ...(i % 4 === 0 ? [['soc', 'to']] : []));
     const m = make(saved); sound(m, '追加' + (i + 1), 29); /* 混み合うと、中心のまわりで1目盛りだけ重なることがある */ stay(m, '追加' + (i + 1));
-    for (const id in was.nodes) assert.deepEqual([...m.nodes[id].cell], [...was.nodes[id].cell], `${i + 1}個目で ${id} が動いた`);
+    for (const id in was.nodes) assert.deepEqual([m.nodes[id].x, m.nodes[id].y], [was.nodes[id].x, was.nodes[id].y], `${i + 1}個目で ${id} が動いた`);
     was = m;
   }
 });
@@ -81,9 +82,9 @@ test('まとめる：線は付け替わり、二重の線は1本になり、自�
   assert.ok(m.links['hw>seat'] && m.links['seat>hw']); assert.equal(m.real('grp'), 'seat');
   assert.ok(!make({ soc: { st: 'into', into: 'css' } }).links['soc>css']);
 });
-test('中心のアプリをまとめると、まとめた先が中心の役目と置き場を引き継ぐ', () => {
+test('名簿のもと（CSS）をまとめると、まとめた先が役目と置き場を引き継ぎ、名簿のノードも脇に付いて来る', () => {
   const m = make({ x1: app('新しい名簿', 'send'), css: { st: 'into', into: 'x1' } });
-  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.big); assert.deepEqual([...m.nodes.x1.cell], [0, 0]); assert.ok(m.links['x1>seat']); assert.equal(m.tap.a, 'x1');
+  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.core); assert.deepEqual([...m.nodes.x1.cell], [-2, -1]); assert.ok(m.links['x1>seat']); assert.equal(m.nodes.ros.beside, 'x1');
 });
 test('中心をしまっても、全部しまっても、輪になっていても止まらない', () => {
   sound(make({ css: { st: 'rest' } }), '中心なし');
@@ -96,8 +97,11 @@ test('次の版で台帳からやめても、先生の登録があっても図�
   const m = make({ once: { url: 'https://example.com' }, x1: { ...app('自作', 'send', ['css', 'from']), cell: [-1, -2] } }, cat);
   sound(m, '次の版'); stay(m, '次の版'); assert.ok(!m.nodes.once && m.nodes.news && m.links['plan>news']);
 });
-test('名簿の線：CSS から盤へ1本。しまえば線も消える。名簿の線は、アプリへの線としては残さない', () => {
-  assert.equal(base.tap.a, 'css'); assert.ok(!Object.values(base.links).some(l => /名簿/.test(l.what) && l.a !== 'c4')); assert.equal(make({ css: { st: 'rest' } }).tap, null);
+test('名簿は、小さなノードから盤の裏を通って配る。CSS の線は、表に1本も引かない', () => {
+  assert.equal(Object.keys(base.feeds).sort().join(), 'base,grp,hw,note,soc'); assert.ok(Object.values(base.feeds).every(f => f.a === 'ros'));
+  for (const l of Object.values(base.links)) if (l.a === 'css' || (l.b === 'css' && !base.nodes[l.a].out)) assert.ok(l.quiet, l.a + '>' + l.b);
+  assert.ok(base.nodes.ros.w < base.nodes.css.w && base.nodes.css.w === base.nodes.hw.w);
+  const m = make({ css: { st: 'rest' }, hw: { st: 'rest' } }); sound(m, 'CSSをしまう'); assert.ok(m.nodes.ros && !m.feeds.hw);
   assert.equal(CAT.apps.filter(a => a.give).map(a => a.id).sort().join(), 'base,hw,note,soc');
 });
 test('同じアプリの2画面は、URL とシートを共有する', () => {
@@ -115,8 +119,8 @@ test('つながりの状態：両方に記録がある時だけ自動として�
 const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function shuffled(area, r) {
   const free = [...HubLayout.slots(area)].map(c => [...c]), at = {};
-  for (const a of [...CAT.apps].sort((a, b) => a.kind === 'core' ? -1 : b.kind === 'core' ? 1 : r() - .5)) {
-    const ok = free.filter(c => HubLayout.fits({ big: a.kind === 'core' }, c, area)); if (!ok.length) continue;
+  for (const a of CAT.apps.filter(a => !a.beside).sort(() => r() - .5)) {
+    const ok = free.filter(c => HubLayout.fits(c, area)); if (!ok.length) continue;
     const c = ok[Math.floor(r() * ok.length)]; free.splice(free.indexOf(c), 1); at[a.id] = c;
   }
   return { area, at };
@@ -126,7 +130,7 @@ test('先生が決めた配置：どこへ動かしても、置いた場所の�
   for (let i = 0; i < 60; i++) { const b = shuffled(areas[i % 5], r), m = make({}, CAT, b); sound(m, '配置' + i, 60); for (const id in b.at) assert.deepEqual([...m.nodes[id].cell], [...b.at[id]]); }
 });
 test('盤を広げても縮めても、アプリは動かない。広げた所にも、後から足したアプリが入る', () => {
-  const at = {}; for (const i in base.nodes) at[i] = [...base.nodes[i].cell];
+  const at = {}; for (const i in base.nodes) if (base.nodes[i].cell) at[i] = [...base.nodes[i].cell];
   for (const area of [[-5, 2, -1, 1], [-2, 6, -1, 1], [-2, 2, -4, 1], [-2, 2, -1, 4]]) { const m = make({ x1: app('追加', 'send', ['css', 'from']) }, CAT, { area, at }); sound(m, area.join()); stay(m, area.join()); assert.deepEqual([...m.board.area], area); }
   assert.ok(HubLayout.goodArea([-8, 8, -4, 4])); for (const bad of [[-9, 2, -1, 1], [0, -1, 0, 0], [0, 0, 0], [0, 1.5, 0, 0], null]) assert.ok(!HubLayout.goodArea(bad));
 });
