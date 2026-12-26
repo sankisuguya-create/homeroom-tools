@@ -1,0 +1,96 @@
+/* 校務盤（アプリのホームページ）のサーバー側。
+   公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
+   登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
+   ほかのアプリのシートへは書き込まない（書き込む命令を、このファイルに置かない。tests/server.test.mjs が見張る） */
+var HUB_VER = 1;            /* 画面とのやりとりの形の版。変えたら src/app.js の HUB_WANT も同じ数にする */
+var HUB_MAX_APPS = 60;
+
+function doGet() {
+  var page = HtmlService.createHtmlOutputFromFile("Index").getContent();
+  var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
+  var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
+    .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
+  /* タブのアイコン：配る人がドライブに置いた icon.png の ID。ここで作ると、使う先生全員にドライブの許可を求めることになるので、手で置く */
+  var icon = PropertiesService.getScriptProperties().getProperty("HUB_ICON_ID");
+  if (/^[\w-]{20,}$/.test(icon || "")) try { out.setFaviconUrl("https://drive.google.com/uc?export=view&id=" + icon + "&.png"); } catch (e) { /* アイコンが無くても開く */ }
+  return out;
+}
+
+function hubBoot_() {
+  var all = PropertiesService.getUserProperties().getProperties(), apps = {}, look = {};
+  Object.keys(all).forEach(function (k) {
+    try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
+  });
+  return { ver: HUB_VER, apps: apps, look: look };
+}
+
+/* 受け取った登録を、決まった項目だけに作り直す（知らない項目・長すぎる文字・https 以外のURLは入れない） */
+function hubClean_(id, r) {
+  if (!/^[a-z][a-z0-9]{0,19}$/.test(String(id))) throw new Error("アプリの記号が読めません。");
+  function text(v, n) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n); }
+  var o = {}, url = String(r.url || "").trim(), sheet = String(r.sheet || "").trim(), m;
+  if (url) { if (!/^https:\/\/[^\s"'<>]+$/.test(url) || url.length > 1500) throw new Error("URLは https:// から始まるものを貼ってください。"); o.url = url; }
+  if (sheet) { m = /\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/.exec(sheet) || /^([\w-]{20,})$/.exec(sheet); if (!m) throw new Error("スプレッドシートのURLが読めません。シートを開いた時の、上の欄のURLを貼ってください。"); o.sheet = m[1]; }
+  if (r.st === "rest" || r.st === "into") o.st = r.st;
+  if (o.st === "into") { if (!/^[a-z][a-z0-9]{0,19}$/.test(String(r.into)) || r.into === id) throw new Error("まとめる先を選んでください。"); o.into = String(r.into); }
+  if (/^x/.test(id)) {
+    o.name = text(r.name, 20); if (!o.name) throw new Error("アプリの名前を入れてください。");
+    o.kind = ["send", "tie", "learn", "tool"].indexOf(r.kind) >= 0 ? r.kind : "tool";
+    if (Array.isArray(r.cell) && r.cell.length === 2 && r.cell.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; })) o.cell = r.cell;
+    o.links = (Array.isArray(r.links) ? r.links : []).slice(0, 6).filter(function (l) { return l && /^[a-z][a-z0-9]{0,19}$/.test(String(l.to)) && l.to !== id; })
+      .map(function (l) { return { to: String(l.to), dir: l.dir === "from" ? "from" : "to", what: text(l.what, 20) }; });
+  }
+  return o;
+}
+
+/* 登録をまとめて直す。map = { id: 登録 または null（消す） }。1件でも読めなければ、1件も書かない */
+function apiSaveApps(map) {
+  var props = PropertiesService.getUserProperties(), put = {}, del = [];
+  Object.keys(map || {}).forEach(function (id) {
+    if (map[id] === null) { if (!/^[a-z][a-z0-9]{0,19}$/.test(id)) throw new Error("アプリの記号が読めません。"); del.push("app_" + id); }
+    else put["app_" + id] = JSON.stringify(hubClean_(id, map[id]));
+  });
+  var lock = LockService.getUserLock();
+  if (!lock.tryLock(10000)) throw new Error("ほかの画面が保存中です。少し待って、もう一度押してください。");
+  try {
+    var have = props.getProperties(), n = {};
+    Object.keys(have).concat(Object.keys(put)).forEach(function (k) { if (k.indexOf("app_") === 0 && del.indexOf(k) < 0) n[k] = 1; });
+    if (Object.keys(n).length > HUB_MAX_APPS) throw new Error("アプリは" + HUB_MAX_APPS + "個までです。");
+    if (Object.keys(put).length) props.setProperties(put, false);
+    del.forEach(function (k) { props.deleteProperty(k); });
+  } finally { lock.releaseLock(); }
+  return hubBoot_();
+}
+
+function apiSaveLook(look) {
+  var o = {}, all = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"] };
+  Object.keys(all).forEach(function (k) { if (look && all[k].indexOf(look[k]) >= 0) o[k] = look[k]; });
+  PropertiesService.getUserProperties().setProperty("look", JSON.stringify(o));
+  return true;
+}
+
+/* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す */
+function apiStatus(list) {
+  var books = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
+  (Array.isArray(list) ? list : []).slice(0, HUB_MAX_APPS).forEach(function (a) {
+    try {
+      var b = books[a.sheet] || (books[a.sheet] = hubBook_(String(a.sheet)));
+      out[a.id] = HubRead.one(String(a.read || ""), b, today);
+    } catch (e) { out[a.id] = { err: String(e && e.message || e).slice(0, 160) }; }
+  });
+  return { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
+}
+
+/* 1冊を開き、シートの中身を返す関数を作る。同じシートは1回しか読まない */
+function hubBook_(id) {
+  var ss, memo = {};
+  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error("シートを開けません。消したか、見る権限がないようです"); }
+  return function (name) {
+    if (memo[name] !== undefined) return memo[name];
+    var sh = ss.getSheetByName(name); if (!sh) return (memo[name] = null);
+    var last = sh.getLastRow(), cols = Math.min(12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[name] = []);
+    /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある） */
+    var from = name === "記録" ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
+    return (memo[name] = from > 1 ? [[]].concat(rows) : rows);
+  };
+}

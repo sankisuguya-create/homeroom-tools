@@ -1,0 +1,103 @@
+// 台帳・置き場・線の通り道の試験：node --test apps/homeroom-hub/tests/model.test.mjs
+// アプリを足す・しまう・まとめる・中心をやめる、を順に試し、位置の記憶と線の見やすさが崩れないことを確かめる
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const src = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+const ctx = vm.createContext({ Math, Number, Object, Array });
+for (const f of ['catalog.js', 'model.js', 'layout.js']) vm.runInContext(src(f), ctx);
+const { HUB_CATALOG: CAT, HubModel, HubLayout } = ctx;
+const make = (saved, cat = CAT) => { const m = HubModel.build(cat, saved); m.board = HubLayout.arrange(m); return m; };
+const base = make({});
+
+/* 線がアプリの上を通らない・ほかの線と1目盛り（28.5）以上は重ならない・板からはみ出さない・箱どうしが重ならない */
+function sound(m, name) {
+  const ids = Object.keys(m.nodes), seg = [];
+  for (const i of ids) for (const j of ids) if (i < j) {
+    const a = m.nodes[i], b = m.nodes[j];
+    assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= (a.w + b.w) / 2 + 10, `${name}: ${i} と ${j} が重なる`);
+  }
+  for (const [k, l] of Object.entries(m.links)) {
+    assert.ok(l.raw && l.raw.length >= 2, `${name}: ${k} に線がない`);
+    for (let i = 1; i < l.raw.length; i++) {
+      const [p, q] = [l.raw[i - 1], l.raw[i]];
+      assert.ok(Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6, `${name}: ${k} が斜め`);
+      for (let t = 0; t <= 60; t++) {
+        const x = p[0] + (q[0] - p[0]) * t / 60, y = p[1] + (q[1] - p[1]) * t / 60;
+        assert.ok(x > m.board.x0 && x < m.board.x1 && y > m.board.y0 && y < m.board.y1, `${name}: ${k} が板の外`);
+        for (const i2 of ids) { const n = m.nodes[i2]; assert.ok(Math.max(Math.abs(x - n.x), Math.abs(y - n.y)) > n.w / 2 + 4, `${name}: ${k} が ${i2} の上を通る`); }
+      }
+      seg.push({ k, p, q });
+    }
+  }
+  let over = 0;
+  for (const s of seg) for (const t of seg) if (s.k < t.k) {
+    const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
+    const c = v ? 0 : 1, r = 1 - c; if (Math.abs(s.p[c] - t.p[c]) > 10) continue;
+    over = Math.max(over, Math.min(Math.max(s.p[r], s.q[r]), Math.max(t.p[r], t.q[r])) - Math.max(Math.min(s.p[r], s.q[r]), Math.min(t.p[r], t.q[r])));
+  }
+  assert.ok(over < 28, `${name}: 線が ${Math.round(over)} 重なる`);
+}
+const stay = (m, name) => { for (const i in m.nodes) if (base.nodes[i] && !m.nodes[i].moved) assert.deepEqual([m.nodes[i].x, m.nodes[i].y], [base.nodes[i].x, base.nodes[i].y], `${name}: ${i} が動いた`); };
+const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]) => ({ to, dir, what: '名簿' })) });
+
+test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
+  sound(base, 'はじめ');
+  assert.equal(Object.keys(base.nodes).length, 13);
+  assert.ok(Object.values(base.links).every(l => !l.auto), '自動の線は無い');
+  assert.deepEqual({ ...base.board }, { x0: -666, x1: 666, y0: -391, y1: 391 });
+  for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
+});
+test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
+  const saved = {}, kinds = ['send', 'learn', 'tie', 'tool', 'send'], to = ['css', 'hw', 'base', 'css', 'once'];
+  let was = base;
+  for (let i = 0; i < 15; i++) {
+    saved['x' + String(100 + i)] = app('追加' + i, kinds[i % 5], [to[i % 5], i % 2 ? 'to' : 'from'], ...(i % 4 === 0 ? [['soc', 'to']] : []));
+    const m = make(saved); sound(m, '追加' + (i + 1)); stay(m, '追加' + (i + 1));
+    for (const id in was.nodes) assert.deepEqual([...m.nodes[id].cell], [...was.nodes[id].cell], `${i + 1}個目で ${id} が動いた`);
+    was = m;
+  }
+});
+test('途中のアプリを消しても、覚えた置き場にとどまる', () => {
+  const saved = { x1: app('あ', 'send', ['hw', 'to']), x2: app('い', 'send', ['hw', 'to']), x3: app('う', 'send', ['hw', 'to']) };
+  let m = make(saved); for (const i of ['x1', 'x2', 'x3']) saved[i].cell = [...m.nodes[i].cell];
+  const at = [...m.nodes.x3.cell]; delete saved.x1; m = make(saved); assert.deepEqual([...m.nodes.x3.cell], at); sound(m, '消した後');
+});
+test('しまう：線も消え、残りは動かない', () => {
+  const m = make({ hw: { st: 'rest' }, once: { st: 'rest' }, note: { st: 'rest' }, clock: { st: 'rest' }, grp: { st: 'rest' } });
+  sound(m, 'しまう'); stay(m, 'しまう'); assert.ok(!m.nodes.hw); assert.ok(!Object.keys(m.links).some(k => /hw|note|grp/.test(k)));
+});
+test('まとめる：線は付け替わり、二重の線は1本になり、自分への線は消える', () => {
+  const m = make({ grp: { st: 'into', into: 'seat' } });
+  sound(m, 'まとめる'); stay(m, 'まとめる');
+  assert.equal(m.links['css>seat'].what, '配慮・離す組合せ・名簿・離す組合せ');
+  assert.ok(m.links['hw>seat'] && m.links['seat>hw']); assert.equal(m.real('grp'), 'seat');
+  assert.ok(!make({ soc: { st: 'into', into: 'css' } }).links['soc>css']);
+});
+test('中心のアプリをまとめると、まとめた先が中心の役目と置き場を引き継ぐ', () => {
+  const m = make({ x1: app('新しい名簿', 'send'), css: { st: 'into', into: 'x1' } });
+  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.big); assert.deepEqual([...m.nodes.x1.cell], [0, 0]); assert.ok(m.links['x1>hw']);
+});
+test('中心をしまっても、全部しまっても、輪になっていても止まらない', () => {
+  sound(make({ css: { st: 'rest' } }), '中心なし');
+  const all = {}; CAT.apps.forEach(a => all[a.id] = { st: 'rest' }); assert.equal(Object.keys(make(all).nodes).length, 0);
+  const loop = make({ hw: { st: 'into', into: 'once' }, once: { st: 'into', into: 'hw' } }); assert.ok(!loop.nodes.hw && !loop.nodes.once); sound(loop, '輪');
+  sound(make({ hw: { st: 'into', into: 'なし' } }), '先が無い');
+});
+test('次の版で台帳からやめても、先生の登録があっても図は作れる', () => {
+  const cat = JSON.parse(JSON.stringify(CAT)); cat.apps.find(a => a.id === 'once').gone = 'hw'; cat.apps.push({ id: 'news', name: '学級だより', kind: 'send' }); cat.links.push({ a: 'plan', b: 'news', what: '予定', how: 'plan' });
+  const m = make({ once: { url: 'https://example.com' }, x1: { ...app('自作', 'send', ['css', 'from']), cell: [-1, -2] } }, cat);
+  sound(m, '次の版'); stay(m, '次の版'); assert.ok(!m.nodes.once && m.nodes.news && m.links['plan>news']);
+});
+test('同じアプリの2画面は、URL とシートを共有する', () => {
+  const m = make({ hw: { url: 'https://a', sheet: 'S' }, soc: { url: 'https://b' } });
+  assert.equal(m.nodes.once.url, 'https://a'); assert.equal(m.nodes.once.sheet, 'S'); assert.equal(m.nodes.seat.url, 'https://b'); assert.equal(m.nodes.once.bond, 'hw');
+});
+test('つながりの状態：両方に記録がある時だけ自動として扱い、版が違えば届いていない', () => {
+  const l = { a: 'css', b: 'hw', how: 'plan' }, r = x => x, s = v => ({ send: [{ id: 'hw', v }] }), t = v => ({ take: [{ id: 'css', v }] });
+  assert.equal(HubModel.linkState(l, null, null, r).how, 'plan'); assert.equal(HubModel.linkState(l, s('1'), null, r).how, 'plan');
+  assert.equal(HubModel.linkState(l, s('1'), t('1'), r).st, 'done'); assert.equal(HubModel.linkState(l, s('2'), t('1'), r).st, 'wait');
+  assert.equal(HubModel.linkState(l, s('2'), { ...t('1'), stop: [{ id: 'css', v: '12番' }] }, r).st, 'fail');
+});
