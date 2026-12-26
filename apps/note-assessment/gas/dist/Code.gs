@@ -1063,6 +1063,9 @@ const Aggregate = (function(){
     if(v == null) return null;
     return isMean_(R || Config.rule()) ? Math.round(v + 1e-9) : Math.floor(v);
   }
+  /* 児童どうしを比べる値。平均の時は、画面に出ている記号の段でそろえる
+     （同じ記号の2人に差が付いて見えないように）。それ以外は値のまま。 */
+  function compareVal(v, R){ return v != null && isMean_(R) ? toLevel(v, R) : v; }
   function toSym(v, R){ return v == null ? null : symbolOf(toLevel(v, R)); }
 
   function medianVal(a){
@@ -1221,7 +1224,7 @@ const Aggregate = (function(){
   }
 
   return {medianVal, modeVal, meanVal, trimmedMeanVal,
-          toLevel, toSym, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
+          toLevel, toSym, compareVal, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
 })();
 
 /* ==================================================================
@@ -1847,13 +1850,13 @@ function unitRow_(subject, u, st, rr, R){
 /* 学級の真ん中からの差を段数で出す。29人ぶんを1人ずつ見比べなくても、
    外れているところだけ見に行ける。中央値を使うのは、1人の突出で
    基準そのものが動かないようにするため。 */
-function midOfRows_(rows){
+function midOfRows_(rows, R){
   const provs = [];
-  rows.forEach(r => { if(r.provVal != null) provs.push(r.provVal); });
+  rows.forEach(r => { if(r.provVal != null) provs.push(Aggregate.compareVal(r.provVal, R)); });
   return {val: Aggregate.medianVal(provs), provs: provs};
 }
-function diffFromMid_(r, mid){
-  return (mid == null || r.provVal == null) ? null : Math.round(r.provVal - mid);
+function diffFromMid_(r, mid, R){
+  return (mid == null || r.provVal == null) ? null : Math.round(Aggregate.compareVal(r.provVal, R) - mid);
 }
 
 /* 単元1つ × 29人。仮値・指標・採用値をまとめて返す。
@@ -1868,8 +1871,8 @@ function apiUnitTable(subject, unitName, forceRefresh){
   const raw  = Store.rawAll(subject, !forceRefresh);  // 記号だけでなく更新者まで持つ
   const R    = Config.rule();
   const rows = Roster.all().map(st => unitRow_(subject, u, st, raw[st.id], R));
-  const mid  = midOfRows_(rows);
-  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val); });
+  const mid  = midOfRows_(rows, R);
+  rows.forEach(r => { r.diff = diffFromMid_(r, mid.val, R); });
   const provs = mid.provs;
 
   /* rows[].n はこの単元ぶんの記入数なので、和を取れば記入率が出る。
@@ -1887,7 +1890,7 @@ function apiUnitTable(subject, unitName, forceRefresh){
   });
 
   return {ok:true, unit:u, rows:rows, rule:R, ruleText: ruleText_(R),
-          mid: Aggregate.toSym(mid.val, R), midN: provs.length,
+          mid: symbolOfMedian(mid.val), midN: provs.length,
           fillRate: possible ? entered / possible : 0, rateMin: RATE_MIN,
           reasons: reasons, reflections: refls,
           lessonTitles: Meta.lessonTitles(subject),
@@ -1932,7 +1935,7 @@ function apiSaveAsUnit(subject, unitName, studentId, no, sym){
     return {provVal: Aggregate.summarize(rec, u, R).prov};
   });
   const row = unitRow_(subject, u, st, raw[st.id], R);
-  row.diff = diffFromMid_(row, midOfRows_(provs).val);
+  row.diff = diffFromMid_(row, midOfRows_(provs, R).val, R);
   return {ok:true, row:row, savedSym:res.sym, no:Number(no)};
 }
 
@@ -2593,7 +2596,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_d7abb6d40ae2";
+const SERVER_BUILD = "BUILD_4736fa26b8d1";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。

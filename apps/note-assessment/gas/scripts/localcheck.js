@@ -465,6 +465,11 @@ ok("単元の端数のまま学期へ渡し、丸めるのは最後の1回だけ
 ok("仮値と同じ記号を採用しても評定は動かず、違う記号ならその値を使う",
    "(function(){var R=Object.assign({},Config.rule(),{stat:'平均値'}),s={prov:9.6,provSym:'A+'};" +
    "return Aggregate.settledValue(s,'A+',R)===9.6 && Aggregate.settledValue(s,'B',R)===valueOfSym('B');})()");
+ok("学級の真ん中は、平均の時も同点なら下側。同じ記号なら学級差は0",
+   "(function(){var R=Object.assign({},Config.rule(),{stat:'平均値'});" +
+   "var m=function(a){return midOfRows_(a.map(function(v){return {provVal:v};}),R).val;};" +
+   "return symbolOfMedian(m([9,10]))==='A' && symbolOfMedian(m([9.6,9.6]))==='A+' && " +
+   "diffFromMid_({provVal:10.4},m([9.6,9.6]),R)===0;})()");
 ok("中央値のまとめは、これまでどおり下側を採る",
    "(function(){var R=Config.rule(),s={prov:9.5,provSym:Aggregate.toSym(9.5,R)};" +
    "return s.provSym==='A' && Aggregate.settledValue(s,null,R)===9 && Aggregate.termValue([9,10],R).v===9;})()");

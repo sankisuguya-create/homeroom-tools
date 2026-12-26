@@ -25,6 +25,9 @@ const Aggregate = (function(){
     if(v == null) return null;
     return isMean_(R || Config.rule()) ? Math.round(v + 1e-9) : Math.floor(v);
   }
+  /* 児童どうしを比べる値。平均の時は、画面に出ている記号の段でそろえる
+     （同じ記号の2人に差が付いて見えないように）。それ以外は値のまま。 */
+  function compareVal(v, R){ return v != null && isMean_(R) ? toLevel(v, R) : v; }
   function toSym(v, R){ return v == null ? null : symbolOf(toLevel(v, R)); }
 
   function medianVal(a){
@@ -183,7 +186,7 @@ const Aggregate = (function(){
   }
 
   return {medianVal, modeVal, meanVal, trimmedMeanVal,
-          toLevel, toSym, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
+          toLevel, toSym, compareVal, summarize, rankOf, settledValue, termValue, foldRows, unitsForStudent};
 })();
 
 /* ==================================================================
