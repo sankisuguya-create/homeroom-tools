@@ -1,4 +1,5 @@
 <title>校務盤</title>
+<meta name="ui-layout" content="target=44; unit=8; reader=teacher">
 <style>
 /* @include style.css */
 </style>
@@ -9,6 +10,7 @@
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
 <details><summary>URLをまとめて貼る・ほかの先生に渡す</summary><p class="sub">1行に1つ、「宿題チェック　https://…」の形で貼ります</p><textarea id="paste" aria-label="アプリの名前とURL"></textarea><p class="fld"><button id="bulkgo" type="button" class="main">この内容で登録する</button><button id="share" type="button">登録したURLをコピーする</button></p><p id="bulk" role="status"></p></details></div></div></section>
 <div id="first" hidden><p>使うアプリのURLを登録すると、図の孔にはまります</p><button class="main" data-edit="">URLを登録する</button></div><div id="stop" role="alert" hidden></div><div id="toast" role="status"></div></div>
+<script>document.documentElement.lang = "ja";</script>
 <script>var HUB_BOOT = "__HUB_BOOT__";</script>
 <script>
 /* @include catalog.js */

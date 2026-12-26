@@ -44,7 +44,7 @@
 ```
 python3 scripts/build.py
 node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
-node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest を付けると、その部分だけ
+node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font を付けると、その部分だけ
 ```
 
 設計の決定は [docs/design.md](docs/design.md)、個人情報の置き場は [docs/pii-map.md](docs/pii-map.md)。

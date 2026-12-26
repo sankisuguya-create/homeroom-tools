@@ -18,6 +18,7 @@ function stateOf(a) {
   var s = BOOT.apps[a.id] || {};
   return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? "使っている" : "未接続";
 }
+function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); } /* 待ちの表示 */
 function opt(v, t, now) { return '<option value="' + esc(v) + '"' + (v === now ? " selected" : "") + ">" + esc(t) + "</option>"; }
 function seg(key, now, all) { return '<div class="seg">' + all.map(function (x) { return '<button type="button" data-' + key + '="' + x[0] + '" aria-pressed="' + (x[0] === now) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
 
@@ -56,7 +57,7 @@ function save() {
     draft.kind = draft.kind || "tool"; if (was.kind && (was.kind === "tool") !== (draft.kind === "tool")) delete draft.cell;
     if (!draft.cell && draft.name) { var all = JSON.parse(JSON.stringify(BOOT.apps)); all[id] = draft; var m = HubModel.build(HUB_CATALOG, all); HubLayout.arrange(m); if (m.nodes[id]) draft.cell = m.nodes[id].cell; }
   }
-  map[id] = draft; $("err").textContent = "保存しています";
+  map[id] = draft; busy($("err"), "保存しています");
   call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, "保存しました"); list(); }, function (t) { if ($("err")) $("err").textContent = t; });
 }
 /* 「名前 URL」の行をまとめて読む。一覧に無い名前は入れずに知らせる */
@@ -69,7 +70,7 @@ function bulk() {
   });
   var tail = lost.length ? "　一覧に無い行：" + lost.join("・") : "";
   if (!n) { $("bulk").textContent = "「宿題チェック　https://…」のように、1行に1つずつ貼ってください" + tail; return; }
-  $("bulk").textContent = "保存しています";
+  busy($("bulk"), "保存しています");
   call("apiSaveApps", [map], function (b) { took(b, n + "件を登録しました"); $("paste").value = ""; $("bulk").textContent = n + "件を登録しました" + tail; list(); }, function (t) { $("bulk").textContent = t; });
 }
 $("rows").addEventListener("submit", function (e) { e.preventDefault(); save(); });
@@ -90,7 +91,7 @@ $("apps").addEventListener("click", function (e) {
   else if (d.cut !== undefined) { grab(); draft.links.splice(+d.cut, 1); list(); }
   else if (d.probe !== undefined) {
     grab(); var m = /\/d\/([\w-]{20,})/.exec(draft.sheet || ""); if (!m) { $("probe").textContent = "シートのURLを貼ってください"; return; }
-    $("probe").textContent = "読んでいます"; var my = ++readable;
+    busy($("probe"), "読んでいます"); var my = ++readable;
     call("apiStatus", [[{ id: "t", read: d.probe, sheet: m[1] }]], function (r) { var s = r.apps.t; if (my === readable && $("probe")) $("probe").textContent = s.err ? s.err : "読めました" + (s.left ? "（あと" + s.left + s.unit + "）" : s.say ? "（" + s.say + "）" : ""); }, function (t) { if ($("probe")) $("probe").textContent = t; });
   }
   else if (d.del) {

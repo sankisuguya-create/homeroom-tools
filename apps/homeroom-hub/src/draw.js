@@ -1,5 +1,6 @@
 /* 図を描く部品：箱・孔・線・ミニ画面・光。Index.html の1つの閉じた範囲に、figure.js・manage.js・main.js と並べて差し込む */
-var FONT = 'system-ui,"Hiragino Sans","BIZ UDPGothic","Yu Gothic UI",sans-serif',
+var FONT = getComputedStyle(document.body).fontFamily, /* 図の字も画面と同じ日本語フォントで描く（名前の並びは style.css だけに書く） */
+ 
   $ = function (i) {
     return document.getElementById(i);
   },

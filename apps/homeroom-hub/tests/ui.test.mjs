@@ -5,7 +5,7 @@ import { gas, open, urls, ALL, ID, ID2, ID3, linked } from './page.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest を書くと、その部分だけ。書かなければ全部
+const only = process.argv[2] || ''; // flow・size・rest・font を書くと、その部分だけ。書かなければ全部
 const part = n => !only || only === n;
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
@@ -93,6 +93,19 @@ console.log('版ちがい・読めない時・負担');
 { const g = gas(); g.ctx.HUB_VER = 9; let o = await open(browser, g); ok('版がそろっていない時は、はっきり出す', /版がそろっていません/.test(await o.p.textContent('#stop')) && await o.p.isVisible('#stop')); await o.close();
   const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid')); await o.close();
   o = await open(browser, gas()); const c = await o.p.context().newCDPSession(o.p); await c.send('Performance.enable'); await c.send('Emulation.setCPUThrottlingRate', { rate: 6 }); const m = async () => { const r = await c.send('Performance.getMetrics'); return r.metrics.find(x => x.name === 'TaskDuration').value; }; await wait(o.p, 500); const a = await m(); await wait(o.p, 4000); const load = (await m() - a) / 4; ok(`置いてある間の負担 ${(load * 100).toFixed(1)}%（6倍遅い条件）`, load < .08, load); await o.close(); }
+
+}
+if (part('font')) {
+console.log('字の形・押せる大きさ');
+{ const { p, errors, close } = await open(browser, gas()), cdp = await p.context().newCDPSession(p); await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
+  const CN = /WenQuanYi|SimSun|YaHei|PingFang|CJK (SC|TC|HK|KR)|Zen Hei/, small = () => p.evaluate(() => [...document.querySelectorAll('button,input,select,textarea,summary')].filter(e => e.checkVisibility() && !e.closest('#keys') && !e.classList.contains('sr')).map(e => [e.textContent.slice(0, 9), e.getBoundingClientRect()]).filter(x => x[1].height < 43.5 || x[1].width < 43.5).map(x => [x[0], x[1].width, x[1].height]));
+  const fonts = async () => { const { root } = await cdp.send('DOM.getDocument', { depth: -1 }), { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *:not(script):not(style)' }), s = new Set(); for (const nodeId of nodeIds) (await cdp.send('CSS.getPlatformFontsForNode', { nodeId })).fonts.forEach(f => s.add(f.familyName)); return [...s]; };
+  const see = async name => { const f = await fonts(), s = await small(); ok(name + '：日本語のフォントだけで描く', f.length && !f.some(n => CN.test(n)), f); ok(name + '：押せる物は44px以上', !s.length, s); };
+  ok('日本語のページだと宣言する', await p.evaluate(() => document.documentElement.lang) === 'ja');
+  ok('端末まかせの名前を先頭に置かない', /^"?BIZ UDPGothic/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily)));
+  ok('図の字も同じ並び', await p.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.font = '16px ' + getComputedStyle(document.body).fontFamily; const want = g.font; return HUB_TEST.font() === want; }));
+  await see('図'); await p.click('#cfg'); await see('見た目の設定'); await p.click('#cfgx'); await p.click('#reg'); await p.click('#add'); await p.click('[data-tie]'); await p.click('summary'); await see('アプリの管理'); await p.click('#appsx');
+  await focus(p, 'hw'); await see('主役の画面'); ok('エラーなし', !errors.length, errors); await close(); }
 
 }
 await browser.close();
