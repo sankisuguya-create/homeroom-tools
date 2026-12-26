@@ -25,11 +25,16 @@ const near = p => p.evaluate(() => { const S = document.querySelector('#stage').
 if (part('flow')) {
 console.log('初めて開いた時');
 { const g = gas({}), { p, errors, close } = await open(browser, g);
-  ok('登録の案内が出る', await p.isVisible('#first')); ok('孔だけの図になる', (await aim(p)).n === 0);
+  ok('登録の案内が出る', await p.isVisible('#first')); ok('中に入っている2つだけがはまり、ほかは孔', (await p.evaluate(() => Object.keys(HUB_TEST.NODES).filter(i => HUB_TEST.NODES[i].url).join())) === 'grp,clock');
   await p.click('#first button'); await p.click('summary'); await p.fill('#paste', '宿題チェック　https://example.com/hw\nノート評価: https://example.com/note\nなぞ https://example.com/z\nCSS\n'); await p.click('#bulkgo'); await wait(p, 300);
   ok('まとめて貼ると、読めた分だけ入り、残りを知らせる', !!g.props.app_hw && !!g.props.app_note && /なぞ.*CSS/.test(await p.textContent('#bulk')), await p.textContent('#bulk'));
-  await p.click('#appsx'); await wait(p, 200); ok('はまったアプリが押せる（同じアプリの画面も）', (await aim(p)).n === 9 && !(await aim(p)).bad.length, await aim(p)); ok('案内は消える', !(await p.isVisible('#first')));
-  await focus(p, 'clock'); ok('ファイルで配っているアプリは、そう伝える', /ファイルで配っている/.test(await p.textContent('#mid')));
+  await p.click('#appsx'); await wait(p, 200); ok('はまったアプリが押せる（同じアプリの画面も）', (await aim(p)).n === 15 && !(await aim(p)).bad.length, await aim(p)); ok('案内は消える', !(await p.isVisible('#first')));
+  await focus(p, 'clock'); await p.evaluate(() => document.querySelector('#mid [data-act=open]').click()); ok('時計は、登録しなくても開く', (await p.evaluate(() => window.opened.join())) === 'http://hub.test/?app=clock', await p.evaluate(() => window.opened));
+  { const q = await p.context().newPage(), errs = []; q.on('pageerror', e => errs.push(String(e)));
+    for (const [id, title] of [['clock', '教室の時計'], ['grp', 'グループ分け']]) { await q.goto('http://hub.test/?app=' + id); ok(title + 'の画面が出る', (await q.title()) === title && await q.isVisible('#goMonitor'), await q.title());
+      const [m] = await Promise.all([q.waitForEvent('popup'), q.click('#goMonitor')]); await wait(m, 300);
+      ok('　映す窓に、見た目が付いて出る', await m.evaluate(() => document.querySelector('style').textContent.length > 500 && !/操作画面|\.app\{/.test(document.querySelector('style').textContent) && document.querySelector('#m').children.length > 0)); await m.close(); }
+    ok('　エラーなし', !errs.length, errs); await q.close(); }
   ok('エラーなし', !errors.length, errors); await close(); }
 
 console.log('いまの様子と、押した時');

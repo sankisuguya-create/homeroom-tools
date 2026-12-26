@@ -757,7 +757,7 @@ function render() {
             : n.memo && !off[sel]
               ? '<p class="sub">' + esc(n.memo) + "</p>"
               : "") +
-          (off[sel] && n.file ? '<p class="sub">いまはファイルで配っているアプリです。ウェブに置くと、ここにはめられます</p>' : "")) +
+          (off[sel] && n.page ? '<p class="sub">校務盤に入っているアプリですが、校務盤のURLが分からないため開けません。公開したURL（/exec）で開き直してください</p>' : "")) +
       (off[sel]
         ? bt('data-edit="' + sel + '"', "plug", "URLを登録する", 1)
         : n.out

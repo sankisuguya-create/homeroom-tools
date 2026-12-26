@@ -1,6 +1,8 @@
 <title>グループ分け</title>
-<style>
+<style id="viewCss">
 /* @include view.css */
+</style>
+<style>
 
 /* ---- 操作画面（教師の手元のPCだけに出す） ----
    部品は design/ui-patterns の型：選んだ側は白い面＋✓、2値はスイッチ（入／切の文字つき）、
@@ -365,21 +367,21 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   /* ---- モニターに出す（教室の時計と同じ方式：拡張でつなぎ、映す面だけの窓をモニター側に開く） ---- */
   async function openMonitor() {
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
-    var feat = 'popup,width=960,height=540', target = null;
+    var feat = 'popup,width=960,height=540', target = null, byHand = false;
     try {
       if (window.getScreenDetails) {
         var sd = await window.getScreenDetails();
         target = sd.screens.filter(function (s) { return s !== sd.currentScreen; })[0] || null;
         if (target) feat = 'popup,left=' + target.availLeft + ',top=' + target.availTop + ',width=' + target.availWidth + ',height=' + target.availHeight;
       }
-    } catch (e) {}
+    } catch (e) { byHand = true; } // 画面の並びを調べられない（校務盤の中で開いた時など）
     var w = window.open('', 'group-maker-monitor', feat);
     if (!w) { $('monNote').hidden = false; $('monNote').textContent = 'ポップアップが止められました。アドレスバー右の印から「常に許可」を選んで、もう一度押してください。'; return; }
-    $('monNote').hidden = true;
+    $('monNote').hidden = !byHand; if (byHand) $('monNote').textContent = '開いた窓をモニターへ動かし、窓の中を1回押すと全画面になります。';
     var d = w.document;
     d.open();
     d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>グループ分け（モニター）</title><style>html,body{margin:0;height:100%;overflow:hidden}'
-      + document.querySelector('style').textContent.split('/* ---- 操作画面')[0] + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
+      + $('viewCss').textContent + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
     d.close();
     mon = { win: w, view: GroupView.create(d, d.getElementById('m')) };
     d.addEventListener('click', function () { // 全画面はモニター側の窓を1回押してから（ブラウザの決まり）

@@ -16,7 +16,7 @@ function every() { /* 台帳のアプリと、先生が足したアプリ */
 function called(id) { var a = every().filter(function (x) { return x.id === id; })[0]; return a ? a.name : ""; }
 function stateOf(a) {
   var s = BOOT.apps[a.id] || {};
-  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? "使っている" : "未接続";
+  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? (NODES[a.id].inner ? "校務盤に入っている" : "使っている") : "未接続";
 }
 function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); } /* 待ちの表示 */
 function opt(v, t, now) { return '<option value="' + esc(v) + '"' + (v === now ? " selected" : "") + ">" + esc(t) + "</option>"; }
@@ -34,7 +34,7 @@ function form(a) {
   if (a.custom) h += '<label>名前<input name="name" maxlength="20" value="' + esc(d.name) + '"></label><label>種類<select name="kind">' + KINDS.map(function (k) { return opt(k[0], k[1], d.kind || "tool"); }).join("") + "</select></label>";
   if (!st && a.kind !== "out") {
     h += '<label>アプリのURL<input name="url" inputmode="url" value="' + esc(d.url) + '" placeholder="' + (a.same ? esc(called(a.same)) + "と同じなら、空のまま" : "https://") + '"></label>';
-    if (a.file && !d.url) h += '<p class="sub">いまはファイルで配っているアプリです。ウェブに置いてから、そのURLを貼ってください</p>';
+    if (a.page) h += '<p class="sub">校務盤に入っているので、URLは空のままで使えます。ほかの場所に置いた物を使う時だけ貼ってください</p>';
     if ((a.read || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、いまの様子が図に出ます。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || "") + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
   }
   if (a.custom && !st) h += '<fieldset><legend>つながり（手で写す物）</legend>' + (d.links || []).map(function (l, i) {

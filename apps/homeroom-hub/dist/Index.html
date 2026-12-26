@@ -71,6 +71,7 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=中心 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
+           page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
@@ -85,9 +86,9 @@ var HUB_CATALOG = {
     { id: "base", name: "学習BASE", kind: "learn", cell: [1, 1] },
     { id: "soc", name: "人間関係分析", kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc", bondAt: 26 },
-    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], file: true },
+    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], page: "grp" },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
-    { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", file: true },
+    { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 2] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
@@ -239,10 +240,11 @@ var HubModel = (function () {
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
-        file: !!a.file,
+        page: a.page || "",
+        inner: !s.url && !!a.url /* 校務盤の中に入っているアプリを開く */,
         bondAt: a.bondAt || 0,
         custom: !!custom,
-        url: s.url || "",
+        url: s.url || a.url || "",
         sheet: s.sheet || "",
       };
       order.push(a.id);
@@ -2610,7 +2612,7 @@ function render() {
             : n.memo && !off[sel]
               ? '<p class="sub">' + esc(n.memo) + "</p>"
               : "") +
-          (off[sel] && n.file ? '<p class="sub">いまはファイルで配っているアプリです。ウェブに置くと、ここにはめられます</p>' : "")) +
+          (off[sel] && n.page ? '<p class="sub">校務盤に入っているアプリですが、校務盤のURLが分からないため開けません。公開したURL（/exec）で開き直してください</p>' : "")) +
       (off[sel]
         ? bt('data-edit="' + sel + '"', "plug", "URLを登録する", 1)
         : n.out
@@ -3182,7 +3184,7 @@ function every() { /* 台帳のアプリと、先生が足したアプリ */
 function called(id) { var a = every().filter(function (x) { return x.id === id; })[0]; return a ? a.name : ""; }
 function stateOf(a) {
   var s = BOOT.apps[a.id] || {};
-  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? "使っている" : "未接続";
+  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? (NODES[a.id].inner ? "校務盤に入っている" : "使っている") : "未接続";
 }
 function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); } /* 待ちの表示 */
 function opt(v, t, now) { return '<option value="' + esc(v) + '"' + (v === now ? " selected" : "") + ">" + esc(t) + "</option>"; }
@@ -3200,7 +3202,7 @@ function form(a) {
   if (a.custom) h += '<label>名前<input name="name" maxlength="20" value="' + esc(d.name) + '"></label><label>種類<select name="kind">' + KINDS.map(function (k) { return opt(k[0], k[1], d.kind || "tool"); }).join("") + "</select></label>";
   if (!st && a.kind !== "out") {
     h += '<label>アプリのURL<input name="url" inputmode="url" value="' + esc(d.url) + '" placeholder="' + (a.same ? esc(called(a.same)) + "と同じなら、空のまま" : "https://") + '"></label>';
-    if (a.file && !d.url) h += '<p class="sub">いまはファイルで配っているアプリです。ウェブに置いてから、そのURLを貼ってください</p>';
+    if (a.page) h += '<p class="sub">校務盤に入っているので、URLは空のままで使えます。ほかの場所に置いた物を使う時だけ貼ってください</p>';
     if ((a.read || a.custom) && !a.same) h += '<label>記録のスプレッドシートのURL（貼ると、いまの様子が図に出ます。無ければ空のまま）<input name="sheet" value="' + esc(d.sheet ? (/^https/.test(d.sheet) ? d.sheet : "https://docs.google.com/spreadsheets/d/" + d.sheet + "/edit") : "") + '"></label><p class="fld"><button type="button" data-probe="' + esc(a.read || "") + '">読めるか確かめる</button><span id="probe" role="status"></span></p>';
   }
   if (a.custom && !st) h += '<fieldset><legend>つながり（手で写す物）</legend>' + (d.links || []).map(function (l, i) {
@@ -3268,8 +3270,10 @@ $("apps").addEventListener("click", function (e) {
 /* ▲ src/manage.js ここまで ▲ */
 /* ▼ src/main.js から。直すのは src のほう ▼ */
 /* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 2; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 3; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
+/* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
+HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
 var MODEL = null, STATUS = {}, readAt = 0, reading = false;
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -3308,7 +3312,7 @@ function rebuild() {
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
-  $("first").hidden = Object.keys(NODES).some(function (i) { return NODES[i].url; });
+  $("first").hidden = Object.keys(NODES).some(function (i) { return NODES[i].url && !NODES[i].inner; });
   render();
 }
 

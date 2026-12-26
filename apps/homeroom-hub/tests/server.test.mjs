@@ -74,3 +74,12 @@ test('配置：広さと置き場を覚え、読めない物は書かない。nu
   for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
   assert.deepEqual(JSON.parse(g.props.board), b); assert.equal(plain(g.ctx.apiSaveBoard(null)).board, null); assert.equal(g.props.board, undefined);
 });
+
+test('中に入っているアプリ：?app= で開き、貼り忘れは伝え、知らない記号は校務盤を開く', () => {
+  const g = makeGas(code, { html: distHtml(), now: NOW }), ask = app => g.ctx.doGet({ parameter: { app } });
+  for (const [id, title] of [['clock', '教室の時計'], ['grp', 'グループ分け']]) { const o = ask(id); assert.equal(o.title, title); assert.match(o.getContent(), new RegExp('<title>' + title)); assert.match(o.icon, new RegExp('@[0-9a-f]{40}/shared/icons/favicon/' + id + '\\.png$')); }
+  for (const x of ['', 'zzz', 'toString', '__proto__']) assert.equal(ask(x).title, '校務盤');
+  assert.equal(g.ctx.doGet().title, '校務盤');
+  assert.match(makeGas(code, { html: distHtml(), pages: {} }).ctx.doGet({ parameter: { app: 'grp' } }).getContent(), /「Group」という名前の HTML がありません/);
+  assert.match(g.ctx.doGet().getContent(), /"self":"http:\/\/hub\.test\/"/);
+});

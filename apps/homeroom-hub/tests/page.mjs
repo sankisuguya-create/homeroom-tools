@@ -16,7 +16,7 @@ export async function open(browser, g, size = { width: 1366, height: 768 }, opts
     const make = (ok, ng) => { const o = { withSuccessHandler: f => make(f, ng), withFailureHandler: f => make(ok, f) }; names.forEach(n => { o[n] = (...a) => { window.__gas(n, a).then(r => r.ng ? ng && ng(new Error(r.ng)) : ok && ok(r.ok)); }; }); return o; };
     window.google = { script: { run: make() } };
   }, ['apiSaveApps', 'apiSaveBoard', 'apiSaveLook', 'apiStatus']);
-  await p.route('http://hub.test/', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: g.ctx.doGet().getContent() }));
+  await ctx.route('http://hub.test/**', r => r.fulfill({ contentType: 'text/html; charset=utf-8', body: g.ctx.doGet({ parameter: Object.fromEntries(new URL(r.request().url()).searchParams) }).getContent() }));
   await p.goto('http://hub.test/'); await p.waitForTimeout(700);
   return { p, errors, close: () => ctx.close() };
 }

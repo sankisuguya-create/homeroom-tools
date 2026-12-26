@@ -6,6 +6,7 @@
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=中心 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
+           page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
@@ -20,9 +21,9 @@ var HUB_CATALOG = {
     { id: "base", name: "学習BASE", kind: "learn", cell: [1, 1] },
     { id: "soc", name: "人間関係分析", kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc", bondAt: 26 },
-    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], file: true },
+    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], page: "grp" },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
-    { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", file: true },
+    { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 2] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],

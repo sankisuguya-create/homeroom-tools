@@ -1,6 +1,8 @@
 <title>教室の時計</title>
-<style>
+<style id="viewCss">
 /* @include view.css */
+</style>
+<style>
 
 /* ---- 操作画面（教師の手元のPCだけに出す） ----
    見た目は docs/preview/luxury.html の A（象牙）・B（夜）。枠線で区切らず面の明暗で区切る。
@@ -314,21 +316,22 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
     S.unlock();
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
     var feat = 'popup,width=960,height=540';
-    var target = null;
+    var target = null, byHand = false;
     try {
       if (window.getScreenDetails) {
         var sd = await window.getScreenDetails();
         target = sd.screens.filter(function (s) { return s !== sd.currentScreen; })[0] || null;
         if (target) feat = 'popup,left=' + target.availLeft + ',top=' + target.availTop + ',width=' + target.availWidth + ',height=' + target.availHeight;
       }
-    } catch (e) {}
+    } catch (e) { byHand = true; } // 画面の並びを調べられない（校務盤の中で開いた時など）
     var w = window.open('', 'classroom-clock-monitor', feat);
     if (!w) { $('monNote').hidden = false; $('monNote').textContent = 'ポップアップが止められました。アドレスバー右の印から「常に許可」を選んで、もう一度押してください。'; return; }
     var d = w.document;
     d.open();
     d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>教室の時計（モニター）</title><style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}'
-      + document.querySelector('style').textContent.split('/* ---- 操作画面')[0] + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
+      + $('viewCss').textContent + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
     d.close();
+    if (byHand) { $('monNote').hidden = false; $('monNote').textContent = '開いた窓をモニターへ動かし、窓の中を1回押すと全画面になります。'; }
     mon = { win: w, view: ClockView.create(d, d.getElementById('m')), full: false };
     d.addEventListener('click', function () {
       S.unlock();
@@ -345,7 +348,7 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
   var lock = null;
   async function keepAwake(on) {
     try {
-      if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', function () { lock = null; }); }
+      if (on && !lock && navigator.wakeLock) { try { lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = await mon.win.navigator.wakeLock.request('screen'); } /* 枠の中では断られるので、映す窓の側で頼む */ lock.addEventListener('release', function () { lock = null; }); }
       if (!on && lock) { lock.release(); lock = null; }
     } catch (e) {}
   }

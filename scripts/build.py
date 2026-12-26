@@ -22,7 +22,7 @@
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
   apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
-  apps/homeroom-hub/dist/        （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
+  apps/homeroom-hub/dist/        （GAS に貼る5つ：Code.gs・Index.html・Clock.html・Group.html・appsscript.json）
 
   python3 scripts/build.py
   python3 scripts/build.py --check
@@ -334,6 +334,9 @@ def hub_targets():
     yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
                                      + "\n\n".join(parts) + "\n")
     yield HUB / "dist" / "Index.html", page
+    # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を、GAS の HTML ファイルとして持たせる
+    yield HUB / "dist" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
+    yield HUB / "dist" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
     yield HUB / "dist" / "appsscript.json", (src / "server" / "appsscript.json").read_text(encoding="utf-8")
 
 def main():

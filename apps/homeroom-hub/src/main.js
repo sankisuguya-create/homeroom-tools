@@ -1,6 +1,8 @@
 /* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 2; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 3; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
+/* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
+HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
 var MODEL = null, STATUS = {}, readAt = 0, reading = false;
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
@@ -39,7 +41,7 @@ function rebuild() {
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
-  $("first").hidden = Object.keys(NODES).some(function (i) { return NODES[i].url; });
+  $("first").hidden = Object.keys(NODES).some(function (i) { return NODES[i].url && !NODES[i].inner; });
   render();
 }
 
