@@ -1,5 +1,5 @@
 /* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 1; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 2; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
 var MODEL = null, STATUS = {}, readAt = 0, reading = false;
 
@@ -19,8 +19,9 @@ function call(name, args, ok, ng) {
 function rebuild() {
   var was = {};
   Object.keys(LINKS).forEach(function (i) { was[i] = LINKS[i].st; });
-  MODEL = HubModel.build(HUB_CATALOG, BOOT.apps);
-  BOARD = HubLayout.arrange(MODEL);
+  var seat = arr ? arr.board : BOOT.board;
+  MODEL = HubModel.build(HUB_CATALOG, BOOT.apps, seat);
+  BOARD = HubLayout.arrange(MODEL, seat);
   NODES = MODEL.nodes; LINKS = MODEL.links; off = {};
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], s = STATUS[i] || {};
@@ -51,7 +52,7 @@ function refresh(force) {
   call("apiStatus", [list], function (r) {
     reading = false; readAt = Date.now(); STATUS = r.apps || {};
     var b = document.activeElement, k = b && b.dataset && b.dataset.l;
-    rebuild(); fly(true);
+    rebuild(); fly(true); if (arr) grid();
     var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
     $("now").textContent = r.at + " の様子";
   }, function (t) { reading = false; readAt = Date.now(); $("now").textContent = "読めません"; toast(t); });
@@ -81,7 +82,7 @@ function panel(v) { $("panel").hidden = !v; $("cfg").setAttribute("aria-expanded
 function again() { open = null; hover = null; if (sel) { tw = calm ? 1 : 0; render(); fly(); } else { render(); go(); } }
 
 document.addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b || b.closest("#apps")) return;
+  var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#lay")) return;
   var d = b.dataset, set = d.face || d.btn || d.tags || d.mode || d.skin || d.flow || d.paper;
   if (set) {
     if (d.mode) mode = d.mode; else if (d.face) face = d.face === "screen" ? "screen" : iconFace; else if (d.btn) { iconFace = d.btn; if (face !== "screen") face = iconFace; }
@@ -90,6 +91,7 @@ document.addEventListener("click", function (e) {
   }
   else if (b.id === "cfg") { panel($("panel").hidden); if (!$("panel").hidden) $("cfgx").focus({ preventScroll: true }); }
   else if (b.id === "cfgx") { panel(false); $("cfg").focus(); }
+  else if (b.id === "move") { panel(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
   else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); }
@@ -104,6 +106,7 @@ document.addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
+  if (arr) { arrangeEsc(); return; }
   if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home();
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n; hot = null; kb = true; lift(); go(); });

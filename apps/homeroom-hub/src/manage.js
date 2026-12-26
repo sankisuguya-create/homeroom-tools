@@ -54,8 +54,8 @@ function save() {
   grab();
   var id = editing === "new" ? "x" + Date.now().toString(36) : editing, map = {}, was = BOOT.apps[id] || {};
   if (/^x/.test(id)) { /* 置き場は足した時に決めて覚える。種類を道具に（道具から）変えた時だけ決め直す */
-    draft.kind = draft.kind || "tool"; if (was.kind && (was.kind === "tool") !== (draft.kind === "tool")) delete draft.cell;
-    if (!draft.cell && draft.name) { var all = JSON.parse(JSON.stringify(BOOT.apps)); all[id] = draft; var m = HubModel.build(HUB_CATALOG, all); HubLayout.arrange(m); if (m.nodes[id]) draft.cell = m.nodes[id].cell; }
+    draft.kind = draft.kind || "tool"; if (was.kind && (was.kind === "tool") !== (draft.kind === "tool")) delete draft.at;
+    delete draft.cell; if (!draft.at && draft.name) { var all = JSON.parse(JSON.stringify(BOOT.apps)); all[id] = draft; var m = HubModel.build(HUB_CATALOG, all, BOOT.board); HubLayout.arrange(m, BOOT.board); if (m.nodes[id]) draft.at = m.nodes[id].cell; }
   }
   map[id] = draft; busy($("err"), "保存しています");
   call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, "保存しました"); list(); }, function (t) { if ($("err")) $("err").textContent = t; });

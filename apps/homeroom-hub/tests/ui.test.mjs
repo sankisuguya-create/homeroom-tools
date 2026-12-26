@@ -5,7 +5,7 @@ import { gas, open, urls, ALL, ID, ID2, ID3, linked } from './page.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest・font を書くと、その部分だけ。書かなければ全部
+const only = process.argv[2] || ''; // flow・size・rest・font・move を書くと、その部分だけ。書かなければ全部
 const part = n => !only || only === n;
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
@@ -61,7 +61,7 @@ console.log('足す・まとめる・しまう・消す');
   await p.click('#reg'); await p.click('#add'); await p.fill('[name=name]', '<img src=x>'); await p.fill('[name=url]', 'http://だめ'); await p.click('[data-tie]'); await p.fill('[name=what0]', '名簿'); await p.click('form [type=submit]'); await wait(p, 300);
   ok('読めないURLは、入力を残したまま理由を出す', /https/.test(await p.textContent('#err')) && (await p.inputValue('[name=name]')) === '<img src=x>');
   await p.fill('[name=url]', 'https://example.com/n'); await p.click('form [type=submit]'); await wait(p, 300);
-  const key = Object.keys(g.props).find(k => /^app_x/.test(k)), id = key.slice(4); ok('足すと、置き場を覚える', Array.isArray(JSON.parse(g.props[key]).cell), g.props[key]);
+  const key = Object.keys(g.props).find(k => /^app_x/.test(k)), id = key.slice(4); ok('足すと、置き場を覚える', Array.isArray(JSON.parse(g.props[key]).at), g.props[key]);
   const now = await at(); ok('前からあるアプリは動かない', Object.keys(was).every(i => String(was[i]) === String(now[i]))); ok('名前の文字は命令として働かない', !(await p.$('#rows img[src="x"]')));
   await p.click('[data-row=grp]'); await p.click('[data-st=into]'); await p.click('form [type=submit]'); await wait(p, 200); ok('まとめる先を選ばないと保存しない', /選んで/.test(await p.textContent('#err')));
   await p.selectOption('[name=into]', 'seat'); await p.click('form [type=submit]'); await wait(p, 300); ok('まとめると、線が付け替わる', await p.evaluate(() => !HUB_TEST.NODES.grp && !!HUB_TEST.LINKS['hw>seat'])); ok('一覧に、まとめた先が出る', /席替えにまとめた/.test(await p.textContent('[data-row=grp]')));
@@ -104,8 +104,29 @@ console.log('字の形・押せる大きさ');
   ok('日本語のページだと宣言する', await p.evaluate(() => document.documentElement.lang) === 'ja');
   ok('端末まかせの名前を先頭に置かない', /^"?BIZ UDPGothic/.test(await p.evaluate(() => getComputedStyle(document.body).fontFamily)));
   ok('図の字も同じ並び', await p.evaluate(() => { const g = document.createElement('canvas').getContext('2d'); g.font = '16px ' + getComputedStyle(document.body).fontFamily; const want = g.font; return HUB_TEST.font() === want; }));
-  await see('図'); await p.click('#cfg'); await see('見た目の設定'); await p.click('#cfgx'); await p.click('#reg'); await p.click('#add'); await p.click('[data-tie]'); await p.click('summary'); await see('アプリの管理'); await p.click('#appsx');
+  await see('図'); await p.click('#cfg'); await see('設定'); await p.click('#move'); await wait(p, 800); await see('配置を変える'); await p.click('[data-do=quit]'); await wait(p); await p.click('#reg'); await p.click('#add'); await p.click('[data-tie]'); await p.click('summary'); await see('アプリの管理'); await p.click('#appsx');
   await focus(p, 'hw'); await see('主役の画面'); ok('エラーなし', !errors.length, errors); await close(); }
+
+}
+if (part('move')) {
+console.log('配置を変える');
+{ const g = gas(), { p, errors, close } = await open(browser, g), cell = i => p.evaluate(i => String(HUB_TEST.NODES[i].cell), i), start = async () => { await p.click('#cfg'); await p.click('#move'); await wait(p, 800); };
+  await start(); ok('設定から入れる', await p.isVisible('#bar')); ok('変える前は保存を押せない', await p.isDisabled('[data-do=save]'));
+  await p.click('[data-app=note]'); await p.click('[data-cell="-2,-1"]'); ok('押して、空きへ移す', await cell('note') === '-2,-1', await cell('note'));
+  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.note, l = T.LINKS['css>note'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
+  await p.click('[data-app=base]'); await p.click('[data-app=grp]'); ok('アプリの上なら入れ替わる', await cell('base') === '-1,-1' && await cell('grp') === '1,1');
+  await p.click('[data-app=css]'); ok('中心は、道具の列には置けない', await p.isDisabled('[data-app=plan]')); await p.keyboard.press('Escape'); ok('Escape で選び直せる', !(await p.isDisabled('[data-app=plan]')));
+  ok('アプリがある端は縮められない', await p.isDisabled('[data-edge="0,-1"]')); await p.click('[data-edge="0,1"]'); await p.click('[data-edge="3,1"]'); ok('広げられる', await p.isVisible('[data-cell="-3,2"]'));
+  const a = await p.locator('[data-app=once]').boundingBox(), b = await p.locator('[data-cell="-3,2"]').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 20, b.y + 20, { steps: 5 }); await p.mouse.up(); ok('引きずっても移せる', await cell('once') === '-3,2', await cell('once'));
+  await p.keyboard.press('Escape'); ok('変更がある時は、Escape で消えない', await p.isVisible('#bar'));
+  await p.click('#lay [data-do=save]'); await wait(p); const s = JSON.parse(g.props.board); ok('保存すると覚える', String(s.area) === '-3,2,-1,2' && String(s.at.once) === '-3,2' && !(await p.isVisible('#lay')), s);
+  ok('動かした後も押し違いなし', !(await aim(p)).bad.length); for (const i of ['css', 'hw', 'once']) { await focus(p, i); const r = await near(p); ok(`　${i} の相手 ${r.n} 件が読める`, !r.bad.length, r.bad); await p.evaluate(() => document.querySelector('[data-back]').click()); await wait(p); }
+  await start(); await p.click('[data-app=note]'); await p.click('[data-app=hw]'); await p.click('[data-do=quit]'); await wait(p); ok('やめると、元のまま', await cell('note') === '-2,-1');
+  await start(); await p.click('[data-do=first]'); ok('はじめの配置に戻る', await cell('note') === '1,0'); await p.click('#lay [data-do=save]'); await wait(p); ok('戻したことも覚える', g.props.board === undefined, g.props.board);
+  ok('エラーなし', !errors.length, errors); await close(); }
+for (const [w, h] of [[1920, 1080], [1366, 768], [1280, 600], [390, 844]]) { const { p, errors, close } = await open(browser, gas({ ...urls(ALL), board: JSON.stringify({ area: [-3, 3, -2, 2], at: {} }) }), { width: w, height: h }); await p.click('#cfg'); await p.click('#move'); await wait(p, 800);
+  const bad = await p.evaluate(() => { const box = e => e.getBoundingClientRect(), S = box(document.querySelector('#stage')), all = [...document.querySelectorAll('#lay button')].map(e => [e.getAttribute('aria-label') || e.textContent, box(e)]), o = []; all.forEach(([n, r], i) => { if (r.left < S.left - 1 || r.right > S.right + 1 || r.top < S.top - 1 || r.bottom > S.bottom + 1) o.push(['はみ出し', n]); all.slice(i + 1).forEach(([m, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2) o.push(['重なり', n, m]); }); }); return o; });
+  ok(`${w}×${h}：広げた盤でも、押す所が重ならず画面に収まる`, !bad.length && !errors.length, bad.slice(0, 4).concat(errors)); await close(); }
 
 }
 await browser.close();

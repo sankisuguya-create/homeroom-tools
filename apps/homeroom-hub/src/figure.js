@@ -6,7 +6,7 @@ function lights() {
     });
   });
   $("lights").textContent = "";
-  if (moving || leaving) return;
+  if (moving || leaving || arr) return;
   if (!sel)
     flowing().forEach(function (i) {
       var l = LINKS[i];
@@ -99,19 +99,23 @@ function thick() {
   return Math.max(2.6, Math.min(8, k * 6.2));
 }
 /* 差し込み口：箱の側面から孔をまたいで床へ出る、小さな金具 */
-/* 同じアプリの2画面は、隣どうしに置いてある時だけ2本の短い線で結ぶ */
+/* 同じアプリの2画面は、2本の細い線で結ぶ。道は layout.js が決める */
 function bonds() {
-  return Object.keys(NODES)
-    .filter(function (i) {
-      var n = NODES[i],
-        o = n.bond && NODES[n.bond];
-      return o && n.y === o.y && Math.abs(n.x - o.x) === D;
-    })
-    .map(function (i) {
-      var n = NODES[i],
-        o = NODES[n.bond];
-      return [n, o, n.bondAt, Math.sign(o.x - n.x)];
-    });
+  return (MODEL && MODEL.ties) || [];
+}
+/* 直角の道を、横へ o だけずらした道 */
+function beside(raw, o) {
+  function way(i) {
+    var a = raw[i],
+      b = raw[i + 1],
+      d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(-(b[1] - a[1]) / d) * o, ((b[0] - a[0]) / d) * o];
+  }
+  return raw.map(function (p, i) {
+    var u = i ? way(i - 1) : [0, 0],
+      v = i < raw.length - 1 ? way(i) : [0, 0];
+    return [p[0] + u[0] + v[0], p[1] + u[1] + v[1]];
+  });
 }
 var JOINT = {};
 function joints() {
@@ -127,16 +131,16 @@ function joints() {
     });
   });
   bonds().forEach(function (b) {
-    [
-      [b[0], b[3]],
-      [b[1], -b[3]],
-    ].forEach(function (e) {
-      var n = e[0],
-        u = e[1];
-      (JOINT[n.id] = JOINT[n.id] || []).push(
-        { bond: 1, x: n.x + u * 84, y: n.y - 7 + b[2], u: u, v: 0 },
-        { bond: 1, x: n.x + u * 84, y: n.y + 7 + b[2], u: u, v: 0 },
-      );
+    [-7, 7].forEach(function (o) {
+      var r = beside(b.raw, o),
+        z = r.length - 1;
+      [
+        [b.a, r[0], r[1]],
+        [b.b, r[z], r[z - 1]],
+      ].forEach(function (e) {
+        var d = Math.hypot(e[2][0] - e[1][0], e[2][1] - e[1][1]);
+        (JOINT[e[0]] = JOINT[e[0]] || []).push({ bond: 1, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
+      });
     });
   });
 }
@@ -274,9 +278,17 @@ function drawBack(time) {
   g.stroke();
   g.restore();
   bonds().forEach(function (b) {
-    if (off[b[0].id] || off[b[1].id]) return;
+    if (off[b.a] || off[b.b]) return;
     [-7, 7].forEach(function (o) {
-      cable(g, [P(b[0].x + b[3] * 84, b[0].y + o + b[2], 2), P(b[1].x - b[3] * 84, b[1].y + o + b[2], 2)], "cool", thick() * 0.8, 3 * k);
+      cable(
+        g,
+        bend(beside(b.raw, o)).map(function (p) {
+          return P(p[0], p[1], 2);
+        }),
+        "cool",
+        thick() * 0.8,
+        3 * k,
+      );
     });
   });
   Object.keys(LINKS).forEach(function (i) {
@@ -298,7 +310,7 @@ function drawBack(time) {
     if (!off[i]) plug(g, i, true);
   });
   g.globalAlpha = 1;
-  if (tags === "1" && !sel && !moving)
+  if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
       tag(g, i);
     });
@@ -580,7 +592,7 @@ function tick(t) {
       } else if (sel) {
         $("stage").classList.add("still");
         place();
-      }
+      } else if (arr) grid();
     }
   }
   moving = tw < 1 || !!(drag && drag.on);
@@ -701,8 +713,8 @@ function note(j) {
 function render() {
   var u = $("ui"),
     s = $("stage");
-  s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : "";
-  $("keys").innerHTML = sel
+  s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : arr ? "arr" : "";
+  $("keys").innerHTML = sel || arr
     ? ""
     : Object.keys(NODES)
         .map(function (i) {
@@ -1094,10 +1106,11 @@ function find(X, Y) {
 }
 var drag = null;
 B.addEventListener("pointerdown", function (e) {
-  if (e.button) return;
+  if (e.button || arr) return;
   drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, tilt: view.tilt };
 });
 B.addEventListener("pointermove", function (e) {
+  if (arr) return;
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect(),
@@ -1154,4 +1167,5 @@ addEventListener("resize", function () {
   size();
   render();
   fly(true);
+  if (arr) grid();
 });

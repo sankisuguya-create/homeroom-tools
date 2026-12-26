@@ -2,7 +2,8 @@
    アプリを増やす・まとめる・やめる時は、この1つのファイルだけを直す（図・設定・状態の読み取りは、ここから作る）。
      app   id は一度決めたら変えない（先生ごとの設定が id で残っているため）。やめる時は行を消さずに gone を書く
              gone:true … 使わなくなった（図から消える） / gone:"css" … css にまとめた（つながりは css へ付け替わる）
-           cell … 図の中の置き場 [横, 縦]。書かなければ、つながる相手の近くの空きに自動で入る
+           cell … 図の中の置き場 [横, 縦]（中心が [0, 0]、横2は段の細かい道具の列）。書かなければ、つながる相手の近くの空きに自動で入る。
+                  先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=中心 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
@@ -20,10 +21,10 @@ var HUB_CATALOG = {
     { id: "soc", name: "人間関係分析", kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc", bondAt: 26 },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, -1], file: true },
-    { id: "plan", name: "週案", kind: "tool", cell: [0, 0] },
-    { id: "clock", name: "時計", kind: "tool", cell: [0, 1], screen: "clock", file: true },
-    { id: "map", name: "配置図", kind: "tool", cell: [0, 2] },
-    { id: "print", name: "スライド印刷", kind: "tool", cell: [0, 3] },
+    { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
+    { id: "clock", name: "時計", kind: "tool", cell: [2, 1], screen: "clock", file: true },
+    { id: "map", name: "配置図", kind: "tool", cell: [2, 2] },
+    { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
   links: [
     {
