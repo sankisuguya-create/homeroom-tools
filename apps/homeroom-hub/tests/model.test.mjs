@@ -34,15 +34,10 @@ function sound(m, name, most = 28) {
   };
   for (const [k, l] of Object.entries(m.links)) if (l.quiet) assert.ok(!l.raw, `${name}: ${k} が表に引かれている`); else walk(k, l, seg);
   for (const t of m.ties) walk(t.a + '=' + t.b, t, seg);
-  /* 盤の裏の配線：名簿のノードから出て、受け取るアプリの縁で終わる */
-  for (const [i, f] of Object.entries(m.feeds)) { walk('裏:' + i, f, []); const [s, e] = [f.raw[0], f.raw[f.raw.length - 1]], at = (n, p) => Math.max(Math.abs(p[0] - n.x), Math.abs(p[1] - n.y)) - n.w / 2; assert.ok(at(m.nodes[f.a], s) < 20 && at(m.nodes[i], e) < 20, `${name}: 裏の線が ${i} に届かない`); }
   /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
   for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(n.y === c.y && Math.abs(n.x - c.x) < 160, `${name}: ${i} が ${n.beside} の脇にいない`); } }
-  /* 名簿の線：側面から出て、アプリに当たらずに、板の上へ刺さる */
-  for (const i of ids) if (m.nodes[i].paste) { const w = m.nodes[i].pipe; for (let j = 1; j < w.length; j++) for (let t = 0; t <= 40; t++) { const x = w[j - 1][0] + (w[j][0] - w[j - 1][0]) * t / 40, y = w[j - 1][1] + (w[j][1] - w[j - 1][1]) * t / 40;
-    assert.ok(x > m.board.x0 + 15 && x < m.board.x1 - 15 && y > m.board.y0 + 15 && y < m.board.y1 - 15, `${name}: 名簿の線が板の外`); for (const o of ids) { const n = m.nodes[o]; assert.ok(Math.max(Math.abs(x - n.x), Math.abs(y - n.y)) > n.w / 2 + 4, `${name}: 名簿の線が ${o} の上を通る`); } } }
   let over = 0;
-  for (const s of seg) for (const t of seg) if (s.k < t.k) {
+  for (const s of seg) for (const t of seg) if (s.k < t.k && !(m.links[s.k] && m.links[s.k].feed && m.links[t.k] && m.links[t.k].feed)) { /* 名簿の線どうしは、幹を一緒に通る */
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
     const c = v ? 0 : 1, r = 1 - c; if (Math.abs(s.p[c] - t.p[c]) > 10) continue;
     over = Math.max(over, Math.min(Math.max(s.p[r], s.q[r]), Math.max(t.p[r], t.q[r])) - Math.max(Math.min(s.p[r], s.q[r]), Math.min(t.p[r], t.q[r])));
@@ -55,7 +50,7 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 13);
-  assert.ok(Object.values(base.links).every(l => !l.auto), '自動の線は無い');
+  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed), '名簿の線のほかに、自動の線は無い');
   assert.deepEqual({ ...base.board, area: [...base.board.area] }, { x0: -666, x1: 666, y0: -391, y1: 391, area: [-2, 2, -1, 1] });
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
@@ -100,11 +95,12 @@ test('次の版で台帳からやめても、先生の登録があっても図�
   const m = make({ once: { url: 'https://example.com' }, x1: { ...app('自作', 'send', ['css', 'from']), cell: [-1, -2] } }, cat);
   sound(m, '次の版'); stay(m, '次の版'); assert.ok(!m.nodes.once && m.nodes.news && m.links['plan>news']);
 });
-test('名簿は、小さなノードから盤の裏を通って配る。CSS の線は、表に1本も引かない', () => {
-  assert.equal(Object.keys(base.feeds).sort().join(), 'base,grp,hw,note,soc'); assert.ok(Object.values(base.feeds).every(f => f.a === 'ros'));
-  for (const l of Object.values(base.links)) if (l.a === 'css' || (l.b === 'css' && !base.nodes[l.a].out)) assert.ok(l.quiet, l.a + '>' + l.b);
+test('名簿の線：CSS から名簿のノードへ1本、そこから受け取るアプリへ、幹を一緒に通って分かれる', () => {
+  const feeds = m => Object.values(m.links).filter(l => l.feed), f = feeds(base); assert.equal(f.map(l => l.b).sort().join(), 'base,grp,hw,note,soc'); assert.ok(f.every(l => l.a === 'ros' && l.raw[0] + '' === f[0].raw[0] + ''));
+  assert.equal(base.links['css>ros'].raw.length, 2); assert.equal(base.links['css>ros'].how, 'hand');
+  for (const l of Object.values(base.links)) if ((l.a === 'css' && l.b !== 'ros') || (l.b === 'css' && !base.nodes[l.a].out)) assert.ok(l.quiet, l.a + '>' + l.b);
   assert.ok(base.nodes.ros.w < base.nodes.css.w && base.nodes.css.w === base.nodes.hw.w);
-  const m = make({ css: { st: 'rest' }, hw: { st: 'rest' } }); sound(m, 'CSSをしまう'); assert.ok(m.nodes.ros && !m.feeds.hw);
+  const m = make({ css: { st: 'rest' }, hw: { st: 'rest' } }); sound(m, 'CSSをしまう'); assert.ok(m.nodes.ros && !m.links['ros>hw'] && m.links['ros>note']);
   assert.equal(CAT.apps.filter(a => a.give).map(a => a.id).sort().join(), 'base,hw,note,soc');
 });
 test('同じアプリの2画面は、URL とシートを共有する', () => {

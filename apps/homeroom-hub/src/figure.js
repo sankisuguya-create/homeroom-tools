@@ -7,23 +7,7 @@ function lights() {
   });
   $("lights").textContent = "";
   if (moving || leaving || arr) return;
-  if (backside() && !sel) {
-    FEEDS.forEach(function (f) {
-      if (f.amp)
-        light(
-          function (u) {
-            var p = at(f, u * f.L);
-            return P(p[0], p[1], -THICK - 2);
-          },
-          f,
-          null,
-          thick() * 1.5,
-        );
-    });
-    return;
-  }
-  if (!sel) {
-    pour();
+  if (!sel)
     flowing().forEach(function (i) {
       var l = LINKS[i];
       light(
@@ -38,10 +22,10 @@ function lights() {
         thick() * 1.5,
       );
     });
-  } else
+  else
     wires.forEach(function (w) {
       var l = LINKS[w.id];
-      if (l.st !== "fail" && l.how !== "hand" && !dead(l))
+      if (l.st !== "fail" && !thin(l))
         light(
           wirePt(w),
           l,
@@ -112,7 +96,7 @@ function trace(l, s0, s1) {
   return a;
 }
 function thick() {
-  return Math.max(2.6, Math.min(8, k * 6.2));
+  return Math.max(2.6, Math.min(8 * Math.max(1, view.z || 1), k * 6.2));
 }
 /* 差し込み口：箱の側面から孔をまたいで床へ出る、小さな金具 */
 /* 同じアプリの2画面は、2本の細い線で結ぶ。道は layout.js が決める */
@@ -147,15 +131,6 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
-  var ros = pasteId();
-  if (ros && filled()) {
-    var c = cord(NODES[ros]),
-      w = NODES[ros].pipe;
-    (c ? [[NODES[ros].beside, c[0], c[1]], [ros, c[1], c[0]]] : []).concat([[ros, w[0], w[1]]]).forEach(function (e) {
-      var d = Math.hypot(e[2][0] - e[1][0], e[2][1] - e[1][1]);
-      (JOINT[e[0]] = JOINT[e[0]] || []).push({ x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
-    });
-  }
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -192,7 +167,7 @@ function plug(g, id, front) {
     var f = j.u * SN + j.v * C;
     if ((f > 0.03 && CT > 0.05) !== front) return;
     var l = j.l && LINKS[j.l];
-    if (l && (l.how === "hand" || dead(l))) return;
+    if (l && thin(l)) return;
     var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
       w = thick() * (j.bond ? 0.8 : 1),
       x = j.x - j.u * 9,
@@ -206,7 +181,7 @@ function lineOn(g, l, time) {
     al = g.globalAlpha,
     hot = l.amp > 0.02,
     w = thick();
-  if (l.how === "hand" || d) {
+  if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
     poly(g, trace(l, 0, l.L, time));
@@ -276,11 +251,7 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
-  if (backside()) {
-    drawUnder(g, bd);
-    return;
-  }
-  wall(g, bd, -THICK, 0, 1, function () {
+  wall(g, bd, -14, 0, 1, function () {
     return pal.edge;
   });
   shape(g, bd, 0);
@@ -306,7 +277,6 @@ function drawBack(time) {
     g.lineTo(A1[0], A1[1]);
   }
   g.stroke();
-  soak(g, bd);
   g.restore();
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -322,10 +292,20 @@ function drawBack(time) {
       );
     });
   });
-  Object.keys(LINKS).forEach(function (i) {
-    if (!LINKS[i].quiet) lineOn(g, LINKS[i], time);
-  });
-  drawLane(g);
+  /* 名簿の線は幹が重なるので、太い線・光る線を後から描いて上にする */
+  function rank(i) {
+    return thin(LINKS[i]) ? 0 : LINKS[i].amp > 0.02 ? 2 : 1;
+  }
+  Object.keys(LINKS)
+    .filter(function (i) {
+      return !LINKS[i].quiet;
+    })
+    .sort(function (a, b) {
+      return rank(a) - rank(b);
+    })
+    .forEach(function (i) {
+      lineOn(g, LINKS[i], time);
+    });
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -334,18 +314,12 @@ function drawBack(time) {
   ids.forEach(function (i) {
     hole(g, i);
   });
-  var far = hoopDepth();
   ids.forEach(function (i) {
-    if (NODES[i].x * SN + NODES[i].y * C > far) {
-      drawHoop(g);
-      far = 1e9;
-    }
     if (i === sel && cam.f > 0.01 && !off[i]) return;
     if (!off[i]) plug(g, i, false);
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
   });
-  if (far < 1e9) drawHoop(g);
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
@@ -353,24 +327,30 @@ function drawBack(time) {
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
-      if (!LINKS[i].quiet) hidden(LINKS[i]);
+      if (!LINKS[i].quiet && LINKS[i].amp > 0) hidden(LINKS[i]); /* 光の粒が通る線だけ */
     });
     if (sel && mode === "near" && !leaving) soften();
   }
 }
-var tiny = document.createElement("canvas");
+var tiny = [document.createElement("canvas"), document.createElement("canvas")];
+/* ぼかし：半分ずつ縮めて、広げるだけ。ぼかしの計算をしないので軽い */
 function soften() {
-  var w = B.width >> 1,
-    h = B.height >> 1,
-    c = tiny.getContext("2d");
-  tiny.width = w;
-  tiny.height = h;
-  c.filter = "blur(" + 3.5 * Q + "px)";
-  c.drawImage(B, 0, 0, w, h);
+  var from = B,
+    c;
+  [4 * Q, 7 * Q].forEach(function (d, i) {
+    var t = tiny[i];
+    t.width = Math.ceil(B.width / d);
+    t.height = Math.ceil(B.height / d);
+    c = t.getContext("2d");
+    c.imageSmoothingQuality = "medium";
+    c.drawImage(from, 0, 0, t.width, t.height);
+    from = t;
+  });
   gb.setTransform(1, 0, 0, 1, 0, 0);
   gb.globalAlpha = 1;
   gb.clearRect(0, 0, B.width, B.height);
-  gb.drawImage(tiny, 0, 0, B.width, B.height);
+  gb.imageSmoothingQuality = "high";
+  gb.drawImage(from, 0, 0, B.width, B.height);
 }
 function related(l) {
   return l.a === sel || l.b === sel;
@@ -399,15 +379,6 @@ function mini(g, i, x, y, m) {
 }
 function drawHub() {
   clean(gu);
-  if (backside()) {
-    if (hover && !sel) {
-      shape(gu, round(NODES[hover], NODES[hover].w + 8, NODES[hover].w * 0.22), -FOOT);
-      gu.strokeStyle = pal.ink;
-      gu.lineWidth = 2.6;
-      gu.stroke();
-    }
-    return;
-  }
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
       shape(gu, round(NODES[sel], NODES[sel].w + 18, NODES[sel].w * 0.22), 0);
@@ -529,7 +500,7 @@ function part(w, a, b) {
 }
 function toneOf(w) {
   var l = LINKS[w.id];
-  return l.how === "hand" || dead(l) ? 0 : l.st === "fail" ? 1 : l.amp > 0.02 ? 3 : 2;
+  return thin(l) ? 0 : l.st === "fail" ? 1 : l.amp > 0.02 ? 3 : 2;
 }
 function drawWire(g, w) {
   var l = LINKS[w.id],
@@ -644,7 +615,7 @@ function tick(t) {
       } else if (arr) grid();
     }
   }
-  moving = tw < 1 || !!(drag && drag.on);
+  moving = tw < 1 || !!(drag && drag.on) || !!pinch || zoomT !== 0;
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
   var need = !!sel || !!hover;
@@ -696,6 +667,8 @@ function cls(l) {
 function stat(l) {
   return off[l.a] || off[l.b]
     ? "未接続"
+    : l.feed
+      ? feedSay(l)
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -741,12 +714,18 @@ function note(j) {
       ? '<button class="main" data-edit="' + lost + '">' + esc(name(lost)) + "のURLを登録する</button>"
       : pull && (l.st === "wait" || l.st === "fail")
         ? '<button class="main" data-pull="' + j + '">' + esc(name(l.b)) + "の取り込み画面を開く</button>"
-        : NODES[o].url
+        : l.feed && NODES[l.b].give && !NODES[l.b].sheet
+          ? '<button class="main" data-edit="' + l.b + '">シートのURLを登録する</button>'
+          : NODES[o].paste
+          ? '<button data-ros>名簿を開く</button>'
+          : NODES[o].url
           ? '<button data-go="' + o + '">' + esc(name(o)) + "を開く</button>"
           : "";
   n.innerHTML =
     (lost
       ? "<p>" + esc(name(lost)) + "が、まだ図にはまっていません</p>"
+      : l.feed
+        ? "<p>" + esc(feedSay(l)) + "</p>"
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"
@@ -770,7 +749,6 @@ function render() {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
         .join("");
-  flipSay();
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -1066,7 +1044,7 @@ function place() {
   });
 });
 function focusOn(i, o) {
-  if (NODES[i].paste || (backside() && !sel)) {
+  if (NODES[i].paste) {
     roster(true);
     return;
   }
@@ -1160,13 +1138,76 @@ function find(X, Y) {
   });
   return best;
 }
-var drag = null;
+var drag = null,
+  pinch = null,
+  touch = {},
+  zoomT = 0;
+/* 回している間は粗く描き、手が止まったら細かく描き直す */
+B.addEventListener(
+  "wheel",
+  function (e) {
+    if (arr) return;
+    e.preventDefault();
+    if (sel || (drag && drag.on)) return;
+    var r = B.getBoundingClientRect(),
+      d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? H : 1);
+    if (!d) return;
+    if (hover) {
+      hover = hot = null;
+    }
+    clearTimeout(zoomT);
+    zoomT = setTimeout(function () {
+      zoomT = 0;
+      go();
+    }, 140);
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-Math.max(-150, Math.min(150, d)) * (e.ctrlKey ? 0.008 : 0.0018)));
+  },
+  { passive: false },
+);
+/* 2本の指の間と、真ん中 */
+function fingers() {
+  var a = Object.keys(touch).map(function (i) {
+      return touch[i];
+    }),
+    r = B.getBoundingClientRect();
+  return { d: Math.max(20, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])), x: (a[0][0] + a[1][0]) / 2 - r.left, y: (a[0][1] + a[1][1]) / 2 - r.top };
+}
+function lifted(e) {
+  delete touch[e.pointerId];
+  if (!pinch) return false;
+  if (!Object.keys(touch).length) {
+    pinch = null;
+    go();
+  } else pinch.end = true; /* 残った1本では、もう動かさない */
+  return true;
+}
 B.addEventListener("pointerdown", function (e) {
   if (e.button || arr) return;
+  if (e.pointerType === "touch") {
+    if (e.isPrimary) {
+      touch = {};
+      pinch = null;
+    }
+    touch[e.pointerId] = [e.clientX, e.clientY];
+    if (Object.keys(touch).length === 2 && !sel) {
+      drag = null;
+      pinch = fingers();
+      B.setPointerCapture(e.pointerId);
+    }
+    if (pinch || Object.keys(touch).length > 1) return;
+  }
   drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, tilt: view.tilt };
 });
 B.addEventListener("pointermove", function (e) {
   if (arr) return;
+  if (touch[e.pointerId]) touch[e.pointerId] = [e.clientX, e.clientY];
+  if (pinch) {
+    if (pinch.end || Object.keys(touch).length !== 2) return;
+    var now = fingers();
+    zoomAt(pinch.x, pinch.y, now.d / pinch.d, now.x, now.y);
+    pinch = now;
+    return;
+  }
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect(),
@@ -1194,16 +1235,14 @@ B.addEventListener("pointermove", function (e) {
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = Math.max(-90, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
+  if (lifted(e)) return;
   var d = drag;
   drag = null;
-  if (d && d.on) {
-    settle();
-    go();
-  }
+  if (d && d.on) go();
   if (!d || d.on) return;
   var r = B.getBoundingClientRect(),
     f = probe(e.clientX - r.left, e.clientY - r.top);
@@ -1218,9 +1257,9 @@ B.addEventListener("pointerup", function (e) {
   if (f) return;
   home();
 });
-B.addEventListener("pointercancel", function () {
+B.addEventListener("pointercancel", function (e) {
+  lifted(e);
   drag = null;
-  settle();
   go();
 });
 addEventListener("resize", function () {

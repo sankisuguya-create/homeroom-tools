@@ -17,6 +17,10 @@ function call(name, args, ok, ng) {
   run[name].apply(run, args);
 }
 
+function measure(l) {
+  l.p = bend(l.raw); l.len = [0]; l.L = 0;
+  for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
+}
 /* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
   var was = {};
@@ -32,11 +36,11 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real);
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
     if (!l.quiet) measure(l);
   });
-  feeds(); joints();
+  joints();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -95,8 +99,7 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); flipSay(); }
-  else if (b.id === "flip") { view.tilt = view.tilt < 0 ? HOME.tilt : -HOME.tilt; hover = null; flipSay(); fly(); }
+  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
@@ -121,7 +124,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get FEEDS() { return FEEDS; }, backside: backside, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

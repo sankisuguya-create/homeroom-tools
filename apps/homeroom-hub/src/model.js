@@ -106,7 +106,15 @@ var HubModel = (function () {
     });
 
     var links = {},
-      raw = catalog.links.slice();
+      raw = catalog.links.slice(),
+      paste = order.filter(function (id) {
+        return nodes[id] && nodes[id].paste;
+      })[0];
+    /* 名簿の線：貼る所から、受け取るアプリへ */
+    if (paste)
+      order.forEach(function (id) {
+        if (nodes[id] && nodes[id].feed) raw.push({ a: paste, b: id, what: "組の名簿", icons: ["paste"], how: "auto", feed: true });
+      });
     order.forEach(function (id) {
       if (all[id].custom)
         (saved[id].links || []).forEach(function (l) {
@@ -137,19 +145,11 @@ var HubModel = (function () {
         how: l.how,
         note: l.note || "",
         quiet: !!l.quiet,
+        feed: !!l.feed,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    /* 名簿の配線：貼る所から、受け取るアプリへ。盤の裏を通る */
-    var feeds = {},
-      paste = Object.keys(nodes).filter(function (id) {
-        return nodes[id].paste;
-      })[0];
-    if (paste)
-      Object.keys(nodes).forEach(function (id) {
-        if (nodes[id].feed) feeds[id] = { a: paste, b: id };
-      });
-    return { nodes: nodes, links: links, away: away, real: real, feeds: feeds };
+    return { nodes: nodes, links: links, away: away, real: real };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */

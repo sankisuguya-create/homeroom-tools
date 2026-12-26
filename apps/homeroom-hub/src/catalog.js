@@ -10,10 +10,10 @@
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
            give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
-     feed  名簿の小さなノード（kind:"paste"）から、盤の裏の配線で名簿を受け取る（give のアプリは書かなくてもつながる）
+     feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
-           quiet … 盤の表に線を引かない（アプリを押した時の画面にだけ出す）。CSS は、どのアプリとも直接つながっていない
+           quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
   apps: [
@@ -32,6 +32,14 @@ var HUB_CATALOG = {
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
   links: [
+    {
+      a: "css",
+      b: "ros",
+      what: "組の名簿",
+      icons: ["paste"],
+      how: "hand",
+      note: "CSSの「名簿の管理」で「席替え用にコピー」を押し、校務盤の「名簿」に貼ります",
+    },
     {
       a: "css",
       b: "seat",

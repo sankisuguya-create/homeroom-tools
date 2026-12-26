@@ -101,19 +101,33 @@ console.log('版ちがい・読めない時・負担');
   o = await open(browser, gas()); const c = await o.p.context().newCDPSession(o.p); await c.send('Performance.enable'); await c.send('Emulation.setCPUThrottlingRate', { rate: 6 }); const m = async () => { const r = await c.send('Performance.getMetrics'); return r.metrics.find(x => x.name === 'TaskDuration').value; }; await wait(o.p, 500); const a = await m(); await wait(o.p, 4000); const load = (await m() - a) / 4; ok(`置いてある間の負担 ${(load * 100).toFixed(1)}%（6倍遅い条件）`, load < .08, load); await o.close(); }
 
 }
-if (part('back')) {
-console.log('盤の裏');
-for (const [w, h] of [[1366, 768], [390, 844]]) { const pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 }); const g = gas(pr), { p, errors, close } = await open(browser, g, { width: w, height: h });
-  const spot = i => p.evaluate(i => { const n = HUB_TEST.NODES[i], q = HUB_TEST.P(n.x, n.y, -24), r = document.querySelector('#stage').getBoundingClientRect(); return [q[0] + r.left, q[1] + r.top]; }, i), back = () => p.evaluate(() => HUB_TEST.backside());
-  ok(w + '：はじめは表', !(await back())); { const q = await p.evaluate(() => { const n = HUB_TEST.NODES.ros, a = HUB_TEST.P(n.x, n.y, HUB_TEST.hgt('ros')), r = document.querySelector('#stage').getBoundingClientRect(); return [a, HUB_TEST.probe(...a), r.left, r.top]; }); ok('　表の名簿のノードを指すと当たる', q[1] && q[1].n === 'ros', q); } await p.click('#flip'); await wait(p, 800); ok('　「裏を見る」で裏返る', await back() && (await p.textContent('#flip')) === '表を見る');
-  ok('　名簿を受け取る5つへ配線がある', (await p.evaluate(() => HUB_TEST.FEEDS.map(f => f.b).sort().join())) === 'base,grp,hw,note,soc'); ok('　貼る前は、届いた線が無い', await p.evaluate(() => HUB_TEST.FEEDS.every(f => f.st === 'none' || f.st === 'off')));
-  for (const i of ['ros', 'hw', 'grp']) { const q = await spot(i); ok('　' + i + ' を指すと当たる', (await p.evaluate(([x, y]) => { const r = document.querySelector('#stage').getBoundingClientRect(), f = HUB_TEST.probe(x - r.left, y - r.top); return f && f.n; }, q)) === i); }
-  { const q = await spot('ros'); await p.mouse.click(...q); await wait(p, 300); ok('　裏の名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#rospaste')); await p.keyboard.press('Escape'); await wait(p, 200); }
-  await p.click('#flip'); await wait(p, 800); ok('　「表を見る」で戻る', !(await back()) && !(await aim(p)).bad.length);
-  if (w > 760) { const m = async (y0, y1) => { await p.mouse.move(60, y0); await p.mouse.down(); await p.mouse.move(60, y1, { steps: 8 }); await p.mouse.up(); await wait(p, 700); };
-    await m(300, 60 + 640); const a = await p.evaluate(() => HUB_TEST.view.tilt); await m(700, 80); await m(700, 80); const b = await p.evaluate(() => HUB_TEST.view.tilt);
-    ok('　引いても裏へ回り、真横では止まらない', a * b < 0 && Math.abs(a) >= 28 && Math.abs(b) >= 28, [a, b]); await p.click('#home'); await wait(p, 800); ok('　「もとの角度」は表', !(await back())); }
-  ok('　エラーなし', !errors.length, errors); await close(); }
+if (part('zoom')) {
+console.log('拡大縮小');
+{ const { p, errors, close } = await open(browser, gas()), top = await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().top), z = () => p.evaluate(() => HUB_TEST.view.z || 1), at = i => p.evaluate(i => { const n = HUB_TEST.NODES[i]; return HUB_TEST.P(n.x, n.y, 0); }, i);
+  const was = await at('hw'); await p.mouse.move(was[0], was[1] + top); for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -100); await wait(p, 400);
+  let now = await at('hw'); ok('スクロールで大きくなり、指している所は動かない', await z() > 2 && Math.hypot(now[0] - was[0], now[1] - was[1]) < 3, [await z(), was, now]);
+  ok('　大きくしても押し違いなし', !(await aim(p)).bad.length, (await aim(p)).bad); await p.evaluate(() => HUB_TEST.setView(60, 40)); await wait(p, 100); ok('　大きいまま回しても押し違いなし', await z() > 2 && !(await aim(p)).bad.length);
+  await focus(p, 'hw'); const s = await z(); await p.mouse.wheel(0, -300); await wait(p, 200); ok('　主役の画面では変わらない', await z() === s); await p.evaluate(() => document.querySelector('[data-back]').click()); await wait(p, 700);
+  await p.click('#home'); await wait(p, 700); now = await at('hw'); ok('「もとの角度」で、大きさも戻る', await z() === 1 && Math.hypot(now[0] - was[0], now[1] - was[1]) < 1);
+  await p.mouse.move(600, 400); for (let i = 0; i < 40; i++) await p.mouse.wheel(0, 150); await wait(p, 300); ok('小さくしすぎない', await z() >= 0.6); for (let i = 0; i < 60; i++) await p.mouse.wheel(0, -150); await wait(p, 300); ok('大きくしすぎない', await z() <= 5); ok('　エラーなし', !errors.length, errors); await close(); }
+{ const { p, errors, close } = await open(browser, gas(), { width: 390, height: 844 }), c = await p.context().newCDPSession(p), t = (type, pts) => c.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await t('touchStart', [[150, 440]]); await t('touchStart', [[150, 440], [240, 440]]); for (let i = 1; i <= 8; i++) await t('touchMove', [[150 - i * 10, 440], [240 + i * 10, 440]]); await t('touchEnd', [[70, 440]]); await t('touchEnd', []); await wait(p, 400);
+  const v = await p.evaluate(() => [HUB_TEST.view.z, HUB_TEST.view.yaw, !!document.querySelector('#mid')]); ok('2本の指で開くと大きくなり、回らず、押したことにもならない', v[0] > 2 && v[1] === 73 && !v[2], v); ok('　押し違いなし', !(await aim(p)).bad.length);
+  await t('touchStart', [[195, 440]]); await t('touchMove', [[225, 440]]); await t('touchMove', [[255, 440]]); await t('touchEnd', []); await wait(p, 300); ok('　そのあと1本の指で回せる', await p.evaluate(() => HUB_TEST.view.yaw) !== 73); ok('　エラーなし', !errors.length, errors); await close(); }
+
+}
+if (part('feed')) {
+console.log('名簿の線');
+{ const pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
+  const states = p => p.evaluate(() => Object.fromEntries(Object.entries(HUB_TEST.LINKS).filter(([, l]) => l.feed).map(([, l]) => [l.b, l.st])));
+  { const { p, errors, close } = await open(browser, gas(pr)); const s = await states(p); ok('貼る前は、どこへも届いていない', Object.keys(s).length === 5 && Object.values(s).every(v => v === 'none'), s); ok('　エラーなし', !errors.length, errors); await close(); }
+  const r = { v: 'a', fy: 2026, grade: 3, cls: 1, at: '2026-04-08', rows: [[1, '甲 一', '', '', '']], sent: { hw: 'a' } }; pr.roster = JSON.stringify(r); delete pr.app_grp;
+  for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = await open(browser, gas(pr), { width: w, height: h }); const s = await states(p);
+    ok(w + '：届いた・まだ・シート未登録・中のアプリを分ける', s.hw === 'done' && s.note === 'wait' && s.base === 'none' && s.grp === 'done', s);
+    const q = await p.evaluate(() => { const n = HUB_TEST.NODES.ros, a = HUB_TEST.P(n.x, n.y, 0), r = document.querySelector('#stage').getBoundingClientRect(); return [a[0] + r.left, a[1] + r.top]; }); await p.mouse.click(...q); await wait(p, 300); ok('　名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#ros')); await p.keyboard.press('Escape'); await wait(p, 200);
+    await focus(p, 'note'); ok('　受け取るアプリの画面に、まだ届いていないと出る', /まだ届いていません/.test(await p.textContent('.mini[data-l="ros>note"]')) && !(await near(p)).bad.length); if (w > 760) { await p.click('.mini[data-l="ros>note"]'); await p.click('#note [data-ros]'); await wait(p, 300); ok('　そこから名簿の画面が開く', await p.isVisible('#ros')); await p.keyboard.press('Escape'); await wait(p, 200); }
+    ok('　エラーなし', !errors.length, errors); await close(); }
+}
 
 }
 if (part('font')) {
@@ -132,7 +146,7 @@ console.log('字の形・押せる大きさ');
 if (part('roster')) {
 console.log('名簿：1回貼って、配る');
 { const note = { '名簿': [['児童ID', '出席番号', '氏名', 'メール']], '記録': [['教科']] }, hw = sampleBook(), pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
-  const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.NODES.ros, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: +(HUB_TEST.why('ros') !== 'まだ貼っていません'), x: q[0] + r.left, y: q[1] + r.top }; });
+  const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.NODES.ros, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: +(HUB_TEST.why('ros') !== '名簿はまだ貼っていません'), x: q[0] + r.left, y: q[1] + r.top }; });
   let q = await tap(); ok('貼る前は、名簿のノードが空いている', !q.on); await p.mouse.click(q.x, q.y); await wait(p, 300); ok('名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#rospaste'));
   const paste = (n, edit = x => x) => ['CSS席替え\t3年1組\t2026年度', '番号\t名前\t性別\tk1:問題行動\tk2:学力しんどさ\tk3:賢い\tk7:長欠\t離す', ...Array.from({ length: n }, (_, i) => [i + 1, edit('児童' + String(i + 1).padStart(2, '0'), i + 1), i % 2 ? '女' : '男', 2, 1, 0, 0, '3'].join('\t'))].join('\n');
   await p.fill('#rospaste', paste(31)); await wait(p, 400); let t = await p.textContent('#rosout'); ok('貼るだけで、アプリごとに何が変わるかが出る', /3年1組　31人/.test(t) && /宿題チェック1人を足す/.test(t) && /ノート評価31人を足す/.test(t) && !g.wrote.length, t.slice(0, 300)); ok('配慮の程度の入った文を、画面に残さない', (await p.inputValue('#rospaste')) === '');

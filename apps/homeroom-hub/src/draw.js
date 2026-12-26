@@ -106,7 +106,7 @@ function setCam() {
   SN = Math.sin(a);
   ST = Math.sin(b);
   CT = Math.cos(b);
-  if (Math.abs(cam.tilt) > 89.9) CT = 0;
+  if (cam.tilt > 89.9) CT = 0;
   k = cam.k;
   quarter = Math.round(cam.yaw / 90) * 90;
   tc = Math.cos((cam.yaw - quarter) * RAD);
@@ -138,12 +138,48 @@ function fitAll(v) {
   });
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y), f: 0 };
 }
+/* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
+var ZOOM = [0.6, 5];
+function zoomed(f) {
+  var z = view.z || 1;
+  if (z === 1) return f;
+  var lim = function (v, a, b) {
+    var r = ((b - a) / 2) * Math.max(0, 1 - 1 / z),
+      c = (a + b) / 2;
+    return Math.max(c - r, Math.min(c + r, v));
+  };
+  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x1), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
+  f.x = view.at[0];
+  f.y = view.at[1];
+  f.k *= z;
+  return f;
+}
+/* 画面の (X, Y) の下にある盤の点を動かさずに、倍率を変える。(X2, Y2) は、その点を持って行く先（2本指でずらした時） */
+function zoomAt(X, Y, r, X2, Y2) {
+  fly(true);
+  for (var i in goal) cam[i] = goal[i];
+  setCam();
+  var was = view.z || 1,
+    z = Math.max(ZOOM[0], Math.min(ZOOM[1], was * r)),
+    f = fitAll(view),
+    on = function (x, y, s) {
+      var a = (x - cam.sx) / s,
+        b = (y - cam.sy) / s / ST;
+      return [a * C + b * SN, -a * SN + b * C];
+    },
+    p = on(X, Y, k),
+    q = on(X2 === undefined ? X : X2, Y2 === undefined ? Y : Y2, f.k * z);
+  if (Math.abs(z - 1) < 0.02 && r !== 1) z = 1;
+  view.z = z;
+  view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
+  fly(true);
+}
 function narrow() {
   return W <= 760;
 }
 function target() {
   if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 90 });
-  if (!sel) return fitAll(view);
+  if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
     s = narrow();
   var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
@@ -177,6 +213,7 @@ function fly(now) {
 }
 function round(n, w, rr) {
   var a = [],
+    e = moving ? 45 : 15 /* 動いている間は、角を粗く */,
     m = w / 2 - rr;
   [
     [1, 1, 0],
@@ -184,8 +221,8 @@ function round(n, w, rr) {
     [-1, -1, 180],
     [1, -1, 270],
   ].forEach(function (c) {
-    for (var j = 0; j <= 6; j++) {
-      var t = (c[2] + j * 15) * RAD;
+    for (var j = 0; j <= 90; j += e) {
+      var t = (c[2] + j) * RAD;
       a.push([n.x + c[0] * m + Math.cos(t) * rr, n.y + c[1] * m + Math.sin(t) * rr]);
     }
   });
@@ -209,12 +246,20 @@ function poly(g, a) {
   });
 }
 function shape(g, p, h) {
-  poly(
-    g,
-    p.map(function (q) {
-      return P(q[0], q[1], h);
-    }),
-  );
+  var a = p.map(function (q) {
+    return P(q[0], q[1], h);
+  });
+  if (moving && a.length === 12) {
+    /* 動いている間の角は3点。直線でつながず、曲線にして丸く見せる */
+    g.beginPath();
+    for (var i = 0; i < 12; i += 3) {
+      var s = a[i],
+        m = a[i + 1],
+        e = a[i + 2];
+      i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]);
+      g.quadraticCurveTo(2 * m[0] - (s[0] + e[0]) / 2, 2 * m[1] - (s[1] + e[1]) / 2, e[0], e[1]);
+    }
+  } else poly(g, a);
   g.closePath();
 }
 function local(n, u, v, h) {
@@ -227,7 +272,7 @@ function local(n, u, v, h) {
 function missing(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && !dead(l) && (l.st === "wait" || l.st === "fail");
+    return l.b === i && !l.feed && !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
 function level(i) {
@@ -267,7 +312,7 @@ function wall(g, p, h0, h1, dir, paint) {
     g.closePath();
     g.fillStyle = g.strokeStyle = paint(Math.max(0, fw * 0.93 - rt * 0.36));
     g.fill();
-    if (tw >= 1) {
+    if (!moving) {
       g.lineWidth = 0.8;
       g.stroke();
     }
@@ -290,15 +335,17 @@ function hole(g, id) {
     return;
   }
   var paper = pal.paper;
-  g.save();
   shape(g, p, 0);
   g.fillStyle = paper ? "#8c9bb0" : "#050f20";
   g.fill();
-  g.clip();
-  wall(g, p, -DEEP, 0, -1, function () {
-    return paper ? "#b4c0d0" : "#0a1d38";
-  });
-  g.restore();
+  if (!moving || off[id]) {
+    g.save();
+    g.clip();
+    wall(g, p, -DEEP, 0, -1, function () {
+      return paper ? "#b4c0d0" : "#0a1d38";
+    });
+    g.restore();
+  }
   if (off[id]) {
     shape(g, p, 0);
     g.strokeStyle = paper ? "#97a7be" : "#2d5484";
@@ -321,7 +368,9 @@ function block(g, id, lift, small) {
       }
       return shade(fill, 0.44 + 0.24 * v);
     };
-    if (!lift) {
+    if (!lift && moving) {
+      /* 孔のすきまの奥は、動いている間は描かない */
+    } else if (!lift) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
       g.clip();
@@ -436,14 +485,27 @@ var PIC = {};
 Object.keys(REAL).forEach(function (i) {
   var m = new Image();
   m.onload = function () {
-    PIC[i] = m;
+    PIC[i] = { img: m };
     go();
   };
   m.src = REAL[i];
 });
+/* アイコンの元絵（SVG など）を毎コマ描き直すと重い。画面での大きさに合う絵を一度だけ焼いて、使い回す */
+function baked(g, pic, z) {
+  var m = g.getTransform(),
+    need = z * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)),
+    s = 32;
+  while (s < need && s < 512) s *= 2;
+  if (!pic[s]) {
+    var c = (pic[s] = document.createElement("canvas"));
+    c.width = c.height = s;
+    c.getContext("2d").drawImage(pic.img, 0, 0, s, s);
+  }
+  return pic[s];
+}
 function glyph(g, i, x, y, z, col, w) {
   if (PIC[i]) {
-    g.drawImage(PIC[i], x - z / 2, y - z / 2, z, z);
+    g.drawImage(baked(g, PIC[i], z), x - z / 2, y - z / 2, z, z);
     return;
   }
   if (!GLYPH[i]) {
@@ -492,7 +554,7 @@ function shown(id) {
 function needs(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && l.how === "auto";
+    return l.b === i && l.how === "auto" && !l.feed;
   });
 }
 function waiting(i) {
@@ -767,7 +829,6 @@ function topH(id) {
 /* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
-  if (backside() && !sel) return (c = underAt(X, Y)) ? { n: c, c: "face" } : null;
   if (sel) {
     if (off[sel] || NODES[sel].out || tw < 1) return null;
     c = ctlAt(X, Y, sel, topH(sel), true);

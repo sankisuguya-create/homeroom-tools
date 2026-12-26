@@ -31,7 +31,6 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 [hidden]{display:none!important}
 #now{border-color:transparent;font-weight:400;color:var(--sub)}#reg[aria-expanded=true]{background:var(--ink);color:var(--bg)}
 #first,#stop{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}#first p{margin:0}#stop{bottom:auto;top:12px;z-index:8;border-color:var(--bad);color:var(--bad);font-weight:700}
-#flip{position:absolute;right:12px;top:12px;z-index:2}#flip[hidden]{display:none}
 #toast{z-index:9;max-width:calc(100% - 24px)}
 .full{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:8px 12px 40px}.full .in{max-width:760px;margin:0 auto}.full h2{font-size:19px;margin:0}.full ul{list-style:none;margin:0;padding:0}.full li{border-bottom:1px dashed var(--line)}
 .rw{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;border:0;border-radius:10px;padding:0 10px;text-align:left}.rw:hover{background:rgba(127,165,220,.16)}.rw b{flex:1}.rw span{font-size:14px;font-weight:400;color:var(--sub)}.rw img,.rw .ch{width:30px;height:30px;flex:none}.rw .ch{display:grid;place-items:center;border:2px solid var(--line);border-radius:8px;color:var(--ink);font-weight:700}
@@ -57,7 +56,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><button id="flip" type="button">裏を見る</button><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
@@ -81,10 +80,10 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
            give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
-     feed  名簿の小さなノード（kind:"paste"）から、盤の裏の配線で名簿を受け取る（give のアプリは書かなくてもつながる）
+     feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
-           quiet … 盤の表に線を引かない（アプリを押した時の画面にだけ出す）。CSS は、どのアプリとも直接つながっていない
+           quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
   apps: [
@@ -103,6 +102,14 @@ var HUB_CATALOG = {
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 3] },
   ],
   links: [
+    {
+      a: "css",
+      b: "ros",
+      what: "組の名簿",
+      icons: ["paste"],
+      how: "hand",
+      note: "CSSの「名簿の管理」で「席替え用にコピー」を押し、校務盤の「名簿」に貼ります",
+    },
     {
       a: "css",
       b: "seat",
@@ -268,7 +275,15 @@ var HubModel = (function () {
     });
 
     var links = {},
-      raw = catalog.links.slice();
+      raw = catalog.links.slice(),
+      paste = order.filter(function (id) {
+        return nodes[id] && nodes[id].paste;
+      })[0];
+    /* 名簿の線：貼る所から、受け取るアプリへ */
+    if (paste)
+      order.forEach(function (id) {
+        if (nodes[id] && nodes[id].feed) raw.push({ a: paste, b: id, what: "組の名簿", icons: ["paste"], how: "auto", feed: true });
+      });
     order.forEach(function (id) {
       if (all[id].custom)
         (saved[id].links || []).forEach(function (l) {
@@ -299,19 +314,11 @@ var HubModel = (function () {
         how: l.how,
         note: l.note || "",
         quiet: !!l.quiet,
+        feed: !!l.feed,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
-    /* 名簿の配線：貼る所から、受け取るアプリへ。盤の裏を通る */
-    var feeds = {},
-      paste = Object.keys(nodes).filter(function (id) {
-        return nodes[id].paste;
-      })[0];
-    if (paste)
-      Object.keys(nodes).forEach(function (id) {
-        if (nodes[id].feed) feeds[id] = { a: paste, b: id };
-      });
-    return { nodes: nodes, links: links, away: away, real: real, feeds: feeds };
+    return { nodes: nodes, links: links, away: away, real: real };
   }
 
   /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */
@@ -481,44 +488,6 @@ var HubLayout = (function () {
       n.x = m.x + s * SIDE;
       n.y = m.y;
     });
-    /* 名簿のノードから出て、盤に刺さる線の道：側面 → 刺さる所。隣にアプリがいる時は、段と段の間へ回る。段の間と列の間には、アプリが来ない */
-    Object.keys(nodes).forEach(function (id) {
-      var n = nodes[id];
-      if (!n.paste) return;
-      var m = nodes[n.beside],
-        s = m ? Math.sign(n.x - m.x) : n.x + 130 > b.x1 ? -1 : 1,
-        y = null;
-      for (var r = -LIMIT[3] - 1; r <= LIMIT[3]; r++) {
-        var c = (r + 0.5) * D,
-          bad = function (v) {
-            return Math.abs(v - n.y) + (v < b.y0 || v > b.y1 ? 1e4 : 0) - (v > n.y ? 1 : 0);
-          };
-        if (Math.abs(c - n.y) > 84 && (y === null || bad(c) < bad(y))) y = c;
-      }
-      /* 隣が空いていれば、側面から真っすぐ */
-      var end = n.x + s * 158,
-        open = Object.keys(nodes).every(function (o) {
-          var q = nodes[o];
-          return o === id || Math.abs(q.y - n.y) > q.w / 2 + 34 || (q.x - n.x) * s < 0 || (q.x - n.x) * s - q.w / 2 > 158 + 34;
-        });
-      if (open && end > b.x0 + 34 && end < b.x1 - 34) {
-        n.pipe = [
-          [n.x + s * (n.w / 2 + 9), n.y],
-          [n.x + s * (n.w / 2 + 20), n.y],
-          [end, n.y],
-        ];
-        return;
-      }
-      n.pipe = [
-        [n.x, n.y + Math.sign(y - n.y) * (n.w / 2 + 9)],
-        [n.x, y],
-        [n.x + s * 98, y],
-      ];
-      b.x0 = Math.min(b.x0, n.pipe[2][0] - 34);
-      b.x1 = Math.max(b.x1, n.pipe[2][0] + 34);
-      b.y0 = Math.min(b.y0, y - 34);
-      b.y1 = Math.max(b.y1, y + 34);
-    });
     return b;
   }
 
@@ -557,8 +526,7 @@ var HubLayout = (function () {
     [0, -1],
   ];
 
-  /* tree … 裏の配線。1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
-  function route(nodes, links, board, ties, tree) {
+  function route(nodes, links, board, ties) {
     var x0 = Math.ceil((board.x0 + 12) / G),
       x1 = Math.floor((board.x1 - 12) / G),
       y0 = Math.ceil((board.y0 + 12) / G),
@@ -568,7 +536,8 @@ var HubLayout = (function () {
       wall = {},
       edge = {},
       spot = {},
-      mouth = {};
+      mouth = {},
+      tree = null /* 名簿の線を引いている間だけ、幹の通った所と口 */;
     function id(x, y) {
       return (y - y0) * w + (x - x0);
     }
@@ -578,15 +547,6 @@ var HubLayout = (function () {
       for (var x = Math.ceil((n.x - r) / G); x <= (n.x + r) / G; x++)
         for (var y = Math.ceil((n.y - r) / G); y <= (n.y + r) / G; y++) wall[id(x, y)] = i;
     });
-    /* 名簿の線の上は、なるべく避ける。ほかに道が無い時だけ横切る */
-    var pipe = {};
-    if (!tree)
-      Object.keys(nodes).forEach(function (i) {
-        if (nodes[i].pipe)
-          walk(nodes[i].pipe, function (s) {
-            pipe[s] = 1;
-          });
-      });
     /* 線が通る細かい目を、順に渡す */
     function walk(p, each) {
       for (var i = 1; i < p.length; i++) {
@@ -642,14 +602,25 @@ var HubLayout = (function () {
         }
       return true;
     }
-    var rest = [];
+    var rest = [],
+      feeds = [];
     Object.keys(links).forEach(function (j) {
       var l = links[j],
         a = nodes[l.a],
         b = nodes[l.b];
       if (l.quiet) return;
-      if (clear(l.path, a, b)) {
-        l.raw = l.path;
+      if (l.feed) {
+        feeds.push(j);
+        return;
+      }
+      var side = b.beside === l.a ? Math.sign(b.x - a.x) : 0; /* 脇に付くノードへは、真っすぐ */
+      if (side || clear(l.path, a, b)) {
+        l.raw = side
+          ? [
+              [a.x + side * (a.w / 2 + 9), a.y],
+              [b.x - side * (b.w / 2 + 9), b.y],
+            ]
+          : l.path;
         lay(l.raw);
         plug(a, l.raw[0]);
         plug(b, l.raw[l.raw.length - 1]);
@@ -675,9 +646,28 @@ var HubLayout = (function () {
         b = nodes[l.b];
       return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     }
-    rest.sort(function (p, q) {
+    function near(p, q) {
       return gapOf(links[p]) - gapOf(links[q]) || (p < q ? -1 : 1);
+    }
+    /* 名簿の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
+    tree = { edge: {}, spot: {}, port: "" };
+    feeds.sort(near).forEach(function (j) {
+      var l = links[j],
+        z;
+      l.raw = search(nodes[l.a], nodes[l.b]);
+      l.auto = true;
+      z = l.raw.length - 1;
+      if (tree.port !== l.raw[0] + "") plug(nodes[l.a], l.raw[0]);
+      tree.port = l.raw[0] + "";
+      walk(l.raw, function (s, e) {
+        tree.spot[s] = 1;
+        if (e) tree.edge[e] = 1;
+      });
+      lay(l.raw);
+      plug(nodes[l.b], l.raw[z]);
     });
+    tree = null;
+    rest.sort(near);
     /* 1本ずつ引く。先に引いた線と重なったら、重なった線を先頭にして引き直し、重なりの一番少ない引き方を使う */
     function same(o) {
       return Object.assign({}, o);
@@ -691,7 +681,7 @@ var HubLayout = (function () {
     }
     var base = [edge, spot, mouth],
       least = null;
-    for (var turn = 0; turn < (tree ? 1 : 5) && (!least || least.n); turn++) {
+    for (var turn = 0; turn < 5 && (!least || least.n); turn++) {
       edge = same(base[0]);
       spot = same(base[1]);
       mouth = base[2];
@@ -764,7 +754,6 @@ var HubLayout = (function () {
         return g[0] >= x0 && g[0] <= x1 && g[1] >= y0 && g[1] <= y1;
       }
       function start(n, q) {
-        if (tree) return q.off * 0.35;
         return q.off * 0.35 + free(n, q.p) * 25;
       }
       ports(b).forEach(function (q) {
@@ -772,7 +761,7 @@ var HubLayout = (function () {
       });
       ports(a).forEach(function (q) {
         if (!inside(q.g) || wall[id(q.g[0], q.g[1])] !== undefined) return;
-        if (tree && mouth[a.id] && mouth[a.id][0] + "" !== q.p + "") return;
+        if (tree && tree.port && tree.port !== q.p + "") return;
         var s = id(q.g[0], q.g[1]) * 4 + q.d,
           c = start(a, q);
         if (cost[s] === undefined || c < cost[s]) {
@@ -804,7 +793,9 @@ var HubLayout = (function () {
           if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
           var q = id(nx, ny);
           if (wall[q] !== undefined) continue;
-          var c = cost[s] + (tree && edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 0.1 : 1) + (t === d ? 0 : 3) + (pipe[q] ? 60 : 0) + (tree ? 0 : edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
+          var e2 = Math.min(g, q) + "_" + Math.max(g, q),
+            mine = tree && tree.edge[e2],
+            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 3) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 4 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;
@@ -812,6 +803,14 @@ var HubLayout = (function () {
             push(c, v);
           }
         }
+      }
+      if (best === null && tree && tree.port) {
+        /* その口からは行けない所。別の口から出す */
+        var held = tree.port;
+        tree.port = "";
+        best = search(a, b);
+        tree.port = held;
+        return best;
       }
       if (best === null)
         return [
@@ -849,7 +848,6 @@ var HubLayout = (function () {
         return { a: i, b: nodes[i].bond, at: nodes[i].bondAt };
       });
     route(nodes, model.links, b, model.ties);
-    route(nodes, model.feeds, b, [], true); /* 裏の配線。表の線とは別の面なので、重なってよい */
     return b;
   }
   return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea };
@@ -981,7 +979,7 @@ function setCam() {
   SN = Math.sin(a);
   ST = Math.sin(b);
   CT = Math.cos(b);
-  if (Math.abs(cam.tilt) > 89.9) CT = 0;
+  if (cam.tilt > 89.9) CT = 0;
   k = cam.k;
   quarter = Math.round(cam.yaw / 90) * 90;
   tc = Math.cos((cam.yaw - quarter) * RAD);
@@ -1013,12 +1011,48 @@ function fitAll(v) {
   });
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y), f: 0 };
 }
+/* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
+var ZOOM = [0.6, 5];
+function zoomed(f) {
+  var z = view.z || 1;
+  if (z === 1) return f;
+  var lim = function (v, a, b) {
+    var r = ((b - a) / 2) * Math.max(0, 1 - 1 / z),
+      c = (a + b) / 2;
+    return Math.max(c - r, Math.min(c + r, v));
+  };
+  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x1), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
+  f.x = view.at[0];
+  f.y = view.at[1];
+  f.k *= z;
+  return f;
+}
+/* 画面の (X, Y) の下にある盤の点を動かさずに、倍率を変える。(X2, Y2) は、その点を持って行く先（2本指でずらした時） */
+function zoomAt(X, Y, r, X2, Y2) {
+  fly(true);
+  for (var i in goal) cam[i] = goal[i];
+  setCam();
+  var was = view.z || 1,
+    z = Math.max(ZOOM[0], Math.min(ZOOM[1], was * r)),
+    f = fitAll(view),
+    on = function (x, y, s) {
+      var a = (x - cam.sx) / s,
+        b = (y - cam.sy) / s / ST;
+      return [a * C + b * SN, -a * SN + b * C];
+    },
+    p = on(X, Y, k),
+    q = on(X2 === undefined ? X : X2, Y2 === undefined ? Y : Y2, f.k * z);
+  if (Math.abs(z - 1) < 0.02 && r !== 1) z = 1;
+  view.z = z;
+  view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
+  fly(true);
+}
 function narrow() {
   return W <= 760;
 }
 function target() {
   if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 90 });
-  if (!sel) return fitAll(view);
+  if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
     s = narrow();
   var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
@@ -1052,6 +1086,7 @@ function fly(now) {
 }
 function round(n, w, rr) {
   var a = [],
+    e = moving ? 45 : 15 /* 動いている間は、角を粗く */,
     m = w / 2 - rr;
   [
     [1, 1, 0],
@@ -1059,8 +1094,8 @@ function round(n, w, rr) {
     [-1, -1, 180],
     [1, -1, 270],
   ].forEach(function (c) {
-    for (var j = 0; j <= 6; j++) {
-      var t = (c[2] + j * 15) * RAD;
+    for (var j = 0; j <= 90; j += e) {
+      var t = (c[2] + j) * RAD;
       a.push([n.x + c[0] * m + Math.cos(t) * rr, n.y + c[1] * m + Math.sin(t) * rr]);
     }
   });
@@ -1084,12 +1119,20 @@ function poly(g, a) {
   });
 }
 function shape(g, p, h) {
-  poly(
-    g,
-    p.map(function (q) {
-      return P(q[0], q[1], h);
-    }),
-  );
+  var a = p.map(function (q) {
+    return P(q[0], q[1], h);
+  });
+  if (moving && a.length === 12) {
+    /* 動いている間の角は3点。直線でつながず、曲線にして丸く見せる */
+    g.beginPath();
+    for (var i = 0; i < 12; i += 3) {
+      var s = a[i],
+        m = a[i + 1],
+        e = a[i + 2];
+      i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]);
+      g.quadraticCurveTo(2 * m[0] - (s[0] + e[0]) / 2, 2 * m[1] - (s[1] + e[1]) / 2, e[0], e[1]);
+    }
+  } else poly(g, a);
   g.closePath();
 }
 function local(n, u, v, h) {
@@ -1102,7 +1145,7 @@ function local(n, u, v, h) {
 function missing(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && !dead(l) && (l.st === "wait" || l.st === "fail");
+    return l.b === i && !l.feed && !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
 function level(i) {
@@ -1142,7 +1185,7 @@ function wall(g, p, h0, h1, dir, paint) {
     g.closePath();
     g.fillStyle = g.strokeStyle = paint(Math.max(0, fw * 0.93 - rt * 0.36));
     g.fill();
-    if (tw >= 1) {
+    if (!moving) {
       g.lineWidth = 0.8;
       g.stroke();
     }
@@ -1165,15 +1208,17 @@ function hole(g, id) {
     return;
   }
   var paper = pal.paper;
-  g.save();
   shape(g, p, 0);
   g.fillStyle = paper ? "#8c9bb0" : "#050f20";
   g.fill();
-  g.clip();
-  wall(g, p, -DEEP, 0, -1, function () {
-    return paper ? "#b4c0d0" : "#0a1d38";
-  });
-  g.restore();
+  if (!moving || off[id]) {
+    g.save();
+    g.clip();
+    wall(g, p, -DEEP, 0, -1, function () {
+      return paper ? "#b4c0d0" : "#0a1d38";
+    });
+    g.restore();
+  }
   if (off[id]) {
     shape(g, p, 0);
     g.strokeStyle = paper ? "#97a7be" : "#2d5484";
@@ -1196,7 +1241,9 @@ function block(g, id, lift, small) {
       }
       return shade(fill, 0.44 + 0.24 * v);
     };
-    if (!lift) {
+    if (!lift && moving) {
+      /* 孔のすきまの奥は、動いている間は描かない */
+    } else if (!lift) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
       g.clip();
@@ -1311,14 +1358,27 @@ var PIC = {};
 Object.keys(REAL).forEach(function (i) {
   var m = new Image();
   m.onload = function () {
-    PIC[i] = m;
+    PIC[i] = { img: m };
     go();
   };
   m.src = REAL[i];
 });
+/* アイコンの元絵（SVG など）を毎コマ描き直すと重い。画面での大きさに合う絵を一度だけ焼いて、使い回す */
+function baked(g, pic, z) {
+  var m = g.getTransform(),
+    need = z * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)),
+    s = 32;
+  while (s < need && s < 512) s *= 2;
+  if (!pic[s]) {
+    var c = (pic[s] = document.createElement("canvas"));
+    c.width = c.height = s;
+    c.getContext("2d").drawImage(pic.img, 0, 0, s, s);
+  }
+  return pic[s];
+}
 function glyph(g, i, x, y, z, col, w) {
   if (PIC[i]) {
-    g.drawImage(PIC[i], x - z / 2, y - z / 2, z, z);
+    g.drawImage(baked(g, PIC[i], z), x - z / 2, y - z / 2, z, z);
     return;
   }
   if (!GLYPH[i]) {
@@ -1367,7 +1427,7 @@ function shown(id) {
 function needs(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && l.how === "auto";
+    return l.b === i && l.how === "auto" && !l.feed;
   });
 }
 function waiting(i) {
@@ -1642,7 +1702,6 @@ function topH(id) {
 /* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
-  if (backside() && !sel) return (c = underAt(X, Y)) ? { n: c, c: "face" } : null;
   if (sel) {
     if (off[sel] || NODES[sel].out || tw < 1) return null;
     c = ctlAt(X, Y, sel, topH(sel), true);
@@ -1901,23 +1960,7 @@ function lights() {
   });
   $("lights").textContent = "";
   if (moving || leaving || arr) return;
-  if (backside() && !sel) {
-    FEEDS.forEach(function (f) {
-      if (f.amp)
-        light(
-          function (u) {
-            var p = at(f, u * f.L);
-            return P(p[0], p[1], -THICK - 2);
-          },
-          f,
-          null,
-          thick() * 1.5,
-        );
-    });
-    return;
-  }
-  if (!sel) {
-    pour();
+  if (!sel)
     flowing().forEach(function (i) {
       var l = LINKS[i];
       light(
@@ -1932,10 +1975,10 @@ function lights() {
         thick() * 1.5,
       );
     });
-  } else
+  else
     wires.forEach(function (w) {
       var l = LINKS[w.id];
-      if (l.st !== "fail" && l.how !== "hand" && !dead(l))
+      if (l.st !== "fail" && !thin(l))
         light(
           wirePt(w),
           l,
@@ -2006,7 +2049,7 @@ function trace(l, s0, s1) {
   return a;
 }
 function thick() {
-  return Math.max(2.6, Math.min(8, k * 6.2));
+  return Math.max(2.6, Math.min(8 * Math.max(1, view.z || 1), k * 6.2));
 }
 /* 差し込み口：箱の側面から孔をまたいで床へ出る、小さな金具 */
 /* 同じアプリの2画面は、2本の細い線で結ぶ。道は layout.js が決める */
@@ -2041,15 +2084,6 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
-  var ros = pasteId();
-  if (ros && filled()) {
-    var c = cord(NODES[ros]),
-      w = NODES[ros].pipe;
-    (c ? [[NODES[ros].beside, c[0], c[1]], [ros, c[1], c[0]]] : []).concat([[ros, w[0], w[1]]]).forEach(function (e) {
-      var d = Math.hypot(e[2][0] - e[1][0], e[2][1] - e[1][1]);
-      (JOINT[e[0]] = JOINT[e[0]] || []).push({ x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
-    });
-  }
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -2086,7 +2120,7 @@ function plug(g, id, front) {
     var f = j.u * SN + j.v * C;
     if ((f > 0.03 && CT > 0.05) !== front) return;
     var l = j.l && LINKS[j.l];
-    if (l && (l.how === "hand" || dead(l))) return;
+    if (l && thin(l)) return;
     var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
       w = thick() * (j.bond ? 0.8 : 1),
       x = j.x - j.u * 9,
@@ -2100,7 +2134,7 @@ function lineOn(g, l, time) {
     al = g.globalAlpha,
     hot = l.amp > 0.02,
     w = thick();
-  if (l.how === "hand" || d) {
+  if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
     poly(g, trace(l, 0, l.L, time));
@@ -2170,11 +2204,7 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
-  if (backside()) {
-    drawUnder(g, bd);
-    return;
-  }
-  wall(g, bd, -THICK, 0, 1, function () {
+  wall(g, bd, -14, 0, 1, function () {
     return pal.edge;
   });
   shape(g, bd, 0);
@@ -2200,7 +2230,6 @@ function drawBack(time) {
     g.lineTo(A1[0], A1[1]);
   }
   g.stroke();
-  soak(g, bd);
   g.restore();
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -2216,10 +2245,20 @@ function drawBack(time) {
       );
     });
   });
-  Object.keys(LINKS).forEach(function (i) {
-    if (!LINKS[i].quiet) lineOn(g, LINKS[i], time);
-  });
-  drawLane(g);
+  /* 名簿の線は幹が重なるので、太い線・光る線を後から描いて上にする */
+  function rank(i) {
+    return thin(LINKS[i]) ? 0 : LINKS[i].amp > 0.02 ? 2 : 1;
+  }
+  Object.keys(LINKS)
+    .filter(function (i) {
+      return !LINKS[i].quiet;
+    })
+    .sort(function (a, b) {
+      return rank(a) - rank(b);
+    })
+    .forEach(function (i) {
+      lineOn(g, LINKS[i], time);
+    });
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -2228,18 +2267,12 @@ function drawBack(time) {
   ids.forEach(function (i) {
     hole(g, i);
   });
-  var far = hoopDepth();
   ids.forEach(function (i) {
-    if (NODES[i].x * SN + NODES[i].y * C > far) {
-      drawHoop(g);
-      far = 1e9;
-    }
     if (i === sel && cam.f > 0.01 && !off[i]) return;
     if (!off[i]) plug(g, i, false);
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
   });
-  if (far < 1e9) drawHoop(g);
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
@@ -2247,24 +2280,30 @@ function drawBack(time) {
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
-      if (!LINKS[i].quiet) hidden(LINKS[i]);
+      if (!LINKS[i].quiet && LINKS[i].amp > 0) hidden(LINKS[i]); /* 光の粒が通る線だけ */
     });
     if (sel && mode === "near" && !leaving) soften();
   }
 }
-var tiny = document.createElement("canvas");
+var tiny = [document.createElement("canvas"), document.createElement("canvas")];
+/* ぼかし：半分ずつ縮めて、広げるだけ。ぼかしの計算をしないので軽い */
 function soften() {
-  var w = B.width >> 1,
-    h = B.height >> 1,
-    c = tiny.getContext("2d");
-  tiny.width = w;
-  tiny.height = h;
-  c.filter = "blur(" + 3.5 * Q + "px)";
-  c.drawImage(B, 0, 0, w, h);
+  var from = B,
+    c;
+  [4 * Q, 7 * Q].forEach(function (d, i) {
+    var t = tiny[i];
+    t.width = Math.ceil(B.width / d);
+    t.height = Math.ceil(B.height / d);
+    c = t.getContext("2d");
+    c.imageSmoothingQuality = "medium";
+    c.drawImage(from, 0, 0, t.width, t.height);
+    from = t;
+  });
   gb.setTransform(1, 0, 0, 1, 0, 0);
   gb.globalAlpha = 1;
   gb.clearRect(0, 0, B.width, B.height);
-  gb.drawImage(tiny, 0, 0, B.width, B.height);
+  gb.imageSmoothingQuality = "high";
+  gb.drawImage(from, 0, 0, B.width, B.height);
 }
 function related(l) {
   return l.a === sel || l.b === sel;
@@ -2293,15 +2332,6 @@ function mini(g, i, x, y, m) {
 }
 function drawHub() {
   clean(gu);
-  if (backside()) {
-    if (hover && !sel) {
-      shape(gu, round(NODES[hover], NODES[hover].w + 8, NODES[hover].w * 0.22), -FOOT);
-      gu.strokeStyle = pal.ink;
-      gu.lineWidth = 2.6;
-      gu.stroke();
-    }
-    return;
-  }
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
       shape(gu, round(NODES[sel], NODES[sel].w + 18, NODES[sel].w * 0.22), 0);
@@ -2423,7 +2453,7 @@ function part(w, a, b) {
 }
 function toneOf(w) {
   var l = LINKS[w.id];
-  return l.how === "hand" || dead(l) ? 0 : l.st === "fail" ? 1 : l.amp > 0.02 ? 3 : 2;
+  return thin(l) ? 0 : l.st === "fail" ? 1 : l.amp > 0.02 ? 3 : 2;
 }
 function drawWire(g, w) {
   var l = LINKS[w.id],
@@ -2538,7 +2568,7 @@ function tick(t) {
       } else if (arr) grid();
     }
   }
-  moving = tw < 1 || !!(drag && drag.on);
+  moving = tw < 1 || !!(drag && drag.on) || !!pinch || zoomT !== 0;
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
   var need = !!sel || !!hover;
@@ -2590,6 +2620,8 @@ function cls(l) {
 function stat(l) {
   return off[l.a] || off[l.b]
     ? "未接続"
+    : l.feed
+      ? feedSay(l)
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -2635,12 +2667,18 @@ function note(j) {
       ? '<button class="main" data-edit="' + lost + '">' + esc(name(lost)) + "のURLを登録する</button>"
       : pull && (l.st === "wait" || l.st === "fail")
         ? '<button class="main" data-pull="' + j + '">' + esc(name(l.b)) + "の取り込み画面を開く</button>"
-        : NODES[o].url
+        : l.feed && NODES[l.b].give && !NODES[l.b].sheet
+          ? '<button class="main" data-edit="' + l.b + '">シートのURLを登録する</button>'
+          : NODES[o].paste
+          ? '<button data-ros>名簿を開く</button>'
+          : NODES[o].url
           ? '<button data-go="' + o + '">' + esc(name(o)) + "を開く</button>"
           : "";
   n.innerHTML =
     (lost
       ? "<p>" + esc(name(lost)) + "が、まだ図にはまっていません</p>"
+      : l.feed
+        ? "<p>" + esc(feedSay(l)) + "</p>"
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"
@@ -2664,7 +2702,6 @@ function render() {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
         .join("");
-  flipSay();
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -2960,7 +2997,7 @@ function place() {
   });
 });
 function focusOn(i, o) {
-  if (NODES[i].paste || (backside() && !sel)) {
+  if (NODES[i].paste) {
     roster(true);
     return;
   }
@@ -3054,13 +3091,76 @@ function find(X, Y) {
   });
   return best;
 }
-var drag = null;
+var drag = null,
+  pinch = null,
+  touch = {},
+  zoomT = 0;
+/* 回している間は粗く描き、手が止まったら細かく描き直す */
+B.addEventListener(
+  "wheel",
+  function (e) {
+    if (arr) return;
+    e.preventDefault();
+    if (sel || (drag && drag.on)) return;
+    var r = B.getBoundingClientRect(),
+      d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? H : 1);
+    if (!d) return;
+    if (hover) {
+      hover = hot = null;
+    }
+    clearTimeout(zoomT);
+    zoomT = setTimeout(function () {
+      zoomT = 0;
+      go();
+    }, 140);
+    zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-Math.max(-150, Math.min(150, d)) * (e.ctrlKey ? 0.008 : 0.0018)));
+  },
+  { passive: false },
+);
+/* 2本の指の間と、真ん中 */
+function fingers() {
+  var a = Object.keys(touch).map(function (i) {
+      return touch[i];
+    }),
+    r = B.getBoundingClientRect();
+  return { d: Math.max(20, Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])), x: (a[0][0] + a[1][0]) / 2 - r.left, y: (a[0][1] + a[1][1]) / 2 - r.top };
+}
+function lifted(e) {
+  delete touch[e.pointerId];
+  if (!pinch) return false;
+  if (!Object.keys(touch).length) {
+    pinch = null;
+    go();
+  } else pinch.end = true; /* 残った1本では、もう動かさない */
+  return true;
+}
 B.addEventListener("pointerdown", function (e) {
   if (e.button || arr) return;
+  if (e.pointerType === "touch") {
+    if (e.isPrimary) {
+      touch = {};
+      pinch = null;
+    }
+    touch[e.pointerId] = [e.clientX, e.clientY];
+    if (Object.keys(touch).length === 2 && !sel) {
+      drag = null;
+      pinch = fingers();
+      B.setPointerCapture(e.pointerId);
+    }
+    if (pinch || Object.keys(touch).length > 1) return;
+  }
   drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, tilt: view.tilt };
 });
 B.addEventListener("pointermove", function (e) {
   if (arr) return;
+  if (touch[e.pointerId]) touch[e.pointerId] = [e.clientX, e.clientY];
+  if (pinch) {
+    if (pinch.end || Object.keys(touch).length !== 2) return;
+    var now = fingers();
+    zoomAt(pinch.x, pinch.y, now.d / pinch.d, now.x, now.y);
+    pinch = now;
+    return;
+  }
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect(),
@@ -3088,16 +3188,14 @@ B.addEventListener("pointermove", function (e) {
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = Math.max(-90, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
+  if (lifted(e)) return;
   var d = drag;
   drag = null;
-  if (d && d.on) {
-    settle();
-    go();
-  }
+  if (d && d.on) go();
   if (!d || d.on) return;
   var r = B.getBoundingClientRect(),
     f = probe(e.clientX - r.left, e.clientY - r.top);
@@ -3112,9 +3210,9 @@ B.addEventListener("pointerup", function (e) {
   if (f) return;
   home();
 });
-B.addEventListener("pointercancel", function () {
+B.addEventListener("pointercancel", function (e) {
+  lifted(e);
   drag = null;
-  settle();
   go();
 });
 addEventListener("resize", function () {
@@ -3124,406 +3222,31 @@ addEventListener("resize", function () {
   if (arr) grid();
 });
 /* ▲ src/figure.js ここまで ▲ */
-/* ▼ src/under.js から。直すのは src のほう ▼ */
-/* 盤の裏：名簿の小さなノードから、名簿を受け取るアプリへの配線。表には引かない（CSS とは直接つながっていないため）。
-   傾き cam.tilt が負の時、盤を裏から見ている。上下に返すので、左右は表と同じ */
-var FEEDS = [],
-  THICK = 14 /* 板の厚み */,
-  FOOT = 24 /* 裏へ出ている、差し込み口の台の底 */;
-function backside() {
-  return cam.tilt < 0;
-}
-/* 名簿の届き方。[状態, 言葉] */
-function feedSay(id) {
-  var n = NODES[id],
-    on = BOOT.roster && !BOOT.roster.old;
-  if (!n.give) return !n.inner ? ["off", "登録したURLを開く"] : on ? ["done", "開くたびに同じ名簿"] : ["none", "名簿はまだ"];
-  if (!n.sheet) return ["off", "シートが未登録"];
-  return !on ? ["none", "名簿はまだ"] : n.ros ? ["wait", "まだ届いていない"] : ["done", "届いている"];
-}
-function rosSay() {
-  var r = BOOT.roster;
-  return !r ? "まだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組 " + r.n + "人";
-}
-function measure(l) {
-  var s = 0;
-  l.p = bend(l.raw);
-  l.len = [0];
-  for (var j = 1; j < l.p.length; j++) {
-    s += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]);
-    l.len.push(s);
-  }
-  l.L = s;
-}
-function feeds() {
-  FEEDS = Object.keys(MODEL.feeds).map(function (i) {
-    var f = MODEL.feeds[i];
-    f.st = feedSay(f.b)[0];
-    f.amp = f.st === "wait" ? 1 : 0;
-    measure(f);
-    return f;
-  });
-}
-/* 裏の面に、アイコンを裏返らない向きで描く */
-function flat(g, n, h, f) {
-  var q = P(n.x, n.y, h),
-    z = (k * Q * n.w) / 150;
-  g.save();
-  g.setTransform(tc * z, ts * ST * z, ts * z, -tc * ST * z, q[0] * Q, q[1] * Q);
-  f();
-  g.restore();
-}
-function drawUnder(g, bd) {
-  var pp = pal.paper,
-    face = pp ? "#cbd6e4" : "#0f2849",
-    to = { ros: 1 };
-  FEEDS.forEach(function (f) {
-    to[f.b] = 1;
-  });
-  /* 板の向こうに立っているアプリは、縁からのぞく側面だけ */
-  Object.keys(NODES).forEach(function (i) {
-    if (off[i] || NODES[i].out || NODES[i].paste || hgt(i) <= 0) return;
-    wall(g, round(NODES[i], NODES[i].w, NODES[i].w * 0.2), 0, hgt(i), 1, function (v) {
-      return shade(hue(NODES[i]), 0.5 + 0.3 * v);
-    });
-  });
-  wall(g, bd, -THICK, 0, 1, function () {
-    return pal.edge;
-  });
-  shape(g, bd, -THICK);
-  g.fillStyle = face;
-  g.fill();
-  /* 名簿を受け取らないアプリは、輪郭だけ */
-  Object.keys(NODES).forEach(function (i) {
-    if (to[i]) return;
-    var n = NODES[i];
-    g.globalAlpha = 0.34;
-    shape(g, round(n, n.w, n.w * 0.2), -THICK);
-    g.strokeStyle = pal.line;
-    g.lineWidth = 1.2;
-    g.stroke();
-    g.globalAlpha = 0.22;
-    flat(g, n, -THICK, function () {
-      glyph(g, i, 0, 0, 72, pal.ink, 1.4);
-    });
-    g.globalAlpha = 1;
-  });
-  /* 幹は重なっているので、つながっている線を後から描いて上にする */
-  var rank = { off: 0, none: 1, done: 2, wait: 3 };
-  FEEDS.slice().sort(function (a, b) {
-    return rank[a.st] - rank[b.st];
-  }).forEach(function (f) {
-    var a = f.p.map(function (p) {
-      return P(p[0], p[1], -THICK - 2);
-    });
-    if (f.st === "wait" || f.st === "done") cable(g, a, f.st === "wait" ? "hot" : "cool", thick() * 1.25, 3 * k);
-    else {
-      g.save();
-      g.globalAlpha = f.st === "off" ? 0.45 : 0.9;
-      g.setLineDash([6, 7]);
-      poly(g, a);
-      g.strokeStyle = pal.line;
-      g.lineWidth = 1.8;
-      g.stroke();
-      g.restore();
-    }
-  });
-  Object.keys(to)
-    .filter(function (i) {
-      return NODES[i];
-    })
-    .sort(byDepth)
-    .reverse()
-    .forEach(function (i) {
-      var n = NODES[i],
-        p = round(n, n.w, n.w * 0.2),
-        lit = n.paste ? BOOT.roster && !BOOT.roster.old : feedSay(i)[0] !== "off",
-        c = n.paste && lit ? "#dcc692" : lit ? (pp ? "#f4f7fb" : "#24497a") : face;
-      wall(g, p, -FOOT, -THICK, 1, function (v) {
-        return shade(c, 0.5 + 0.25 * v);
-      });
-      shape(g, p, -FOOT);
-      g.fillStyle = c;
-      g.fill();
-      g.strokeStyle = pal.line;
-      g.lineWidth = 1.3;
-      if (!lit) g.setLineDash([5, 5]);
-      g.stroke();
-      g.setLineDash([]);
-      g.globalAlpha = lit ? 1 : 0.45;
-      flat(g, n, -FOOT, function () {
-        glyph(g, i, 0, 0, 92, n.paste && lit ? "#071426" : pal.ink, 1.5);
-      });
-      g.globalAlpha = 1;
-    });
-  if (moving) return;
-  Object.keys(to).forEach(function (i) {
-    if (NODES[i]) under2(g, i, name(i), i === "ros" ? rosSay().replace(/。.*/, "") : feedSay(i)[1]);
-  });
-}
-/* 裏の名札：名前と、名簿の届き方の2行。台のすぐ下に置く */
-function under2(g, i, a, b) {
-  var n = NODES[i],
-    y = Math.max.apply(
-      0,
-      round(n, n.w, n.w * 0.2).map(function (q) {
-        return P(q[0], q[1], -FOOT)[1];
-      }),
-    ),
-    x = P(n.x, n.y, -FOOT)[0],
-    w,
-    one = narrow() /* 狭い画面では名前だけ。届き方は線の形で分かる */,
-    h = one ? 24 : 40;
-  g.font = "700 14px " + FONT;
-  w = g.measureText(a).width;
-  g.font = "400 13px " + FONT;
-  w = (one ? w : Math.max(w, g.measureText(b).width)) + 18;
-  x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x));
-  y = Math.min(H - h - 4, y - 10);
-  g.beginPath();
-  g.roundRect(x - w / 2, y, w, h, 8);
-  g.fillStyle = pal.card;
-  g.fill();
-  g.strokeStyle = i !== "ros" && feedSay(i)[0] === "wait" ? pal.hot : pal.line;
-  g.lineWidth = 1;
-  g.stroke();
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = pal.ink;
-  g.font = "700 14px " + FONT;
-  g.fillText(a, x, y + 12);
-  if (one) return;
-  g.fillStyle = pal.sub;
-  g.font = "400 13px " + FONT;
-  g.fillText(b, x, y + 29);
-}
-/* 裏で押した所にある、名簿の配線の相手 */
-function underAt(X, Y) {
-  var a = (X - cam.sx) / k,
-    b = ((Y - cam.sy) / k - FOOT * CT) / ST,
-    x = a * C + b * SN + cam.x,
-    y = -a * SN + b * C + cam.y;
-  return (
-    ["ros"]
-      .concat(
-        FEEDS.map(function (f) {
-          return f.b;
-        }),
-      )
-      .filter(function (i) {
-        var n = NODES[i],
-          r = n && Math.max(n.w / 2, 22 / k);
-        return n && Math.abs(x - n.x) <= r && Math.abs(y - n.y) <= r;
-      })[0] || ""
-  );
-}
-function flipSay() {
-  $("flip").hidden = !!(sel || arr);
-  $("flip").textContent = view.tilt < 0 ? "表を見る" : "裏を見る";
-}
-/* 真横（板が線になって読めない傾き）では止めず、近い方の面へ起こす */
-function settle() {
-  if (Math.abs(view.tilt) < 28) {
-    view.tilt = view.tilt < 0 ? -28 : 28;
-    fly();
-  }
-  flipSay();
-}
-/* ▲ src/under.js ここまで ▲ */
-/* ▼ src/pour.js から。直すのは src のほう ▼ */
-/* 名簿の通り道（盤の表）：CSS から名簿のノードへ入った線が、ノードの側面からふつうに盤の上を走り、
-   いったん持ち上がって、盤へ垂直に刺さる。名簿を貼ってあれば、刺さった所から方眼づたいに盤全体が染まる */
-var GOLD = "#dcc692",
-  RISE = 78 /* まっすぐ立ち上がる高さ。この上に半円がのる */,
-  SPAN = 48 /* 立ち上がる所と、刺さる所の間 */;
-function pasteId() {
-  return Object.keys(NODES).filter(function (i) {
-    return NODES[i].paste;
-  })[0];
-}
+/* ▼ src/feed.js から。直すのは src のほう ▼ */
+/* 名簿の線：CSS → 名簿のノード → 受け取るアプリ。届き方は、校務盤が覚えている「どの版の名簿を配ったか」で決まる */
 function filled() {
   return !!BOOT.roster && !BOOT.roster.old;
 }
-/* CSS の縁から、名簿のノードの縁まで */
-function cord(n) {
-  var m = NODES[n.beside];
-  if (!m) return null;
-  var s = Math.sign(n.x - m.x);
-  return [
-    [m.x + s * (m.w / 2 + 9), n.y, 2],
-    [n.x - s * (n.w / 2 + 9), n.y, 2],
-  ];
+function rosSay() {
+  var r = BOOT.roster;
+  return !r ? "名簿はまだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組　" + r.n + "人";
 }
-/* 側面から、立ち上がる手前まで（盤の上） */
-function lane(n) {
-  return bend(n.pipe.slice(0, 2).concat([[n.pipe[2][0] - Math.sign(n.pipe[2][0] - n.x) * (SPAN + 12), n.pipe[1][1]]])).map(function (p) {
-    return [p[0], p[1], 2];
-  });
+/* 名簿の線の状態。登録していないアプリへは、ほかの線と同じく「未接続」 */
+function feedState(l) {
+  var n = NODES[l.b];
+  if (!filled() || (n.give ? !n.sheet : !n.inner)) return "none";
+  return n.ros ? "wait" : "done";
 }
-/* 立ち上がって、折り返し、盤へ垂直に刺さるまで */
-function hoop(n) {
-  var e = n.pipe[2],
-    s = Math.sign(e[0] - n.x),
-    x = e[0] - s * SPAN,
-    r = SPAN / 2,
-    out = [],
-    j,
-    t;
-  for (j = 0; j <= 5; j++) {
-    t = (j / 5) * 90 * RAD;
-    out.push([x - s * 12 + s * 12 * Math.sin(t), e[1], 2 + 12 * (1 - Math.cos(t))]);
-  }
-  for (j = 0; j <= 14; j++) {
-    t = Math.PI * (1 - j / 14);
-    out.push([x + s * r + s * r * Math.cos(t), e[1], RISE + r * Math.sin(t)]);
-  }
-  out.push([e[0], e[1], 0]);
-  return out;
+function feedSay(l) {
+  var n = NODES[l.b];
+  if (!n.give) return !n.inner ? "登録したURLのアプリへは配れません" : filled() ? "開くたびに同じ名簿" : "名簿がまだ";
+  return !n.sheet ? "シートが未登録" : !filled() ? "名簿がまだ" : n.ros ? "まだ届いていません" : l.did ? "届きました" : "届いている";
 }
-/* 盤にしみた名簿。方眼は drawBack が作った道筋をそのまま塗り直すだけなので、軽い */
-function soak(g, bd) {
-  var i = pasteId();
-  if (!i || !filled()) return;
-  var e = NODES[i].pipe[2],
-    c = P(e[0], e[1], 0),
-    R = bd.reduce(function (r, q) {
-      q = P(q[0], q[1], 0);
-      return Math.max(r, Math.hypot(q[0] - c[0], q[1] - c[1]));
-    }, 1),
-    rgb = pal.paper ? "150,112,28," : "240,215,154,",
-    fade = function (a, b, d) {
-      var gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], R);
-      gr.addColorStop(0, "rgba(" + rgb + a + ")");
-      gr.addColorStop(0.3, "rgba(" + rgb + b + ")");
-      gr.addColorStop(1, "rgba(" + rgb + d + ")");
-      return gr;
-    };
-  g.save();
-  g.globalAlpha = 1;
-  g.strokeStyle = fade(0.85, 0.3, 0.14);
-  g.lineWidth = 1.2;
-  g.stroke();
-  shape(g, bd, 0);
-  g.fillStyle = fade(0.34, 0.08, 0.02);
-  g.fill();
-  g.restore();
+/* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
+function thin(l) {
+  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || (l.feed && l.st === "none"));
 }
-function line3(g, a, col, w, drop) {
-  poly(
-    g,
-    a.map(function (p) {
-      p = P(p[0], p[1], p[2]);
-      return [p[0] + (drop ? 1 : 0), p[1] + (drop || 0)];
-    }),
-  );
-  g.strokeStyle = col;
-  g.lineWidth = w;
-  g.stroke();
-}
-/* 名簿の線。貼っていない・昨年度のままの時は点線 */
-function tube(g, a) {
-  g.save();
-  g.lineCap = "butt";
-  if (!filled()) {
-    g.setLineDash([6, 6]);
-    line3(g, a, pal.line, 1.8);
-  } else {
-    var w = thick() * 1.5;
-    line3(g, a, "#6f6038", w);
-    line3(g, a, GOLD, w * 0.72);
-    line3(g, a, "#fff3cf", w * 0.2);
-  }
-  g.restore();
-}
-/* 盤の上を走る所と、刺さる口。アプリより先に描く */
-function drawLane(g) {
-  var i = pasteId();
-  if (!i) return;
-  var n = NODES[i],
-    e = n.pipe[2],
-    c = cord(n),
-    l = lane(n),
-    pp = pal.paper,
-    dark = pp ? "rgba(40,60,90,.2)" : "rgba(3,12,28,.5)";
-  g.save();
-  g.lineCap = "butt";
-  if (filled())
-    [c, l, [[l[l.length - 1][0], e[1], 0], [e[0], e[1], 0]]].forEach(function (a) {
-      if (a) line3(g, a, dark, thick() * 1.5, 3 * k);
-    });
-  [
-    [15, pp ? "#8c9bb0" : "#050f20"],
-    [10, filled() ? GOLD : pp ? "#b4c0d0" : "#0a1d38"],
-  ].forEach(function (r) {
-    shape(g, round({ x: e[0], y: e[1] }, r[0] * 2, r[0]), 0);
-    g.fillStyle = r[1];
-    g.fill();
-  });
-  g.restore();
-  if (c) tube(g, c);
-  tube(g, l);
-}
-/* 立ち上がる所は、奥行きの順に、アプリの間へ描く */
-function hoopDepth() {
-  var i = pasteId();
-  return i ? NODES[i].pipe[2][0] * SN + NODES[i].pipe[2][1] * C : 1e9;
-}
-function drawHoop(g) {
-  var i = pasteId();
-  if (i) tube(g, hoop(NODES[i]));
-}
-/* 光の粒：CSS → 名簿 → 盤へ落ち、方眼づたいに3方へ広がる */
-function pour() {
-  var i = pasteId();
-  if (!i || !filled()) return;
-  var n = NODES[i],
-    e = n.pipe[2],
-    nx = Math.round((BOARD.x1 - BOARD.x0) / 44.4),
-    ny = Math.round((BOARD.y1 - BOARD.y0) / 43.4),
-    dx = (BOARD.x1 - BOARD.x0) / nx,
-    dy = (BOARD.y1 - BOARD.y0) / ny,
-    X = BOARD.x0 + Math.round((e[0] - BOARD.x0) / dx) * dx,
-    Y = BOARD.y0 + Math.round((e[1] - BOARD.y0) / dy) * dy,
-    ex = e[0] < (BOARD.x0 + BOARD.x1) / 2 ? BOARD.x1 - 20 : BOARD.x0 + 20,
-    ey = e[1] < (BOARD.y0 + BOARD.y1) / 2 ? BOARD.y1 - 20 : BOARD.y0 + 20,
-    my = Y + Math.sign(ey - Y) * 3 * dy;
-  [
-    (cord(n) || []).concat(lane(n), hoop(n)),
-    [[X, Y, 0], [ex, Y, 0]],
-    [[X, Y, 0], [X, ey, 0]],
-    [[X, Y, 0], [X, my, 0], [ex, my, 0]],
-  ].forEach(function (a, j) {
-    var L = [0],
-      s = 0;
-    for (var q = 1; q < a.length; q++) L.push((s += Math.hypot(a[q][0] - a[q - 1][0], a[q][1] - a[q - 1][1], a[q][2] - a[q - 1][2])));
-    var on = function (u) {
-      var d = u * s,
-        q = 1;
-      while (q < L.length - 1 && L[q] < d) q++;
-      var t = L[q] > L[q - 1] ? (d - L[q - 1]) / (L[q] - L[q - 1]) : 0;
-      return [0, 1, 2].map(function (v) {
-        return a[q - 1][v] + (a[q][v] - a[q - 1][v]) * t;
-      });
-    };
-    light(
-      function (u) {
-        var p = on(u);
-        return P(p[0], p[1], p[2]);
-      },
-      { amp: 1, L: s },
-      function (u) {
-        /* アプリの下を通る間は見えない */
-        var p = on(u);
-        return !Object.keys(NODES).some(function (o) {
-          var m = NODES[o];
-          return (j || p[2] < 5) && Math.max(Math.abs(p[0] - m.x), Math.abs(p[1] - m.y)) < m.w / 2 + 6;
-        });
-      },
-      thick() * 1.5,
-    );
-  });
-}
-/* ▲ src/pour.js ここまで ▲ */
+/* ▲ src/feed.js ここまで ▲ */
 /* ▼ src/arrange.js から。直すのは src のほう ▼ */
 /* 配置を変える：真上から見た盤で、アプリを押して移す先を押す（引きずってもよい）。盤の端の＋と－で広さを変える。
    線は、動かすたびに layout.js が引き直す。保存するまでは、この画面の中だけの変更 */
@@ -3909,6 +3632,10 @@ function call(name, args, ok, ng) {
   run[name].apply(run, args);
 }
 
+function measure(l) {
+  l.p = bend(l.raw); l.len = [0]; l.L = 0;
+  for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
+}
 /* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
   var was = {};
@@ -3924,11 +3651,11 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real);
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
     if (!l.quiet) measure(l);
   });
-  feeds(); joints();
+  joints();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -3987,8 +3714,7 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; if (sel) home(); else fly(); flipSay(); }
-  else if (b.id === "flip") { view.tilt = view.tilt < 0 ? HOME.tilt : -HOME.tilt; hover = null; flipSay(); fly(); }
+  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
@@ -4013,7 +3739,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get FEEDS() { return FEEDS; }, backside: backside, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, view: view, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
