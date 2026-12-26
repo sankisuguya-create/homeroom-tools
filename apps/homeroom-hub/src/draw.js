@@ -13,7 +13,8 @@ var D = 285,
     clay: { send: ["#3f97e8", "#3f97e8"], tie: ["#f5b8d6", "#f5b8d6"], learn: ["#c7e58a", "#c7e58a"] },
   };
 function hue(n) {
-  return n.big || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
+  if (n.paste) return "#dcc692";
+  return n.core || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
 /* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
 var NODES = {},
@@ -137,12 +138,48 @@ function fitAll(v) {
   });
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y), f: 0 };
 }
+/* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
+var ZOOM = [0.6, 5];
+function zoomed(f) {
+  var z = view.z || 1;
+  if (z === 1) return f;
+  var lim = function (v, a, b) {
+    var r = ((b - a) / 2) * Math.max(0, 1 - 1 / z),
+      c = (a + b) / 2;
+    return Math.max(c - r, Math.min(c + r, v));
+  };
+  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x1), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
+  f.x = view.at[0];
+  f.y = view.at[1];
+  f.k *= z;
+  return f;
+}
+/* 画面の (X, Y) の下にある盤の点を動かさずに、倍率を変える。(X2, Y2) は、その点を持って行く先（2本指でずらした時） */
+function zoomAt(X, Y, r, X2, Y2) {
+  fly(true);
+  for (var i in goal) cam[i] = goal[i];
+  setCam();
+  var was = view.z || 1,
+    z = Math.max(ZOOM[0], Math.min(ZOOM[1], was * r)),
+    f = fitAll(view),
+    on = function (x, y, s) {
+      var a = (x - cam.sx) / s,
+        b = (y - cam.sy) / s / ST;
+      return [a * C + b * SN, -a * SN + b * C];
+    },
+    p = on(X, Y, k),
+    q = on(X2 === undefined ? X : X2, Y2 === undefined ? Y : Y2, f.k * z);
+  if (Math.abs(z - 1) < 0.02 && r !== 1) z = 1;
+  view.z = z;
+  view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
+  fly(true);
+}
 function narrow() {
   return W <= 760;
 }
 function target() {
   if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 90 });
-  if (!sel) return fitAll(view);
+  if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
     s = narrow();
   var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
@@ -176,6 +213,7 @@ function fly(now) {
 }
 function round(n, w, rr) {
   var a = [],
+    e = moving ? 45 : 15 /* 動いている間は、角を粗く */,
     m = w / 2 - rr;
   [
     [1, 1, 0],
@@ -183,8 +221,8 @@ function round(n, w, rr) {
     [-1, -1, 180],
     [1, -1, 270],
   ].forEach(function (c) {
-    for (var j = 0; j <= 6; j++) {
-      var t = (c[2] + j * 15) * RAD;
+    for (var j = 0; j <= 90; j += e) {
+      var t = (c[2] + j) * RAD;
       a.push([n.x + c[0] * m + Math.cos(t) * rr, n.y + c[1] * m + Math.sin(t) * rr]);
     }
   });
@@ -208,12 +246,20 @@ function poly(g, a) {
   });
 }
 function shape(g, p, h) {
-  poly(
-    g,
-    p.map(function (q) {
-      return P(q[0], q[1], h);
-    }),
-  );
+  var a = p.map(function (q) {
+    return P(q[0], q[1], h);
+  });
+  if (moving && a.length === 12) {
+    /* 動いている間の角は3点。直線でつながず、曲線にして丸く見せる */
+    g.beginPath();
+    for (var i = 0; i < 12; i += 3) {
+      var s = a[i],
+        m = a[i + 1],
+        e = a[i + 2];
+      i ? g.lineTo(s[0], s[1]) : g.moveTo(s[0], s[1]);
+      g.quadraticCurveTo(2 * m[0] - (s[0] + e[0]) / 2, 2 * m[1] - (s[1] + e[1]) / 2, e[0], e[1]);
+    }
+  } else poly(g, a);
   g.closePath();
 }
 function local(n, u, v, h) {
@@ -226,22 +272,25 @@ function local(n, u, v, h) {
 function missing(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && !dead(l) && (l.st === "wait" || l.st === "fail");
+    return l.b === i && !l.feed && !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
 function level(i) {
   var n = NODES[i];
-  return n.tool || n.out || off[i] ? 0 : missing(i).length ? 2 : n.left ? 1 : 0;
+  if (n.paste) return BOOT.roster && BOOT.roster.old ? 2 : 0;
+  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
     m = missing(i).map(function (j) {
       return LINKS[j].what;
     }),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
+  if (n.paste) return rosSay();
   if (n.tool || n.out || off[i]) return "";
-  return v === 2 ? "先に取り込む：" + m.join("・") + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
+  return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
   return [0, 15, 40][level(i)];
@@ -263,14 +312,14 @@ function wall(g, p, h0, h1, dir, paint) {
     g.closePath();
     g.fillStyle = g.strokeStyle = paint(Math.max(0, fw * 0.93 - rt * 0.36));
     g.fill();
-    if (tw >= 1) {
+    if (!moving) {
       g.lineWidth = 0.8;
       g.stroke();
     }
   });
 }
 function gap(id) {
-  return off[id] || NODES[id].out || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
+  return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
 function hole(g, id) {
   var n = NODES[id],
@@ -286,15 +335,17 @@ function hole(g, id) {
     return;
   }
   var paper = pal.paper;
-  g.save();
   shape(g, p, 0);
   g.fillStyle = paper ? "#8c9bb0" : "#050f20";
   g.fill();
-  g.clip();
-  wall(g, p, -DEEP, 0, -1, function () {
-    return paper ? "#b4c0d0" : "#0a1d38";
-  });
-  g.restore();
+  if (!moving || off[id]) {
+    g.save();
+    g.clip();
+    wall(g, p, -DEEP, 0, -1, function () {
+      return paper ? "#b4c0d0" : "#0a1d38";
+    });
+    g.restore();
+  }
   if (off[id]) {
     shape(g, p, 0);
     g.strokeStyle = paper ? "#97a7be" : "#2d5484";
@@ -304,20 +355,22 @@ function hole(g, id) {
 }
 function block(g, id, lift, small) {
   var n = NODES[id],
-    o = off[id],
+    o = off[id] || (n.paste && !BOOT.roster) /* 名簿を貼るまでは、空の孔 */,
     empty = o || n.out,
     h = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
     p = round(n, n.w, n.w * 0.2),
     fill = hue(n);
   if (!empty) {
     var side = function (v) {
-      if (n.big || fill === "#14161b") {
+      if (n.core || fill === "#14161b") {
         var q = Math.round(6 + 52 * Math.pow(v, 6));
         return "rgb(" + q + "," + (q + 2) + "," + (q + 7) + ")";
       }
       return shade(fill, 0.44 + 0.24 * v);
     };
-    if (!lift) {
+    if (!lift && moving) {
+      /* 孔のすきまの奥は、動いている間は描かない */
+    } else if (!lift) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
       g.clip();
@@ -339,7 +392,7 @@ function block(g, id, lift, small) {
     shape(g, p, h);
     g.fillStyle = fill;
     g.fill();
-    if (n.big) {
+    if (n.core) {
       var a = n.w / 2,
         c0 = local(n, -a, -a, h),
         c1 = local(n, a, a, h),
@@ -415,11 +468,11 @@ var GLYPH = {
   soc: c0(6, 7, 2.5) + c0(18, 9, 2.5) + c0(11, 18, 2.5) + "M8.500 7.400l7 1.200M7 9.300l3 6.400M16.500 11l-4 5",
   seat: "M3 4h7v5H3zM14 15h7v5h-7zM14 6h3a2 2 0 0 1 2 2v4M16.500 9.500 19 12l2.500-2.500M10 18H7a2 2 0 0 1-2-2v-4M2.500 14.500 5 12l2.500 2.500",
   grp: c0(6, 6, 2) + c0(11, 6, 2) + c0(8.5, 10.5, 2) + c0(14, 15, 2) + c0(19, 15, 2) + c0(16.5, 19.5, 2),
-  c4: "M6 5h12v16H6zM9.500 5V3h5v2M12 10v6M9.500 13.500 12 16l2.500-2.500",
   plan: "M4 6h16v14H4zM4 10h16M8 3.500V7M16 3.500V7M8 14h3M13.500 14h3",
   clock: c0(12, 12, 8.5) + "M12 7v5l3.500 2",
   map: "M4 4h16v16H4zM4 11h7V4M11 15v5M15 11h5",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  ros: "M6 5h12v16H6zM9.500 5V3h5v2M9 11h6M9 14.500h6",
   off: "M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
   open: "M8 16 16 8M9.500 8H16v6.500",
   sync: "M19 11a7 7 0 0 0-12.500-3.500M5 4v4h4M5 13a7 7 0 0 0 12.500 3.500M19 20v-4h-4",
@@ -432,14 +485,27 @@ var PIC = {};
 Object.keys(REAL).forEach(function (i) {
   var m = new Image();
   m.onload = function () {
-    PIC[i] = m;
+    PIC[i] = { img: m };
     go();
   };
   m.src = REAL[i];
 });
+/* アイコンの元絵（SVG など）を毎コマ描き直すと重い。画面での大きさに合う絵を一度だけ焼いて、使い回す */
+function baked(g, pic, z) {
+  var m = g.getTransform(),
+    need = z * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)),
+    s = 32;
+  while (s < need && s < 512) s *= 2;
+  if (!pic[s]) {
+    var c = (pic[s] = document.createElement("canvas"));
+    c.width = c.height = s;
+    c.getContext("2d").drawImage(pic.img, 0, 0, s, s);
+  }
+  return pic[s];
+}
 function glyph(g, i, x, y, z, col, w) {
   if (PIC[i]) {
-    g.drawImage(PIC[i], x - z / 2, y - z / 2, z, z);
+    g.drawImage(baked(g, PIC[i], z), x - z / 2, y - z / 2, z, z);
     return;
   }
   if (!GLYPH[i]) {
@@ -467,8 +533,8 @@ function glyph(g, i, x, y, z, col, w) {
 }
 function tint(id) {
   var n = NODES[id],
-    dark = n.big || (skin === "black" && n.c),
-    acc = n.big ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
+    dark = n.core || (skin === "black" && n.c),
+    acc = n.core ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
   return {
     ink: dark ? "#eef2f9" : n.tool || n.out ? pal.ink : "#071426",
     dim: dark ? "rgba(225,232,246,.3)" : n.tool || n.out ? (pal.paper ? "rgba(23,39,63,.32)" : "rgba(238,245,255,.34)") : "rgba(7,20,38,.3)",
@@ -488,7 +554,7 @@ function shown(id) {
 function needs(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && l.how === "auto";
+    return l.b === i && l.how === "auto" && !l.feed;
   });
 }
 function waiting(i) {
@@ -500,7 +566,7 @@ function waiting(i) {
 /* 押せる部品。「いま取り込む」「自動」は、受け取るアプリがその画面を持っていると「ハブ連携」に書いている時だけ出す */
 function slots(i, big) {
   var n = NODES[i];
-  if (off[i] || n.out) return [];
+  if (off[i] || n.out || n.paste) return [];
   var sync = n.pull && waiting(i).length,
     auto = n.auto !== undefined && needs(i).length,
     o = [];
@@ -642,12 +708,16 @@ function plane(g, id, h, f) {
   g.restore();
 }
 function spread(id) {
-  return face === "layer" && CT > 0.05 && !off[id] && !NODES[id].out && (id === sel || (!sel && id === hover));
+  return face === "layer" && CT > 0.05 && !off[id] && !NODES[id].out && !NODES[id].paste && (id === sel || (!sel && id === hover));
 }
 function faceOn(g, id, h, small) {
   var n = NODES[id],
     o = off[id];
   plane(g, id, h, function (t) {
+    if (n.paste) {
+      glyph(g, id, 0, 0, 104, BOOT.roster ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      return;
+    }
     if (o) {
       g.globalAlpha *= 0.42;
       glyph(g, id, 0, small ? -10 : 0, small ? 74 : 84, pal.paper ? "#1f3048" : "#9db4d3", 1.5);
@@ -655,7 +725,7 @@ function faceOn(g, id, h, small) {
     }
     if (small) {
       var pl = mode === "plan";
-      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.big ? t.ink : t.acc, 1.7);
+      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.core ? t.ink : t.acc, 1.7);
       if (pl) {
         g.fillStyle = t.ink;
         g.textAlign = "center";
@@ -676,11 +746,11 @@ function faceOn(g, id, h, small) {
       screen(g, id, t);
       controls(g, id, t, slots(id, id === sel), 30, 32);
     } else if (fc === "icon") {
-      glyph(g, id, 0, -20, 84, n.big ? t.ink : t.acc, 1.4);
+      glyph(g, id, 0, -20, 84, n.core ? t.ink : t.acc, 1.4);
       if (n.left) pip(g, n.left, t);
       controls(g, id, t, slots(id, id === sel), 34, 28);
     } else if (!spread(id) || rise < 0.05) {
-      glyph(g, id, 0, 0, 100, n.big ? t.ink : t.acc, 1.3);
+      glyph(g, id, 0, 0, 100, n.core ? t.ink : t.acc, 1.3);
       if (n.left) pip(g, n.left, t);
     }
   });
@@ -722,11 +792,11 @@ function sheets(g, id, h) {
     g.fillStyle = i === 1 ? "rgba(20,24,33,.9)" : "rgba(28,33,45,.94)";
     g.fill();
     g.strokeStyle = i === 2 ? tint(id).acc : "rgba(233,238,248,.5)";
-    if (!n.big && skin !== "black" && n.c) g.strokeStyle = hue(n);
+    if (!n.core && skin !== "black" && n.c) g.strokeStyle = hue(n);
     g.lineWidth = 1.3;
     g.stroke();
     plane(g, id, a, function () {
-      var c = n.big ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
+      var c = n.core ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
         u = { ink: "#eef2f9", dim: "rgba(225,232,246,.32)", acc: c, on: "#141821" };
       if (i === 1) {
         g.translate(0, 20);

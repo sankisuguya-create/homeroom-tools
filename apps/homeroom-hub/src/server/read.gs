@@ -1,5 +1,5 @@
-/* 各アプリのシートから「いまの様子」を読む。書き込みは一切しない。
-   返すのは数と番号だけで、氏名・メールアドレスは読んでも画面へ渡さない。
+/* 各アプリのシートから「いまの様子」を読む。ここでは書き込まない。
+   返すのは数と番号だけで、氏名・メールアドレスは読んでも図へ渡さない。氏名を返すのは、宿題チェックの名簿をもとにする時（names。roster.gs だけが使う）。
    sheet(name) は、そのシートの中身（表示の文字の2次元の配列。無ければ null）を返す関数 */
 var HubRead = (function () {
   function str(v) { return String(v == null ? "" : v).trim(); }
@@ -9,16 +9,17 @@ var HubRead = (function () {
   function yearStart(d) { var y = +d.slice(0, 4); return (+d.slice(5, 7) >= 4 ? y : y - 1) + "-04-01"; }
 
   /* 宿題チェックの「名簿」「転入転出」から、その日に学級にいる番号の一覧。列の並びは homework-scan/gas/Domain.gs の SCHEMA が正本 */
-  function roster(sheet, today) {
+  function roster(sheet, today) { return names(sheet, today).map(function (x) { return x[0]; }); }
+  function names(sheet, today) {
     var lo = yearStart(today), move = {}, seen = {}, out = [];
     body(sheet("転入転出")).forEach(function (r) { var a = day(r[1]), b = day(r[2]); if (num(r[0])) move[num(r[0])] = { a: a >= lo ? a : "", b: b >= lo ? b : "" }; });
     body(sheet("名簿")).forEach(function (r) {
       var wide = str(r[0]).indexOf("@") >= 0 || str(r[0]) === "", no = num(wide ? r[3] : r[0]), name = str(wide ? r[4] : r[1]), m = move[no] || {};
       if (!no || no > 99 || !name || seen[no]) return;
       seen[no] = true;
-      if (!(m.a && today < m.a) && !(m.b && today > m.b)) out.push(no);
+      if (!(m.a && today < m.a) && !(m.b && today > m.b)) out.push([no, name.replace(/[\s　]+/g, " ").slice(0, 40), wide ? str(r[0]) : str(r[2])]);
     });
-    return out.sort(function (a, b) { return a - b; });
+    return out.sort(function (a, b) { return a[0] - b[0]; });
   }
   function need(v, what) { if (!v) throw new Error("「" + what + "」シートがありません。ちがうスプレッドシートかもしれません"); return v; }
 
@@ -83,8 +84,8 @@ var HubRead = (function () {
   function one(kind, sheet, today) {
     var own = sheet("ハブ連携"), o = own ? contract(own, today) : { send: [], take: [], stop: [] }, r = READERS[kind];
     if (r && o.left === undefined && !o.cells) { var got = r(sheet, today); for (var k in got) o[k] = got[k]; }
-    else if (!r && !own) throw new Error("このアプリには、様子を読むための「ハブ連携」シートがまだありません");
+    else if (!r && !own && kind !== "quiet") throw new Error("このアプリには、様子を読むための「ハブ連携」シートがまだありません");
     return o;
   }
-  return { one: one };
+  return { one: one, names: function (sheet, today) { need(sheet("名簿"), "名簿"); return names(sheet, today); } };
 })();

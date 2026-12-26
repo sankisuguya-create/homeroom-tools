@@ -6,7 +6,7 @@ var HubLayout = (function () {
     G = D / 10,
     ROW = 192;
   function size(n) {
-    return n.big ? 236 : n.tool ? 116 : 150;
+    return n.paste ? 84 : n.tool ? 116 : 150;
   }
   /* 盤の範囲 [左の列, 右の列, 上の段, 下の段]。横2の列だけは、道具を多く並べられるように段が細かい */
   var AREA = [-2, 2, -1, 1],
@@ -32,9 +32,9 @@ var HubLayout = (function () {
     }
     return out;
   }
-  /* そのアプリを、そこに置けるか。中心のアプリは大きいので、段の細かい列には入らない */
-  function fits(n, c, a) {
-    if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger) || (n.big && c[0] === FINE)) return false;
+  /* そこが、置ける場所か */
+  function fits(c, a) {
+    if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger)) return false;
     if (c[0] < a[0] || c[0] > a[1]) return false;
     return c[0] === FINE ? fine(a).indexOf(c[1]) >= 0 : c[1] >= a[2] && c[1] <= a[3];
   }
@@ -64,12 +64,15 @@ var HubLayout = (function () {
     function key(c) {
       return c[0] + "," + c[1];
     }
+    var pets = Object.keys(nodes).filter(function (id) {
+      return nodes[id].beside && nodes[nodes[id].beside];
+    });
     /* 先生が決めた置き場を先に取る。同じ場所を2つが使う時は、後のアプリを近い空きへ */
     [true, false].forEach(function (set) {
       Object.keys(nodes).forEach(function (id) {
         var n = nodes[id];
-        if (!!n.set !== set) return;
-        if (fits(n, n.cell, LIMIT) && !used[key(n.cell)]) {
+        if (!!n.set !== set || pets.indexOf(id) >= 0) return;
+        if (fits(n.cell, LIMIT) && !used[key(n.cell)]) {
           used[key(n.cell)] = id;
           put(n, n.cell);
         } else later.push(id);
@@ -116,6 +119,7 @@ var HubLayout = (function () {
     /* 盤は、決めた範囲と、置いてある全部のアプリを含む大きさにする */
     Object.keys(nodes).forEach(function (id) {
       var c = nodes[id].cell;
+      if (pets.indexOf(id) >= 0) return;
       a[0] = Math.min(a[0], c[0]);
       a[1] = Math.max(a[1], c[0]);
       if (c[0] !== FINE) {
@@ -128,13 +132,20 @@ var HubLayout = (function () {
         }
     });
     var b = { x0: a[0] * D - 96, x1: a[1] * D + 96, y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
-    Object.keys(nodes).forEach(function (id) {
-      var n = nodes[id];
-      if (!n.big) return;
-      b.x0 = Math.min(b.x0, n.x - 140);
-      b.x1 = Math.max(b.x1, n.x + 140);
-      b.y0 = Math.min(b.y0, n.y - 140);
-      b.y1 = Math.max(b.y1, n.y + 140);
+    /* 脇に付くノード：相手と隣の列の間。右が板の端なら左、どちらも無ければ板を広げる。
+       段の細かい列は上下が詰まっていて、左をふさぐと線の出口が無くなる。その列の左の口は、いつも空けておく */
+    pets.forEach(function (id) {
+      var n = nodes[id],
+        m = nodes[n.beside],
+        s = m.cell[0] === FINE - 1 ? -1 : 1;
+      n.w = size(n);
+      n.cell = null;
+      var far = SIDE + n.w / 2 + 12;
+      if (s > 0 && m.x + far > b.x1 && m.cell[0] !== FINE && m.x - far >= b.x0) s = -1;
+      if (s > 0) b.x1 = Math.max(b.x1, m.x + far);
+      else b.x0 = Math.min(b.x0, m.x - far);
+      n.x = m.x + s * SIDE;
+      n.y = m.y;
     });
     return b;
   }
@@ -165,6 +176,8 @@ var HubLayout = (function () {
     });
     return out;
   }
+  /* 脇に付くノードと相手の、中心どうしの間。相手からの線が見える分だけ離す */
+  var SIDE = 155;
   var DIR = [
     [1, 0],
     [-1, 0],
@@ -182,7 +195,8 @@ var HubLayout = (function () {
       wall = {},
       edge = {},
       spot = {},
-      mouth = {};
+      mouth = {},
+      tree = null /* 名簿の線を引いている間だけ、幹の通った所と口 */;
     function id(x, y) {
       return (y - y0) * w + (x - x0);
     }
@@ -247,13 +261,25 @@ var HubLayout = (function () {
         }
       return true;
     }
-    var rest = [];
+    var rest = [],
+      feeds = [];
     Object.keys(links).forEach(function (j) {
       var l = links[j],
         a = nodes[l.a],
         b = nodes[l.b];
-      if (clear(l.path, a, b)) {
-        l.raw = l.path;
+      if (l.quiet) return;
+      if (l.feed) {
+        feeds.push(j);
+        return;
+      }
+      var side = b.beside === l.a ? Math.sign(b.x - a.x) : 0; /* 脇に付くノードへは、真っすぐ */
+      if (side || clear(l.path, a, b)) {
+        l.raw = side
+          ? [
+              [a.x + side * (a.w / 2 + 9), a.y],
+              [b.x - side * (b.w / 2 + 9), b.y],
+            ]
+          : l.path;
         lay(l.raw);
         plug(a, l.raw[0]);
         plug(b, l.raw[l.raw.length - 1]);
@@ -279,9 +305,28 @@ var HubLayout = (function () {
         b = nodes[l.b];
       return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     }
-    rest.sort(function (p, q) {
+    function near(p, q) {
       return gapOf(links[p]) - gapOf(links[q]) || (p < q ? -1 : 1);
+    }
+    /* 名簿の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
+    tree = { edge: {}, spot: {}, port: "" };
+    feeds.sort(near).forEach(function (j) {
+      var l = links[j],
+        z;
+      l.raw = search(nodes[l.a], nodes[l.b]);
+      l.auto = true;
+      z = l.raw.length - 1;
+      if (tree.port !== l.raw[0] + "") plug(nodes[l.a], l.raw[0]);
+      tree.port = l.raw[0] + "";
+      walk(l.raw, function (s, e) {
+        tree.spot[s] = 1;
+        if (e) tree.edge[e] = 1;
+      });
+      lay(l.raw);
+      plug(nodes[l.b], l.raw[z]);
     });
+    tree = null;
+    rest.sort(near);
     /* 1本ずつ引く。先に引いた線と重なったら、重なった線を先頭にして引き直し、重なりの一番少ない引き方を使う */
     function same(o) {
       return Object.assign({}, o);
@@ -375,6 +420,7 @@ var HubLayout = (function () {
       });
       ports(a).forEach(function (q) {
         if (!inside(q.g) || wall[id(q.g[0], q.g[1])] !== undefined) return;
+        if (tree && tree.port && tree.port !== q.p + "") return;
         var s = id(q.g[0], q.g[1]) * 4 + q.d,
           c = start(a, q);
         if (cost[s] === undefined || c < cost[s]) {
@@ -406,7 +452,9 @@ var HubLayout = (function () {
           if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
           var q = id(nx, ny);
           if (wall[q] !== undefined) continue;
-          var c = cost[s] + 1 + (t === d ? 0 : 3) + (edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
+          var e2 = Math.min(g, q) + "_" + Math.max(g, q),
+            mine = tree && tree.edge[e2],
+            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 3) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 4 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;
@@ -414,6 +462,14 @@ var HubLayout = (function () {
             push(c, v);
           }
         }
+      }
+      if (best === null && tree && tree.port) {
+        /* その口からは行けない所。別の口から出す */
+        var held = tree.port;
+        tree.port = "";
+        best = search(a, b);
+        tree.port = held;
+        return best;
       }
       if (best === null)
         return [

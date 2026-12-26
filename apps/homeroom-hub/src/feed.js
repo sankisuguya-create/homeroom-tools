@@ -1,0 +1,23 @@
+/* 名簿の線：CSS → 名簿のノード → 受け取るアプリ。届き方は、校務盤が覚えている「どの版の名簿を配ったか」で決まる */
+function filled() {
+  return !!BOOT.roster && !BOOT.roster.old;
+}
+function rosSay() {
+  var r = BOOT.roster;
+  return !r ? "名簿はまだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組　" + r.n + "人";
+}
+/* 名簿の線の状態。登録していないアプリへは、ほかの線と同じく「未接続」 */
+function feedState(l) {
+  var n = NODES[l.b];
+  if (!filled() || (n.give ? !n.sheet : !n.inner)) return "none";
+  return n.ros ? "wait" : "done";
+}
+function feedSay(l) {
+  var n = NODES[l.b];
+  if (!n.give) return !n.inner ? "登録したURLのアプリへは配れません" : filled() ? "開くたびに同じ名簿" : "名簿がまだ";
+  return !n.sheet ? "シートが未登録" : !filled() ? "名簿がまだ" : n.ros ? "まだ届いていません" : l.did ? "届きました" : "届いている";
+}
+/* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
+function thin(l) {
+  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || (l.feed && l.st === "none"));
+}

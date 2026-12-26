@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzQiIHI9IjI3IiBmaWxsPSIjZmZmIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iNCIvPjxwYXRoIGQ9Ik0zMiAzNFYxMWEyMyAyMyAwIDAgMSAxOS45MDAgMzQuNTAweiIgZmlsbD0iIzJmNmZkMCIgLz48cGF0aCBkPSJNMzIgMzRWMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIC8+PGNpcmNsZSBjeD0iMzIiIGN5PSIzNCIgcj0iNCIgZmlsbD0iIzE0MTcxZiIgLz48cGF0aCBkPSJNNTYgNDFsOCAxMGwtMTIgMXoiIGZpbGw9IiNkOTMwMjUiIC8+PC9zdmc+">
 <title>教室の時計</title>
-<style>
+<style id="viewCss">
 /* ▼ src/view.css から。直すのは src のほう ▼ */
 /* モニターに映す面。操作の部品は置かない。
    ui-layout の S（4pxの刻み）の注意は、この面が cq 単位で縮むために出る。画面の大きさに比例させるのが目的なので残す。
@@ -105,6 +106,8 @@
   background:var(--ink);color:var(--bg);font-size:4cqmin;font-weight:700;white-space:nowrap;opacity:.9}
 .cv-hint:empty{display:none}
 /* ▲ src/view.css ここまで ▲ */
+</style>
+<style>
 
 /* ---- 操作画面（教師の手元のPCだけに出す） ----
    見た目は docs/preview/luxury.html の A（象牙）・B（夜）。枠線で区切らず面の明暗で区切る。
@@ -823,21 +826,22 @@ var ClockView = (function () {
     S.unlock();
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
     var feat = 'popup,width=960,height=540';
-    var target = null;
+    var target = null, byHand = false;
     try {
       if (window.getScreenDetails) {
         var sd = await window.getScreenDetails();
         target = sd.screens.filter(function (s) { return s !== sd.currentScreen; })[0] || null;
         if (target) feat = 'popup,left=' + target.availLeft + ',top=' + target.availTop + ',width=' + target.availWidth + ',height=' + target.availHeight;
       }
-    } catch (e) {}
+    } catch (e) { byHand = true; } // 画面の並びを調べられない（校務盤の中で開いた時など）
     var w = window.open('', 'classroom-clock-monitor', feat);
     if (!w) { $('monNote').hidden = false; $('monNote').textContent = 'ポップアップが止められました。アドレスバー右の印から「常に許可」を選んで、もう一度押してください。'; return; }
     var d = w.document;
     d.open();
     d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>教室の時計（モニター）</title><style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}'
-      + document.querySelector('style').textContent.split('/* ---- 操作画面')[0] + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
+      + $('viewCss').textContent + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
     d.close();
+    if (byHand) { $('monNote').hidden = false; $('monNote').textContent = '開いた窓をモニターへ動かし、窓の中を1回押すと全画面になります。'; }
     mon = { win: w, view: ClockView.create(d, d.getElementById('m')), full: false };
     d.addEventListener('click', function () {
       S.unlock();
@@ -854,7 +858,7 @@ var ClockView = (function () {
   var lock = null;
   async function keepAwake(on) {
     try {
-      if (on && !lock && navigator.wakeLock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', function () { lock = null; }); }
+      if (on && !lock && navigator.wakeLock) { try { lock = await navigator.wakeLock.request('screen'); } catch (e) { lock = await mon.win.navigator.wakeLock.request('screen'); } /* 枠の中では断られるので、映す窓の側で頼む */ lock.addEventListener('release', function () { lock = null; }); }
       if (!on && lock) { lock.release(); lock = null; }
     } catch (e) {}
   }

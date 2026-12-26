@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxyZWN0IHg9IjIiIHk9IjUuNSIgd2lkdGg9IjYwIiBoZWlnaHQ9IjQzIiByeD0iNiIgZmlsbD0iIzE0MTcxZiIgc3Ryb2tlPSIjOGE5M2EzIiBzdHJva2Utd2lkdGg9IjMiLz48cmVjdCB4PSI2IiB5PSIxMCIgd2lkdGg9IjI1IiBoZWlnaHQ9IjE2IiByeD0iMyIgZmlsbD0iIzJiNWFhMCIgLz48cmVjdCB4PSIzMyIgeT0iMTAiIHdpZHRoPSIyNSIgaGVpZ2h0PSIxNiIgcng9IjMiIGZpbGw9IiNlODcxMGEiIC8+PHJlY3QgeD0iNiIgeT0iMjgiIHdpZHRoPSIyNSIgaGVpZ2h0PSIxNiIgcng9IjMiIGZpbGw9IiMxZjdhOGMiIC8+PHJlY3QgeD0iMzMiIHk9IjI4IiB3aWR0aD0iMjUiIGhlaWdodD0iMTYiIHJ4PSIzIiBmaWxsPSIjYzIyNTVjIiAvPjxwYXRoIGQ9Ik0yMiA1OWgyME0zMiA1MXY3IiBmaWxsPSJub25lIiBzdHJva2U9IiM4YTkzYTMiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiAvPjwvc3ZnPg==">
 <title>グループ分け</title>
-<style>
+<style id="viewCss">
 /* ▼ src/view.css から。直すのは src のほう ▼ */
 /* ---- モニターに映す面（view.js）。手元の見本とモニターの窓が同じ規則で描く ----
    枠は色で分けない（枠線と余白で分ける）。組の数が多くても色が尽きず、色覚の型に依らない。
@@ -18,6 +19,8 @@
 .gv-names{flex:1;display:grid;align-content:center;justify-content:center;line-height:1.25;font-weight:700;white-space:nowrap}
 .gv-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;color:#5A6470;padding:24px;text-align:center}
 /* ▲ src/view.css ここまで ▲ */
+</style>
+<style>
 
 /* ---- 操作画面（教師の手元のPCだけに出す） ----
    部品は design/ui-patterns の型：選んだ側は白い面＋✓、2値はスイッチ（入／切の文字つき）、
@@ -156,6 +159,11 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     <details id="dSet">
       <summary>設定</summary>
       <div class="body">
+        <div id="fromHw" hidden>
+          <button class="sw" id="swHw" role="switch"><span>校務盤の名簿を使う</span><span class="track"></span></button>
+          <div class="note" id="hwNote" role="status"></div>
+        </div>
+        <div class="body" id="byHand" style="padding:0">
         <div class="lbl"><b>名簿を直す</b><span id="rosterCnt"></span></div>
         <div class="note">番号・氏名は書くとすぐ保存します。姓と名の間に空白を入れると「名字だけ」で出せます。</div>
         <div class="redit" id="rosterEdit"></div>
@@ -166,6 +174,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
         <textarea id="pasteBox" placeholder="ここに貼る（Ctrl＋V）"></textarea>
         <div id="pasteResult"></div>
         <button class="btn" id="pasteOk" hidden>この名簿にする</button>
+        </div>
 
         <div class="lbl" style="margin-top:var(--s3)"><b>離す組合せ</b></div>
         <div class="note">同じ組にしない2人。組み直すたびに避けます。</div>
@@ -424,7 +433,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   var USED_MS = 3 * 60 * 1000; // この時間より長く映した案を「使った（前回の）案」とみなす
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  var S = { roster: [], size: 4, mode: 'sei', head: true, prev: true, apart: [], absent: { day: today(), keys: [] }, hist: [], used: null };
+  var S = { roster: [], size: 4, mode: 'sei', head: true, prev: true, apart: [], absent: { day: today(), keys: [] }, hist: [], used: null, hw: true };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) Object.keys(S).forEach(function (k) { if (saved[k] !== undefined) S[k] = saved[k]; }); } catch (e) {}
   if (S.absent.day !== today()) S.absent = { day: today(), keys: [] }; // 欠席は今日だけ
   var shownAt = Date.now(); // 今の案を映し始めた時刻
@@ -451,6 +460,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   function back() { if (S.hist.length > 1) { S.hist.pop(); shownAt = Date.now(); save(); render(); } }
 
   /* ---- 描く ---- */
+  var noRoster = '名簿がありません。右下の「設定」から名簿を貼ってください';
   var views = [GroupView.create(document, $('pv'))], mon = null;
   function plan() {
     var c = cur(), lab = C.labels(S.roster.map(function (s) { return { key: s.key, no: s.disp, name: s.name }; }), S.mode);
@@ -460,7 +470,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     return { groups: groups, names: groups.map(function (_, i) { return C.groupName(i); }) };
   }
   function render() {
-    var p = plan(), opt = { showHead: S.head, empty: S.roster.length ? '「組み直す」を押してください' : '名簿がありません。右下の「設定」から名簿を貼ってください' };
+    var p = plan(), opt = { showHead: S.head, empty: S.roster.length ? '「組み直す」を押してください' : noRoster };
     views.forEach(function (v) { v.update(p, opt); });
     if (mon && !mon.win.closed) mon.view.update(p, opt);
     syncUi();
@@ -561,7 +571,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
       box.appendChild(d);
     });
   }
-  function rosterChanged() { save(); renderAbsent(); renderApart(); render(); }
+  function rosterChanged() { S.hw = false; save(); renderAbsent(); renderApart(); render(); }
   $('rosterEdit').addEventListener('input', function (e) {
     var row = e.target.closest('div[data-k]'); if (!row) return;
     var s = byKey()[row.dataset.k]; if (!s) return;
@@ -572,7 +582,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   $('rosterEdit').addEventListener('click', function (e) {
     var b = e.target.closest('button'), row = e.target.closest('div[data-k]'); if (!b || !row) return;
     var k = row.dataset.k;
-    S.roster = S.roster.filter(function (s) { return s.key !== k; });
+    S.hw = false; S.roster = S.roster.filter(function (s) { return s.key !== k; });
     S.absent.keys = S.absent.keys.filter(function (x) { return x !== k; });
     S.apart = S.apart.filter(function (p) { return p[0] !== k && p[1] !== k; });
     renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
@@ -580,7 +590,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   $('rosterAdd').onclick = function () {
     var max = S.roster.reduce(function (m, s) { return Math.max(m, s.no || 0); }, 0);
     var s = { key: 'add-' + Date.now(), no: max + 1, name: '新しい児童', disp: String(max + 1) };
-    S.roster.push(s); renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
+    S.hw = false; S.roster.push(s); renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
     var inp = $('rosterEdit').lastElementChild.querySelector('.nm'); inp.focus(); inp.select();
     inp.scrollIntoView({ block: 'nearest' });
   };
@@ -604,7 +614,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   });
   $('pasteOk').onclick = function () {
     if (!parsed) return;
-    S.roster = parsed;
+    S.hw = false; S.roster = parsed;
     var m = byKey();
     S.absent.keys = S.absent.keys.filter(function (k) { return m[k]; }); // 欠席・離す組合せは同じ鍵（組＋番号）の児童に引き継ぐ
     S.hist = []; S.used = null;
@@ -612,24 +622,65 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     save(); renderEdit(); renderAbsent(); renderApart(); shuffle();
   };
 
+  /* ---- 校務盤の名簿（校務盤の中で開いた時だけ） ----
+     開くたびに読んで、同じにする。直すのは校務盤の側。手で貼った・直した時は切れて、手の名簿を守る */
+  var hwState = ''; // ''＝校務盤の外、read＝読んでいる、ok、none＝まだ貼っていない、old＝昨年度の名簿、err
+  function hwRun() { var r = window.google && google.script && google.script.run; return r && typeof r.apiRoster === 'function' ? r : null; }
+  function hwUi(say) {
+    var has = hwState && hwState !== 'none' && hwState !== 'old';
+    $('fromHw').hidden = !has;
+    $('byHand').hidden = S.hw && !!has;
+    $('swHw').setAttribute('aria-checked', String(S.hw));
+    $('hwNote').className = 'note' + (hwState === 'err' ? ' bad' : '');
+    $('hwNote').textContent = !S.hw ? '入にすると、下の名簿は校務盤の名簿に入れかわります' : say || '';
+    noRoster = !hwState || !S.hw ? '名簿がありません。右下の「設定」から名簿を貼ってください' : hwState === 'read' ? '校務盤の名簿を読んでいます' : has ? '校務盤の名簿を読めませんでした。右下の「設定」に理由が出ています' : '名簿がありません。校務盤の「名簿」に1回貼ると、ここにも入ります';
+  }
+  function hwRead() {
+    var run = hwRun(); if (!run) return;
+    hwState = 'read'; hwUi('読んでいます'); render();
+    run.withSuccessHandler(function (r) {
+      hwState = r.st;
+      if (r.st === 'ok' && S.hw) hwTake(r.list);
+      else if (S.hw && S.roster.length) hwTake([]); // 昨年度のまま・消した時：前に校務盤から入れた名簿では組まない（手で直した名簿は S.hw が切れているので残る）
+      hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
+    }).withFailureHandler(function (e) {
+      hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
+    }).apiRoster();
+  }
+  function hwTake(list) {
+    var next = list.map(function (x) { return { key: '-' + x[0], no: x[0], name: x[1], disp: String(x[0]) }; });
+    if (JSON.stringify(next) === JSON.stringify(S.roster)) return;
+    // 手で貼った名簿から替わる時：番号も氏名も同じ児童には、欠席・離す組合せを引き継ぐ
+    var flat = function (s) { return s.no + '|' + s.name.replace(/[\s　]/g, ''); }, to = {}, move = {}, had = Object.keys(byKey()).sort().join();
+    next.forEach(function (s) { to[flat(s)] = s.key; }); S.roster.forEach(function (s) { if (to[flat(s)]) move[s.key] = to[flat(s)]; else if (/^-/.test(s.key)) move[s.key] = s.key; });
+    S.roster = next;
+    var m = byKey(), go = function (k) { return m[move[k]] ? move[k] : ''; };
+    S.absent.keys = S.absent.keys.map(go).filter(Boolean);
+    S.apart = S.apart.map(function (p) { return [go(p[0]), go(p[1])]; }).filter(function (p) { return p[0] && p[1]; });
+    var same = had === Object.keys(m).sort().join();
+    save(); renderEdit(); renderAbsent(); renderApart();
+    if (!same) { S.hist = []; save(); shuffle(); } // 人が増えた・減った時だけ組み直す
+  }
+  $('swHw').onclick = function () { S.hw = !S.hw; save(); if (S.hw) hwRead(); else { hwUi(); render(); } };
+
   /* ---- モニターに出す（教室の時計と同じ方式：拡張でつなぎ、映す面だけの窓をモニター側に開く） ---- */
   async function openMonitor() {
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
-    var feat = 'popup,width=960,height=540', target = null;
+    var feat = 'popup,width=960,height=540', target = null, byHand = false;
     try {
       if (window.getScreenDetails) {
         var sd = await window.getScreenDetails();
         target = sd.screens.filter(function (s) { return s !== sd.currentScreen; })[0] || null;
         if (target) feat = 'popup,left=' + target.availLeft + ',top=' + target.availTop + ',width=' + target.availWidth + ',height=' + target.availHeight;
       }
-    } catch (e) {}
+    } catch (e) { byHand = true; } // 画面の並びを調べられない（校務盤の中で開いた時など）
     var w = window.open('', 'group-maker-monitor', feat);
     if (!w) { $('monNote').hidden = false; $('monNote').textContent = 'ポップアップが止められました。アドレスバー右の印から「常に許可」を選んで、もう一度押してください。'; return; }
-    $('monNote').hidden = true;
+    $('monNote').hidden = !byHand; if (byHand) $('monNote').textContent = '開いた窓をモニターへ動かし、窓の中を1回押すと全画面になります。';
     var d = w.document;
     d.open();
     d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>グループ分け（モニター）</title><style>html,body{margin:0;height:100%;overflow:hidden}'
-      + document.querySelector('style').textContent.split('/* ---- 操作画面')[0] + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
+      + $('viewCss').textContent + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
     d.close();
     mon = { win: w, view: GroupView.create(d, d.getElementById('m')) };
     d.addEventListener('click', function () { // 全画面はモニター側の窓を1回押してから（ブラウザの決まり）
@@ -645,8 +696,9 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
 
   /* ---- はじめ ---- */
   renderEdit(); renderAbsent(); renderApart(); renderPrevNote();
-  if (!S.roster.length) $('dSet').open = true;
+  if (!S.roster.length && !hwRun()) $('dSet').open = true;
   if (S.roster.length && !cur()) shuffle(); else render();
+  if (hwRun()) { if (S.hw) hwRead(); else { hwState = 'ok'; hwUi(); } }
   window.__gm = { S: S, shuffle: shuffle }; // テスト用
 })();
 </script>

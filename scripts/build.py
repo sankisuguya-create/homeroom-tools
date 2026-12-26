@@ -22,12 +22,12 @@
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
   apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
-  apps/homeroom-hub/dist/        （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
+  apps/homeroom-hub/dist/        （GAS に貼る5つ：Code.gs・Index.html・Clock.html・Group.html・appsscript.json）
 
   python3 scripts/build.py
   python3 scripts/build.py --check
 """
-import sys, pathlib, re, hashlib
+import sys, pathlib, re, hashlib, base64
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTE = ROOT / "apps" / "note-assessment"
@@ -65,6 +65,22 @@ PAGES = [
     (CLOCK_SRC / "sounds.html", CLOCK_DIST / "sounds.html", [CLOCK_SRC], True),
     (GROUP_SRC / "Index.html", GROUP_DIST / "Index.html", [GROUP_SRC], True),
 ]
+
+# ファイルで開くページのタブのアイコン。外部通信なしを守るため、絵を文字にして1枚の中に持たせる（正本は校務盤の src/icons）
+TAB_ICONS = {
+    CLOCK_DIST / "Index.html": "clock",
+    GROUP_DIST / "Index.html": "grp",
+}
+
+def with_tab_icon(dest: pathlib.Path, page: str) -> str:
+    name = TAB_ICONS.get(dest)
+    if not name:
+        return page
+    svg = (ROOT / "apps" / "homeroom-hub" / "src" / "icons" / (name + ".svg")).read_bytes()
+    link = '<link rel="icon" href="data:image/svg+xml;base64,%s">\n' % base64.b64encode(svg).decode()
+    if "<title>" not in page:
+        raise SystemExit("<title> が無いので、アイコンを入れる所が決まらない: " + str(dest))
+    return page.replace("<title>", link + "<title>", 1)  # 2つ目からは、映す窓を作る文字の中
 
 # 「外部通信なし」ページの禁止パターン。発信・読み込みどちらの形も拾う。
 OFFLINE_PATTERNS = [
@@ -314,10 +330,13 @@ def hub_targets():
     if page.count("/* @icons */") != 1:
         raise SystemExit("homeroom-hub の Index.html に /* @icons */ が1つありません")
     page = page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";")
-    parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs")]
-    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
+    parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs", "roster.gs")]
+    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
                                      + "\n\n".join(parts) + "\n")
     yield HUB / "dist" / "Index.html", page
+    # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を、GAS の HTML ファイルとして持たせる
+    yield HUB / "dist" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
+    yield HUB / "dist" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
     yield HUB / "dist" / "appsscript.json", (src / "server" / "appsscript.json").read_text(encoding="utf-8")
 
 def main():
@@ -334,7 +353,7 @@ def main():
                 print("  × %-18s 外部参照があります: %s" % (dest.name, "、".join(hits)))
                 bad.append(str(dest.relative_to(ROOT)) + "（外部通信禁止なのに外部参照あり）")
                 continue
-        write_or_check(dest, body, check, bad)
+        write_or_check(dest, with_tab_icon(dest, body), check, bad)
 
     for dest, built in gas_targets():
         write_or_check(dest, built, check, bad)

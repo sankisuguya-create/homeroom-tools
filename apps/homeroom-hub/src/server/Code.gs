@@ -1,11 +1,26 @@
 /* 校務盤（アプリのホームページ）のサーバー側。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
-   ほかのアプリのシートへは書き込まない（書き込む命令を、このファイルに置かない。tests/server.test.mjs が見張る） */
-var HUB_VER = 2;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
+   ほかのアプリへ書き込むのは、名簿を配る時だけ（roster.gs の HubRoster.write の1か所。tests/server.test.mjs が見張る） */
+var HUB_VER = 4;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_MAX_APPS = 60;
 
-function doGet() {
+/* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
+var HUB_PAGES = { clock: { file: "Clock", title: "教室の時計" }, grp: { file: "Group", title: "グループ分け" } };
+var HUB_ICONS = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/";
+
+function hubPage_(id) {
+  var p = HUB_PAGES[id], out;
+  try { out = HtmlService.createHtmlOutputFromFile(p.file); }
+  catch (e) { return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">「' + p.file + "」という名前の HTML がありません。配る人が、校務盤の dist/" + p.file + ".html を貼ると開けます。</p>").setTitle(p.title); }
+  out.setTitle(p.title).addMetaTag("viewport", "width=device-width, initial-scale=1");
+  try { out.setFaviconUrl(HUB_ICONS + id + ".png"); } catch (e) { /* アイコンが無くても開く */ }
+  return out;
+}
+
+function doGet(e) {
+  var want = String((e && e.parameter && e.parameter.app) || "");
+  if (Object.prototype.hasOwnProperty.call(HUB_PAGES, want)) return hubPage_(want);
   var page = HtmlService.createHtmlOutputFromFile("Index").getContent();
   var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
   var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
@@ -21,7 +36,8 @@ function hubBoot_() {
   Object.keys(all).forEach(function (k) {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
-  return { ver: HUB_VER, apps: apps, look: look, board: board };
+  var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
+  return { ver: HUB_VER, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }

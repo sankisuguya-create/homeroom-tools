@@ -1076,6 +1076,12 @@ function saveNomination(term, a, status, list) {
 }
 
 /* ========== ウェブアプリ（開けるのは本人だけ。全学期の結果を1回で渡す） ========== */
+/* タブのアイコン。画像は homeroom-tools の shared/icons/favicon/（版を固定して jsDelivr から）。付けられなくても画面は開く */
+var TAB_ICON = 'https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/soc.png';
+function withIcon_(out) {
+  try { out.setFaviconUrl(TAB_ICON); } catch (e) { /* アイコンが無いだけ */ }
+  return out;
+}
 // 使う人のシートがまだ無い時・開けない時（NO_SHEET）は、最初の画面（シートを作る／URLで選ぶ）を出す。
 // ?setup=1 で開くと、シートがあっても最初の画面を出す（年度替わりに新しいシートへ替える時）
 function doGet(e) {
@@ -1085,8 +1091,8 @@ function doGet(e) {
   try { checkUser_(); data = appData_(); if (wantSetup) data.setup = true; }
   catch (err) { data = errorData_(err); }
   tpl.payload = jsonForHtml_(data);
-  return tpl.evaluate().setTitle('ソシオメトリ分析')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return withIcon_(tpl.evaluate().setTitle('ソシオメトリ分析')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1'));
 }
 
 // 画面の部品（SocioView・EntryView）をテンプレートに差し込む

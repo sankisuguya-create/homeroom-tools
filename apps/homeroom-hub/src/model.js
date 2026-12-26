@@ -23,14 +23,18 @@ var HubModel = (function () {
         cell: a.cell || null,
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
+        beside: a.beside || "",
         read: a.read || "",
+        give: !!a.give,
+        feed: !!(a.give || a.feed),
         icon: a.icon || "",
         memo: a.memo || "",
         screen: a.screen || "",
-        file: !!a.file,
+        page: a.page || "",
+        inner: !s.url && !!a.url /* 校務盤の中に入っているアプリを開く */,
         bondAt: a.bondAt || 0,
         custom: !!custom,
-        url: s.url || "",
+        url: s.url || a.url || "",
         sheet: s.sheet || "",
       };
       order.push(a.id);
@@ -65,7 +69,7 @@ var HubModel = (function () {
       }
       return own(all, id) ? id : "";
     }
-    /* 中心のアプリをまとめた時は、まとめた先が中心の置き場と役目を引き継ぐ */
+    /* 名簿のもと（CSS）をまとめた時は、まとめた先がその置き場と役目を引き継ぐ */
     order.forEach(function (id) {
       var to = own(went, id) && real(id);
       if (to && all[id].kind === "core") {
@@ -92,15 +96,25 @@ var HubModel = (function () {
         n.cell = seats[n.spot];
         n.set = true;
       }
-      n.big = n.kind === "core";
+      n.core = n.kind === "core";
+      n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";
-      n.c = n.tool || n.out ? "" : n.kind;
+      n.beside = n.beside && !own(went, real(n.beside)) ? real(n.beside) : "";
+      n.c = n.tool || n.out || n.paste ? "" : n.kind;
       nodes[id] = n;
     });
 
     var links = {},
-      raw = catalog.links.slice();
+      raw = catalog.links.slice(),
+      paste = order.filter(function (id) {
+        return nodes[id] && nodes[id].paste;
+      })[0];
+    /* 名簿の線：貼る所から、受け取るアプリへ */
+    if (paste)
+      order.forEach(function (id) {
+        if (nodes[id] && nodes[id].feed) raw.push({ a: paste, b: id, what: "組の名簿", icons: ["paste"], how: "auto", feed: true });
+      });
     order.forEach(function (id) {
       if (all[id].custom)
         (saved[id].links || []).forEach(function (l) {
@@ -118,6 +132,7 @@ var HubModel = (function () {
         (l.icons || []).forEach(function (i) {
           if (old.icons.indexOf(i) < 0 && old.icons.length < 3) old.icons.push(i);
         });
+        if (!l.quiet) old.quiet = false;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -129,6 +144,8 @@ var HubModel = (function () {
         icons: (l.icons || []).slice(),
         how: l.how,
         note: l.note || "",
+        quiet: !!l.quiet,
+        feed: !!l.feed,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });

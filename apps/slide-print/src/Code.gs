@@ -1,7 +1,14 @@
+/* タブのアイコン。画像は homeroom-tools の shared/icons/favicon/（版を固定して jsDelivr から）。付けられなくても画面は開く */
+var TAB_ICON = 'https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/print.png';
+function withIcon_(out) {
+  try { out.setFaviconUrl(TAB_ICON); } catch (e) { /* アイコンが無いだけ */ }
+  return out;
+}
+
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('index')
+  return withIcon_(HtmlService.createHtmlOutputFromFile('index')
     .setTitle('スライドまとめ印刷')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1'));
 }
 
 function apiListFiles(input) {

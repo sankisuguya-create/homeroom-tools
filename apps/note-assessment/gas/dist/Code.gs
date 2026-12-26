@@ -2560,6 +2560,13 @@ function onOpen(){
    シートに書くことになり、児童全員に編集権限が渡る。
 ================================================================== */
 
+/* タブのアイコン。画像は homeroom-tools の shared/icons/favicon/（版を固定して jsDelivr から）。付けられなくても画面は開く */
+var TAB_ICON = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/note.png";
+function withIcon_(out) {
+  try { out.setFaviconUrl(TAB_ICON); } catch (e) { /* アイコンが無いだけ */ }
+  return out;
+}
+
 function doGet(e){
   const who  = whoAmI();
   const page = (e && e.parameter && e.parameter.p) || "";
@@ -2580,10 +2587,10 @@ function doGet(e){
     else if(file === "teacher") initPayload = apiTeacherBoot();
   }catch(err){ initPayload = null; }
   t.initData = initPayload ? JSON.stringify(initPayload).replace(/</g, "\\u003c") : "null";
-  return t.evaluate()
+  return withIcon_(t.evaluate()
     .setTitle("ノート評価")
     .addMetaTag("viewport", "width=device-width, initial-scale=1")
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL));
 }
 
 /* HTML から別ファイルを差し込む。scale.html をクライアントへ渡すのに使う。 */
@@ -2596,7 +2603,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_4736fa26b8d1";
+const SERVER_BUILD = "BUILD_d2535ba6e0ed";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。

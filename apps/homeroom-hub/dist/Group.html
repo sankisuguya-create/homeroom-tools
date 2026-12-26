@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>グループ分け</title>
+<style id="viewCss">
+/* ▼ src/view.css から。直すのは src のほう ▼ */
+/* ---- モニターに映す面（view.js）。手元の見本とモニターの窓が同じ規則で描く ----
+   枠は色で分けない（枠線と余白で分ける）。組の数が多くても色が尽きず、色覚の型に依らない。
+   投影で淡い線は飛ぶので、枠線は濃いめ（#8C8577、地に対して 3.4:1）にする。 */
+.gv{--gv-bg:#F4F1EA;--gv-box:#FFFFFF;--gv-line:#8C8577;--gv-ink:#1D2126;--gv-head:#2C5C9E;
+  position:relative;width:100%;height:100%;overflow:hidden;background:var(--gv-bg);color:var(--gv-ink);
+  font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif}
+.gv-grid{position:absolute;inset:0;display:grid}
+.gv-box{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--gv-box);border:3px solid var(--gv-line);border-radius:12px}
+.gv-head{font-weight:700;color:var(--gv-head);line-height:1.25;white-space:nowrap}
+.gv-names{flex:1;display:grid;align-content:center;justify-content:center;line-height:1.25;font-weight:700;white-space:nowrap}
+.gv-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;color:#5A6470;padding:24px;text-align:center}
+/* ▲ src/view.css ここまで ▲ */
+</style>
+<style>
+
+/* ---- 操作画面（教師の手元のPCだけに出す） ----
+   部品は design/ui-patterns の型：選んだ側は白い面＋✓、2値はスイッチ（入／切の文字つき）、
+   まれな設定は「設定 ▼」の中。強い塗りは授業中にくり返す主操作「組み直す」だけ。 */
+:root{
+  --paper:#EEEBE4;--surf:#FFFFFF;--track:#DED9CF;--ink:#1D2126;--sub:#535A63;--rule:#CFC9BD;
+  --accent:#2C5C9E;--on:#FFFFFF;--alert:#A63B25;--focus:#2D4A6B;--off:#E6E2DA;
+  --s1:4px;--s2:8px;--s3:16px;--s4:24px;
+  --font:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:var(--s4);height:100%;padding:var(--s4)}
+.stage{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:var(--s2);min-height:0}
+.stage-head{display:flex;align-items:center;gap:var(--s2);color:var(--sub);font-size:13px;min-height:24px}
+.stage-head .dot{width:8px;height:8px;border-radius:50%;background:var(--rule)}
+.stage-head.live{color:var(--ink)} .stage-head.live .dot{background:var(--alert)}
+.stage-head .kbd{margin-left:auto}
+.preview{min-height:0;display:grid;place-items:center}
+.pv-box{width:100%;max-height:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.warn{color:var(--alert);font-size:13px;min-height:20px}
+.panel{display:flex;flex-direction:column;gap:var(--s3);overflow:auto;min-height:0;padding:var(--s1)}
+.card{display:flex;flex-direction:column;gap:var(--s2)}
+.card+.card,.card+details{border-top:1px solid var(--rule);padding-top:var(--s3)}
+.lbl{font-size:13px;color:var(--sub);display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.lbl b{color:var(--ink);font-weight:700}
+.btn{height:48px;padding:0 var(--s3);border:0;border-radius:12px;background:var(--surf);font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--rule)}
+.btn:hover{background:var(--off)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.main{height:64px;font-size:20px;background:var(--accent);color:var(--on);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.btn.main:hover{filter:brightness(1.12);background:var(--accent)}
+.btn.icon{width:48px;padding:0;font-size:22px;flex:none}
+.btn.small{height:48px;padding:0 var(--s2);font-weight:400}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2)}
+/* 人数：− 今の値 ＋ と、よく使う人数の近道 */
+.step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:var(--s2);align-items:center}
+.step output{text-align:center;font-size:28px;font-weight:700;line-height:48px}
+.step output small{font-size:16px;margin-left:2px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;border-radius:14px;background:var(--track)}
+.seg button{height:48px;min-width:0;padding:0 2px;border:0;border-radius:11px;background:transparent;color:var(--sub);cursor:pointer;font-weight:700}
+.seg button[aria-checked=true]{background:var(--surf);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+.seg button[aria-checked=true]::before{content:"✓ "}
+.sizes-note{font-size:13px;color:var(--sub);min-height:20px}
+/* スイッチ（入／切の文字つき） */
+.sw{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:48px;cursor:pointer;border:0;background:none;padding:0;width:100%;text-align:left}
+.sw .track{flex:none;width:72px;height:36px;border-radius:18px;background:var(--track);position:relative;font-size:12px;font-weight:700;color:var(--sub)}
+.sw .track::after{content:"";position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:var(--surf);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.sw .track::before{content:"切";position:absolute;right:12px;top:8px}
+.sw[aria-checked=true] .track{background:var(--accent);color:var(--on)}
+.sw[aria-checked=true] .track::after{left:39px}
+.sw[aria-checked=true] .track::before{content:"入";left:12px;right:auto}
+details{border-top:1px solid var(--rule);padding-top:var(--s3)}
+summary{list-style:none;cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:700;border-radius:12px;padding:0 var(--s2)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"▼";font-size:12px;color:var(--sub)}
+details[open]>summary::after{content:"▲"}
+summary:hover{background:var(--off)}
+summary .cnt{margin-left:auto;margin-right:var(--s2);font-weight:400;color:var(--sub)}
+.body{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s2)}
+/* 欠席：名前を押すと欠席（取り消し線＋「欠」） */
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s1)}
+.chips button{height:48px;min-width:0;padding:0 6px;border:0;border-radius:10px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--rule);cursor:pointer;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;text-align:left}
+.chips button[aria-pressed=true]{background:var(--off);color:var(--alert);text-decoration:line-through;box-shadow:inset 0 0 0 2px var(--alert)}
+.chips button[aria-pressed=true]::before{content:"欠 ";text-decoration:none;display:inline-block;font-weight:700}
+textarea{width:100%;height:120px;border:1px solid var(--rule);border-radius:10px;padding:var(--s2);background:var(--surf);font-size:13px;resize:vertical}
+select{height:48px;border:1px solid var(--rule);border-radius:10px;background:var(--surf);padding:0 var(--s2);min-width:0;width:100%}
+.note{font-size:13px;color:var(--sub)}
+.note.bad{color:var(--alert)}
+table.peek{border-collapse:collapse;font-size:12px;width:100%}
+table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
+/* 名簿を直す：番号・氏名・外す */
+.redit{display:flex;flex-direction:column;gap:var(--s1);max-height:360px;overflow:auto}
+.redit div{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:var(--s1);align-items:center}
+.redit input{height:48px;border:1px solid var(--rule);border-radius:10px;background:var(--surf);padding:0 var(--s2);min-width:0;width:100%}
+.redit input.no{text-align:center}
+.redit .btn{box-shadow:none;background:transparent;color:var(--alert);padding:0}
+.pairs{display:flex;flex-direction:column;gap:var(--s1)}
+.pairs div{display:flex;align-items:center;gap:var(--s2);min-height:48px;padding-left:var(--s2);background:var(--surf);border-radius:10px}
+.pairs div span{flex:1}
+.pairs .btn{box-shadow:none;background:transparent;color:var(--alert)}
+</style>
+
+<div class="app">
+  <section class="stage">
+    <div class="stage-head" id="stageHead"><span class="dot"></span><span id="stageText">見本（モニターに出していません）</span><span class="kbd">スペースキーでも組み直せます</span></div>
+    <div class="preview"><div class="pv-box" id="pv"></div></div>
+    <div class="warn" id="warn" role="status"></div>
+  </section>
+
+  <aside class="panel">
+    <div class="card">
+      <div class="lbl">1組の人数<b id="headcount"></b></div>
+      <div class="step">
+        <button class="btn icon" id="sizeDown" aria-label="1人へらす">−</button>
+        <output id="sizeOut"></output>
+        <button class="btn icon" id="sizeUp" aria-label="1人ふやす">＋</button>
+      </div>
+      <div class="seg" id="segSize" role="radiogroup" aria-label="よく使う人数">
+        <button data-v="2" role="radio">2</button><button data-v="3" role="radio">3</button><button data-v="4" role="radio">4</button><button data-v="5" role="radio">5</button><button data-v="6" role="radio">6</button>
+      </div>
+      <div class="sizes-note" id="sizesNote"></div>
+    </div>
+
+    <div class="card">
+      <button class="btn main" id="shuffle" data-flow="1" data-tier="main">組み直す</button>
+      <button class="btn" id="back" data-tier="std" disabled>◀ 前の案に戻す</button>
+    </div>
+
+    <div class="card">
+      <div class="lbl">名前の出し方</div>
+      <div class="seg" id="segMode" role="radiogroup" aria-label="名前の出し方">
+        <button data-v="no" role="radio">出席番号</button><button data-v="sei" role="radio">名字だけ</button><button data-v="full" role="radio">フルネーム</button>
+      </div>
+      <button class="sw" id="swHead" role="switch"><span>班の名前（1班・2班…）を出す</span><span class="track"></span></button>
+    </div>
+
+    <details id="dAbsent">
+      <summary>今日の欠席<span class="cnt" id="absentCnt"></span></summary>
+      <div class="body">
+        <div class="note">押すと今日だけ外します。明日になると自動で戻ります。</div>
+        <div class="chips" id="absentList"></div>
+      </div>
+    </details>
+
+    <div class="card">
+      <button class="btn" id="goMonitor">モニターに出す</button>
+      <div class="note" id="monNote" hidden></div>
+    </div>
+
+    <details id="dSet">
+      <summary>設定</summary>
+      <div class="body">
+        <div id="fromHw" hidden>
+          <button class="sw" id="swHw" role="switch"><span>校務盤の名簿を使う</span><span class="track"></span></button>
+          <div class="note" id="hwNote" role="status"></div>
+        </div>
+        <div class="body" id="byHand" style="padding:0">
+        <div class="lbl"><b>名簿を直す</b><span id="rosterCnt"></span></div>
+        <div class="note">番号・氏名は書くとすぐ保存します。姓と名の間に空白を入れると「名字だけ」で出せます。</div>
+        <div class="redit" id="rosterEdit"></div>
+        <button class="btn" id="rosterAdd">＋ 1人足す</button>
+
+        <div class="lbl" style="margin-top:var(--s3)"><b>名簿を貼る（入れ替え）</b></div>
+        <div class="note">スプレッドシートの名簿の範囲（見出しの行ごと）をコピーして、下に貼ってください。氏名の列があれば読めます（番号が無ければ貼った順に振ります）。姓と名の間に空白があると「名字だけ」で出せます。</div>
+        <textarea id="pasteBox" placeholder="ここに貼る（Ctrl＋V）"></textarea>
+        <div id="pasteResult"></div>
+        <button class="btn" id="pasteOk" hidden>この名簿にする</button>
+        </div>
+
+        <div class="lbl" style="margin-top:var(--s3)"><b>離す組合せ</b></div>
+        <div class="note">同じ組にしない2人。組み直すたびに避けます。</div>
+        <div class="row"><select id="apartA" aria-label="1人目"></select><select id="apartB" aria-label="2人目"></select></div>
+        <button class="btn" id="apartAdd">この2人を離す</button>
+        <div class="pairs" id="apartList"></div>
+
+        <button class="sw" id="swPrev" role="switch" style="margin-top:var(--s3)"><span>前回と同じ相手をなるべく避ける</span><span class="track"></span></button>
+        <div class="note" id="prevNote"></div>
+      </div>
+    </details>
+  </aside>
+</div>
+
+<script>
+/* ▼ src/core.js から。直すのは src のほう ▼ */
+// グループ分けの計算（画面に依存しない。tests/core.test.mjs が直接読む）。
+(function (g) {
+  'use strict';
+  var MIN = 2, MAX = 30;
+
+  // 組ごとの人数。指定人数の組を作り、割り切れない分は「多い組」に回す（利用者の判断：指定より少ない組は作らない）。
+  // 31人を4人組 → 5,5,5,4,4,4,4。指定人数より人が少なければ全員で1組。
+  // 不変条件：合計＝n、どの組も size 以上（n < size の時の1組を除く）
+  function sizes(n, size) {
+    if (n <= 0) return [];
+    var k = Math.max(1, Math.floor(n / size)), base = Math.floor(n / k), extra = n % k, out = [];
+    for (var i = 0; i < k; i++) out.push(base + (i < extra ? 1 : 0));
+    return out;
+  }
+
+  function key(a, b) { return a < b ? a + '|' + b : b + '|' + a; }
+  function pairSet(list) { var s = {}; (list || []).forEach(function (p) { s[key(p[0], p[1])] = 1; }); return s; }
+  // 組の案から「同じ組だった2人」の一覧を作る（前回を避けるために使う）
+  function pairsOf(groups) {
+    var out = [];
+    groups.forEach(function (gr) { for (var i = 0; i < gr.length; i++) for (var j = i + 1; j < gr.length; j++) out.push([gr[i], gr[j]]); });
+    return out;
+  }
+
+  var W_APART = 1000, W_PREV = 1; // 離す組合せは必ず守る側、前回の相手は「なるべく」
+
+  function cost(groups, apart, prev) {
+    var c = 0, a = 0, p = 0;
+    groups.forEach(function (gr) {
+      for (var i = 0; i < gr.length; i++) for (var j = i + 1; j < gr.length; j++) {
+        var k = key(gr[i], gr[j]);
+        if (apart[k]) a++;
+        if (prev[k]) p++;
+      }
+    });
+    c = a * W_APART + p * W_PREV;
+    return { cost: c, apart: a, prev: p };
+  }
+
+  // ids をランダムに組へ分け、離す組合せ・前回の相手が同じ組にならないよう入れ替えで直す。
+  // opt: { apart:[[id,id]], prev:[[id,id]], rand: ()=>[0,1) }
+  // 返り値: { groups:[[id]], apart: 守れなかった離す組合せの数, prev: 前回と同じ相手の組の数 }
+  function make(ids, size, opt) {
+    opt = opt || {};
+    var rand = opt.rand || Math.random, apart = pairSet(opt.apart), prev = pairSet(opt.prev);
+    var a = ids.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    var sz = sizes(a.length, size), groups = [], at = 0;
+    // 人数の多い組の位置もランダムにする（いつも1組目が多い、を避ける）
+    for (i = sz.length - 1; i > 0; i--) { j = Math.floor(rand() * (i + 1)); t = sz[i]; sz[i] = sz[j]; sz[j] = t; }
+    sz.forEach(function (s) { groups.push(a.slice(at, at + s)); at += s; });
+    var cur = cost(groups, apart, prev);
+    if (groups.length > 1 && cur.cost > 0) {
+      // 入れ替えの山登り。悪くならない入れ替えは採る（同点でも動かして偏りを残さない）
+      for (var it = 0; it < 4000 && cur.cost > 0; it++) {
+        var g1 = Math.floor(rand() * groups.length), g2 = Math.floor(rand() * groups.length);
+        if (g1 === g2) continue;
+        var i1 = Math.floor(rand() * groups[g1].length), i2 = Math.floor(rand() * groups[g2].length);
+        t = groups[g1][i1]; groups[g1][i1] = groups[g2][i2]; groups[g2][i2] = t;
+        var nx = cost(groups, apart, prev);
+        if (nx.cost <= cur.cost) cur = nx;
+        else { groups[g2][i2] = groups[g1][i1]; groups[g1][i1] = t; }
+      }
+    }
+    return { groups: groups, apart: cur.apart, prev: cur.prev };
+  }
+
+  // 名前の表示。mode: 'no'（出席番号）／'sei'（名字）／'full'（フルネーム）
+  // 名字は姓と名の間の空白で切る。空白が無い名前は名字にできないので、フルネームのまま出す。
+  // 名簿の中で名字が同じ児童は、名の1字目を添えて見分ける（例：佐藤 健・佐藤 美）。
+  function splitName(name) { var m = String(name).trim().split(/[\s　]+/); return m.length >= 2 ? { sei: m[0], mei: m.slice(1).join('') } : null; }
+  function labels(roster, mode) {
+    var out = {}, count = {};
+    if (mode === 'sei') roster.forEach(function (s) { var p = splitName(s.name); if (p) count[p.sei] = (count[p.sei] || 0) + 1; });
+    roster.forEach(function (s) {
+      if (mode === 'no') { out[s.key] = String(s.no); return; }
+      var p = splitName(s.name);
+      if (mode === 'full' || !p) { out[s.key] = p ? p.sei + ' ' + p.mei : String(s.name).trim(); return; }
+      out[s.key] = count[p.sei] > 1 ? p.sei + ' ' + p.mei.charAt(0) : p.sei;
+    });
+    return out;
+  }
+  function noSpaceCount(roster) { return roster.filter(function (s) { return !splitName(s.name); }).length; }
+
+  // 組の名前（グループ名をつける時）
+  function groupName(i) { return (i + 1) + '班'; }
+
+
+
+  // ---- 名簿の貼り付けを読む ----
+  // グループ分けに要るのは番号・氏名（と組）だけなので、ここで読む。class-split の paste.js は見出しが2つ以上
+  // 名前どおりでないと見出しを児童として読み、「No.」「児童氏名」「氏名」1列の表で失敗した（2026-12 の報告）。
+  // 見出しは「含む」で緩く照らし、見出しが1つだけの表・見出しの無い表も読む。
+  var RE_NAME = /氏名|名前|なまえ|児童名|^名$|^姓$/, RE_KANA = /ふりがな|フリガナ|よみ|ヨミ|かな|カナ/, RE_NO = /番号|^番$|^no\.?$|^ｎｏ|^#$|出席/i, RE_CLS = /^(組|学級|クラス|組名)$/;
+  function half(v) { return String(v).replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim(); }
+  function cellsOf(text) {
+    return String(text).replace(/\r\n?/g, '\n').split('\n').map(function (l) {
+      return l.split('\t').map(function (c) { c = c.trim(); return /^".*"$/.test(c) ? c.slice(1, -1).replace(/""/g, '"').trim() : c; });
+    }).filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+  }
+  function isNo(v) { var s = half(v); return /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 60; }
+  function isKanaOnly(v) { return /^[ぁ-んァ-ヶー\s　・]+$/.test(v); }
+  function isNameLike(v) { return v !== '' && !/^[\d\s.\-@A-Za-z_]+$/.test(half(v)) && !/@/.test(v) && !/^(男|女|男子|女子)$/.test(v); }
+  function clsOfText(v) { var s = half(v), m = s.match(/(\d+)\s*組/) || s.match(/^(\d+)$/); return m ? m[1] : s; }
+  function colLetter(i) { return String.fromCharCode(65 + i % 26) + '列'; }
+  function parseRoster(text) {
+    var rows = cellsOf(text), out = { rows: [], errors: [], cols: '' };
+    if (!rows.length) return out;
+    var w = Math.max.apply(null, rows.map(function (r) { return r.length; }));
+    var h = rows[0], col = { name: -1, sei: -1, mei: -1, no: -1, cls: -1 };
+    h.forEach(function (c, i) {
+      var n = c.replace(/[\s　]/g, '');
+      if (RE_KANA.test(n)) return;
+      if (n === '姓' && col.sei < 0) col.sei = i;
+      else if (n === '名' && col.mei < 0) col.mei = i;
+      else if (RE_NAME.test(n) && col.name < 0) col.name = i;
+      else if (RE_NO.test(n) && col.no < 0) col.no = i;
+      else if (RE_CLS.test(n) && col.cls < 0) col.cls = i;
+    });
+    var header = (col.name >= 0 || col.sei >= 0 || col.no >= 0) && !h.some(isNo);
+    var body = header ? rows.slice(1) : rows;
+    if (!header) col = { name: -1, sei: -1, mei: -1, no: -1, cls: -1 };
+    var share = function (c, f) { var n = 0, all = 0; body.forEach(function (r) { if ((r[c] || '') !== '') { all++; if (f(r[c])) n++; } }); return all ? n / all : 0; };
+    if (col.no < 0) for (var c = 0; c < w; c++) if (c !== col.name && c !== col.cls && share(c, isNo) > .8 && body.some(function (r) { return half(r[c]) === '1' || half(r[c]) === '01'; })) { col.no = c; break; }
+    if (col.name < 0 && col.sei < 0) for (c = 0; c < w; c++) if (c !== col.no && share(c, isNameLike) > .8 && share(c, isKanaOnly) < .5) { col.name = c; break; }
+    if (col.name < 0 && col.sei < 0) for (c = 0; c < w; c++) if (c !== col.no && share(c, isNameLike) > .8) { col.name = c; break; }
+    if (col.name < 0 && col.sei < 0) { out.errors.push('氏名の列が見つかりません。見出しに「氏名」と書いた列を入れて貼ってください'); return out; }
+    var seen = {};
+    body.forEach(function (r, i) {
+      var name = col.name >= 0 ? (r[col.name] || '') : ((r[col.sei] || '') + ' ' + (col.mei >= 0 ? r[col.mei] || '' : '')).trim();
+      name = name.replace(/[\s　]+/g, ' ').trim();
+      if (!name) return; // 空の行・集計の行は読み飛ばす
+      var no = col.no >= 0 ? +half(r[col.no]) || 0 : 0, cls = col.cls >= 0 ? clsOfText(r[col.cls] || '') : '';
+      out.rows.push({ no: no, name: name, cls: cls, line: (header ? i + 2 : i + 1) });
+    });
+    // 番号が無い・読めない児童は、組ごとに貼った順で振る
+    var next = {};
+    out.rows.forEach(function (x) { if (x.no) next[x.cls] = Math.max(next[x.cls] || 0, x.no); });
+    out.rows.forEach(function (x) { if (!x.no) x.no = next[x.cls] = (next[x.cls] || 0) + 1; });
+    out.rows.forEach(function (x) { var k = x.cls + '-' + x.no; if (seen[k]) out.errors.push(x.line + '行目：番号 ' + x.no + ' が重なっています（あとの行は外しました）'); seen[k] = (seen[k] || 0) + 1; });
+    var dup = {}; out.rows = out.rows.filter(function (x) { var k = x.cls + '-' + x.no; if (dup[k]) return false; dup[k] = 1; return true; });
+    var d = [];
+    if (col.cls >= 0) d.push('組＝' + colLetter(col.cls));
+    d.push('番号＝' + (col.no >= 0 ? colLetter(col.no) : 'なし（貼った順に振る）'));
+    d.push('氏名＝' + (col.name >= 0 ? colLetter(col.name) : colLetter(col.sei) + (col.mei >= 0 ? '＋' + colLetter(col.mei) : '')));
+    out.cols = (header ? '見出しから読んだ列：' : '見出しが無いので値の形から決めた列：') + d.join('、');
+    return out;
+  }
+
+  var api = { MIN: MIN, MAX: MAX, sizes: sizes, make: make, pairsOf: pairsOf, labels: labels, splitName: splitName,
+    noSpaceCount: noSpaceCount, parseRoster: parseRoster, groupName: groupName, key: key };
+  g.GroupCore = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+/* ▲ src/core.js ここまで ▲ */
+/* ▼ src/view.js から。直すのは src のほう ▼ */
+// モニターに映す面（手元の見本とモニターの窓の両方をこれ1つで描く）。
+// 画面を格子に区切り、同じ組を1つの枠に入れる。文字の大きさは全部の枠で同じにし、
+// 一番長い名前が枠に収まる最大の大きさを、列の数を変えながら探して決める。
+(function (g) {
+  'use strict';
+  // 字の幅（em）の目安：全角1、半角0.6。最後に実寸で確かめて縮める
+  function textW(s) { var w = 0; for (var i = 0; i < s.length; i++) w += s.charCodeAt(i) < 0x2000 ? 0.6 : 1; return w; }
+
+  // W×H の面に、groups（名前の配列の配列）を並べる最大の文字の大きさと、外の列数・中の列数を求める
+  var GAP = 0.012, PAD = 0.22, LH = 1.25, HEAD = 0.8; // GAP は面の短辺に対する比、PAD・HEAD は文字の大きさに対する比
+  function fit(W, H, groups, showHead) {
+    var G = groups.length, maxN = 0, maxW = 0.6;
+    groups.forEach(function (gr) { maxN = Math.max(maxN, gr.length); gr.forEach(function (s) { maxW = Math.max(maxW, textW(s)); }); });
+    if (!G || !maxN) return null;
+    var gap = Math.min(W, H) * GAP, best = null;
+    for (var c = 1; c <= G; c++) {
+      var r = Math.ceil(G / c), cw = (W - gap * (c + 1)) / c, ch = (H - gap * (r + 1)) / r;
+      for (var ic = 1; ic <= maxN; ic++) {
+        var ir = Math.ceil(maxN / ic);
+        // 枠の中：幅 = ic×(名前幅+間) + 余白、高さ = 見出し + ir×行の高さ + 余白
+        var fW = cw / (ic * (maxW + 0.8) + 2 * PAD);
+        var fH = ch / (ir * LH + 2 * PAD + (showHead ? HEAD * LH : 0));
+        var f = Math.min(fW, fH);
+        if (!best || f > best.f + 0.01) best = { f: f, c: c, r: r, ic: ic, gap: gap };
+      }
+    }
+    return best;
+  }
+
+  function create(doc, root) {
+    root.classList.add('gv');
+    var last = null;
+    function update(plan, opt) {
+      last = { plan: plan, opt: opt };
+      var W = root.clientWidth, H = root.clientHeight;
+      root.textContent = '';
+      if (!plan || !plan.groups.length) {
+        var e = doc.createElement('div'); e.className = 'gv-empty'; e.textContent = opt && opt.empty || '';
+        root.appendChild(e); return;
+      }
+      var lay = fit(W, H, plan.groups, opt.showHead);
+      if (!lay) return;
+      var f = Math.floor(Math.min(lay.f, H / 3));
+      var grid = doc.createElement('div'); grid.className = 'gv-grid';
+      grid.style.cssText = 'gap:' + lay.gap + 'px;padding:' + lay.gap + 'px;grid-template-columns:repeat(' + lay.c + ',minmax(0,1fr));grid-template-rows:repeat(' + lay.r + ',minmax(0,1fr))';
+      plan.groups.forEach(function (gr, i) {
+        var box = doc.createElement('div'); box.className = 'gv-box'; box.style.padding = (f * PAD) + 'px';
+        if (opt.showHead) {
+          var h = doc.createElement('div'); h.className = 'gv-head'; h.textContent = plan.names[i];
+          h.style.fontSize = (f * HEAD) + 'px'; box.appendChild(h);
+        }
+        var ul = doc.createElement('div'); ul.className = 'gv-names';
+        ul.style.cssText = 'font-size:' + f + 'px;grid-template-columns:repeat(' + lay.ic + ',auto);column-gap:' + (f * 0.8) + 'px';
+        gr.forEach(function (s) { var n = doc.createElement('span'); n.textContent = s; ul.appendChild(n); });
+        box.appendChild(ul); grid.appendChild(box);
+      });
+      root.appendChild(grid);
+      // 目安の字幅で決めたので、実寸ではみ出す枠があれば全体を少しずつ縮める（全部の枠で同じ大きさを保つ）
+      for (var k = 0; k < 12 && overflow(grid); k++) {
+        f = Math.floor(f * 0.93);
+        grid.querySelectorAll('.gv-names').forEach(function (u) { u.style.fontSize = f + 'px'; u.style.columnGap = (f * 0.8) + 'px'; });
+        grid.querySelectorAll('.gv-head').forEach(function (u) { u.style.fontSize = (f * HEAD) + 'px'; });
+        grid.querySelectorAll('.gv-box').forEach(function (u) { u.style.padding = (f * PAD) + 'px'; });
+      }
+    }
+    function overflow(grid) {
+      var bad = false;
+      grid.querySelectorAll('.gv-box').forEach(function (b) { if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) bad = true; });
+      return bad;
+    }
+    var ro = new (doc.defaultView.ResizeObserver)(function () { if (last) update(last.plan, last.opt); });
+    ro.observe(root);
+    return { update: update };
+  }
+
+  g.GroupView = { create: create, fit: fit, textW: textW };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+/* ▲ src/view.js ここまで ▲ */
+(function () {
+  'use strict';
+  document.documentElement.lang = 'ja';
+  var C = GroupCore, $ = function (id) { return document.getElementById(id); };
+  var KEY = 'group-maker-v1';
+  var USED_MS = 3 * 60 * 1000; // この時間より長く映した案を「使った（前回の）案」とみなす
+
+  function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var S = { roster: [], size: 4, mode: 'sei', head: true, prev: true, apart: [], absent: { day: today(), keys: [] }, hist: [], used: null, hw: true };
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) Object.keys(S).forEach(function (k) { if (saved[k] !== undefined) S[k] = saved[k]; }); } catch (e) {}
+  if (S.absent.day !== today()) S.absent = { day: today(), keys: [] }; // 欠席は今日だけ
+  var shownAt = Date.now(); // 今の案を映し始めた時刻
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  function byKey() { var m = {}; S.roster.forEach(function (s) { m[s.key] = s; }); return m; }
+  function present() { var a = S.absent.keys; return S.roster.filter(function (s) { return a.indexOf(s.key) < 0; }); }
+  function cur() { return S.hist[S.hist.length - 1] || null; }
+
+  /* ---- 前回の案：3分より長く映した案を「使った」とみなす ---- */
+  function markUsed() { var c = cur(); if (c && Date.now() - shownAt >= USED_MS && (!S.used || S.used.at !== c.at)) { S.used = { at: c.at, size: c.size, groups: c.groups }; save(); renderPrevNote(); } }
+  setInterval(markUsed, 10000);
+
+  function shuffle() {
+    markUsed();
+    var ids = present().map(function (s) { return s.key; });
+    if (!ids.length) { render(); return; }
+    var r = C.make(ids, S.size, { apart: S.apart, prev: S.prev && S.used ? C.pairsOf(S.used.groups) : [] });
+    S.hist.push({ at: Date.now(), size: S.size, groups: r.groups, apartMiss: r.apart, prevHit: r.prev });
+    if (S.hist.length > 20) S.hist.shift();
+    shownAt = Date.now();
+    save(); render();
+  }
+  function back() { if (S.hist.length > 1) { S.hist.pop(); shownAt = Date.now(); save(); render(); } }
+
+  /* ---- 描く ---- */
+  var noRoster = '名簿がありません。右下の「設定」から名簿を貼ってください';
+  var views = [GroupView.create(document, $('pv'))], mon = null;
+  function plan() {
+    var c = cur(), lab = C.labels(S.roster.map(function (s) { return { key: s.key, no: s.disp, name: s.name }; }), S.mode);
+    if (!c) return null;
+    // 名簿が変わって今いない児童は落とす（貼り直した直後など）
+    var groups = c.groups.map(function (gr) { return gr.filter(function (k) { return lab[k] != null; }).map(function (k) { return lab[k]; }); });
+    return { groups: groups, names: groups.map(function (_, i) { return C.groupName(i); }) };
+  }
+  function render() {
+    var p = plan(), opt = { showHead: S.head, empty: S.roster.length ? '「組み直す」を押してください' : noRoster };
+    views.forEach(function (v) { v.update(p, opt); });
+    if (mon && !mon.win.closed) mon.view.update(p, opt);
+    syncUi();
+  }
+  function syncUi() {
+    $('sizeOut').innerHTML = S.size + '<small>人組</small>';
+    $('sizeDown').disabled = S.size <= C.MIN; $('sizeUp').disabled = S.size >= C.MAX;
+    $('segSize').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-checked', String(+b.dataset.v === S.size)); });
+    $('segMode').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.v === S.mode)); });
+    $('swHead').setAttribute('aria-checked', String(S.head));
+    $('swPrev').setAttribute('aria-checked', String(S.prev));
+    var n = present().length, sz = C.sizes(n, S.size);
+    $('headcount').textContent = n ? n + '人' + (S.absent.keys.length ? '（欠席' + S.absent.keys.length + '人を除く）' : '') : '';
+    $('sizesNote').textContent = n ? sizeText(sz) : '';
+    $('back').disabled = S.hist.length < 2;
+    $('absentCnt').textContent = S.absent.keys.length + '人';
+    $('rosterCnt').textContent = S.roster.length ? '今の名簿 ' + S.roster.length + '人' : '';
+    var c = cur(), w = [];
+    if (S.mode === 'sei' && C.noSpaceCount(S.roster)) w.push('姓と名の間に空白がない児童が' + C.noSpaceCount(S.roster) + '人います。その児童はフルネームで出します');
+    if (c && c.apartMiss) w.push('人数の都合で、離す組合せのうち' + c.apartMiss + '組を同じ組にしました');
+    if (c && c.size !== S.size) w.push('人数を変えました。「組み直す」で新しい組になります');
+    $('warn').textContent = w.join('。');
+    var live = mon && !mon.win.closed;
+    $('stageHead').classList.toggle('live', !!live);
+    $('stageText').textContent = live ? 'モニターに出しています（見本と同じもの）' : '見本（モニターに出していません）';
+    $('goMonitor').textContent = live ? 'モニターの窓を前に出す' : 'モニターに出す';
+  }
+  function sizeText(sz) {
+    var cnt = {}; sz.forEach(function (x) { cnt[x] = (cnt[x] || 0) + 1; });
+    return Object.keys(cnt).sort(function (a, b) { return b - a; }).map(function (k) { return k + '人×' + cnt[k] + '組'; }).join('・');
+  }
+  function renderAbsent() {
+    var box = $('absentList'); box.textContent = '';
+    S.roster.forEach(function (s) {
+      var b = document.createElement('button'); b.dataset.k = s.key;
+      b.textContent = s.disp + ' ' + s.name; b.title = b.textContent;
+      b.setAttribute('aria-pressed', String(S.absent.keys.indexOf(s.key) >= 0));
+      box.appendChild(b);
+    });
+  }
+  function renderApart() {
+    var m = byKey(), opts = '<option value="">選ぶ</option>' + S.roster.map(function (s) { return '<option value="' + esc(s.key) + '">' + esc(s.disp + ' ' + s.name) + '</option>'; }).join('');
+    $('apartA').innerHTML = opts; $('apartB').innerHTML = opts;
+    var box = $('apartList'); box.textContent = '';
+    S.apart.forEach(function (p, i) {
+      if (!m[p[0]] || !m[p[1]]) return;
+      var d = document.createElement('div');
+      d.innerHTML = '<span>' + esc(m[p[0]].disp + ' ' + m[p[0]].name) + ' と ' + esc(m[p[1]].disp + ' ' + m[p[1]].name) + '</span><button class="btn small" data-i="' + i + '">外す</button>';
+      box.appendChild(d);
+    });
+  }
+  function renderPrevNote() {
+    var u = S.used;
+    $('prevNote').textContent = u ? '前回：' + new Date(u.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' の ' + u.size + '人組（3分より長く映した案）' : '前回：まだありません（3分より長く映した案を前回とみなします）';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---- 操作 ---- */
+  function setSize(v) { v = Math.max(C.MIN, Math.min(C.MAX, v)); if (v === S.size) return; S.size = v; save(); shuffle(); }
+  $('sizeDown').onclick = function () { setSize(S.size - 1); };
+  $('sizeUp').onclick = function () { setSize(S.size + 1); };
+  $('segSize').onclick = function (e) { var b = e.target.closest('button'); if (b) setSize(+b.dataset.v); };
+  $('segMode').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.mode = b.dataset.v; save(); render(); } };
+  $('swHead').onclick = function () { S.head = !S.head; save(); render(); };
+  $('swPrev').onclick = function () { S.prev = !S.prev; save(); syncUi(); };
+  $('shuffle').onclick = shuffle;
+  $('back').onclick = back;
+  // スペースキーはどこにフォーカスがあっても「組み直す」（直前に押したボタンを押し直させない）。文字を書く欄だけ除く
+  function isTyping(t) { return /INPUT|TEXTAREA|SELECT/.test(t.tagName); }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== ' ' || isTyping(e.target)) return;
+    e.preventDefault(); if (!e.repeat) shuffle();
+  }, true);
+  document.addEventListener('keyup', function (e) { if (e.key === ' ' && !isTyping(e.target)) e.preventDefault(); }, true);
+  $('absentList').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = S.absent.keys, i = a.indexOf(b.dataset.k);
+    if (i >= 0) a.splice(i, 1); else a.push(b.dataset.k);
+    b.setAttribute('aria-pressed', String(i < 0));
+    save(); shuffle();
+  };
+  $('apartAdd').onclick = function () {
+    var a = $('apartA').value, b = $('apartB').value;
+    if (!a || !b || a === b) { $('apartA').focus(); return; }
+    if (!S.apart.some(function (p) { return C.key(p[0], p[1]) === C.key(a, b); })) S.apart.push([a, b]);
+    save(); renderApart(); $('apartA').value = ''; $('apartB').value = '';
+  };
+  $('apartList').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.apart.splice(+b.dataset.i, 1); save(); renderApart(); } };
+
+  /* ---- 名簿を直す ----
+     児童の鍵（key）は直しても変えない：欠席・離す組合せ・今の案が同じ児童に付いたまま残る。
+     番号・氏名の書き換えでは組み直さない（見た目だけ）。足す・外すは人数が変わるので組み直す。 */
+  function renderEdit() {
+    var box = $('rosterEdit'); box.textContent = '';
+    S.roster.forEach(function (s) {
+      var d = document.createElement('div'); d.dataset.k = s.key;
+      d.innerHTML = '<input class="no" inputmode="numeric" aria-label="番号" value="' + esc(s.disp) + '"><input class="nm" aria-label="氏名" value="' + esc(s.name) + '"><button class="btn" aria-label="外す" title="名簿から外す">×</button>';
+      box.appendChild(d);
+    });
+  }
+  function rosterChanged() { S.hw = false; save(); renderAbsent(); renderApart(); render(); }
+  $('rosterEdit').addEventListener('input', function (e) {
+    var row = e.target.closest('div[data-k]'); if (!row) return;
+    var s = byKey()[row.dataset.k]; if (!s) return;
+    if (e.target.classList.contains('nm')) s.name = e.target.value.replace(/[\s　]+/g, ' ').trim() || s.name;
+    else { var v = e.target.value.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).trim(); if (v) { s.disp = v; s.no = +v.split('-').pop() || s.no; } }
+    rosterChanged();
+  });
+  $('rosterEdit').addEventListener('click', function (e) {
+    var b = e.target.closest('button'), row = e.target.closest('div[data-k]'); if (!b || !row) return;
+    var k = row.dataset.k;
+    S.hw = false; S.roster = S.roster.filter(function (s) { return s.key !== k; });
+    S.absent.keys = S.absent.keys.filter(function (x) { return x !== k; });
+    S.apart = S.apart.filter(function (p) { return p[0] !== k && p[1] !== k; });
+    renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
+  });
+  $('rosterAdd').onclick = function () {
+    var max = S.roster.reduce(function (m, s) { return Math.max(m, s.no || 0); }, 0);
+    var s = { key: 'add-' + Date.now(), no: max + 1, name: '新しい児童', disp: String(max + 1) };
+    S.hw = false; S.roster.push(s); renderEdit(); save(); renderAbsent(); renderApart(); shuffle();
+    var inp = $('rosterEdit').lastElementChild.querySelector('.nm'); inp.focus(); inp.select();
+    inp.scrollIntoView({ block: 'nearest' });
+  };
+
+  /* ---- 名簿を貼る ---- */
+  var parsed = null;
+  $('pasteBox').addEventListener('input', function () {
+    var t = this.value, out = $('pasteResult');
+    parsed = null; $('pasteOk').hidden = true; out.textContent = '';
+    if (!t.trim()) return;
+    var r = C.parseRoster(t), rows = r.rows;
+    if (!rows.length) { out.innerHTML = '<div class="note bad">' + esc(r.errors[0] || '名前が1人も読めませんでした') + '</div>'; return; }
+    var clsSet = {}; rows.forEach(function (x) { clsSet[x.cls] = 1; });
+    var multi = Object.keys(clsSet).length > 1;
+    // 児童の鍵は「組-番号」：名簿を貼り直しても欠席・離す組合せが同じ児童に付いたまま残る
+    parsed = rows.map(function (x) { return { key: x.cls + '-' + x.no, no: x.no, name: x.name, disp: multi ? x.cls + '-' + x.no : String(x.no) }; });
+    out.innerHTML = '<div class="note">' + rows.length + '人を読みました' + (multi ? '（' + Object.keys(clsSet).length + 'つの組。番号は「組-番号」で出します）' : '') + '。<br>' + esc(r.cols) + '</div>'
+      + '<table class="peek">' + parsed.slice(0, 5).map(function (s) { return '<tr><td>' + esc(s.disp) + '</td><td>' + esc(s.name) + '</td></tr>'; }).join('') + '</table>'
+      + (r.errors.length ? '<div class="note bad">' + esc(r.errors.slice(0, 3).join('／')) + '</div>' : '');
+    $('pasteOk').hidden = false; $('pasteOk').scrollIntoView({ block: 'nearest' });
+  });
+  $('pasteOk').onclick = function () {
+    if (!parsed) return;
+    S.hw = false; S.roster = parsed;
+    var m = byKey();
+    S.absent.keys = S.absent.keys.filter(function (k) { return m[k]; }); // 欠席・離す組合せは同じ鍵（組＋番号）の児童に引き継ぐ
+    S.hist = []; S.used = null;
+    $('pasteBox').value = ''; $('pasteResult').textContent = ''; $('pasteOk').hidden = true; parsed = null;
+    save(); renderEdit(); renderAbsent(); renderApart(); shuffle();
+  };
+
+  /* ---- 校務盤の名簿（校務盤の中で開いた時だけ） ----
+     開くたびに読んで、同じにする。直すのは校務盤の側。手で貼った・直した時は切れて、手の名簿を守る */
+  var hwState = ''; // ''＝校務盤の外、read＝読んでいる、ok、none＝まだ貼っていない、old＝昨年度の名簿、err
+  function hwRun() { var r = window.google && google.script && google.script.run; return r && typeof r.apiRoster === 'function' ? r : null; }
+  function hwUi(say) {
+    var has = hwState && hwState !== 'none' && hwState !== 'old';
+    $('fromHw').hidden = !has;
+    $('byHand').hidden = S.hw && !!has;
+    $('swHw').setAttribute('aria-checked', String(S.hw));
+    $('hwNote').className = 'note' + (hwState === 'err' ? ' bad' : '');
+    $('hwNote').textContent = !S.hw ? '入にすると、下の名簿は校務盤の名簿に入れかわります' : say || '';
+    noRoster = !hwState || !S.hw ? '名簿がありません。右下の「設定」から名簿を貼ってください' : hwState === 'read' ? '校務盤の名簿を読んでいます' : has ? '校務盤の名簿を読めませんでした。右下の「設定」に理由が出ています' : '名簿がありません。校務盤の「名簿」に1回貼ると、ここにも入ります';
+  }
+  function hwRead() {
+    var run = hwRun(); if (!run) return;
+    hwState = 'read'; hwUi('読んでいます'); render();
+    run.withSuccessHandler(function (r) {
+      hwState = r.st;
+      if (r.st === 'ok' && S.hw) hwTake(r.list);
+      else if (S.hw && S.roster.length) hwTake([]); // 昨年度のまま・消した時：前に校務盤から入れた名簿では組まない（手で直した名簿は S.hw が切れているので残る）
+      hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
+    }).withFailureHandler(function (e) {
+      hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
+    }).apiRoster();
+  }
+  function hwTake(list) {
+    var next = list.map(function (x) { return { key: '-' + x[0], no: x[0], name: x[1], disp: String(x[0]) }; });
+    if (JSON.stringify(next) === JSON.stringify(S.roster)) return;
+    // 手で貼った名簿から替わる時：番号も氏名も同じ児童には、欠席・離す組合せを引き継ぐ
+    var flat = function (s) { return s.no + '|' + s.name.replace(/[\s　]/g, ''); }, to = {}, move = {}, had = Object.keys(byKey()).sort().join();
+    next.forEach(function (s) { to[flat(s)] = s.key; }); S.roster.forEach(function (s) { if (to[flat(s)]) move[s.key] = to[flat(s)]; else if (/^-/.test(s.key)) move[s.key] = s.key; });
+    S.roster = next;
+    var m = byKey(), go = function (k) { return m[move[k]] ? move[k] : ''; };
+    S.absent.keys = S.absent.keys.map(go).filter(Boolean);
+    S.apart = S.apart.map(function (p) { return [go(p[0]), go(p[1])]; }).filter(function (p) { return p[0] && p[1]; });
+    var same = had === Object.keys(m).sort().join();
+    save(); renderEdit(); renderAbsent(); renderApart();
+    if (!same) { S.hist = []; save(); shuffle(); } // 人が増えた・減った時だけ組み直す
+  }
+  $('swHw').onclick = function () { S.hw = !S.hw; save(); if (S.hw) hwRead(); else { hwUi(); render(); } };
+
+  /* ---- モニターに出す（教室の時計と同じ方式：拡張でつなぎ、映す面だけの窓をモニター側に開く） ---- */
+  async function openMonitor() {
+    if (mon && !mon.win.closed) { mon.win.focus(); return; }
+    var feat = 'popup,width=960,height=540', target = null, byHand = false;
+    try {
+      if (window.getScreenDetails) {
+        var sd = await window.getScreenDetails();
+        target = sd.screens.filter(function (s) { return s !== sd.currentScreen; })[0] || null;
+        if (target) feat = 'popup,left=' + target.availLeft + ',top=' + target.availTop + ',width=' + target.availWidth + ',height=' + target.availHeight;
+      }
+    } catch (e) { byHand = true; } // 画面の並びを調べられない（校務盤の中で開いた時など）
+    var w = window.open('', 'group-maker-monitor', feat);
+    if (!w) { $('monNote').hidden = false; $('monNote').textContent = 'ポップアップが止められました。アドレスバー右の印から「常に許可」を選んで、もう一度押してください。'; return; }
+    $('monNote').hidden = !byHand; if (byHand) $('monNote').textContent = '開いた窓をモニターへ動かし、窓の中を1回押すと全画面になります。';
+    var d = w.document;
+    d.open();
+    d.write('<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>グループ分け（モニター）</title><style>html,body{margin:0;height:100%;overflow:hidden}'
+      + $('viewCss').textContent + '</style></head><body><div id="m" style="width:100vw;height:100vh"></div></body></html>');
+    d.close();
+    mon = { win: w, view: GroupView.create(d, d.getElementById('m')) };
+    d.addEventListener('click', function () { // 全画面はモニター側の窓を1回押してから（ブラウザの決まり）
+      if (d.fullscreenElement) return;
+      var el = d.documentElement; try { target ? el.requestFullscreen({ screen: target }) : el.requestFullscreen(); } catch (e) {}
+    });
+    d.addEventListener('keydown', function (e) { if (e.key === ' ') { e.preventDefault(); shuffle(); } });
+    w.addEventListener('beforeunload', function () { setTimeout(syncUi, 50); });
+    render();
+  }
+  $('goMonitor').onclick = openMonitor;
+  setInterval(function () { if (mon && mon.win.closed) { mon = null; syncUi(); } }, 1000);
+
+  /* ---- はじめ ---- */
+  renderEdit(); renderAbsent(); renderApart(); renderPrevNote();
+  if (!S.roster.length && !hwRun()) $('dSet').open = true;
+  if (S.roster.length && !cur()) shuffle(); else render();
+  if (hwRun()) { if (S.hw) hwRead(); else { hwState = 'ok'; hwUi(); } }
+  window.__gm = { S: S, shuffle: shuffle }; // テスト用
+})();
+</script>
+</body>
+</html>
