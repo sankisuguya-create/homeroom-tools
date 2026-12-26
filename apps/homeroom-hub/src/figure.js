@@ -147,6 +147,15 @@ function joints() {
       (JOINT[e[0]] = JOINT[e[0]] || []).push({ l: i, x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
     });
   });
+  var ros = pasteId();
+  if (ros && filled()) {
+    var c = cord(NODES[ros]),
+      w = NODES[ros].pipe;
+    (c ? [[NODES[ros].beside, c[0], c[1]], [ros, c[1], c[0]]] : []).concat([[ros, w[0], w[1]]]).forEach(function (e) {
+      var d = Math.hypot(e[2][0] - e[1][0], e[2][1] - e[1][1]);
+      (JOINT[e[0]] = JOINT[e[0]] || []).push({ x: e[1][0], y: e[1][1], u: (e[2][0] - e[1][0]) / d, v: (e[2][1] - e[1][1]) / d });
+    });
+  }
   bonds().forEach(function (b) {
     [-7, 7].forEach(function (o) {
       var r = beside(b.raw, o),
@@ -316,6 +325,7 @@ function drawBack(time) {
   Object.keys(LINKS).forEach(function (i) {
     if (!LINKS[i].quiet) lineOn(g, LINKS[i], time);
   });
+  drawLane(g);
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -324,12 +334,18 @@ function drawBack(time) {
   ids.forEach(function (i) {
     hole(g, i);
   });
+  var far = hoopDepth();
   ids.forEach(function (i) {
+    if (NODES[i].x * SN + NODES[i].y * C > far) {
+      drawHoop(g);
+      far = 1e9;
+    }
     if (i === sel && cam.f > 0.01 && !off[i]) return;
     if (!off[i]) plug(g, i, false);
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
   });
+  if (far < 1e9) drawHoop(g);
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {

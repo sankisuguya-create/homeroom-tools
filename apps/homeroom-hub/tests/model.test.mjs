@@ -38,6 +38,9 @@ function sound(m, name, most = 28) {
   for (const [i, f] of Object.entries(m.feeds)) { walk('裏:' + i, f, []); const [s, e] = [f.raw[0], f.raw[f.raw.length - 1]], at = (n, p) => Math.max(Math.abs(p[0] - n.x), Math.abs(p[1] - n.y)) - n.w / 2; assert.ok(at(m.nodes[f.a], s) < 20 && at(m.nodes[i], e) < 20, `${name}: 裏の線が ${i} に届かない`); }
   /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
   for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(n.y === c.y && Math.abs(n.x - c.x) < 160, `${name}: ${i} が ${n.beside} の脇にいない`); } }
+  /* 名簿の線：側面から出て、アプリに当たらずに、板の上へ刺さる */
+  for (const i of ids) if (m.nodes[i].paste) { const w = m.nodes[i].pipe; for (let j = 1; j < w.length; j++) for (let t = 0; t <= 40; t++) { const x = w[j - 1][0] + (w[j][0] - w[j - 1][0]) * t / 40, y = w[j - 1][1] + (w[j][1] - w[j - 1][1]) * t / 40;
+    assert.ok(x > m.board.x0 + 15 && x < m.board.x1 - 15 && y > m.board.y0 + 15 && y < m.board.y1 - 15, `${name}: 名簿の線が板の外`); for (const o of ids) { const n = m.nodes[o]; assert.ok(Math.max(Math.abs(x - n.x), Math.abs(y - n.y)) > n.w / 2 + 4, `${name}: 名簿の線が ${o} の上を通る`); } } }
   let over = 0;
   for (const s of seg) for (const t of seg) if (s.k < t.k) {
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;

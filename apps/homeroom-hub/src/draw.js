@@ -232,7 +232,8 @@ function missing(i) {
 }
 function level(i) {
   var n = NODES[i];
-  return n.tool || n.out || n.paste || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
+  if (n.paste) return BOOT.roster && BOOT.roster.old ? 2 : 0;
+  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
@@ -247,7 +248,6 @@ function why(i) {
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
-  if (NODES[i].paste) return floatH();
   return [0, 15, 40][level(i)];
 }
 /* 壁：dir=1 は手前を向く面（箱の側面）、-1 は奥の面（孔の内側） */
@@ -274,10 +274,9 @@ function wall(g, p, h0, h1, dir, paint) {
   });
 }
 function gap(id) {
-  return off[id] || NODES[id].out || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
+  return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
 function hole(g, id) {
-  if (NODES[id].paste) return; /* 盤の上に浮いていて、孔は無い */
   var n = NODES[id],
     G = gap(id),
     p = round(n, n.w + G * 2, n.w * 0.2 + G * 0.8);
@@ -308,9 +307,8 @@ function hole(g, id) {
   }
 }
 function block(g, id, lift, small) {
-  if (NODES[id].paste) return drawPaste(g, id);
   var n = NODES[id],
-    o = off[id],
+    o = off[id] || (n.paste && !BOOT.roster) /* 名簿を貼るまでは、空の孔 */,
     empty = o || n.out,
     h = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
     p = round(n, n.w, n.w * 0.2),

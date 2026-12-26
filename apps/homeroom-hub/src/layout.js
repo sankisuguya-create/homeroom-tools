@@ -147,6 +147,44 @@ var HubLayout = (function () {
       n.x = m.x + s * SIDE;
       n.y = m.y;
     });
+    /* 名簿のノードから出て、盤に刺さる線の道：側面 → 刺さる所。隣にアプリがいる時は、段と段の間へ回る。段の間と列の間には、アプリが来ない */
+    Object.keys(nodes).forEach(function (id) {
+      var n = nodes[id];
+      if (!n.paste) return;
+      var m = nodes[n.beside],
+        s = m ? Math.sign(n.x - m.x) : n.x + 130 > b.x1 ? -1 : 1,
+        y = null;
+      for (var r = -LIMIT[3] - 1; r <= LIMIT[3]; r++) {
+        var c = (r + 0.5) * D,
+          bad = function (v) {
+            return Math.abs(v - n.y) + (v < b.y0 || v > b.y1 ? 1e4 : 0) - (v > n.y ? 1 : 0);
+          };
+        if (Math.abs(c - n.y) > 84 && (y === null || bad(c) < bad(y))) y = c;
+      }
+      /* 隣が空いていれば、側面から真っすぐ */
+      var end = n.x + s * 158,
+        open = Object.keys(nodes).every(function (o) {
+          var q = nodes[o];
+          return o === id || Math.abs(q.y - n.y) > q.w / 2 + 34 || (q.x - n.x) * s < 0 || (q.x - n.x) * s - q.w / 2 > 158 + 34;
+        });
+      if (open && end > b.x0 + 34 && end < b.x1 - 34) {
+        n.pipe = [
+          [n.x + s * (n.w / 2 + 9), n.y],
+          [n.x + s * (n.w / 2 + 20), n.y],
+          [end, n.y],
+        ];
+        return;
+      }
+      n.pipe = [
+        [n.x, n.y + Math.sign(y - n.y) * (n.w / 2 + 9)],
+        [n.x, y],
+        [n.x + s * 98, y],
+      ];
+      b.x0 = Math.min(b.x0, n.pipe[2][0] - 34);
+      b.x1 = Math.max(b.x1, n.pipe[2][0] + 34);
+      b.y0 = Math.min(b.y0, y - 34);
+      b.y1 = Math.max(b.y1, y + 34);
+    });
     return b;
   }
 
@@ -206,6 +244,15 @@ var HubLayout = (function () {
       for (var x = Math.ceil((n.x - r) / G); x <= (n.x + r) / G; x++)
         for (var y = Math.ceil((n.y - r) / G); y <= (n.y + r) / G; y++) wall[id(x, y)] = i;
     });
+    /* 名簿の線の上は、なるべく避ける。ほかに道が無い時だけ横切る */
+    var pipe = {};
+    if (!tree)
+      Object.keys(nodes).forEach(function (i) {
+        if (nodes[i].pipe)
+          walk(nodes[i].pipe, function (s) {
+            pipe[s] = 1;
+          });
+      });
     /* 線が通る細かい目を、順に渡す */
     function walk(p, each) {
       for (var i = 1; i < p.length; i++) {
@@ -423,7 +470,7 @@ var HubLayout = (function () {
           if (nx < x0 || nx > x1 || ny < y0 || ny > y1) continue;
           var q = id(nx, ny);
           if (wall[q] !== undefined) continue;
-          var c = cost[s] + (tree && edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 0.1 : 1) + (t === d ? 0 : 3) + (tree ? 0 : edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
+          var c = cost[s] + (tree && edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 0.1 : 1) + (t === d ? 0 : 3) + (pipe[q] ? 60 : 0) + (tree ? 0 : edge[Math.min(g, q) + "_" + Math.max(g, q)] ? 40 : spot[q] ? 4 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;
