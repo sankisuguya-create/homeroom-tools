@@ -412,7 +412,7 @@ var HubRoster = (function () {
     return o;
   }
   function plan(id, book, me, year, month, when) { return APP[id](book, me, year, month, when); }
-  function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0) + (p.move ? 1 : 0) + (p.turn || p.fold ? 1 : 0); }
+  function size(p) { return p.cells.length + p.put.length + p.wipe.length + (p.conf ? 1 : 0) + (p.move ? 1 : 0) + (p.turn || p.fold ? 1 : 0); }
   function write(id, book, p) {
     if (p.born) book = socBorn(book, p.born);
     var s = book.getSheetByName(TAB[id]), t = p.turn, f = p.fold;
@@ -443,13 +443,51 @@ var HubRoster = (function () {
     return p.born ? book.getId() : "";
   }
   function put(s, w) { var need = w[0] + w[2].length - 1 - s.getMaxRows(); if (need > 0) s.insertRowsAfter(s.getMaxRows(), need); s.getRange(w[0], w[1], w[2].length, w[2][0].length).setValues(w[2]); }
-  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key, late: late, next: socNext, school: school, cleanSchool: cleanSchool, spot: spot };
+  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key, late: late, next: socNext, school: school, cleanSchool: cleanSchool, spot: spot,
+    kit: { str: str, num: num, key: key, text: text, day: day, short: short, tab: tab, grid: grid, kids: kids, tail: tail, start: start, span: span, rounds: rounds, baseRead: baseRead, fill: fill, fold: fold, twin: twin, lastUsed: lastUsed, noteYear: noteYear, noteLate: noteLate, socYear: socYear, socOld: socOld, IN: IN, OUT: OUT } }; /* move.gs が使う */
 })();
 
 function hubYear_(now) { var d = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd").split("-"); return { fy: +d[0] - (+d[1] < 4 ? 1 : 0), month: +d[1] }; }
 function hubRoster_(all) { try { var r = JSON.parse(all.roster || "null"); return r && Array.isArray(r.rows) ? r : null; } catch (e) { return null; } }
 /* 図に要る分だけ。氏名は入れない */
-function hubRosterMeta_(all) { var r = hubRoster_(all); return r ? { v: r.v, old: r.fy !== hubYear_(new Date()).fy, grade: r.grade, cls: r.cls, n: r.rows.length, at: r.at, sent: r.sent || {} } : null; }
+function hubRosterMeta_(all) { var r = hubRoster_(all); return r ? { v: r.v, old: r.fy !== hubYear_(new Date()).fy, grade: r.grade, cls: r.cls, n: hubLive_(r, 1).length, at: r.at, sent: r.sent || {} } : null; }
+/* 1人ずつ入れた転出で、最後に登校する日を過ぎた児童を除く。soon も真なら、まだ来ていない転入も除く（＝きょう在籍している児童） */
+function hubLive_(r, soon) {
+  var d = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd"), off = {}; (r.mv || []).forEach(function (m) { if ((m.out && m.out < d) || (soon && m.in && m.in > d)) off[m.r[0]] = 1; });
+  return r.rows.filter(function (x) { return !off[x[0]]; });
+}
+function hubMoves_(r) { return (r.mv || []).map(function (m) { return { no: m.r[0], name: m.r[1], in: m.in, out: m.out }; }).sort(function (a, b) { return a.no - b.no; }); }
+function hubKeep_(props, r) {
+  var s = JSON.stringify(r); if (encodeURIComponent(s).replace(/%../g, "x").length > 8800) throw new Error("名簿の文字が多すぎて、覚えられません。"); props.setProperty("roster", s);
+}
+/* 登録してあるシートを開く。返す：{ apps, books:開けた物, bad:開けないわけ, move(人間関係分析の新しいファイル) } */
+function hubBooks_(apps, fy, props) {
+  var o = { apps: apps, books: {}, bad: {} };
+  apps.forEach(function (a) { if (a.sheet) try { o.books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { o.bad[a.id] = hubWhy_(e, "編集する"); } });
+  /* 人間関係分析：今年度のシートがもうできていれば、登録をそちらに替える */
+  o.move = function (id) { var r = {}; try { r = JSON.parse(props.getProperties().app_soc || "{}"); } catch (e) { /* 壊れた登録は、作り直す */ } r.sheet = id; props.setProperty("app_soc", JSON.stringify(r)); };
+  if (o.books.soc) try {
+    var to = HubRoster.next(o.books.soc, fy);
+    if (to) { o.books.soc = SpreadsheetApp.openById(to); o.move(to); }
+  } catch (e) { o.bad.soc = "今年度のシートを開けません。" + hubWhy_(e, "編集する"); }
+  return o;
+}
+/* アプリごとに、変わる所を決め（plan）、go に見せた時と同じ印があれば書く */
+function hubEach_(open, go, plan) {
+  return open.apps.map(function (a) {
+    var o = { id: a.id, name: HUB_GIVE[a.id], say: [], left: [], stop: "" };
+    if (!a.sheet) { o.none = true; return o; }
+    if (open.bad[a.id]) { o.stop = open.bad[a.id]; return o; }
+    try {
+      var p = plan(a.id, open.books[a.id]); o.sig = JSON.stringify(p); o.say = p.say; o.left = p.left; o.stop = p.stop; o.n = HubRoster.size(p);
+      if (go && o.n && !p.stop && go[a.id] !== undefined) {
+        if (go[a.id] !== o.sig) o.moved = true;
+        else { var made = HubRoster.write(a.id, open.books[a.id], p); if (made) open.move(made); SpreadsheetApp.flush(); o.did = true; o.n = 0; }
+      }
+    } catch (e) { o.stop = String(e && e.message || e).slice(0, 200); }
+    return o;
+  });
+}
 function hubGive_(all) {
   return Object.keys(HUB_GIVE).map(function (id) { var a = {}; try { a = JSON.parse(all["app_" + id] || "{}"); } catch (e) { /* 壊れた登録は、無いのと同じ */ } return { id: id, sheet: a.st ? "" : a.sheet || "", away: !!a.st }; }).filter(function (x) { return !x.away; });
 }
@@ -458,14 +496,8 @@ function hubGive_(all) {
      draft … 貼った名簿 { grade, cls, rows, school:全校の表（学習BASEにだけ使い、覚えない） }／"hw"＝宿題チェックの名簿をもとにする／null＝覚えてある名簿
      go    … null＝見せるだけ（1件も書かない）／{ アプリ: 見せた時の印 }＝書く。印が違う（見せた後に相手が変わった）アプリには書かず、いまの差を見せ直す */
 function apiRosterRun(draft, go) {
-  var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), books = {}, bad = {}, apps = hubGive_(all), me;
-  apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = hubWhy_(e, "編集する"); } });
-  /* 人間関係分析：今年度のシートがもうできていれば、登録をそちらに替える */
-  function move(id) { var r = {}; try { r = JSON.parse(props.getProperties().app_soc || "{}"); } catch (e) { /* 壊れた登録は、作り直す */ } r.sheet = id; props.setProperty("app_soc", JSON.stringify(r)); }
-  if (books.soc) try {
-    var to = HubRoster.next(books.soc, y.fy);
-    if (to) { books.soc = SpreadsheetApp.openById(to); move(to); }
-  } catch (e) { bad.soc = "今年度のシートを開けません。" + hubWhy_(e, "編集する"); }
+  var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), apps = hubGive_(all), me;
+  var open = hubBooks_(apps, y.fy, props), books = open.books, bad = open.bad;
   if (draft === "hw") {
     if (!books.hw) throw new Error(bad.hw || "宿題チェックの、記録のスプレッドシートのURLが未登録です。");
     var v = hubBook_(apps.filter(function (a) { return a.id === "hw"; })[0].sheet), r1 = (v("名簿") || []).slice(1).filter(function (r) { return String(r[0]).indexOf("@") >= 0 || r[0] === ""; })[0] || [];
@@ -473,7 +505,7 @@ function apiRosterRun(draft, go) {
     if (!draft.rows.length) throw new Error("宿題チェックの「名簿」に、児童がいません。");
     if (!draft.grade || !draft.cls) return { need: draft, apps: [] };
   }
-  if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was;
+  if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = { grade: was.grade, cls: was.cls, rows: hubLive_(was) };
   else return { me: null, old: !!was, apps: [], boot: hubBoot_() };
   var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
@@ -481,7 +513,7 @@ function apiRosterRun(draft, go) {
   var lost = {}, keep = {};
   /* 前に貼った名簿から補うのも、同じ年度・同じ学級の時だけ。同じ氏名が2人いれば補わない */
   function once(rows) { var n = {}; rows.forEach(function (r) { var k = HubRoster.key(r[1]); n[k] = (n[k] || 0) + 1; }); return n; }
-  var many = once(me.rows), had = was && was.fy === y.fy && was.grade === me.grade && was.cls === me.cls ? was.rows : [], twice = once(had);
+  var many = once(me.rows), here = !!was && was.fy === y.fy && was.grade === me.grade && was.cls === me.cls, had = here ? was.rows : [], twice = once(had);
   had.forEach(function (r) { var k = HubRoster.key(r[1]); if (twice[k] === 1 && many[k] === 1) keep[k] = r; });
   me.rows.forEach(function (r) { var k = keep[HubRoster.key(r[1])]; if (k) [2, 3, 4].forEach(function (i) { r[i] = r[i] || k[i]; }); });
   if (all6) me.rows.forEach(function (r) { r[4] = r[4] || all6.who[HubRoster.spot(me.grade, me.cls, r[0])] || ""; });
@@ -491,27 +523,13 @@ function apiRosterRun(draft, go) {
   var body = JSON.stringify([y.fy, me.grade, me.cls, me.rows]), same = was && JSON.stringify([was.fy, was.grade, was.cls, was.rows]) === body, sent = same && was.sent || {}, v2 = same ? was.v : now.getTime().toString(36);
   var lock = LockService.getUserLock(); if (go && !lock.tryLock(10000)) throw new Error("ほかの画面が反映しています。少し待って、もう一度押してください。");
   try {
-    var out = apps.map(function (a) {
-      var o = { id: a.id, name: HUB_GIVE[a.id], say: [], left: [], stop: "" };
-      if (!a.sheet) { o.none = true; return o; }
-      if (bad[a.id]) { o.stop = bad[a.id]; return o; }
-      try {
-        var p = a.id === "base" && all6 ? all6 : HubRoster.plan(a.id, books[a.id], me, y.fy, y.month, when); o.sig = JSON.stringify(p); o.say = p.say; o.left = p.left; o.stop = p.stop; o.n = HubRoster.size(p);
-        if (go && o.n && !p.stop && go[a.id] !== undefined) {
-          if (go[a.id] !== o.sig) o.moved = true;
-          else { var made = HubRoster.write(a.id, books[a.id], p); if (made) move(made); SpreadsheetApp.flush(); o.did = true; o.n = 0; }
-        }
-      } catch (e) { o.stop = String(e && e.message || e).slice(0, 200); }
-      if (!o.stop && !o.n) sent[a.id] = v2; else delete sent[a.id];
-      return o;
-    });
+    var out = hubEach_(open, go, function (id, book) { return id === "base" && all6 ? all6 : HubRoster.plan(id, book, me, y.fy, y.month, when); });
+    out.forEach(function (o) { if (o.none) return; if (!o.stop && !o.n) sent[o.id] = v2; else delete sent[o.id]; });
     if (go || !draft) {
-      var s = JSON.stringify({ v: v2, fy: y.fy, grade: me.grade, cls: me.cls, at: same ? was.at : Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), rows: me.rows, sent: sent });
-      if (encodeURIComponent(s).replace(/%../g, "x").length > 8800) throw new Error("名簿の文字が多すぎて、覚えられません。");
-      props.setProperty("roster", s);
+      hubKeep_(props, was = { v: v2, fy: y.fy, grade: me.grade, cls: me.cls, at: same || !draft ? was.at : today, rows: me.rows, sent: sent, mv: here ? was.mv || [] : [] });
     }
   } finally { if (go) lock.releaseLock(); }
-  return { me: { grade: me.grade, cls: me.cls, rows: me.rows }, draft: !!draft && !go && !same, apps: out, boot: hubBoot_() };
+  return { me: { grade: me.grade, cls: me.cls, rows: me.rows }, draft: !!draft && !go && !same, apps: out, mv: here ? hubMoves_(was) : [], boot: hubBoot_() };
 }
 
 function apiRosterForget() { PropertiesService.getUserProperties().deleteProperty("roster"); return hubBoot_(); }
@@ -520,5 +538,5 @@ function apiRosterForget() { PropertiesService.getUserProperties().deletePropert
 function apiRoster() {
   var all = PropertiesService.getUserProperties().getProperties(), r = hubRoster_(all);
   if (!r) return { st: "none" };
-  return hubRosterMeta_(all).old ? { st: "old" } : { st: "ok", list: r.rows.map(function (x) { return [x[0], x[1]]; }) };
+  return hubRosterMeta_(all).old ? { st: "old" } : { st: "ok", list: hubLive_(r, 1).map(function (x) { return [x[0], x[1]]; }) };
 }

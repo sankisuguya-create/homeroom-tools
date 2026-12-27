@@ -50,7 +50,7 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 #bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}#bar p{margin:0 8px 0 0;font-size:15px;width:400px}#bar button{width:128px;padding:0;white-space:nowrap}#bar button:disabled{opacity:.4;cursor:default}
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
 #lay[inert]>:not(#bar){opacity:.45}
-.full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
+.full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#ros form{flex-wrap:wrap}#ros form input.w{width:200px}#ros form input.d{width:168px}#ros form select{min-height:44px}#rosone h3{margin:12px 0 0}#ros .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#onesay,#yearsay{font-weight:700;color:var(--hot);min-height:24px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
 ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}#rosb[aria-expanded=true]{background:var(--ink);color:var(--bg)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
 /* ▲ src/style.css ここまで ▲ */
 </style>
@@ -59,6 +59,8 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 <div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
+<details id="rosone" hidden><summary>転入・転出を1人だけ入れる</summary><div id="oneout"></div></details>
+<details id="rosyear"><summary>年度替わりの前に点検する</summary><p class="sub">3月のうちに一度押すと、4月の「反映する」で止まりそうな所が出ます。見るだけで、どのシートにも書きません</p><p class="fld"><button id="yeargo" type="button">点検する</button></p><p id="yearsay" role="status"></p><div id="yearout"></div></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
 <ul id="rows"></ul>
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
@@ -3836,7 +3838,7 @@ var HubPaste = (function () {
 })();
 
 function roster(v) {
-  if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
+  if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
   $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
   if (BOOT.roster) ask(null, null); else show();
@@ -3851,6 +3853,13 @@ function ask(draft, want) {
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
+/* アプリごとの結果の行。見せる時・書いた後のどちらにも使う */
+function told(apps) {
+  return apps.map(function (a) {
+    var s = a.none ? "シートが未登録です" : a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
+    return '<li class="' + (a.stop ? "stop" : a.none ? "none" : a.did ? "did" : a.n ? "todo" : "") + '"><b>' + esc(a.name) + "</b><span>" + esc(s) + a.left.map(function (x) { return "<small>" + esc(x) + "</small>"; }).join("") + "</span>" + (a.none ? '<button type="button" data-reg="' + a.id + '">登録する</button>' : "") + "</li>";
+  }).join("");
+}
 function show(wait, done) {
   var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
@@ -3862,17 +3871,14 @@ function show(wait, done) {
     var no = me.rows.filter(function (x) { return !x[4]; });
     h += "<h3>" + (ROS.draft ? "貼った名簿：" : "") + (me.grade && me.cls ? me.grade + "年" + me.cls + "組　" : "") + me.rows.length + "人</h3>";
     if (!me.grade || !me.cls) h += '<form id="rosgc" class="fld"><label>学年<input name="g" inputmode="numeric" maxlength="1" value="' + esc(me.grade || (b && b.grade) || "") + '"></label><label>組<input name="c" inputmode="numeric" maxlength="2" value="' + esc(me.cls || (b && b.cls) || "") + '"></label><button class="main">次へ</button></form>';
-    if (r) h += '<ul class="ros">' + r.apps.map(function (a) {
-      var s = a.none ? "シートが未登録です" : a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
-      return '<li class="' + (a.stop ? "stop" : a.none ? "none" : a.did ? "did" : a.n ? "todo" : "") + '"><b>' + esc(a.name) + "</b><span>" + esc(s) + a.left.map(function (x) { return "<small>" + esc(x) + "</small>"; }).join("") + "</span>" + (a.none ? '<button type="button" data-reg="' + a.id + '">登録する</button>' : "") + "</li>";
-    }).join("") + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
+    if (r) h += '<ul class="ros">' + told(r.apps) + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
     if (r && no.length) h += '<p class="sub">メールの分からない児童：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "。メールの列のある名簿を貼るか、どれかのアプリに入っていれば、ほかのアプリにも入ります</p>";
     if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
     h += "<details><summary>名簿の中身を見る</summary><table>" + me.rows.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + (x[4] ? "メールあり" : "") + "</td></tr>"; }).join("") + "</table></details>";
   }
   $("rosout").innerHTML = h; $("ros").setAttribute("aria-busy", !!wait);
   if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : "反映しました") : "";
-  $("rosdel").hidden = !b;
+  $("rosdel").hidden = !b; $("rosone").hidden = !(b && !b.old && r && r.me && !ROS.draft); if (!$("rosone").hidden && !ONE.busy) one();
 }
 $("rospaste").addEventListener("input", function () {
   var t = this.value; this.value = ""; if (!t.trim()) return; /* 配慮の程度など、要らない列を画面に残さない */
@@ -3897,6 +3903,58 @@ $("ros").addEventListener("click", function (e) {
     if (!d.sure) { d.sure = 1; b.textContent = "もう一度押すと消えます"; return; }
     call("apiRosterForget", [], function (x) { delete d.sure; b.textContent = "校務盤から名簿を消す"; BOOT = x; ROS.res = ROS.draft = null; rebuild(); show(); toast("校務盤から消しました。各アプリの名簿は、そのままです"); }, toast);
   }
+});
+
+/* 転入・転出を1人だけ入れる。児童と日付を選ぶ → アプリごとに何が変わるかを見る → 入れる。取り消しも同じ道を通る */
+var ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" };
+var ONESAY = { out: "転出を入れました", in: "転入を入れました", unout: "転出を取り消しました", unin: "転入を取り消しました" };
+function md(d) { return d.slice(5).split("-").map(Number).join("/"); }
+function ymd() { var d = new Date(), p = function (n) { return ("0" + n).slice(-2); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
+function one(wait) {
+  var r = ROS.res, k = ONE.kind, x = ONE.x || {}, h = "", res = ONE.res, mv = r.mv || [], gone = {}, n = res ? res.apps.filter(function (a) { return a.n && !a.stop; }).length : 0;
+  mv.forEach(function (m) { if (m.out) gone[m.no] = 1; });
+  h += '<p class="fld seg2"><button type="button" data-one="out" aria-pressed="' + (k === "out") + '">転出</button><button type="button" data-one="in" aria-pressed="' + (k === "in") + '">転入</button></p><form id="onef" class="fld">';
+  if (k === "out") h += '<label>児童<select name="no"><option value="">選ぶ</option>' + r.me.rows.filter(function (y) { return !gone[y[0]]; }).map(function (y) { return '<option value="' + y[0] + '"' + (x.no === y[0] ? " selected" : "") + ">" + y[0] + "　" + esc(y[1]) + "</option>"; }).join("") + "</select></label>";
+  else h += '<label>番号<input name="no" inputmode="numeric" maxlength="2" value="' + esc(x.no || Math.max.apply(null, r.me.rows.map(function (y) { return y[0]; }).concat(mv.map(function (m) { return m.no; }))) + 1) + '"></label><label>氏名（姓と名の間を空ける）<input class="w" name="name" maxlength="40" autocomplete="off" value="' + esc(x.name) + '"></label><label>よみ<input class="w" name="kana" maxlength="60" autocomplete="off" value="' + esc(x.kana) + '"></label><label>性別<select name="sex">' + ["", "男", "女"].map(function (s) { return "<option" + (x.sex === s ? " selected" : "") + ">" + s + "</option>"; }).join("") + '</select></label><label>メール（後でもよい）<input class="w" name="mail" autocomplete="off" value="' + esc(x.mail) + '"></label>';
+  h += "<label>" + (k === "out" ? "最後に登校する日" : "最初に登校した日") + '<input class="d" type="date" name="date" value="' + esc(x.date || ymd()) + '"></label><button' + (res ? "" : ' class="main"') + ">確かめる</button></form>";
+  if (ONE.err) h += '<p class="bad" role="alert">' + esc(ONE.err) + "</p>";
+  if (res) h += "<h3>" + esc(res.x.no + "番 " + res.x.name) + "　" + ({ out: "転出", in: "転入", unout: "転出の取り消し", unin: "転入の取り消し" })[res.x.kind] + '</h3><ul class="ros">' + told(res.apps) + "</ul>";
+  if (res && !ONE.done) h += '<p class="fld"><button type="button" class="main" data-onego="1">' + (n ? n + "つのアプリに入れる" : "校務盤の名簿だけに入れる") + '</button><button type="button" data-oneno="1">やめる</button></p>';
+  h += '<p role="status" id="onesay"></p>';
+  if (mv.length) h += '<h3>今年度の転入・転出</h3><ul class="ros">' + mv.map(function (m) { return [["in", "転入", "から"], ["out", "転出", "まで"]].filter(function (t) { return m[t[0]]; }).map(function (t) { return "<li><b>" + t[1] + "</b><span>" + esc(m.no + "番 " + m.name) + "（" + md(m[t[0]]) + t[2] + '）</span><button type="button" data-undo="un' + t[0] + '" data-no="' + m.no + '">取り消す</button></li>'; }).join(""); }).join("") + "</ul>";
+  $("oneout").innerHTML = h; if (wait) busy($("onesay"), wait); else $("onesay").textContent = ONE.done;
+}
+function oneAsk(x, sig) {
+  if (ONE.busy) return; ONE.busy = true; ONE.err = ONE.done = ""; ONE.x = x; var my = ROS.turn; if (!sig) ONE.res = null; one(sig ? "入れています" : "確かめています");
+  call("apiRosterMove", [x, sig], function (r) {
+    ONE.busy = false; if (r.boot) BOOT = r.boot; if (my !== ROS.turn || !ROS.res) return;
+    ONE.res = r;
+    if (sig) { ONE.x = null; ONE.done = r.apps.some(function (a) { return a.stop || a.moved; }) ? "入れられなかったアプリがあります。わけを上に出しています" : ONESAY[x.kind]; rebuild(); fly(true); ask(null, null); return; } /* 名簿の側も、いまの中身とくらべ直す */
+    one();
+  }, function (t) { ONE.busy = false; ONE.err = t; if (my === ROS.turn && ROS.res) one(); });
+}
+$("oneout").addEventListener("submit", function (e) {
+  e.preventDefault(); e.stopPropagation(); var f = e.target.elements, v = function (n) { return f[n] ? f[n].value.trim() : ""; }, no = +v("no").normalize("NFKC") || 0;
+  oneAsk({ kind: ONE.kind, no: no, name: v("name"), kana: v("kana"), sex: v("sex"), mail: v("mail"), date: v("date") }, null);
+});
+$("oneout").addEventListener("input", function (e) { if (e.target.form && ONE.res) { ONE.res = null; ONE.done = ""; var a = $("oneout").querySelector("[data-onego]"); if (a) a.disabled = true; } }); /* 直したら、確かめ直すまで入れられない */
+$("oneout").addEventListener("click", function (e) {
+  var b = e.target.closest("button"), d = b && b.dataset; if (!b || ONE.busy) return;
+  if (d.one) { ONE.kind = d.one; ONE.x = ONE.res = null; ONE.err = ONE.done = ""; one(); }
+  else if (d.undo) oneAsk({ kind: d.undo, no: +d.no }, null);
+  else if (d.oneno) { ONE.res = ONE.x = null; one(); }
+  else if (d.onego && ONE.res) { var sig = {}; ONE.res.apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; }); oneAsk(ONE.x, sig); }
+});
+/* 年度替わりの前の点検（見るだけ） */
+$("yeargo").addEventListener("click", function () {
+  var b = this; b.disabled = true; $("yearout").innerHTML = ""; busy($("yearsay"), "点検しています");
+  call("apiYearCheck", [], function (r) {
+    b.disabled = false; var bad = r.apps.filter(function (a) { return a.ng.length; }).length, none = r.apps.some(function (a) { return a.none; });
+    $("yearsay").textContent = bad ? r.year + "年4月までに直す所が、" + bad + "つのアプリにあります" : (none ? "登録してあるアプリは、" : "") + r.year + "年4月の準備ができています";
+    $("yearout").innerHTML = '<ul class="ros">' + r.apps.map(function (a) {
+      return '<li class="' + (a.none ? "none" : a.ng.length ? "stop" : "did") + '"><b>' + esc(a.name) + "</b><span>" + (a.none ? "シートが未登録です。使っているなら、登録してください" : a.ng.length ? a.ng.map(esc).join("<br>") : "このまま使えます") + a.ok.map(function (t) { return "<small>" + esc(t) + "</small>"; }).join("") + "</span>" + (a.none ? '<button type="button" data-reg="' + a.id + '">登録する</button>' : "") + "</li>";
+    }).join("") + '</ul><p class="sub">ここでは確かめられないこと：CSSでクラス替えを決定したか。ノート評価と人間関係分析のアプリに、新しい版を貼ったか</p>';
+  }, function (t) { b.disabled = false; $("yearsay").textContent = t; });
 });
 /* ▲ src/roster.js ここまで ▲ */
 /* ▼ src/main.js から。直すのは src のほう ▼ */
