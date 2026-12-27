@@ -48,6 +48,40 @@ test('提出物：ちがうファイルは知らせ、まだ使っていない�
   assert.equal(ask({ ...none, [name]: [rows[0], ...['ア', 'イ', '', 'エ'].map((n, i) => ['g' + i, n, '', '', '2026-05-01', '', '', '1', ''])] }).rest, '全員そろっていない提出物が4件（ア、イ、名前なし ほか）');
   assert.match(ask({ ...none, [name]: rows.map((x, i) => i ? [...x.slice(0, 7), Array.from({ length: 40 }, (_, k) => k + 1).join(','), ''] : x) }).say, /全員そろいました/);
 });
+test('ノート評価：学級の半数が終わりまで書いた単元だけを数え、評価した単元は残りに入れない', () => {
+  const kids = Array.from({ length: 10 }, (_, i) => 'k' + (i + 1)), rec = (s, id, no) => [s, id, String(no), 'A', '', ''];
+  const old = Array.from({ length: 500 }, () => rec('国語', 'k1', 1)); // 400行より前の記録も数える
+  const b = {
+    '設定': [['キー', '値'], ['年度', '2026']], '名簿': [['児童ID', '出席番号', '氏名', 'メール'], ...kids.map((k, i) => [k, String(i + 1), '児童' + i, k + '@example.com'])],
+    '単元マスタ': [['教科', '単元名', '開始No', '終了No', '色', '学期', '評価公開'], ['算数', 'わり算', '1', '8', '', '1', 'FALSE'], ['算数', '円と球', '9', '15', '', '1', 'FALSE'], ['国語', '詩', '1', '3', '', '1', 'TRUE'], ['社会', '町', '1', '3', '', '1', '']],
+    '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], ...kids.slice(0, 5).map(k => rec('算数', k, 9)), ...kids.slice(0, 4).map(k => rec('算数', k, 15)), ...kids.map(k => rec('国語', k, 3)), ...old, ...kids.slice(0, 4).map(k => rec('社会', k, 3)), rec('社会', 'いない子', 3), ['社会', 'k9', '3', '', '', '']]
+  };
+  const g = makeGas(code, { books: { [ID]: b }, now: NOW }), ask = () => plain(g.ctx.apiStatus([{ id: 'n', read: 'notes', sheet: ID }])).apps.n, r = ask();
+  assert.equal(r.left, 1); assert.equal(r.rest, '評価がまだの単元が1つ（算数「わり算」）'); assert.deepEqual(r.cells, { n: 2, cols: 2, on: [0] });
+  assert.ok(!/児童|@/.test(JSON.stringify(r))); assert.deepEqual(g.wrote, []);
+  b['単元マスタ'][1][6] = 'TRUE'; assert.equal(ask().left, 0); assert.match(ask().say, /全部評価/);
+  b['記録'].length = 1; assert.match(ask().say, /まだ、終わった/); assert.equal(ask().cells, null);
+  b['設定'][1][1] = '2025'; assert.equal(ask().left, undefined); assert.match(ask().say, /2025年度のまま/);
+  delete b['単元マスタ']; assert.match(ask().err, /ちがうスプレッドシート/);
+});
+test('人間関係分析：いちばん新しい調査の、入力がまだの人数。だれを挙げたかは返さない', () => {
+  const row = (n, tin = '', tout = '') => [String(n), '児童' + n, '', '', '', '', '', '', '', '', tin, tout];
+  const b = {
+    '名簿': [['出席番号', '氏名'], row(1), row(2), row(3), row(4), row(5, '', '1学期'), row(6), row(9, '2学期')],
+    '設定': [['学期', '最大出席番号', '除外番号', '未回答番号'], ['1学期', '7', '7', '4'], ['2学期', '7', '7', '']],
+    '指名': [['学期', 'A', 'B'], ['1学期', '1', '2'], ['1学期', '1', '3'], ['1学期', '2', '']]
+  };
+  const g = now => makeGas(code, { books: { [ID]: b }, now }), ask = (now = NOW) => plain(g(now).ctx.apiStatus([{ id: 's', read: 'survey', sheet: ID }])).apps.s, r = ask();
+  // 5番は転出、7番は除外、9番は2学期から。4番は未回答（済み）。0人と答えた2番も済み → 3番と6番が残る
+  assert.equal(r.left, 2); assert.equal(r.rest, '1学期の入力がまだの人が2人'); assert.deepEqual(r.cells, { n: 5, cols: 6, on: [2, 4] }); assert.ok(!/児童/.test(JSON.stringify(r)));
+  const o = ask('2026-10-05T00:30:00Z'); assert.equal(o.left, undefined); assert.match(o.say, /1学期の調査は、2人/); assert.deepEqual(o.cells.on, []); // 前の学期の入れ残しでは上げない
+  b['指名'].push(['2学期', '1', '2']); const s = ask('2026-10-05T00:30:00Z'); assert.equal(s.left, 5); assert.equal(s.cells.n, 6); // 9番が加わる
+  [2, 3, 4, 6, 9].forEach(n => b['指名'].push(['2学期', String(n), ''])); const d = ask('2026-10-05T00:30:00Z'); assert.equal(d.left, 0); assert.match(d.say, /2学期の入力は、全員済み/);
+  b['設定'] = [b['設定'][0], ['4月', '4', '', '']]; b['指名'] = [b['指名'][0], ['4月', '1', '2']]; b['名簿'] = b['名簿'].slice(0, 5);
+  assert.equal(ask().left, 3); assert.equal(ask('2026-06-10T00:30:00Z').left, undefined); assert.equal(ask('2027-03-10T00:30:00Z').left, undefined);
+  b['指名'].length = 1; assert.match(ask().say, /まだ始まっていません/);
+  b.$name = '人間関係 2025年度'; assert.match(ask().say, /2025年度/);
+});
 test('「ハブ連携」シートを読む。きょうの物でなければ、残りの数は出さない', () => {
   const rows = [['種類', '項目', '値'], ['更新', '', '2026-05-12 08:20'], ['残り', '人', '4'], ['マス', '6', '30:1,3,99'], ['送る', 'seat', '7'], ['受ける', 'css', '3'], ['止めた', 'css', '12番の氏名が違います'], ['取り込み画面', '', '1'], ['自動', '入', ''], ['知らない', 'a', 'b']];
   const g = makeGas(code, { books: { [ID]: { 'ハブ連携': rows } }, now: NOW }), ask = () => plain(g.ctx.apiStatus([{ id: 'n', read: '', sheet: ID }])).apps.n;
