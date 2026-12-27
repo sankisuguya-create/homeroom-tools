@@ -116,7 +116,7 @@ function apiStatus(list) {
 /* シートを開けないわけ。Google の文も付ける（許可の不足・相手の権限・Excel のままを、同じ文にしない） */
 function hubWhy_(e, can) {
   var m = String(e && e.message || e).replace(/\s+/g, " ").trim();
-  if (/auth\/spreadsheets|指定された権限|permissions are not sufficient/i.test(m)) return "校務盤に、スプレッドシートの許可が付いていません。校務盤を許可し直してください";
+  if (/auth\/spreadsheets|指定された権限|permissions are not sufficient/i.test(m)) return "校務盤に、スプレッドシートの許可が付いていません。許可し直してください。許可の画面にスプレッドシートが出ない時は、配った人が appsscript.json を貼り、新バージョンで公開し直します";
   return "シートを開けません。" + can + "権限がないか、消したか、Excel のままのファイルです（" + m.slice(0, 90) + "）";
 }
 /* 1冊を開き、シートの中身を返す関数を作る。同じシートは1回しか読まない */
