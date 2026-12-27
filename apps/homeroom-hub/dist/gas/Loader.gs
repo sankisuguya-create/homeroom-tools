@@ -37,10 +37,12 @@ function hubGood_(r) { return !!r && /^[0-9a-f]{40}$/.test(String(r.ver)) && !!r
 function hubList_() { return (hubJson_(hubProp_("HUB_LIST")) || []).filter(hubGood_); }
 
 function hubStart_(ver) {
-  var list = ver ? hubList_().filter(function (r) { return r.ver === ver; }) : [], rel = list[0] || hubRelease_(), text, by = "";
+  var again = "校務盤が新しくなりました。画面を開き直してください", rel = ver ? hubList_().filter(function (r) { return r.ver === ver; })[0] : hubRelease_(), text, by = "";
+  if (!rel) throw new Error(again); /* 画面が古すぎる。違う版のサーバー側では動かさない */
   try { text = hubTexts_(rel); }
   catch (e) {
     var copy = hubCopy_(); if (!copy) throw e;
+    if (ver && copy.rel.ver !== ver) throw new Error(again);
     console.error(e.message + "。最後に動いた版 " + copy.rel.ver.slice(0, 7) + " で動かします");
     rel = copy.rel; text = copy.text; by = "写し";
   }
