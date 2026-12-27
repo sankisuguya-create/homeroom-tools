@@ -2,7 +2,7 @@
  "_": "更新盤の台帳。アプリを足す・やめる時は、ここだけを直す。cell＝置き場[横,縦]、repo・paths＝手で貼るファイル（変わると1段上がる）、goods＝貼る物の言い方、auto＝ほかは自動で反映される、links＝受け渡しの番号のファイル（docs/design.md）",
  "owner": "sankisuguya-create",
  "apps": [
-  { "id": "hw", "name": "宿題チェック", "cell": [0, 0], "repo": "homework-scan", "paths": ["gas"], "goods": "gas の全部", "links": "links.json" },
+  { "id": "hw", "name": "宿題チェック", "cell": [0, 0], "auto": true, "repo": "homework-scan", "paths": ["gas"], "goods": "gas の2つ（ほかは自動）", "links": "links.json" },
   { "id": "base", "name": "学習BASE", "cell": [1, 0], "auto": true, "repo": "learning-base", "paths": ["gas/Loader.gs"], "goods": "Loader.gs だけ（ほかは自動）", "links": "links.json" },
   { "id": "note", "name": "ノート評価", "cell": [2, 0], "repo": "homeroom-tools", "paths": ["apps/note-assessment/gas/dist"], "goods": "gas/dist の全部", "links": "apps/note-assessment/links.json" },
   { "id": "css", "name": "CSS", "cell": [0, 1], "repo": "homeroom-tools", "paths": ["apps/child-support/dist/gas"], "goods": "dist/gas の全部" },
