@@ -2,7 +2,7 @@
 
 **この文書は移植作業の記録。** 以後の変更は [`spec.md`](spec.md) を正本にする。
 
-旧プロトタイプ（`web/dist/` にあった画面。現在は `../archive/` へ凍結移動済み）を Google Apps Script + スプレッドシートへ載せた手順。画面の正本は `gas/src/`。
+旧プロトタイプ（`web/dist/` にあった画面。現在は `../archive/` へ凍結移動済み）を Google Apps Script + スプレッドシートへ載せた手順。画面の正本は `src/`。
 
 ## 0. 先に読むところ
 
@@ -125,8 +125,8 @@ teacher.html   教師画面
 **当初は `eval` で読む書き方を載せていたが、やめた。** トップレベルの `const` が `eval` の外へ出ないことがあり、読んだつもりで `undefined` を掴む。代わりに `build.py` が実ファイルを2つ生成する。
 
 ```
-apps/note-assessment/web/src/scale.js  →  apps/note-assessment/gas/generated/Scale.gs     （サーバ側。そのまま）
-                         →  apps/note-assessment/gas/generated/scale.html   （クライアント側。<script> で包む）
+apps/note-assessment/web/src/scale.js  →  apps/note-assessment/generated/Scale.gs     （サーバ側。そのまま）
+                         →  apps/note-assessment/generated/scale.html   （クライアント側。<script> で包む）
 ```
 
 GAS は全 `.gs` が1つのスコープを共有するので、`Scale.gs` の定数は他のファイルからそのまま見える。クライアント側はテンプレートで差し込む。
@@ -144,10 +144,10 @@ GAS は全 `.gs` が1つのスコープを共有するので、`Scale.gs` の定
 各段階で動くものが残るように積む。
 
 ### Step 1 — シートを作る ✅ 実装済み
-`apps/note-assessment/gas/src/Setup.gs` の `setupSheets()` を1回実行するとシート6枚ができ、設定シートに既定値（開室時刻 8:00・ロック時刻 16:00・A下限 `A+`・C上限 `C+` など）が入る。**設定シートの「教師メール」に自分のメールを入れる**のと、名簿・マスタを埋めるのは手作業。`checkSheets()` が埋まり具合を出す。
+`apps/note-assessment/src/Setup.gs` の `setupSheets()` を1回実行するとシート6枚ができ、設定シートに既定値（開室時刻 8:00・ロック時刻 16:00・A下限 `A+`・C上限 `C+` など）が入る。**設定シートの「教師メール」に自分のメールを入れる**のと、名簿・マスタを埋めるのは手作業。`checkSheets()` が埋まり具合を出す。
 
 ### Step 2 — スケールを移植して検算 ✅ 実装済み
-`python3 scripts/build.py` が `apps/note-assessment/web/src/scale.js` から `apps/note-assessment/gas/generated/Scale.gs` と `apps/note-assessment/gas/generated/scale.html` を生成する。写経も要らない。往復は `node apps/note-assessment/gas/scripts/localcheck.js` が確かめる。GAS 側でも1つ置いておくとよい。
+`python3 scripts/build.py` が `apps/note-assessment/web/src/scale.js` から `apps/note-assessment/generated/Scale.gs` と `apps/note-assessment/generated/scale.html` を生成する。写経も要らない。往復は `node apps/note-assessment/scripts/localcheck.js` が確かめる。GAS 側でも1つ置いておくとよい。
 
 ```js
 function testScale(){
@@ -162,7 +162,7 @@ function testScale(){
 ### Step 3 — 誰が開いているかを判定する（山場） ✅ 実装済み・**要確認**
 `doGet` でメールを取り、名簿と教師メールに照合して児童／教師／不明を返す。画面は「こんにちは、◯◯さん（児童）」だけでよい。
 
-`apps/note-assessment/gas/src/hello.html` がその確認画面。メールが取れているか・見える教科・スケールの往復を1画面で出す。
+`apps/note-assessment/src/hello.html` がその確認画面。メールが取れているか・見える教科・スケールの往復を1画面で出す。
 
 **児童・教師・名簿にない人の3つで実際に開いて確認する。** ここが通らなければ以降は成立しない。
 
@@ -213,7 +213,7 @@ function testScale(){
 ## 4.5 貼る前に手元で確かめる
 
 ```
-node apps/note-assessment/gas/scripts/localcheck.js
+node apps/note-assessment/scripts/localcheck.js
 ```
 
 Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコープに読み込んで走らせる。GAS も同じく全ファイルが1つのスコープを共有するので、**ファイル間の参照ずれもここで出る**。Google のアカウントは要らないので、直すたびに回せる。

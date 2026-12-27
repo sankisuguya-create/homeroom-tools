@@ -40,14 +40,14 @@ jobs:
       - name: アイコンメーカーの生成物と正本の一致
         run: |
           node apps/icon-maker/scripts/build.mjs
-          if ! git diff --exit-code -- apps/icon-maker/dist; then
-            echo "::error::apps/icon-maker/dist が src と合っていません。node apps/icon-maker/scripts/build.mjs を実行してコミットしてください。"
+          if ! git diff --exit-code -- apps/icon-maker/gas; then
+            echo "::error::apps/icon-maker/gas が src と合っていません。node apps/icon-maker/scripts/build.mjs を実行してコミットしてください。"
             exit 1
           fi
       - name: アイコンメーカーとノート評価の検査
         run: |
           node apps/icon-maker/tests/test-app.mjs
-          node apps/note-assessment/gas/scripts/localcheck.js
+          node apps/note-assessment/scripts/localcheck.js
       - name: 計算とサーバーのテスト
         run: node --test apps/child-support/tests/engine.test.mjs apps/child-support/tests/gas.test.mjs apps/child-support/tests/paste.test.mjs apps/classroom-clock/tests/core.test.mjs apps/group-maker/tests/core.test.mjs apps/sociometry/tests/core.test.mjs apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs apps/homeroom-hub/tests/sheets.test.mjs apps/update-board/tests/core.test.mjs shared/icons/tab-icon.test.mjs
       - name: 校務盤と、別のリポジトリのアプリ（宿題チェック・学習BASE）のシートの形が合っているか
@@ -60,7 +60,7 @@ jobs:
           npx -y playwright@1.56.1 install --with-deps chromium
       - name: 画面のテスト
         run: |
-          node apps/note-assessment/gas/scripts/flowcheck.js
+          node apps/note-assessment/scripts/flowcheck.js
           node apps/child-support/tests/ui.test.mjs
           node --test apps/child-support/tests/gas-ui.test.mjs
           node apps/classroom-clock/tests/ui.test.mjs

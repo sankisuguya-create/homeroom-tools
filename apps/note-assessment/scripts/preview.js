@@ -1,11 +1,11 @@
 /* ==================================================================
    preview.js — デプロイせずに画面を見る。
 
-     node apps/note-assessment/gas/scripts/preview.js                     児童画面を1枚の HTML に書き出す
-     node apps/note-assessment/gas/scripts/preview.js out.png             playwright-core があれば png も撮る
-     node apps/note-assessment/gas/scripts/preview.js out.png teacher     教師画面を見る
+     node apps/note-assessment/scripts/preview.js                     児童画面を1枚の HTML に書き出す
+     node apps/note-assessment/scripts/preview.js out.png             playwright-core があれば png も撮る
+     node apps/note-assessment/scripts/preview.js out.png teacher     教師画面を見る
 
-   gas/src/ のサーバコードをブラウザの中で動かし、student.html / teacher.html を
+   src/ のサーバコードをブラウザの中で動かし、student.html / teacher.html を
    実際に描く。google.script.run をその場の関数呼び出しに差し替えているだけなので、
    **画面もサーバも本物**が動く。Google のアカウントも配置も要らない。
 
@@ -16,9 +16,9 @@
 process.env.TZ = "Asia/Tokyo";
 
 const fs = require("fs"), path = require("path");
-const GAS_ROOT = path.resolve(__dirname, "..");
-const SRC_DIR = path.join(GAS_ROOT, "src");
-const GENERATED_DIR = path.join(GAS_ROOT, "generated");
+const APP_ROOT = path.resolve(__dirname, "..");
+const SRC_DIR = path.join(APP_ROOT, "src");
+const GENERATED_DIR = path.join(APP_ROOT, "generated");
 function gasPath(name){
   const source = path.join(SRC_DIR, name);
   const generated = path.join(GENERATED_DIR, name);

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8'), S = JSON.parse(read('../sheets.json'));
-const NOTE = n => read('../../note-assessment/gas/src/' + n), SOC = read('../../sociometry/src/Code.gs');
+const NOTE = n => read('../../note-assessment/src/' + n), SOC = read('../../sociometry/src/Code.gs');
 const HUB = Object.fromEntries(['read', 'roster', 'move', 'seat'].map(n => [n, read(`../src/server/${n}.gs`).replace(/\/\*[\s\S]*?\*\//g, '')]));
 const pick = (src, re) => { const m = src.match(re); assert.ok(m, '定義が見つからない：' + re); return vm.runInNewContext('(' + m[1] + ')'); };
 const same = (a, b, what) => assert.equal(JSON.stringify(a), JSON.stringify(b), what + ' の形が変わっています。先に校務盤（src/server）を新しい形に対応させ、sheets.json と links.json の番号を直してください');

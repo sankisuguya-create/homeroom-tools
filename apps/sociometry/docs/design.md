@@ -348,6 +348,6 @@
 
 ## 1ファイル配布
 
-- 貼る手間を1回にするため、`scripts/build.py` が `src/Code.gs` と7つの HTML を `dist/Code.gs` 1つにまとめる（HTML は `const HTML_ = {...}` に文字列で入る）。
+- 貼る手間を1回にするため、`scripts/build.py` が `src/Code.gs` と7つの HTML を `gas/Code.gs` 1つにまとめる（HTML は `const HTML_ = {...}` に文字列で入る）。
 - `htmlSrc_(name)` は `HTML_` を先に見て、無ければ従来どおり HTML ファイルを読む。古い HTML ファイルが残っていても使われない。
-- 直すのは `src/`。`dist/` は生成物（`build.py --check` で一致を確かめる）。
+- 直すのは `src/`。`gas/` は生成物（`build.py --check` で一致を確かめる）。

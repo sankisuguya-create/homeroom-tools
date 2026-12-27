@@ -9,7 +9,7 @@ const [app,tagsText,sprite,peopleTagsText,peopleSprite,dist,notices,tablerLicens
   readFile(new URL('src/assets/LucideSprite.html',root),'utf8'),
   readFile(new URL('src/assets/TablerPeopleTags.html',root),'utf8'),
   readFile(new URL('src/assets/TablerPeople.html',root),'utf8'),
-  readFile(new URL('dist/Index.html',root),'utf8'),
+  readFile(new URL('gas/Index.html',root),'utf8'),
   readFile(new URL('THIRD_PARTY_NOTICES.md',root),'utf8'),
   readFile(new URL('licenses/Tabler-Icons-MIT.txt',root),'utf8'),
   readFile(new URL('licenses/Lucide-ISC.txt',root),'utf8')

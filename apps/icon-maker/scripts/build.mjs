@@ -11,7 +11,7 @@ const expandIncludes=text=>text.replace(/^[ \t]*\/\* @include ([\w.\-]+) \*\/[ \
     if(css.includes('@include'))throw new Error(`${name} に未展開の @include があります`);
     return css.replace(/^@dark\{\n[\s\S]*?^\}\n?/gm,'');
   });
-const output=new URL('dist/',root);
+const output=new URL('gas/',root);
 await mkdir(output,{recursive:true});
 const [index,app,sprite,tags,people,peopleTags,manifest]=await Promise.all([
   readFile(new URL('src/Index.html',root),'utf8'),
@@ -43,4 +43,4 @@ await Promise.all([
   writeFile(new URL('Index.html',output),inline),
   writeFile(new URL('appsscript.json',output),manifest)
 ]);
-console.log('dist/ を更新しました');
+console.log('gas/ を更新しました');

@@ -16,7 +16,7 @@
 貼るのは2つだけ。中身は GitHub から自動で入り、以後の更新は貼らなくてよい（下の「更新」）。
 
 1. <https://script.google.com> で新しいプロジェクトを作る
-2. [`dist/gas/`](dist/gas/) の2つを貼る：`Loader.gs` → コード.gs、`appsscript.json` → プロジェクトの設定で「appsscript.json を表示」にしてから中身を置きかえる
+2. [`gas/`](gas/) の2つを貼る：`Loader.gs` → コード.gs、`appsscript.json` → プロジェクトの設定で「appsscript.json を表示」にしてから中身を置きかえる
 3. エディタで `hubCheck` を選んで実行し、許可する。実行ログに「校務盤は動きます」と出ることを確かめる
 4. 「デプロイ」→「新しいデプロイ」→ ウェブアプリ
    - 次のユーザーとして実行：**ウェブアプリにアクセスしているユーザー**（「自分」にしない。全員が配った人の権限で動いてしまう）
@@ -129,7 +129,7 @@
 | 名簿：画面と読み取り／アプリごとの差と書き込み | `src/roster.js`／`src/server/roster.gs` |
 | サーバー（読み取りは `read.gs`、1人の転入・転出と点検は `move.gs`、席は `seat.gs`） | `src/server/` |
 | 相手のシートの、当てにしている見出し | `sheets.json`（`tests/sheets.test.mjs` と `scripts/check-sheets.mjs` が見張る） |
-| 中に入っているアプリ（時計・グループ分け） | `apps/classroom-clock/src/`・`apps/group-maker/src/`（ビルドが `dist/Clock.html`・`Group.html` を作る） |
+| 中に入っているアプリ（時計・グループ分け） | `apps/classroom-clock/src/`・`apps/group-maker/src/`（ビルドが `dist/auto/Clock.html`・`Group.html` を作る） |
 
 ```
 python3 scripts/build.py

@@ -1,7 +1,7 @@
 /* ==================================================================
    localcheck.js — GAS に貼る前に、手元で .gs を動かして確かめる。
 
-     node apps/note-assessment/gas/scripts/localcheck.js
+     node apps/note-assessment/scripts/localcheck.js
 
    Apps Script の API（SpreadsheetApp・CacheService・Session）を偽物に
    差し替えて、全 .gs を1つのスコープに読み込んで走らせる。GAS も同じく
@@ -28,9 +28,9 @@ const CACHE = (function(){
     _clear: () => m.clear()
   };
 })();
-const GAS_ROOT = path.resolve(__dirname, "..");
-const SRC_DIR = path.join(GAS_ROOT, "src");
-const GENERATED_DIR = path.join(GAS_ROOT, "generated");
+const APP_ROOT = path.resolve(__dirname, "..");
+const SRC_DIR = path.join(APP_ROOT, "src");
+const GENERATED_DIR = path.join(APP_ROOT, "generated");
 function gasPath(name){
   const source = path.join(SRC_DIR, name);
   const generated = path.join(GENERATED_DIR, name);
@@ -1225,7 +1225,7 @@ console.log("\n[年度替わり（教師画面）]");
 }
 
 /* ---- テンプレートとして開けるか ----
-   doGet は dist の html を createTemplateFromFile で読む。GAS は文字列の中でも
+   doGet は gas/ の html を createTemplateFromFile で読む。GAS は文字列の中でも
    「<?」をテンプレートの始まりとみなすので、JS に "<?" と書くと、そこから先が
    サーバのコードとして読まれ、SyntaxError（行は Code の t.evaluate()）で画面が開かない。
    GAS と同じ規則で JS に組み立てて、文法として通るかを確かめる。 */
@@ -1248,10 +1248,10 @@ function compileTemplate_(html){
   return out.join("\n");
 }
 ["student.html", "teacher.html", "hello.html"].forEach(function(f){
-  const html = fs.readFileSync(path.join(GAS_ROOT, "dist", f), "utf8");
+  const html = fs.readFileSync(path.join(APP_ROOT, "gas", f), "utf8");
   let err = null;
   try{ new Function(compileTemplate_(html)); }catch(e){ err = e.message; }
-  ok("dist/" + f + " をテンプレートとして組み立てられる" + (err ? "（" + err + "）" : ""), !err);
+  ok("gas/" + f + " をテンプレートとして組み立てられる" + (err ? "（" + err + "）" : ""), !err);
 });
 
 console.log(ng ? "\n× " + ng + " 件だめだった" : "\n○ ぜんぶ通った");

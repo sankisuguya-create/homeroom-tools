@@ -1100,7 +1100,7 @@ function include_(name) {
   return htmlSrc_(name);
 }
 
-// 画面の HTML。dist/Code.gs（1ファイルで貼る形）は末尾の HTML_ に全画面を持つ。
+// 画面の HTML。gas/Code.gs（1ファイルで貼る形）は末尾の HTML_ に全画面を持つ。
 // src を個別に貼った時は、同じ名前の HTML ファイルから読む
 function htmlSrc_(name) {
   if (typeof HTML_ !== 'undefined' && HTML_[name] != null) return HTML_[name];

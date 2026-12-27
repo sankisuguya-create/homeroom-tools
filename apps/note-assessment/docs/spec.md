@@ -330,11 +330,11 @@ const RELEASE_FROM = "Y";   // これ以上は、教師が解放するまで児�
 
 **まとめて採用は、個別に決めた評定を上書きしない**（`apiAdoptRanks` の `keepFinal`）。未確定の児童だけを埋める。全員が確定したあとの「全員を仮評定で揃え直す」だけが上書きし、個別に変えた人数を示して確かめる。
 
-3段階の作業領域は同じ升に重ね、選んでいない段階は枠を残して隠す。段階の切り替え・試算の開閉・狭い幅（683px）で、入口の帯と評定表の位置が動かないことを `gas/scripts/flowcheck.js` で確かめる。各ノードの状態の1行は、項目を増減させない（1行と2行を行き来すると表が跳ぶ）。
+3段階の作業領域は同じ升に重ね、選んでいない段階は枠を残して隠す。段階の切り替え・試算の開閉・狭い幅（683px）で、入口の帯と評定表の位置が動かないことを `scripts/flowcheck.js` で確かめる。各ノードの状態の1行は、項目を増減させない（1行と2行を行き来すると表が跳ぶ）。
 
 ### 操作の記録
 
-期末評定の画面の規則が合っているかを確かめるため、教師の操作の出来事を「操作記録」シートに残す（`gas/src/Usage.gs`。最初の記録の時に作られる）。判定の規則と目安の正本は `-` リポジトリ `principles/self-evident-flow.md` 6節。
+期末評定の画面の規則が合っているかを確かめるため、教師の操作の出来事を「操作記録」シートに残す（`src/Usage.gs`。最初の記録の時に作られる）。判定の規則と目安の正本は `-` リポジトリ `principles/self-evident-flow.md` 6節。
 
 - 残すのは、段階の切り替え・押したボタン・その時それが主操作だったか・押せない物を押したこと・採用の時の未確認の人数。**児童の名前・ID・評定・調整理由は残さない。** 操作者は「教師メール」の順の番号（教師1）で書く。個人情報の消去の対象に入れる必要はない。
 - 画面から届いた出来事の名前は、決まった一覧にあるものだけを書く。
@@ -681,7 +681,7 @@ DOM は 514 要素、`option` は 70 個（前は 1,911 要素・1,051 個）。
 
 ## 13. ファイルの構成
 
-正本・中間生成物・配布物を分ける。`generated/`と`dist/`は直接編集しない。
+正本・中間生成物・配布物を分ける。`generated/`と`gas/`は直接編集しない。
 
 ```text
 shared/ui/
@@ -689,10 +689,10 @@ shared/ui/
 
 apps/note-assessment/
   web/src/                           スケール（scale.js）・材質CSSの正本
-  gas/src/                           GASの手書きコードと、児童・教師画面の正本
-  gas/generated/                     web/src・sharedから作る中間生成物
-  gas/dist/                          Apps Scriptへ貼る完成物
-  gas/scripts/                       ローカル検査・プレビュー
+  src/                               GASの手書きコードと、児童・教師画面の正本
+  generated/                         web/src・sharedから作る中間生成物
+  gas/                              Apps Scriptへ貼る完成物
+  scripts/                           ローカル検査・プレビュー
   docs/                              仕様・実装手順・判断履歴
   archive/                           不採用案・凍結した旧画面
 ```
@@ -700,16 +700,16 @@ apps/note-assessment/
 ```bash
 python3 scripts/build.py
 python3 scripts/build.py --check
-node apps/note-assessment/gas/scripts/localcheck.js
+node apps/note-assessment/scripts/localcheck.js
 ```
 
 スケール・色・単元例を一箇所に置く理由は、以前それぞれの画面へ重複記述し、変換の境界や単元色が食い違ったためである。
 
-### `gas/dist/` — Apps Scriptへ貼る完成物
+### `gas/` — Apps Scriptへ貼る完成物
 
-`scripts/build.py`は、`gas/src/`と`gas/generated/`の`.gs`を`dist/Code.gs`へまとめ、HTMLの`include()`を展開して`dist/{student,teacher,hello}.html`を作る。`src/appsscript.json`も`dist/`へ複製する。
+`scripts/build.py`は、`src/`と`generated/`の`.gs`を`gas/Code.gs`へまとめ、HTMLの`include()`を展開して`gas/{student,teacher,hello}.html`を作る。`src/appsscript.json`も`gas/`へ複製する。
 
-GASは全`.gs`を1つのスコープで読むため、配布時は連結だけで1本にできる。`gas/scripts/localcheck.js`で個別ソースを検査し、`python3 scripts/build.py --check`で配布版がその正本から再現できることを検査する。
+GASは全`.gs`を1つのスコープで読むため、配布時は連結だけで1本にできる。`scripts/localcheck.js`で個別ソースを検査し、`python3 scripts/build.py --check`で配布版がその正本から再現できることを検査する。
 
 ### 転入・転出
 
@@ -725,7 +725,7 @@ GASは全`.gs`を1つのスコープで読むため、配布時は連結だけ�
 
 年1回。**校務盤から新しい学級の名簿を配ると、校務盤が下の「年度を保存する」と同じことをしてから、名簿を入れ替える**
 （`apps/homeroom-hub/src/server/roster.gs` の `noteTurn`。シートの並びや設定の項目を変えたら両方を直す）。
-校務盤を使わない時は、教師画面の「設定」にある「新しい年度の名簿に替える」で同じことができる。控えを作って年度を進めるだけの操作と、個人情報を消す操作は、スプレッドシートの「ノート評価」メニューにある。`gas/src/Year.gs` が本体。
+校務盤を使わない時は、教師画面の「設定」にある「新しい年度の名簿に替える」で同じことができる。控えを作って年度を進めるだけの操作と、個人情報を消す操作は、スプレッドシートの「ノート評価」メニューにある。`src/Year.gs` が本体。
 2つの操作は理念（名簿の過年度処理）どおり**別の操作**に分けてある。年1回の定型作業に
 不可逆の消去を紛れ込ませないためである。
 
@@ -807,7 +807,7 @@ GASは全`.gs`を1つのスコープで読むため、配布時は連結だけ�
 尽きると広げるが、`getRange(...).setValues` は枠の外を指すと例外になる。`appendRow` で育った
 シートは枠＝中身なので、まとめ書きは必ず `ensureRows_` で枠を広げてから書く。逆に、固定行より
 下を枠ごと全部消すことはできないので、行の削除は `deleteRowsSafe_`（消す範囲が枠の最後まで
-届くときは1行残して中身だけ消す）を通す。どちらも `gas/src/Store.gs` の先頭にある。
+届くときは1行残して中身だけ消す）を通す。どちらも `src/Store.gs` の先頭にある。
 `localcheck.js` の偽シートも枠を持ち、同じ例外を出す。
 
 ### 記録の行が所属を持たないこと

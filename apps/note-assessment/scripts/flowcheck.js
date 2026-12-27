@@ -1,7 +1,7 @@
 /* ==================================================================
    flowcheck.js — 期末評定タブの自明導線を実測で確かめる。
 
-     node apps/note-assessment/gas/scripts/flowcheck.js
+     node apps/note-assessment/scripts/flowcheck.js
 
    preview.js が書き出す教師画面（本物の画面とサーバコード）を開き、
    段階の切り替え・試算の開閉の各状態で次を測る（正本は

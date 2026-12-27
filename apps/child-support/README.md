@@ -2,15 +2,15 @@
 
 学年の名簿（配慮項目・事案・経年の記録）、事案と市教委への報告書、クラス替え（案を作る・入れ替える・比べる・決める）を1つにした職員用の道具。
 
-- 見本（架空の児童・ブラウザだけで動く）：`dist/Index.html` をブラウザで開く
-- 本番（GAS）：`dist/gas/` の3つを貼る（下の手順）
+- 見本（架空の児童・ブラウザだけで動く）：`dist/demo.html` をブラウザで開く
+- 本番（GAS）：`gas/` の3つを貼る（下の手順）
 - 設計と決めたことの理由：[docs/design.md](docs/design.md)
 - 個人情報の置き場：[docs/pii-map.md](docs/pii-map.md)
 
 ## 本番の導入（所有者が1回）
 
 1. 新しい Apps Script のプロジェクトを作る（スタンドアロン）。
-2. `dist/gas/` の **3つを同じコミットから** 貼る（一部だけ貼り直さない。版がずれると画面に警告が出る）。
+2. `gas/` の **3つを同じコミットから** 貼る（一部だけ貼り直さない。版がずれると画面に警告が出る）。
    - `Code.gs` → スクリプトの `コード.gs` に全文
    - `Index.html` → HTML ファイル `Index` を作って全文
    - `appsscript.json` → プロジェクトの設定で「appsscript.json をエディタで表示」をオンにして全文
@@ -42,7 +42,7 @@
 ## 生成・検査
 
 ```bash
-python3 scripts/build.py                               # src → dist/Index.html（見本）と dist/gas/（本番）
+python3 scripts/build.py                               # src → dist/demo.html（見本）と gas/（本番）
 node --test apps/child-support/tests/engine.test.mjs     # 計算・見本のデータ
 node --test apps/child-support/tests/paste.test.mjs      # 名簿の貼り付けの読み取り
 node --test apps/child-support/tests/gas.test.mjs        # サーバー（模擬の GAS 上。コメントを消した形でも）
@@ -50,4 +50,4 @@ node apps/child-support/tests/ui.test.mjs                # 見本の画面（Pla
 node apps/child-support/tests/gas-ui.test.mjs            # 本番の画面＋模擬の GAS（Playwright）
 ```
 
-`dist/` は直接直さない。`src/` を直して生成する。
+`gas/` と `dist/` は直接直さない。`src/` を直して生成する。

@@ -44,9 +44,24 @@ test('台帳：置き場が重ならず、このリポジトリの貼る物と�
   for (const a of L.apps.filter(a => a.repo === 'homeroom-tools')) for (const p of [...a.paths, ...(a.links ? [a.links] : [])]) assert.ok(fs.existsSync(new URL(p, root)), p);
   for (const l of L.links.flat()) assert.ok(L.apps.find(a => a.id === l).links, l + ' に links がない');
 });
+test('貼る物の置き場：どのアプリも、すぐ下の gas/ に、貼るファイルだけを1段で並べる', () => {
+  const root = new URL('../../', import.meta.url), apps = fs.readdirSync(root).filter(n => fs.existsSync(new URL(n + '/gas', root)));
+  for (const a of L.apps.filter(a => a.repo === 'homeroom-tools')) { assert.match(a.paths.join(), /^apps\/[a-z-]+\/gas$/, a.name); assert.ok(apps.includes(a.paths[0].split('/')[1]), a.name); }
+  for (const n of apps) for (const f of fs.readdirSync(new URL(n + '/gas/', root))) assert.match(f, /^([A-Za-z]+\.(gs|html)|appsscript\.json)$/, `apps/${n}/gas/${f} は貼る物ではありません。gas/ の外に置いてください`);
+  const stray = execFileSync('git', ['-C', root.pathname, 'ls-files', '--', '*/dist/*.gs', '*/dist/appsscript.json'], { encoding: 'utf8' }).trim(); assert.equal(stray, '', '貼る物が dist/ にあります。gas/ に置いてください');
+});
 test('相手のシートに書く所（校務盤の roster.gs・move.gs・seat.gs）を変えたら、受け渡しの番号を上げるか確かめる', () => {
   const src = ['roster', 'move', 'seat'].map(n => read(`../../homeroom-hub/src/server/${n}.gs`)).join('').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ''), now = crypto.createHash('sha256').update(src).digest('hex').slice(0, 16);
   assert.equal(JSON.parse(read('../../homeroom-hub/links.json'))._write, now, `相手のシートに書く所が変わっています。相手のシートに書く形を変えたなら apps/homeroom-hub/links.json の番号を上げ、変えていないなら _write だけを ${now} に直してください`);
+});
+test('一覧：貼る物の置き場を移しただけの更新は数えず、前の版の記録も残る', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'board-')), g = (...a) => execFileSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { stdio: 'pipe' });
+  const put = (f, t, m) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); g('add', '-A'); g('commit', '-qm', m); };
+  try {
+    g('init', '-qb', 'main'); put('gas/dist/a.gs', '1', '初め'); put('gas/src/b.gs', '1', '元だけ'); put('gas/dist/a.gs', '2', '直す');
+    g('mv', 'gas/src', 'src'); g('mv', 'gas/dist/a.gs', 'gas/a.gs'); g('commit', '-qm', '移す'); const a = { name: 'x', repo: 'x', paths: ['gas'], was: ['gas/dist'] };
+    assert.deepEqual(collect(d, a).v.map(v => v.t), ['初め', '直す']); put('gas/a.gs', '3', '次'); assert.deepEqual(collect(d, a).v.map(v => v.t), ['初め', '直す', '次']);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 test('一覧：手で貼るファイルが変わった main の更新だけを、マージ1つを1回と数える', () => {
   assert.equal(title('Merge pull request #1 from a/b', '\n名簿を直す (#1)\n'), '名簿を直す'); assert.equal(title('そのまま (#12)', ''), 'そのまま');
