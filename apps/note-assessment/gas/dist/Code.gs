@@ -2749,7 +2749,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_537fa0101d39";
+const SERVER_BUILD = "BUILD_f48a8a7c52b1";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。
@@ -3277,6 +3277,14 @@ function turnPlan_(x){
   const year = Config.year(), rec = ss.getSheetByName("記録"), used = !!rec && rec.getLastRow() > 1;
   const p = {now: now, year: year, late: year > 0 && year < now, title: title, say: [], stop: ""};
   if(!p.late && used){ p.stop = "今年度の記録がもうあるので、名簿を入れ替えられません。児童の出入りは「転入・転出」で入れてください"; return p; }
+  /* 前に作った控えと、いまの中身が違う時は、消さずに止める（archiveYear_ は、ある控えを飛ばして元を消すため） */
+  if(p.late) YEAR_TARGETS.slice(1).forEach(n => {
+    const a = ss.getSheetByName(n), b = ss.getSheetByName(n + "_" + year);
+    if(a && b && a.getLastRow() > 1 && b.getLastRow() > 0
+       && JSON.stringify(a.getDataRange().getValues()) !== JSON.stringify(b.getDataRange().getValues()))
+      p.stop = "「" + n + "_" + year + "」シートがもうあり、いまの「" + n + "」と中身が違います。記録を失わないよう、1件も書かずに止めました";
+  });
+  if(p.stop) return p;
   const bare = s => String(s).normalize("NFKC").replace(/\s/g, ""), by = {}, have = Roster.every();
   have.forEach(s => { by[s.no] = s; });
   const same = r => by[r.no] && bare(by[r.no].name) === bare(r.name);
@@ -3308,6 +3316,8 @@ function apiYearTurn(x, sig){
     if(p.stop) throw new Error(p.stop);
     if(p.sig !== sig) throw new Error("見せた後に、名簿か記録が変わりました。もう一度「内容を確かめる」をおしてください");
     if(p.late){
+      /* 暦で年度が替わったと分かっているので、二度押し・中断の見張り（最終保存年度・30日）は、この年度をまだ保存していない形にそろえる */
+      configSet({"最終保存年度": p.year - 1, "最終保存日時": ""});
       const told = archiveYear_();
       Config.clearCache();
       if(Config.year() !== p.year + 1) throw new Error("年度を進められませんでした：" + told.join(" "));

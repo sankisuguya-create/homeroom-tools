@@ -1210,6 +1210,14 @@ console.log("\n[年度替わり（教師画面）]");
   ok("控えを作り、年度・学級・名簿が新しくなり、記録は空になる" + (done.ok ? "" : "（" + done.why + "）"), done.ok && JSON.stringify(SHEETS["名簿_2025"]) === roster && JSON.stringify(SHEETS["記録_2025"]) === rec
      && ev("Config.year()") === 2026 && ev("Config.className()") === "4年2組" && SHEETS["記録"].length === 1
      && ev("Roster.every().map(s=>s.id+s.name+s.email).join()") === "k2026n01新 一new1@example.ed.jp,k2026n02新 二" && !SHEETS["名簿"][2][5]);
+  { const keep = JSON.stringify(SHEETS), back = () => { const k = JSON.parse(keep); Object.keys(SHEETS).forEach(n => { delete SHEETS[n]; }); Object.assign(SHEETS, k); ev("clearAllCache()"); };
+    /* 前の年度の控えだけがあり、最終保存年度の印が無い（途中で止まった）時も、今年度に進める */
+    ev("configSet({'年度':2025,'最終保存年度':0,'最終保存日時':new Date()}); clearAllCache();"); ["名簿", "記録", "確定", "メモ"].forEach(n => { delete SHEETS[n + "_2025"]; }); SHEETS["名簿_2024"] = SHEETS["名簿"].map(r => r.slice()); SHEETS["記録"].push(["算数","k2026n01",1,"A","2026-03-01",""]);
+    const a = ev("apiYearTurn(" + JSON.stringify(X) + ")"), b = ev("apiYearTurn(" + JSON.stringify(X) + "," + JSON.stringify(a.sig) + ")");
+    ok("保存の印が欠けていても進む" + (b.ok ? "" : "（" + b.why + "）"), b.ok && ev("Config.year()") === 2026 && SHEETS["記録_2025"].length === 2 && SHEETS["記録"].length === 1);
+    ev("configSet({'年度':2025}); clearAllCache();"); SHEETS["記録"].push(["算数","k2026n02",1,"B","2026-03-02",""]);
+    ok("中身の違う控えがあれば、消さずに止まる", /中身が違います/.test(ev("apiYearTurn(" + JSON.stringify(X) + ")").stop) && ev("apiYearTurn(" + JSON.stringify(X) + ",'x')").ok === false && SHEETS["記録"].length === 2);
+    back(); }
   ok("記録がまだ無ければ、名簿だけを入れ替え直せる（途中で止まった時の続き）", (() => { const a = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'})"); const b = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'}," + JSON.stringify(a.sig) + ")"); return b.ok && ev("Roster.every().length") === 1 && ev("Config.year()") === 2026 && !SHEETS["名簿_2026"]; })());
   SHEETS["記録"].push(["算数","k2026n01",1,"A",new Date("2026-05-01T09:00:00+09:00"),""]);
   ok("今年度の記録があれば止まる", /入れ替えられません/.test(ev("apiYearTurn(" + JSON.stringify(X) + ")").stop) && ev("apiYearTurn(" + JSON.stringify(X) + ",'x')").ok === false && ev("Roster.every().length") === 1);
