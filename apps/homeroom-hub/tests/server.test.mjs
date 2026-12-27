@@ -65,8 +65,8 @@ test('登録：URLとシートを確かめ、1件でも読めなければ1件も
   g.ctx.apiSaveApps({ x1: null }); assert.equal(g.props.app_x1, undefined); assert.ok(g.props.app_hw);
   const many = {}; for (let i = 0; i < 61; i++) many['x' + i] = { name: 'a' }; assert.throws(() => g.ctx.apiSaveApps(many), /60/);
 });
-test('タブのアイコンは、IDを入れた時だけ付く。入れなくても開く', () => {
-  assert.equal(makeGas(code).ctx.doGet().icon, undefined); assert.ok(makeGas(code, { script: { HUB_ICON_ID: ID } }).ctx.doGet().icon.includes(ID));
+test('タブのアイコンは、何もしなくても付く（版を固定した icon.png）', () => {
+  assert.match(makeGas(code).ctx.doGet().icon, /^https:\/\/cdn\.jsdelivr\.net\/gh\/sankisuguya-create\/homeroom-tools@[0-9a-f]{40}\/apps\/homeroom-hub\/icon\.png$/);
 });
 test('最初の画面に、登録を安全に埋め込む', () => {
   const g = makeGas(code, { html: '<script>var HUB_BOOT="__HUB_BOOT__";</script>', props: { app_x1: JSON.stringify({ name: '</script><b>$&' }), app_z: 'こわれた', look: '{"skin":"clay"}' } });
