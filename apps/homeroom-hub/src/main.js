@@ -40,7 +40,7 @@ function snap() {
     } else if (l.feed) late.forEach(function (x) { if (x !== l) from = Math.max(from, together(b, x.base)); });
     /* 曲がり角を避けて、いちばん長い真っすぐな所の真ん中で切る */
     var run = [from, from]; for (var j = 1; j < b.p.length; j++) { var u = Math.max(from, b.len[j - 1]), v = Math.min(to, b.len[j]); if (v - u > run[1] - run[0]) run = [u, v]; }
-    var f = Math.min(1, (run[1] - run[0]) / 112); l.gap = 16 * f; l.curl = 36 * f; /* curl＝ちぎれた端の反りの大きさ */
+    var f = Math.min(1, (run[1] - run[0]) / 118); l.gap = 20 * f; l.curl = 36 * f; /* curl＝ちぎれた端の反りの大きさ */
     l.mark = at(b, (run[0] + run[1]) / 2); l.next = at(b, (run[0] + run[1]) / 2 + 4); l.wide = l.feed ? (set.length * STRAND) / 2 : 3; l.cut = nearest(l, l.mark); l.lead = true;
   });
 }

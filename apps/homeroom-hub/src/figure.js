@@ -196,7 +196,11 @@ function lineOn(g, l, time) {
     var bend = l.gap + l.curl * CURL[CURL.length - 1][0];
     cable(g, trace(l, 0, l.cut - bend).concat(torn(l, -1)), "bad", w, 3 * k);
     cable(g, torn(l, 1).reverse().concat(trace(l, l.cut + bend, l.L)), "bad", w, 3 * k);
-    if (l.lead) (l.st === "fail" ? cross : bang)(g, seamAt(l));
+    if (l.lead) {
+      var r = stand(l);
+      if (l.st === "fail") cross(g, r.mid);
+      else bang(g, r, [r.x, P(l.mark[0], l.mark[1], 0)[1]]);
+    }
   } else cable(g, trace(l, 0, l.L, time), hot ? "hot" : "cool", w, 3 * k);
   g.globalAlpha = al;
 }
@@ -211,38 +215,61 @@ function torn(l, side) {
     return P(p[0], p[1], 2 + l.curl * c[1]);
   });
 }
-/* 切れ目の、画面の上の位置（印を置く所）。両端の先の間 */
-function seamAt(l) {
+/* 切れ目の印：盤に垂直に立つ、細い「!」。切れ目の少し上に浮かせ、真下に影を落とす。
+   foot＝真下の床、x・y(h)＝画面の位置。真上から見る時は、つぶれて点にならないよう、手前へ起こす */
+function stand(l) {
   var m = P(l.mark[0], l.mark[1], 2),
-    n = P(l.next[0], l.next[1], 2);
-  /* 画面で縦に走る所では、反った端に重なるので、脇に置く */
-  if (Math.abs(n[1] - m[1]) > Math.abs(n[0] - m[0])) return [m[0] - l.wide * k - 16, m[1] - 4];
-  m = P(l.mark[0], l.mark[1], 2 + l.curl);
-  return [m[0], m[1] - 7];
+    n = P(l.next[0], l.next[1], 2),
+    s = Math.max(k, 0.62) /* 小さい画面でも読める大きさ */,
+    lift = 30;
+  /* 画面で縦に走る所では、反った端に重なるので、脇に立てる */
+  if (Math.abs(n[1] - m[1]) > Math.abs(n[0] - m[0])) {
+    lift = 8;
+    m[0] -= l.wide * k + 18;
+  }
+  return rod(m[0], m[1] - lift * k * Math.max(CT, 0.35), s, Math.max(CT, 0.7));
 }
-/* 届いていない印「!」 */
-function bang(g, q) {
+/* x・底の高さ・大きさ・立ち方から、棒の寸法を出す */
+function rod(x, y, s, up) {
+  return { x: x, y: y, s: s, up: up, mid: [x, y - 28 * s * up] };
+}
+function bang(g, r, foot) {
+  var v = function (h) {
+      return r.y - h * r.s * r.up;
+    },
+    w = 3.4 * r.s,
+    G = g.createLinearGradient(r.x - w, 0, r.x + w, 0),
+    arc = function (h, a, from) {
+      for (var i = 0; i <= 10; i++) {
+        var t = from + (Math.PI * i) / 10;
+        g.lineTo(r.x + Math.cos(t) * a * r.s, v(h + Math.sin(t) * a));
+      }
+    };
   g.save();
-  g.lineCap = "round";
-  /* 後ろの線にまぎれないよう、盤の色で縁を取ってから描く */
-  [
-    [pal.board, 10],
-    [pal.cut, 4.5],
-  ].forEach(function (c) {
-    g.strokeStyle = c[0];
-    g.lineWidth = c[1];
-    poly(g, [
-      [q[0], q[1] - 12],
-      [q[0], q[1]],
-    ]);
-    g.stroke();
-    poly(g, [
-      [q[0], q[1] + 8.5],
-      [q[0], q[1] + 8.6],
-    ]);
-    g.stroke();
+  if (foot) {
+    g.beginPath();
+    g.ellipse(foot[0], foot[1], 8 * r.s, 8 * r.s * ST, 0, 0, 7);
+    g.fillStyle = pal.paper ? "rgba(40,60,90,.28)" : "rgba(3,10,24,.45)";
+    g.fill();
+  }
+  (pal.paper ? ["#6b4303", "#c98a18", "#a86c06", "#5c3902"] : ["#e0a02a", "#ffe08a", "#ffd257", "#c98a18"]).forEach(function (c, i) {
+    G.addColorStop(i / 3, c);
   });
+  g.fillStyle = G;
+  g.beginPath();
+  arc(3.4, 3.4, 0);
+  arc(3.4, 3.4, Math.PI);
+  g.fill();
+  g.beginPath();
+  arc(53.4, 3.4, 0);
+  arc(15.2, 2.4, Math.PI);
+  g.closePath();
+  g.fill();
   g.restore();
+}
+/* 印の真ん中（画面の位置） */
+function seamAt(l) {
+  return stand(l).mid;
 }
 function cross(g, q) {
   g.strokeStyle = pal.cut;
@@ -448,11 +475,11 @@ function drawHub() {
     var s = seamAt(LINKS[seam]),
       say = mend(LINKS[seam]);
     gu.beginPath();
-    gu.arc(s[0], s[1], 19, 0, 7);
+    gu.arc(s[0], s[1], 24, 0, 7);
     gu.strokeStyle = pal.ink;
     gu.lineWidth = 2.5;
     gu.stroke();
-    label(gu, LINKS[seam].what + "：" + stat(LINKS[seam]) + (say ? "。押すと、" + say : ""), s[0], s[1] > 60 ? s[1] - 54 : s[1] + 28);
+    label(gu, LINKS[seam].what + "：" + stat(LINKS[seam]) + (say ? "。押すと、" + say : ""), s[0], s[1] > 64 ? s[1] - 58 : s[1] + 32);
   }
   if (hover && hover !== sel && !sel) {
     var n = NODES[hover],
@@ -590,7 +617,8 @@ function drawWire(g, w) {
     cable(g, part(w, o, c0 - e).concat(tip(-1)), "bad", 7, 4);
     cable(g, tip(1).reverse().concat(part(w, c0 + e, 1)), "bad", 7, 4);
     var m = pt(c0);
-    (l.st === "fail" ? cross : bang)(g, [m[0], m[1] - R - 5]);
+    if (l.st === "fail") cross(g, [m[0], m[1] - R - 5]);
+    else bang(g, rod(m[0], m[1] - R - 2, 0.8, 0.8));
   } else cable(g, part(w, f, 1), v === 3 ? "hot" : "cool", 7, 4);
 }
 /* 差し込み口。幹は1本なので、主役の側は1つだけ */
@@ -1196,8 +1224,10 @@ function find(X, Y) {
   var cut = Object.keys(LINKS).filter(function (i) {
     var l = LINKS[i];
     if (l.quiet || !broken(l)) return false;
-    var s = seamAt(l);
-    return Math.hypot(s[0] - X, s[1] - Y) < 22;
+    /* 「!」と、切れ目の、どちらを押してもよい */
+    return [seamAt(l), P(l.mark[0], l.mark[1], 2)].some(function (s) {
+      return Math.hypot(s[0] - X, s[1] - Y) < 22;
+    });
   })[0];
   if (cut) return { l: cut, n: LINKS[cut].b, cut: true };
   var best = null,
