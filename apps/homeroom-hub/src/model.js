@@ -132,6 +132,7 @@ var HubModel = (function () {
           if (old.icons.indexOf(i) < 0 && old.icons.length < 3) old.icons.push(i);
         });
         if (!l.quiet) old.quiet = false;
+        if (l.seat) old.seat = true;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -145,6 +146,7 @@ var HubModel = (function () {
         note: l.note || "",
         quiet: !!l.quiet,
         feed: !!l.feed,
+        seat: !!l.seat,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
