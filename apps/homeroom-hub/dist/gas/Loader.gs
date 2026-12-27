@@ -65,7 +65,7 @@ function hubRelease_() {
     } catch (e) { why = "GitHub に届きません（" + e.message + "）"; }
     if (rel && list[0] && list[0].at > rel.at) rel = list[0];
     if (!rel) { rel = list[0]; if (!rel) throw new Error(why); console.error(why + "。前に受け取った版を使います"); }
-    else if (!list[0] || list[0].ver !== rel.ver) PropertiesService.getScriptProperties().setProperty("HUB_LIST", JSON.stringify([rel].concat(list.filter(function (r) { return r.ver !== rel.ver; })).slice(0, 8)));
+    else if (!list[0] || list[0].ver !== rel.ver) PropertiesService.getScriptProperties().setProperty("HUB_LIST", JSON.stringify([rel].concat(list.filter(function (r) { return r.ver !== rel.ver; })).slice(0, 20)));
   }
   c.put("hub:rel", JSON.stringify(rel), why ? 60 : 300);
   return rel;

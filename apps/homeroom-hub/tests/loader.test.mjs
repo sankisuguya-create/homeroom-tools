@@ -57,6 +57,10 @@ test('新しい版が出たら替わる。開いたままの画面は、その�
   assert.throws(() => w.run('hubCall', 'c'.repeat(40), 'apiWho'), /開き直して/); // 知らない版は、取りに行かず、違う版でも動かさない
   w.cache = {}; w.down = { cdn: 1 }; assert.throws(() => w.run('hubCall', A, 'apiWho'), /開き直して/); assert.equal(w.run('hubCall', B, 'apiWho'), '2'); // 写しは、同じ版の画面にだけ使う
   assert.ok(!w.got.some(u => u.includes('cccc')));
+  // 1日に何回も更新が出ても、直近20版までは開いたままの画面が動く（21版より前は外れ、1件9KBに収まる）
+  w.down = {}; for (let i = 0; i < 19; i++) { const v = String(i).padStart(2, '0') + 'd'.repeat(38); w.sets[v] = w.main = make(v, `2026-12-27T${String(i + 3).padStart(2, '0')}:00:00Z`, small('v' + i)); w.later(); w.run('doGet'); }
+  assert.equal(w.run('hubCall', B, 'apiWho'), '2'); assert.throws(() => w.run('hubCall', A, 'apiWho'), /開き直して/);
+  assert.equal(JSON.parse(w.props.HUB_LIST).length, 20);
 });
 test('指紋の合わない物は動かさず、最後に動いた版で開く', () => {
   const w = world(one()); w.run('doGet'); const t = two(); t.text = { ...t.text, 'server.js': 'function hubOpen_(){ throw new Error("改変") }' };

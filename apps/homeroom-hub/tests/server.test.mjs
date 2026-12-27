@@ -286,17 +286,20 @@ test('席：一番新しい回が宿題チェックに届く。同じ席は書�
   w.b.soc['席'].splice(4, 1); w.sync(); assert.equal(w.b.hw['座席'].length, 4); // 人数が減ったら、余った行を空ける
   w.b.soc['席'].length = 1; r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.equal(w.b.hw['座席'].length, 4); // 記録が無くなっても、席は消さない
 });
-test('席：前の回の席なら新しくし、手で貼った席は次の席替えまで残す', () => {
+test('席：前の回の席なら新しくし、手で貼った席（一部の児童だけの席も含む）は次の席替えまで残す', () => {
   let w = seatWorld([...four(R1), ...four(R2, 7)], put4()); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(w.g.wrote, []);
+  w = seatWorld(four(R1), put4().slice(0, 2)); assert.equal(w.sync().to.hw.st, 'none'); assert.match(w.sync().to.hw.why, /手で貼った席/); assert.deepEqual(w.g.wrote, []); // 過去の回の一部だけと座標が重なっても、人数が違えば手入力として守る
   w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(w.g.wrote, []);
   w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
 });
-test('席：番号が合わない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
+test('席：番号が合わない・人数が大きく足りない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
   const stop = (w, st, re) => { const r = w.sync().to.hw; assert.equal(r.st, st, r.why); assert.match(r.why, re); assert.deepEqual(w.g.wrote, []); };
   const w = seatWorld([...four(R1), seatRow(R1, 9, 900, 60)]); stop(w, 'fail', /名簿にいない番号.*9番/);
   w.b.hw['名簿'].push(['', '5', '1', '9', '組子 09']); assert.equal(w.sync().to.hw.did, 1); // 直すと届く
+  const big = seatWorld(four(R1)); [5, 6, 7, 8].forEach(n => big.b.hw['名簿'].push(['', '5', '1', String(n), '組子 0' + n])); stop(big, 'fail', /名簿（8人）より席が4人分少ない/);
+  [7, 8].forEach(n => big.b.hw['転入転出'].push([String(n), '', '2026-04-30'])); assert.equal(big.sync().to.hw.did, 1); // 転出児を除いた在籍が6人（差2人）なら届く
   stop(seatWorld([...four(R1), seatRow(R1, 1, 5, 5)]), 'fail', /1番の席が2つ/); stop(seatWorld([...four(R1).slice(0, 3), seatRow(R1, 4, 100, 60)]), 'fail', /同じ場所/);
   let v = seatWorld(four(R1)); v.b.hw['座席'] = [['名前', 'x', 'y']]; stop(v, 'fail', /形が違います/);
   v = seatWorld(four(R1)); delete v.b.hw['日の品目']; stop(v, 'fail', /ちがうスプレッドシート/);
