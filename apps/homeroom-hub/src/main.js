@@ -107,7 +107,7 @@ function rebuild() {
     var n = NODES[i], s = STATUS[i] || {};
     if (!n.out && !n.paste && !n.url) off[i] = 1;
     n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0; /* 校務盤の名簿が、まだ届いていない */
-    n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
+    n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };

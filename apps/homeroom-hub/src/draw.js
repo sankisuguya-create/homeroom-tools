@@ -297,7 +297,7 @@ function why(i) {
     }),
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
-    c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
+    c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (n.paste) return rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");

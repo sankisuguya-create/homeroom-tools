@@ -1306,7 +1306,7 @@ function why(i) {
     }),
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
     v = level(i),
-    c = n.left ? "いつもの仕事：あと" + n.left + n.unit : "";
+    c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (n.paste) return rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
@@ -3749,7 +3749,7 @@ $("apps").addEventListener("click", function (e) {
   else if (d.probe !== undefined) {
     grab(); var m = /\/d\/([\w-]{20,})/.exec(draft.sheet || ""); if (!m) { $("probe").textContent = "シートのURLを貼ってください"; return; }
     busy($("probe"), "読んでいます"); var my = ++readable;
-    call("apiStatus", [[{ id: "t", read: d.probe, sheet: m[1] }]], function (r) { var s = r.apps.t; if (my === readable && $("probe")) $("probe").textContent = s.err ? s.err : "読めました" + (s.left ? "（あと" + s.left + s.unit + "）" : s.say ? "（" + s.say + "）" : ""); }, function (t) { if ($("probe")) $("probe").textContent = t; });
+    call("apiStatus", [[{ id: "t", read: d.probe, sheet: m[1] }]], function (r) { var s = r.apps.t; if (my === readable && $("probe")) $("probe").textContent = s.err ? s.err : "読めました" + (s.left ? "（" + (s.rest || "残り" + s.left + s.unit) + "）" : s.say ? "（" + s.say + "）" : ""); }, function (t) { if ($("probe")) $("probe").textContent = t; });
   }
   else if (d.del) {
     if (b.dataset.sure) { var map = {}; map[d.del] = null; call("apiSaveApps", [map], function (x) { editing = draft = null; took(x, "一覧から消しました"); list(); }, function (t) { $("err").textContent = t; }); }
@@ -3988,7 +3988,7 @@ function rebuild() {
     var n = NODES[i], s = STATUS[i] || {};
     if (!n.out && !n.paste && !n.url) off[i] = 1;
     n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0; /* 校務盤の名簿が、まだ届いていない */
-    n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
+    n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };

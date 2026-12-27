@@ -27,6 +27,7 @@ test('宿題：欠席・免除・転出を除いて、まだの人数を数え�
   assert.equal(r.at, '9:30'); assert.equal(r.apps.hw.left, 3); // 5番（記録なし）・12番（枠1がまだ）・26番（忘）。18番は欠席、30番は転出
   assert.deepEqual(r.apps.hw.cells, { n: 29, cols: 6, on: [4, 11, 25] });
   assert.equal(r.apps.once.left, 1); assert.deepEqual(r.apps.once.cells.on, [0]);
+  assert.equal(r.apps.hw.rest, 'きょうの宿題がまだの人が3人'); assert.equal(r.apps.once.rest, '全員そろっていない提出物が1件（懇談の希望）');
   assert.ok(!/児童|@/.test(JSON.stringify(r))); assert.deepEqual(g.wrote, []);
 });
 test('まだ始まっていない日・提出物なしの日は、残りを数えない', () => {
@@ -44,6 +45,7 @@ test('提出物：ちがうファイルは知らせ、まだ使っていない�
   assert.match(ask({ 'シート1': [['a']] }).err, /ちがうスプレッドシート/);
   const { [name]: rows, ...none } = b, r = ask(none); assert.match(r.say, /まだ使っていません/); assert.equal(r.left, undefined);
   assert.match(ask({ ...none, [name]: [rows[0]] }).say, /ありません/);
+  assert.equal(ask({ ...none, [name]: [rows[0], ...['ア', 'イ', '', 'エ'].map((n, i) => ['g' + i, n, '', '', '2026-05-01', '', '', '1', ''])] }).rest, '全員そろっていない提出物が4件（ア、イ、名前なし ほか）');
   assert.match(ask({ ...none, [name]: rows.map((x, i) => i ? [...x.slice(0, 7), Array.from({ length: 40 }, (_, k) => k + 1).join(','), ''] : x) }).say, /全員そろいました/);
 });
 test('「ハブ連携」シートを読む。きょうの物でなければ、残りの数は出さない', () => {
