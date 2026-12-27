@@ -8,14 +8,13 @@ const Master = (function(){
   const TTL = 300;
 
   function load(){
-    const c = CacheService.getScriptCache().get(KEY);
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
 
-    const ss = SpreadsheetApp.getActive();
     const subj = {};
 
     /* 教科マスタ */
-    const sv = ss.getSheetByName("教科マスタ").getDataRange().getValues();
+    const sv = sheetOf_("教科マスタ").getDataRange().getValues();
     for(let i = 1; i < sv.length; i++){
       const name = String(sv[i][0]).trim();
       if(!name) continue;
@@ -36,7 +35,7 @@ const Master = (function(){
     }
 
     /* 単元マスタ */
-    const uv = ss.getSheetByName("単元マスタ").getDataRange().getValues();
+    const uv = sheetOf_("単元マスタ").getDataRange().getValues();
     for(let i = 1; i < uv.length; i++){
       const sn = String(uv[i][0]).trim();
       if(!sn || !subj[sn]) continue;
@@ -52,7 +51,7 @@ const Master = (function(){
     Object.keys(subj).forEach(k => subj[k].units.sort((a, b) => a.from - b.from));
 
     const out = {subjects: subj};
-    CacheService.getScriptCache().put(KEY, JSON.stringify(out), TTL);
+    cache_().put(KEY, JSON.stringify(out), TTL);
     return out;
   }
 
@@ -75,7 +74,7 @@ const Master = (function(){
     return s.units.filter(u => no >= u.from && no <= u.to)[0] || null;
   }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
   return {load, subjectNames, subject, isOpen, unitOf, clearCache};
 })();

@@ -169,6 +169,7 @@ const sandbox = {
       getSpreadsheetTimeZone: () => "Asia/Tokyo",
       setSpreadsheetTimeZone: () => {},
       getSheetByName: fakeSheet,
+      getSheets: () => Object.keys(SHEETS).map(n => ({ getName: () => n })),
       getOwner: () => ({ getEmail: () => "sensei@example.ed.jp" }),
       deleteSheet: sh => { if(sh && sh.__name) delete SHEETS[sh.__name]; },
       insertSheet: n => { SHEETS[n] = [[]]; MAXR[n] = 1000; return fakeSheet(n) || {
@@ -191,6 +192,7 @@ const sandbox = {
   Utilities: { formatDate: (d, tz, fmt) => {
     const p = n => String(n).padStart(2, "0");
     if(fmt === "HH:mm") return p(d.getHours()) + ":" + p(d.getMinutes());
+    if(fmt === "yyyy-MM-dd") return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
     return d.toISOString();
   } },
   LockService: { getScriptLock: LOCK_FAKE },
@@ -618,6 +620,30 @@ ok("教科マスタに開始Noが無いのは △ 情報行（動くので × �
 SHEETS["教科マスタ"][0] = ["教科","時数","公開","開始No"];
 clockReal();
 
+console.log("■ 転入・転出");
+clockAt("2026-05-22T12:00:00+09:00");
+as("aoi@example.ed.jp");
+ok("児童は転入・転出を入れられない", "apiSaveMove('s09','out','2026-05-21').ok===false && apiAddStudent({no:20,name:'x',date:'2026-05-21'}).ok===false");
+as("sensei@example.ed.jp");
+ev("Store.saveAs('算数','s09',14,'A')");
+ok("最後に登校する日は、その日までは学級にいる", "apiSaveMove('s09','out','2026-05-22').ok && Roster.all().length===4");
+ok("翌日から、一覧に出ない。名簿の行は残る", "apiSaveMove('s09','out','2026-05-21').ok && Roster.all().length===3 && apiTeacherBoot().names.length===3 && Roster.every().length===4");
+ok("単元表・見取り・見る児童にも出ない", "apiUnitTable('算数','九九の表とかけ算').rows.length===3 && apiDashboard('算数').matrix.rows.length===3 && apiReadAs('算数','s01').roster.length===3");
+ok("記録は残り、個人カルテは見られる", "(function(){var c=apiStudentCarte('s09');return c.ok && c.student.gone && Store.readAll('算数',true)['s09'][14]==='A';})()");
+as("sakura@example.ed.jp");
+ok("転出した児童は開けない", "whoAmI().role==='unknown' && apiBoot().ok===false");
+as("sensei@example.ed.jp");
+ok("取り消すと戻る", "apiSaveMove('s09','out','').ok && Roster.all().length===4");
+ok("転入：名簿の終わりに足す。最初に登校した日の前は出ない",
+   "(function(){var r=apiAddStudent({no:'２０',name:'てん  にゅう',email:'Ten@example.ed.jp',date:'2026-05-23'});return r.ok && Roster.every().length===5 && Roster.all().length===4;})()");
+ok("その日から出る", "apiSaveMove('k2026n20','in','2026-05-22').ok && Roster.all().length===5 && Roster.byEmail('ten@example.ed.jp').name==='てん にゅう'");
+ok("同じ番号・前の年度の日付・逆の順は断る",
+   "!apiAddStudent({no:20,name:'x',date:'2026-05-22'}).ok && !apiSaveMove('s09','out','2026-03-31').ok && !apiSaveMove('k2026n20','out','2026-05-01').ok");
+ok("前の年度の日付は効かない", (function(){ SHEETS["名簿"][1][5] = "2026-03-20"; ev("Roster.clearCache()"); const n = ev("Roster.all().length"); SHEETS["名簿"][1][5] = ""; return n === 5; })());
+ok("見出しを足している", SHEETS["名簿"][0][4] === "最初に登校した日" && SHEETS["名簿"][0][5] === "最後に登校する日");
+ev("Store.saveAs('算数','s09',14,null)");
+SHEETS["名簿"].pop(); ev("clearAllCache()");
+
 console.log("■ 教師画面の入口");
 clockAt("2026-05-22T12:00:00+09:00");
 as("sakura@example.ed.jp");
@@ -1020,7 +1046,10 @@ ev("apiSaveLessonTitle('算数',1,'かけ算のきまり');");
 ok("記録の更新者にメールが入る（消去対象の列）",
    SHEETS["記録"].slice(1).some(r => r[5] === "sensei@example.ed.jp"));
 
+SHEETS["単元マスタ"][1][6] = true;
 ev("archiveYear();");
+ok("「児童に見せている」は写しに残り、新しい年度には持ち越さない",
+   SHEETS["単元マスタ_2026"][1][6] === true && SHEETS["単元マスタ"].slice(1).every(r => r[6] === false));
 ok("名簿_2026 に名簿が値で残る",
    SHEETS["名簿_2026"] && SHEETS["名簿_2026"][1][2] === "あおい"
    && SHEETS["名簿_2026"][1][3] === "aoi@example.ed.jp");
@@ -1042,6 +1071,36 @@ ev("clearAllCache()");
 ok("名簿を替えても名簿_2026の前年値は残る",
    SHEETS["名簿_2026"][1][2] === "あおい" && SHEETS["名簿_2026"][1][3] === "aoi@example.ed.jp");
 ok("新しい名簿が読める", "Roster.all()[0].name==='ひなた'");
+
+/* 過年度を見る（見るだけ） */
+ok("教科・単元・設定も写り、写しに教師メールは残らない",
+   SHEETS["単元マスタ_2026"].length === SHEETS["単元マスタ"].length && !!SHEETS["教科マスタ_2026"]
+   && SHEETS["設定_2026"].some(r => r[0] === "教師メール" && r[1] === ""));
+ok("今年度の画面は新しい名簿で、選べる過年度が付く",
+   "(function(){var b=apiTeacherBoot();return b.ok&&b.year===2027&&b.names.length===1&&b.years.join()==='2026';})()");
+ok("過年度の画面は前の年度の名簿と年度",
+   "(function(){var b=apiPast(2026,'apiTeacherBoot',[]);return b.ok&&b.year===2026&&b.names.some(function(s){return s.name==='あおい';});})()");
+const beforePast = JSON.stringify(SHEETS);
+ok("過年度の単元の表に前の年度の記号と見出しが出る",
+   "(function(){var t=apiPast(2026,'apiUnitTable',['算数','九九の表とかけ算',true]);" +
+   "return t.ok&&t.rows.some(function(r){return r.id==='s01'&&r.n>0;})&&t.lessonTitles['1']==='かけ算のきまり';})()");
+ok("過年度の期末評定と個人カルテも読める",
+   "apiPast(2026,'apiTermTable',['算数',0,true,null]).rows.length>1 && apiPast(2026,'apiStudentCarte',['s01']).ok");
+ok("過年度を見ても、今年度の表は今年度のまま（キャッシュが混ざらない）",
+   "(function(){var t=apiUnitTable('算数','九九の表とかけ算',false);return t.ok&&t.rows.length===1&&t.rows[0].id==='t01'&&t.rows[0].n===0&&PAST===0;})()");
+ok("過年度では書く口を断り、どのシートも変わらない",
+   "!apiPast(2026,'apiSaveAs',['算数','s01',1,'B']).ok && !apiPast(2026,'constructor',[]).ok && !apiPast(2025,'apiTeacherBoot',[]).ok");
+ok("過年度を見ただけでは、どのシートも変わらない", JSON.stringify(SHEETS) === beforePast);
+const mast_ = SHEETS["単元マスタ_2026"]; delete SHEETS["単元マスタ_2026"];
+ok("単元の写しが無い年度は、今の単元で読む", "apiPast(2026,'apiUnitTable',['算数','九九の表とかけ算',true]).ok");
+SHEETS["単元マスタ_2026"] = mast_;
+as("sakura@example.ed.jp");
+ok("教師でなければ過年度を読めない", "!apiPast(2026,'apiTeacherBoot',[]).ok");
+as("sensei@example.ed.jp");
+/* 校務盤が年度だけ先に進めた時：前の年度の記録がキャッシュから出ない */
+ev("apiUnitTable('算数','九九の表とかけ算',false); CacheService.getScriptCache().put('rec|算数|t01','[[\"x\"]]',60); CacheService.getScriptCache().put('cfgYear','2026',60);");
+ok("年度が外から進んだら、前の年度のキャッシュを捨てる",
+   "(function(){Config.clearCache();Config.year();return CacheService.getScriptCache().get('rec|算数|t01')===null;})()");
 
 /* 保存直後の再実行は行を重ねない（二度押し・冪等は「最終保存日時」で守る） */
 const rosterSnapshotLen = SHEETS["名簿_2026"].length;
@@ -1135,6 +1194,35 @@ ev("configSet({'最終保存日時': new Date(Date.now() - 60*24*3600*1000)});")
 ev("archiveYear();");
 ok("日が経てば今年度を普通に保存できる",
    SHEETS["名簿_2031"] && ev("Config.year()") === 2032);
+
+/* ---- 年度替わりを、教師画面だけで行う ---- */
+console.log("\n[年度替わり（教師画面）]");
+{
+  Object.keys(SHEETS).filter(n => /_\d{4}$/.test(n)).forEach(n => { delete SHEETS[n]; });
+  ev("configSet({'年度':2025,'最終保存年度':2024,'最終保存日時':'','学級':'3年1組'}); clearAllCache();");
+  SHEETS["名簿"] = [["児童ID","出席番号","氏名","メール","最初に登校した日","最後に登校する日"], ["a1",1,"旧 一","old1@example.ed.jp","",""], ["a2",2,"旧 二","","","2025-10-01"], ["a3",3,"旧 三","","",""]];
+  SHEETS["記録"] = [SHEETS["記録"][0], ["算数","a1",1,"A",new Date("2025-06-01T09:00:00+09:00"),"old1@example.ed.jp"]];
+  const X = {text:"番号\t氏名\tメール\n1\t新　一\tNEW1@example.ed.jp\n２\t新 二\t", grade:"4", cls:"2"};
+  const before = JSON.stringify(SHEETS), see = ev("apiYearTurn(" + JSON.stringify(X) + ")");
+  ok("見せるだけでは1件も書かない", see.ok && !see.stop && JSON.stringify(SHEETS) === before && /2025年度の控えを作る/.test(see.say[0]) && /4年2組の2人/.test(see.say.join()));
+  const roster = JSON.stringify(SHEETS["名簿"]), rec = JSON.stringify(SHEETS["記録"]);
+  const done = ev("apiYearTurn(" + JSON.stringify(X) + "," + JSON.stringify(see.sig) + ")");
+  ok("控えを作り、年度・学級・名簿が新しくなり、記録は空になる" + (done.ok ? "" : "（" + done.why + "）"), done.ok && JSON.stringify(SHEETS["名簿_2025"]) === roster && JSON.stringify(SHEETS["記録_2025"]) === rec
+     && ev("Config.year()") === 2026 && ev("Config.className()") === "4年2組" && SHEETS["記録"].length === 1
+     && ev("Roster.every().map(s=>s.id+s.name+s.email).join()") === "k2026n01新 一new1@example.ed.jp,k2026n02新 二" && !SHEETS["名簿"][2][5]);
+  { const keep = JSON.stringify(SHEETS), back = () => { const k = JSON.parse(keep); Object.keys(SHEETS).forEach(n => { delete SHEETS[n]; }); Object.assign(SHEETS, k); ev("clearAllCache()"); };
+    /* 前の年度の控えだけがあり、最終保存年度の印が無い（途中で止まった）時も、今年度に進める */
+    ev("configSet({'年度':2025,'最終保存年度':0,'最終保存日時':new Date()}); clearAllCache();"); ["名簿", "記録", "確定", "メモ"].forEach(n => { delete SHEETS[n + "_2025"]; }); SHEETS["名簿_2024"] = SHEETS["名簿"].map(r => r.slice()); SHEETS["記録"].push(["算数","k2026n01",1,"A","2026-03-01",""]);
+    const a = ev("apiYearTurn(" + JSON.stringify(X) + ")"), b = ev("apiYearTurn(" + JSON.stringify(X) + "," + JSON.stringify(a.sig) + ")");
+    ok("保存の印が欠けていても進む" + (b.ok ? "" : "（" + b.why + "）"), b.ok && ev("Config.year()") === 2026 && SHEETS["記録_2025"].length === 2 && SHEETS["記録"].length === 1);
+    ev("configSet({'年度':2025}); clearAllCache();"); SHEETS["記録"].push(["算数","k2026n02",1,"B","2026-03-02",""]);
+    ok("中身の違う控えがあれば、消さずに止まる", /中身が違います/.test(ev("apiYearTurn(" + JSON.stringify(X) + ")").stop) && ev("apiYearTurn(" + JSON.stringify(X) + ",'x')").ok === false && SHEETS["記録"].length === 2);
+    back(); }
+  ok("記録がまだ無ければ、名簿だけを入れ替え直せる（途中で止まった時の続き）", (() => { const a = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'})"); const b = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'}," + JSON.stringify(a.sig) + ")"); return b.ok && ev("Roster.every().length") === 1 && ev("Config.year()") === 2026 && !SHEETS["名簿_2026"]; })());
+  SHEETS["記録"].push(["算数","k2026n01",1,"A",new Date("2026-05-01T09:00:00+09:00"),""]);
+  ok("今年度の記録があれば止まる", /入れ替えられません/.test(ev("apiYearTurn(" + JSON.stringify(X) + ")").stop) && ev("apiYearTurn(" + JSON.stringify(X) + ",'x')").ok === false && ev("Roster.every().length") === 1);
+  ok("読めない名簿は、わけを言う", /2回あります/.test(ev("apiYearTurn({text:'1 あ\\n1 い',grade:1,cls:1})").why) && /学年と組/.test(ev("apiYearTurn({text:'1 あ'})").why));
+}
 
 /* ---- テンプレートとして開けるか ----
    doGet は dist の html を createTemplateFromFile で読む。GAS は文字列の中でも

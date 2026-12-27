@@ -236,6 +236,9 @@ details.ltbox summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(
 .ltitem{display:flex;align-items:center;gap:6px;font-size:12px}
 .ltitem span{font-family:var(--font-mono);color:var(--ink-faint);min-width:34px}
 .ltitem input{flex:1;min-width:0;font-size:12px;padding:3px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink)}
+.mvh{font-size:13px;width:34px}
+.mvrow{display:flex;align-items:center;gap:10px;font-size:13px;min-height:36px;border-top:1px solid var(--rule)}
+.mvrow span{width:420px}
 .carte-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .carte-subj{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;
   display:flex;flex-direction:column;gap:8px;page-break-inside:avoid}
@@ -244,6 +247,11 @@ details.ltbox summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(
 .carte-subj-top h3{margin:0;font-size:15px}
 .carte-ranks{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;align-items:center}
 svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
+/* 過年度を見ている間：帯に色を付け、直す操作は出さない */
+.past .top{background:#FFE9A8;border-bottom:4px dashed var(--ink);padding:10px 12px}
+.past .edit,.past #ratedBtn,.past #unitUnlockBtn,.past #carteUnlockBtn,.past [data-stunlock],.past [data-reason]:not(.has),.past [data-treason]:not(.has){display:none!important}
+.past #unitTbl .chip{cursor:default}
+#yearBox{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
 @media print{
   body{background:#fff;font-size:12px}
   .top,.noprint,.busy,.errbar,.picker,.picker-bg{display:none!important}
@@ -257,6 +265,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
 <div class="wrap">
   <div class="top">
     <h1><b id="cls">…</b> 主体的に学習に取り組む態度<small id="meta"></small></h1>
+    <span id="yearBox" class="hidden"><span id="yearNote"></span><select class="plain" id="yearSel" aria-label="年度"></select><button type="button" class="btn" id="yearNow">今年度に戻る</button></span>
     <div class="seg tabs" id="tabs"></div>
     <div class="seg" id="subjSeg"></div>
     <a class="btn ghost" id="sheetLink" target="_blank" rel="noopener"
@@ -302,20 +311,20 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       <h2>単元</h2>
       <div class="actions">
         <select class="plain" id="unitSel"></select>
-        <button class="btn ghost" id="ratedBtn"></button>
-        <button class="btn ghost" id="unitUnlockBtn" title="この単元だけ今日いっぱい児童が昨日までの分も直せるようにする"></button>
-        <button class="btn ghost" id="adoptAll">この単元の仮値を採用</button>
-        <button class="btn ghost" id="adoptAllUnits" title="この教科の全単元について、未採用かつ記入率80%以上の仮値をまとめて採用">全単元の仮値をまとめて採用</button>
+        <button class="btn ghost edit" id="ratedBtn"></button>
+        <button class="btn ghost edit" id="unitUnlockBtn" title="この単元だけ今日いっぱい児童が昨日までの分も直せるようにする"></button>
+        <button class="btn ghost edit" id="adoptAll">この単元の仮値を採用</button>
+        <button class="btn ghost edit" id="adoptAllUnits" title="この教科の全単元について、未採用かつ記入率80%以上の仮値をまとめて採用">全単元の仮値をまとめて採用</button>
         <button class="btn ghost" id="unitRefresh" title="スプレッドシートから最新を読み直す">↻ 再読込</button>
         <span class="note" id="fillNote"></span>
         <span class="note" id="ruleText"></span>
       </div>
-      <details class="ltbox" id="ltBox">
+      <details class="ltbox edit" id="ltBox">
         <summary>授業No.の見出し・ページメモを編集（児童のセルとピッカーに表示）</summary>
         <div class="ltgrid" id="ltGrid"></div>
       </details>
     </section>
-    <section style="margin-top:14px">
+    <section class="edit" style="margin-top:14px">
       <h2>一斉入力</h2>
       <div class="card actions">
         <span class="note">No.</span>
@@ -348,7 +357,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       </div>
 
       <!-- 自明導線：固定3列の段階ノード帯（展開・開通しても既存ノードの座標は動かない） -->
-      <div class="tflow-rail" role="tablist" aria-label="期末評定の手順">
+      <div class="tflow-rail edit" role="tablist" aria-label="期末評定の手順">
         <button type="button" class="tnode active" id="termStep1" data-tstep="1">
           <span class="tnode-hd">
             <span class="tnode-ttl"><span class="tnode-no">1</span>基準と分布</span>
@@ -373,7 +382,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       </div>
 
       <!-- 選択段階のコンテキスト操作帯（時点最小の選択肢・主操作は常に高々1つ） -->
-      <div class="twork twork-stack">
+      <div class="twork twork-stack edit">
         <div id="termPane1" class="tpane" style="display:flex;flex-direction:column;gap:10px">
           <div class="twork-row">
             <div class="actions">
@@ -450,7 +459,7 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
         <button class="btn ghost" id="cartePrev">◀ 前の児童</button>
         <select class="plain" id="carteSel"></select>
         <button class="btn ghost" id="carteNext">次の児童 ▶</button>
-        <button class="btn ghost" id="carteUnlockBtn"></button>
+        <button class="btn ghost edit" id="carteUnlockBtn"></button>
         <button class="btn" id="cartePrint" style="margin-left:auto">印刷 / PDF保存</button>
       </div>
       <div id="carteBody" style="display:flex;flex-direction:column;gap:14px"></div>
@@ -496,6 +505,43 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       <p class="note">記号は児童のやる気のために実態より上へ振ってあるので、記号と評定は一致しない。
         実際に A 評定になるのは <b>A+ 以上</b>。記号の A や A− は評定では B に落ちる。
         <b>閉室はロック時刻と同じ瞬間</b>に起きる。</p>
+    </section>
+    <section style="margin-top:14px">
+      <h2>転入・転出</h2>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="actions">
+          <b class="mvh">転出</b><select class="plain" id="mvKid" aria-label="転出する児童"></select>
+          <label class="note" for="mvOut">最後に登校する日</label><input class="txt" type="date" id="mvOut">
+          <button class="btn" id="mvOutGo">転出にする</button>
+        </div>
+        <div class="actions">
+          <b class="mvh">転入</b><input class="txt num" id="mvNo" inputmode="numeric" placeholder="番号" aria-label="番号">
+          <input class="txt" id="mvName" placeholder="氏名（姓と名の間に空白）" aria-label="氏名" style="width:190px">
+          <input class="txt" id="mvMail" placeholder="メール（後でもよい）" aria-label="メール" style="width:210px">
+          <label class="note" for="mvIn">最初に登校した日</label><input class="txt" type="date" id="mvIn">
+          <button class="btn" id="mvInGo">転入を足す</button>
+        </div>
+        <div id="mvList"></div>
+        <p class="note">転出した児童は、翌日から一覧・集計・書き出しに出ず、画面も開けない。記録は消えず、個人カルテの最後に「（転出）」で残る。
+          校務盤から名簿を配ると、いなくなった児童は転出、増えた児童は転入で入る。</p>
+      </div>
+    </section>
+    <section style="margin-top:14px">
+      <h2>新しい年度の名簿に替える</h2>
+      <details class="card" id="ytBox"><summary>自分の組の名簿を貼って、年度を進める</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <p class="note">前の年度の名簿・記録・評定の控えを作ってから、新しい学級の名簿に入れ替える。前の年度は、上の年度の欄で見られる。
+            校務盤で名簿を配る時は、校務盤が同じことをするので要らない。</p>
+          <label class="note" for="ytText">番号・氏名・メールの列を、表からコピーして貼る（メールは後でもよい）</label>
+          <textarea class="txt" id="ytText" rows="6" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box"></textarea>
+          <div class="actions">
+            <input class="txt num" id="ytGrade" inputmode="numeric" placeholder="学年" aria-label="学年">
+            <input class="txt num" id="ytCls" inputmode="numeric" placeholder="組" aria-label="組">
+            <button class="btn" id="ytSee">内容を確かめる</button>
+          </div>
+          <div id="ytOut" role="status"></div>
+        </div>
+      </details>
     </section>
     <section style="margin-top:14px">
       <h2>教科</h2>
@@ -588,25 +634,38 @@ const BUSY_MSG = {
   apiAdoptAll:"採用しています", apiAdoptAllUnits:"全単元の仮値を採用しています",
   apiAdoptRanks:"採用しています",
   apiBulk:"全員に入れています", apiSaveUnits:"単元を保存しています",
+  apiYearTurn:"年度替わりの内容を確かめています", apiSaveMove:"名簿を直しています", apiAddStudent:"名簿に足しています",
   apiSaveRule:"設定を保存しています", apiSaveSubject:"教科を保存しています",
   apiSetRated:"単元の評価をしています", apiExportTerm:"書き出しています",
   apiExportAllSubjects:"全教科一覧を書き出しています"
 };
-function call(fn, args, done){
+/* 過年度を見ている間は、読む口だけを、その年度の写しから読む（Year.gs の apiPast）。書く口は送らない */
+let pastYear = 0;
+const PAST_READ = {apiTeacherBoot:1, apiUnitTable:1, apiTermTable:1, apiStudentCarte:1};
+function route(fn, args){ return pastYear ? ["apiPast", [pastYear, fn, args || []]] : [fn, args || []]; }
+function pastStop(fn){
+  if(!pastYear || PAST_READ[fn]) return false;
+  showErr("過年度は見るだけです。直せません。"); return true;
+}
+function call(fn, args, done, fail){
   hideErr();
+  if(pastStop(fn)) return;
   busy(true, BUSY_MSG[fn] || "処理中");
+  const go = route(fn, args);
   google.script.run
     .withSuccessHandler(function(r){
       busy(false);
-      if(!r || !r.ok){ showErr((r && r.why) || "できませんでした"); return; }
+      if(!r || !r.ok){ showErr((r && r.why) || "できませんでした"); if(fail) fail(); return; }
       try{ done(r); }catch(e){ showErr("画面を つくれませんでした（" + e.message + "）"); }
     })
-    .withFailureHandler(function(e){ busy(false); showErr("つうしんが できませんでした"); })
-    [fn].apply(null, args || []);
+    .withFailureHandler(function(e){ busy(false); showErr("つうしんが できませんでした"); if(fail) fail(); })
+    [go[0]].apply(null, go[1]);
 }
 /* 1マス修正・1人分の採用など軽量操作は全画面オーバーレイを出さずに裏で保存する。 */
 function callSilent(fn, args, done, fail){
   hideErr();
+  if(pastStop(fn)){ if(fail) fail(); return; }
+  const go = route(fn, args);
   tSavingCount++;
   google.script.run
     .withSuccessHandler(function(r){
@@ -622,8 +681,38 @@ function callSilent(fn, args, done, fail){
       showErr("つうしんが できませんでした");
       if(fail) fail();
     })
-    [fn].apply(null, args || []);
+    [go[0]].apply(null, go[1]);
 }
+
+/* ---------------- 年度の切り替え ---------------- */
+let thisYear = 0;
+function renderYear(){
+  if(!pastYear) thisYear = B.year;
+  const ys = (B.years || []).filter(y => y !== thisYear);
+  document.body.classList.toggle("past", !!pastYear);
+  $("yearBox").classList.toggle("hidden", !ys.length);
+  $("yearNote").textContent = pastYear ? "過年度（見るだけ）" : "";
+  $("yearNow").classList.toggle("hidden", !pastYear);
+  $("yearSel").innerHTML = [thisYear].concat(ys).map(y => '<option value="' + (y === thisYear ? 0 : y) + '"' +
+    ((y === thisYear ? 0 : y) === pastYear ? " selected" : "") + '>' + y + '年度' + (y === thisYear ? "（今年度）" : "") + '</option>').join("");
+}
+/* 保存の途中では替えない（遅れて届いた保存の返事で、ほかの年度の表を描き直さないため） */
+function setYear(y){
+  if(y === pastYear) return;
+  if(tSavingCount > 0 || busyDepth > 0){ renderYear(); say("保存中です。終わってから、もう一度選んでください", true); return; }
+  closeTeacherPicker();
+  if(tSyncTimer){ clearTimeout(tSyncTimer); tSyncTimer = null; }
+  tSyncSeq++; termSeq++; uSend();
+  const was = pastYear;
+  pastYear = y;
+  call("apiTeacherBoot", [], r => {
+    unitName = null; unitData = null; termData = null; termStageKey = ""; dashData = null; carteId = null; unitFilter = "all";
+    if(pastYear && (tab === "dash" || tab === "setup")) tab = "unit";
+    applyBoot(r);
+  }, () => { pastYear = was; renderYear(); });
+}
+$("yearSel").onchange = () => setYear(Number($("yearSel").value));
+$("yearNow").onclick = () => setYear(0);
 
 /* ---------------- 上部 ---------------- */
 function renderTop(){
@@ -637,7 +726,9 @@ function renderTop(){
   $("cls").textContent = B.className;
   $("meta").textContent = B.year + "年度　" + B.names.length + "名　粘り強さ・自己調整のノート評価";
 
-  const tabs = [["dash","見取り"],["unit","単元ごと"],["term","期末評定"],["carte","個人カルテ"],["setup","設定"]];
+  renderYear();
+  const tabs = [["dash","見取り"],["unit","単元ごと"],["term","期末評定"],["carte","個人カルテ"],["setup","設定"]]
+    .filter(t => !pastYear || (t[0] !== "dash" && t[0] !== "setup"));   /* 見取りは「今週」の画面、設定は直す画面 */
   $("tabs").innerHTML = "";
   tabs.forEach(([k, label])=>{
     const b = document.createElement("button");
@@ -839,7 +930,7 @@ function renderUnitFilters(t){
   bar.innerHTML = defs.map(([k, label]) =>
     '<button type="button" class="fbtn" data-f="' + k + '" aria-pressed="' + (unitFilter === k) + '">' +
     label + '</button>').join("") +
-    '<span class="note" style="margin-left:auto">マスを押すと代理入力できます（横送り／縦送りで連続入力可）</span>';
+    '<span class="note edit" style="margin-left:auto">マスを押すと代理入力できます（横送り／縦送りで連続入力可）</span>';
 }
 $("unitFilters").addEventListener("click", e=>{
   const b = e.target.closest("button[data-f]");
@@ -944,7 +1035,7 @@ function unitRowHTML(r, t){
     '<td class="warncell' + (r.c ? "" : " zero") + '">' + r.c + '</td>' +
     '<td class="warncell' + (r.d ? "" : " zero") + '">' + r.d + '</td>' +
     '<td><select class="final' + (chosen && r.prov && chosen !== r.prov ? " changed" : "") + '" data-id="' + r.id + '"' +
-      (belowRate ? ' disabled title="記入率が80%未満のため未評価です"' : '') + '>' +
+      (pastYear ? ' disabled' : belowRate ? ' disabled title="記入率が80%未満のため未評価です"' : '') + '>' +
       '<option value="">-（未評価）</option>' +
       B.syms.map(s => '<option value="' + s + '"' + (s === chosen ? " selected" : "") + '>' + s + '</option>').join("") +
       '</select> ' +
@@ -987,7 +1078,7 @@ function drawUnitTable(t){
     label + sortMark(key) + '</th>';
 
   let h = '<thead><tr>' + thSort("roster", "児童") +
-          '<th>入力のならび（押すと1マス直せる）</th>' +
+          '<th>入力のならび' + (pastYear ? '' : '（押すと1マス直せる）') + '</th>' +
           thSort("rate", "入力") + '<th>休</th><th>/</th>' +
           thSort("prov", "仮値") + thSort("diff", "学級差") +
           '<th>全体</th><th>最高</th><th>' + TOP_FROM + '↑</th>' +
@@ -1032,6 +1123,7 @@ $("unitTbl").addEventListener("click", e=>{
   if(rbtn && unitData){
     const sid = rbtn.dataset.reason, nm = rbtn.dataset.rname;
     const cur = (unitData.reasons && unitData.reasons[sid]) || "";
+    if(pastYear){ alert(nm + "（" + unitName + "）の調整理由：\n\n" + cur); return; }
     const next = prompt(nm + "（" + unitName + "）の調整理由メモ（空で削除）:", cur);
     if(next === null || next.trim() === cur) return;
     callSilent("apiSaveReason", [subject, sid, "単元", unitName, next], r=>{
@@ -1051,7 +1143,7 @@ $("unitTbl").addEventListener("click", e=>{
   }
 
   const chip = e.target.closest ? e.target.closest(".chip") : null;
-  if(!chip) return;
+  if(!chip || pastYear) return;
   /* 保存中のマスは開かない。同じマスの保存が2本同時に走ると、サーバで
      後から押した値が先に書かれて、前の値で上書きされることがある。 */
   if(chip.classList.contains("saving")){ say("No." + chip.dataset.no + " は保存中です"); return; }
@@ -1499,7 +1591,7 @@ function renderTermTable(){
       r.per.map(p => '<td><span class="chip ' + (p ? clsOf(p) : "none") + '"' + (p ? '' : ' title="未評価"') + '>' + (p || "-") + '</span></td>').join("") +
       '<td class="num">' + (ev.sym || "—") + '</td>' +
       '<td>' + (ev.rank ? '<span class="rank ' + ev.rank + '">' + ev.rank + '</span>' : "—") + '</td>' +
-      '<td><select class="final' + (ev.rank && chosen !== ev.rank ? " changed" : "") + '" data-id="' + r.id + '">' +
+      '<td><select class="final' + (ev.rank && chosen !== ev.rank ? " changed" : "") + '" data-id="' + r.id + '"' + (pastYear ? " disabled" : "") + '>' +
         ["", "A", "B", "C"].map(k => '<option value="' + k + '"' + (k === chosen ? " selected" : "") + '>' +
           (k || "—") + '</option>').join("") + '</select> ' +
         '<button type="button" class="iconbtn' + (reason ? ' has' : '') + '" data-treason="' + r.id + '" data-rname="' + esc(r.name) + '"' +
@@ -1579,6 +1671,7 @@ const U_NAMES = {termHelpBtn:"説明", toggleSimBtn:"試算の開閉", simReset:
   copyRanks:"縦コピー", exportBtn:"通知表の表", exportAllBtn:"全教科一覧"};
 function uLog(name, primary, value){
   const now = Date.now();
+  if(pastYear) return;
   if(!uWork || now - uLast > U_IDLE){
     uWork = "w" + now.toString(36) + Math.random().toString(36).slice(2, 5);
     uLap = 1; uStage = 0;
@@ -1732,19 +1825,25 @@ $("exportAllBtn").onclick = ()=> closeExportMenu() || call("apiExportAllSubjects
   say("全" + r.subjects + "教科をシート「" + r.sheet + "」に書き出した"));
 
 /* ---------------- 個人カルテ（全教科まとめ・面談／所見用） ---------------- */
+/* いまの児童の後に、転出した児童を並べる（転出先へ渡す記録を見る時のため）。転入の日がまだ先の児童は出さない */
+function carteKids(){
+  if(!B) return [];
+  return (B.names || []).concat((B.moves || []).filter(s => !s.here && s.out && !B.names.some(x => x.id === s.id)).map(s => ({id:s.id, no:s.no, name:s.name + "（転出）"})));
+}
 function loadCarte(){
-  if(!B || !B.names || !B.names.length){
+  const kids = carteKids();
+  if(!kids.length){
     $("carteBody").innerHTML = '<div class="card note">名簿に児童がいません。</div>';
     return;
   }
-  if(!carteId || !B.names.some(s => s.id === carteId)) carteId = B.names[0].id;
+  if(!carteId || !kids.some(s => s.id === carteId)) carteId = kids[0].id;
   const sel = $("carteSel");
-  sel.innerHTML = B.names.map(s =>
+  sel.innerHTML = kids.map(s =>
     '<option value="' + s.id + '"' + (s.id === carteId ? ' selected' : '') + '>' +
     s.no + '番 ' + esc(s.name) + '</option>').join("");
-  const idx = B.names.findIndex(s => s.id === carteId);
+  const idx = kids.findIndex(s => s.id === carteId);
   $("cartePrev").disabled = idx <= 0;
-  $("carteNext").disabled = idx < 0 || idx >= B.names.length - 1;
+  $("carteNext").disabled = idx < 0 || idx >= kids.length - 1;
   call("apiStudentCarte", [carteId], drawCarte);
 }
 function miniTrendSVG(pts){
@@ -1813,12 +1912,14 @@ function drawCarte(c){
 }
 $("carteSel").onchange = ()=>{ carteId = $("carteSel").value; loadCarte(); };
 $("cartePrev").onclick = ()=>{
-  const idx = B.names.findIndex(s => s.id === carteId);
-  if(idx > 0){ carteId = B.names[idx - 1].id; loadCarte(); }
+  const kids = carteKids();
+  const idx = kids.findIndex(s => s.id === carteId);
+  if(idx > 0){ carteId = kids[idx - 1].id; loadCarte(); }
 };
 $("carteNext").onclick = ()=>{
-  const idx = B.names.findIndex(s => s.id === carteId);
-  if(idx >= 0 && idx < B.names.length - 1){ carteId = B.names[idx + 1].id; loadCarte(); }
+  const kids = carteKids();
+  const idx = kids.findIndex(s => s.id === carteId);
+  if(idx >= 0 && idx < kids.length - 1){ carteId = kids[idx + 1].id; loadCarte(); }
 };
 $("cartePrint").onclick = ()=> window.print();
 
@@ -1873,6 +1974,8 @@ function renderSetup(){
   wireFeat("togRefl",   "ひとことふりかえり", "showReflection", !!feat.reflection);
   wireFeat("togTitle",  "授業No.見出し", "showLessonTitle", !!feat.lessonTitle);
 
+  drawMoves();
+
   let h = '<thead><tr><th>教科</th><th style="width:96px">開始No</th>' +
           '<th style="width:96px">時数</th><th style="width:96px">範囲</th>' +
           '<th style="width:150px">児童に見せる</th></tr></thead><tbody>';
@@ -1916,6 +2019,48 @@ function renderSetup(){
   editUnits = ((B.subjects[subject] || {}).units || []).map(u => ({...u}));
   drawUnitEdit();
 }
+
+/* 転入・転出。日付の既定はきょう */
+function drawMoves(){
+  const list = B.moves || [], d = new Date(), p = n => String(n).padStart(2, "0");
+  const today = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  const md = x => Number(x.slice(5, 7)) + "/" + Number(x.slice(8));
+  $("mvKid").innerHTML = '<option value="">児童をえらぶ</option>' + list.filter(s => !s.out).map(s =>
+    '<option value="' + esc(s.id) + '">' + s.no + '番 ' + esc(s.name) + '</option>').join("");
+  if(!$("mvOut").value) $("mvOut").value = today;
+  if(!$("mvIn").value)  $("mvIn").value  = today;
+  const rows = [];
+  list.forEach(s => {
+    if(s.out) rows.push([s, "out", "最後に登校する日 " + md(s.out) + (s.here ? "" : "（転出）")]);
+    if(s.in)  rows.push([s, "in",  "最初に登校した日 " + md(s.in)]);
+  });
+  $("mvList").innerHTML = rows.map(r => '<div class="mvrow"><span>' + r[0].no + '番 ' + esc(r[0].name) + '　' + r[2] +
+    '</span><button class="btn ghost" data-mv="' + esc(r[0].id) + '" data-kind="' + r[1] + '">日付を取り消す</button></div>').join("");
+  $("mvList").querySelectorAll("button[data-mv]").forEach(b => {
+    b.onclick = ()=> call("apiSaveMove", [b.dataset.mv, b.dataset.kind, ""], ()=>{ say("取り消した"); reload(); });
+  });
+}
+$("mvOutGo").onclick = ()=>{
+  if(!$("mvKid").value){ showErr("転出する児童をえらんでください"); return; }
+  call("apiSaveMove", [$("mvKid").value, "out", $("mvOut").value], ()=>{ say("転出を入れた"); reload(); });
+};
+$("mvInGo").onclick = ()=> call("apiAddStudent",
+  [{no:$("mvNo").value, name:$("mvName").value, email:$("mvMail").value, date:$("mvIn").value}], ()=>{
+    say("名簿に足した"); $("mvNo").value = $("mvName").value = $("mvMail").value = ""; reload(); });
+
+/* 年度替わり。貼る → 内容を確かめる → 替える。貼り直したら、確かめるところからやり直す */
+function ytForm(){ return {text:$("ytText").value, grade:$("ytGrade").value, cls:$("ytCls").value}; }
+["ytText", "ytGrade", "ytCls"].forEach(id => { $(id).oninput = ()=>{ $("ytOut").innerHTML = ""; }; });
+$("ytSee").onclick = ()=>{
+  const x = ytForm();
+  call("apiYearTurn", [x], r => {
+    if(r.stop){ $("ytOut").innerHTML = '<p class="note"><b>' + esc(r.stop) + '</b></p>'; return; }
+    $("ytOut").innerHTML = '<b>次のことをする</b><ul style="margin:6px 0 10px;padding-left:1.4em;line-height:1.7">' +
+      r.say.map(s => '<li>' + esc(s) + '</li>').join("") + '</ul><button class="btn" id="ytGo">この内容で替える</button>';
+    $("ytGo").onclick = ()=> call("apiYearTurn", [x, r.sig], ()=>{
+      say("新しい年度の名簿に替えた"); $("ytText").value = ""; $("ytOut").innerHTML = ""; $("ytBox").open = false; reload(); });
+  });
+};
 
 function validateUnitEdit(){
   const subj = B.subjects[subject] || {};

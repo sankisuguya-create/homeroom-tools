@@ -11,10 +11,11 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     const trim = () => { while (rows.length && rows[rows.length - 1].every(x => x === '')) rows.pop(); };
     const mark = () => { wrote.push(id + '/' + n); };
     return {
-      getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)), getMaxRows: () => Math.max(rows.length, 40), insertRowsAfter: () => {},
+      getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)), getMaxRows: () => Math.max(rows.length, 40), insertRowsAfter: () => {}, getMaxColumns: () => Math.max(26, ...rows.map(r => r.length)), insertColumnsAfter: () => {},
       getRange: (r, c, h = 1, w = 1) => ({
         getDisplayValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => cellOf((rows[r - 1 + i] || [])[c - 1 + j]))),
         setValues: v => { assertShape(v, h, w); v.forEach((a, i) => a.forEach((x, j) => put(r + i, c + j, x))); trim(); mark(); },
+        getValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (rows[r - 1 + i] || [])[c - 1 + j] ?? '')),
         getFormulas: () => Array.from({ length: h }, () => Array(w).fill('')),
         setValue: v => { put(r, c, v); mark(); },
         clearContent: () => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (rows[r - 1 + i]) rows[r - 1 + i][c - 1 + j] = ''; trim(); mark(); }
@@ -30,7 +31,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     ScriptApp: { getService: () => ({ getUrl: () => self }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
-    SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { insertSheet: n => { books[id][n] = []; wrote.push(id + "/+" + n); return bk.getSheetByName(n); }, getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
+    SpreadsheetApp: { flush: () => {}, create: n => { const id = 'made' + '0'.repeat(20) + Object.keys(books).filter(k => k.startsWith('made')).length; books[id] = { $name: n, 'シート1': [] }; wrote.push(id + '/new'); return ctx.SpreadsheetApp.openById(id); }, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { getId: () => id, getSheets: () => Object.keys(books[id]).filter(n => n !== '$name').map(n => ({ setName: m => { books[id][m] = books[id][n]; delete books[id][n]; } })), insertSheet: n => { books[id][n] = []; wrote.push(id + "/+" + n); return bk.getSheetByName(n); }, getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
   });
   /* 読み込み係（Loader.gs）の代わり。本物の読み込み係は tests/loader.test.mjs で試す */
   Object.assign(ctx, { HUB_NOW: { rel: { ver: 'f'.repeat(40) } }, HUB_LOADER: loader, hubFile_: n => n === 'Index' ? html : pages[n], hubCall: (ver, n, a) => ctx[n](...a) });

@@ -130,12 +130,34 @@ const SYM_MIGRATION = {
    1回のリクエストで何度も読むので CacheService に5分置く。
    教師が設定を変えたら clearCache() を呼ぶ。
 ================================================================== */
+/* 過年度（見るだけ）。apiPast（Year.gs）が動いている間だけ、年度が入る。
+   その間は、名簿・記録などを「<名前>_<年度>」の写しから読み、キャッシュは
+   今年度のものと混ざらないよう、その1回の呼び出しの中だけで持つ。 */
+var PAST = 0, PAST_CACHE = {};
+const PAST_FAKE = {
+  get:       k => (k in PAST_CACHE ? PAST_CACHE[k] : null),
+  getAll:    ks => { const o = {}; ks.forEach(k => { if(k in PAST_CACHE) o[k] = PAST_CACHE[k]; }); return o; },
+  put:       (k, v) => { PAST_CACHE[k] = String(v); },
+  putAll:    m => { Object.keys(m).forEach(k => { PAST_CACHE[k] = String(m[k]); }); },
+  remove:    k => { delete PAST_CACHE[k]; },
+  removeAll: ks => { ks.forEach(k => { delete PAST_CACHE[k]; }); }
+};
+function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
+/* 年度で中身が替わるシート。過年度は写しを読む。マスタだけは、写しが無い年度（この仕組みより前）に今のものを使う */
+function sheetOf_(name){
+  const ss = SpreadsheetApp.getActive();
+  if(!PAST) return ss.getSheetByName(name);
+  return ss.getSheetByName(name + "_" + PAST) || (/マスタ$/.test(name) ? ss.getSheetByName(name) : null);
+}
+/* きょう。過年度は、その年度の終わり */
+function nowDay_(){ return PAST ? (PAST + 1) + "-03-31" : rosterDay_(new Date()); }
+
 const Config = (function(){
   const KEY = "cfg";
   const TTL = 300;                                  // 5分
 
   function raw(){
-    const c = CacheService.getScriptCache().get(KEY);
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
     const sh = SpreadsheetApp.getActive().getSheetByName("設定");
     const v  = sh.getDataRange().getValues();
@@ -144,11 +166,32 @@ const Config = (function(){
       if(v[i][0] === "") continue;
       o[String(v[i][0]).trim()] = v[i][1];
     }
-    CacheService.getScriptCache().put(KEY, JSON.stringify(o), TTL);
+    if(PAST) pastConf_(o); else turned_(o);
+    cache_().put(KEY, JSON.stringify(o), TTL);
     return o;
   }
+  /* 過年度の評定の式と学級名は、その年度の設定の写しから。教師メールは今のもの（だれが見てよいかは、今で決める） */
+  function pastConf_(o){
+    const sh = sheetOf_("設定");
+    if(sh) sh.getDataRange().getValues().slice(1).forEach(r => {
+      if(r[0] !== "" && String(r[0]).trim() !== "教師メール") o[String(r[0]).trim()] = r[1];
+    });
+    else o["学級"] = "";
+    o["年度"] = PAST;
+  }
+  /* 校務盤が年度を進めると、このアプリのキャッシュには前の年度の記録が残る。
+     年度が前に見た時と違えば、全部捨てる（設定は5分ごとに読み直すので、長くて5分で替わる） */
+  function turned_(o){
+    const cs = CacheService.getScriptCache(), was = cs.get("cfgYear"), now = String(o["年度"]);
+    cs.put("cfgYear", now, 21600);
+    if(was === null || was === undefined || was === now) return;
+    try{
+      Roster.clearCache(); Master.clearCache(); Meta.clearCache();
+      Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
+    }catch(e){ /* 捨てられなくても、30分で切れる */ }
+  }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
   function get(key, fallback){
     const v = raw()[key];
@@ -256,15 +299,21 @@ function configSet(pairs){
 /* ==================================================================
    Roster.gs — 名簿。メール から 児童ID。
    クライアントから渡された児童IDは決して信用しない。必ずここを通す。
+
+   転入・転出は名簿の E列（最初に登校した日）・F列（最後に登校する日）で持つ。
+   ・all()   … きょう学級にいる児童。一覧・集計・採用・書き出しはこれを使う
+   ・every() … 転出した児童も含む。記録のキャッシュと、個人カルテで使う
+   名簿の行も記録も消さないので、日付を消せば元に戻る。
+   日付は今年度（4/1〜）のものだけが効く。列が無い前からの名簿でも動く。
 ================================================================== */
 const Roster = (function(){
   const KEY = "roster";
   const TTL = 300;
 
-  function all(){
-    const c = CacheService.getScriptCache().get(KEY);
+  function every(){
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
-    const sh = SpreadsheetApp.getActive().getSheetByName("名簿");
+    const sh = sheetOf_("名簿");
     const v  = sh.getDataRange().getValues();
     const list = [];
     for(let i = 1; i < v.length; i++){
@@ -273,13 +322,22 @@ const Roster = (function(){
         id:    String(v[i][0]).trim(),
         no:    Number(v[i][1]) || 0,
         name:  String(v[i][2]).trim(),
-        email: String(v[i][3]).trim().toLowerCase()
+        email: String(v[i][3]).trim().toLowerCase(),
+        in:    rosterDay_(v[i][4]),
+        out:   rosterDay_(v[i][5])
       });
     }
     list.sort((a, b) => a.no - b.no);
-    CacheService.getScriptCache().put(KEY, JSON.stringify(list), TTL);
+    cache_().put(KEY, JSON.stringify(list), TTL);
     return list;
   }
+
+  /* その日に学級にいるか */
+  function here(s, day){
+    const d = day || nowDay_(), lo = yearStart_(d);
+    return !(s.in >= lo && d < s.in) && !(s.out >= lo && d > s.out);
+  }
+  function all(){ const d = nowDay_(); return every().filter(s => here(s, d)); }
 
   function byEmail(email){
     if(!email) return null;
@@ -289,10 +347,90 @@ const Roster = (function(){
 
   function names(){ return all().map(s => s.name); }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
-  return {all, byEmail, names, clearCache};
+  return {all, every, here, byEmail, names, clearCache};
 })();
+
+/* シートの日付（日付型でも文字でも）を yyyy-MM-dd に。読めなければ空 */
+function rosterDay_(v){
+  if(Object.prototype.toString.call(v) === "[object Date]") return Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  const m = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/.exec(String(v == null ? "" : v).trim());
+  return m ? m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2) : "";
+}
+function yearStart_(day){ return (Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 4 ? 1 : 0)) + "-04-01"; }
+
+/* ==================================================================
+   転入・転出（教師画面の設定タブから呼ぶ）
+================================================================== */
+const MOVE_HEAD = ["最初に登校した日", "最後に登校する日"];
+
+/* 名簿の全員（転出した児童も）。今年度の日付だけを返す */
+function movesView_(){
+  const lo = yearStart_(nowDay_());
+  return Roster.every().map(s => ({id:s.id, no:s.no, name:s.name,
+    in: s.in >= lo ? s.in : "", out: s.out >= lo ? s.out : "", here: Roster.here(s)}));
+}
+function moveDay_(v){
+  const d = rosterDay_(v), lo = yearStart_(rosterDay_(new Date()));
+  if(!d) throw new Error("日付を入れてください");
+  if(d < lo || d >= (Number(lo.slice(0, 4)) + 1) + "-04-01") throw new Error("今年度の日付を入れてください");
+  return d;
+}
+/* 名簿シートを、ロックの中で読んで書く。fn(sh, 行の配列) */
+function rosterEdit_(fn){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const lock = LockService.getScriptLock();
+  if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
+  try{
+    const sh = SpreadsheetApp.getActive().getSheetByName("名簿");
+    const v  = sh.getDataRange().getValues();
+    if(sh.getMaxColumns() < 6) sh.insertColumnsAfter(sh.getMaxColumns(), 6 - sh.getMaxColumns());
+    fn(sh, v);
+    const head = v[0] || [];
+    MOVE_HEAD.forEach((h, i) => { if(!String(head[4 + i] || "").trim()) sh.getRange(1, 5 + i).setValue(h); });
+  }catch(e){ return {ok:false, why:e.message}; }
+  finally{ Roster.clearCache(); lock.releaseLock(); }
+  return {ok:true, moves: movesView_()};
+}
+/* kind は in（最初に登校した日）/ out（最後に登校する日）。date が空なら取り消す */
+function apiSaveMove(id, kind, date){
+  return rosterEdit_((sh, v) => {
+    if(kind !== "in" && kind !== "out") throw new Error("操作が読めません");
+    const day = date ? moveDay_(date) : "";
+    let row = 0;
+    for(let i = 1; i < v.length; i++) if(String(v[i][0]).trim() === String(id)){ row = i; break; }
+    if(!row) throw new Error("その児童は名簿にいません");
+    const lo = yearStart_(rosterDay_(new Date()));
+    const other = rosterDay_(v[row][kind === "in" ? 5 : 4]);
+    if(day && other >= lo && (kind === "in" ? other < day : day < other))
+      throw new Error("最後に登校する日が、最初に登校した日より前になっています");
+    sh.getRange(row + 1, kind === "in" ? 5 : 6).setValue(day);
+  });
+}
+/* 転入生を名簿の終わりに足す。番号は、転出した児童の分も今年度は使い回さない（記録は児童ID、表は番号の順で並ぶ） */
+function apiAddStudent(x){
+  x = x || {};
+  return rosterEdit_((sh, v) => {
+    const no = Number(String(x.no || "").normalize("NFKC")), name = String(x.name || "").trim().replace(/\s+/g, " ").replace(/^[=+\-@']+/, "").slice(0, 40);
+    const email = String(x.email || "").trim().toLowerCase(), day = moveDay_(x.date);
+    if(!(Number.isInteger(no) && no >= 1 && no <= 99)) throw new Error("番号を、数字で入れてください");
+    if(!name) throw new Error("氏名を入れてください");
+    if(email && !/^[a-z0-9_][a-z0-9._+\-]*@[a-z0-9][a-z0-9.\-]*$/.test(email)) throw new Error("メールの形が違います");
+    const ids = {};
+    let end = 1;
+    v.slice(1).forEach((r, i) => {
+      if(String(r[0]).trim() === "" && String(r[2]).trim() === "") return;
+      end = i + 2; ids[String(r[0]).trim()] = 1;
+      if(Number(r[1]) === no) throw new Error(no + "番は、もう名簿にいます（" + r[2] + "）");
+      if(email && String(r[3]).trim().toLowerCase() === email) throw new Error("同じメールの児童が、もう名簿にいます");
+    });
+    const base = "k" + yearStart_(day).slice(0, 4) + "n" + ("0" + no).slice(-2);
+    let id = base; for(let k = 2; ids[id]; k++) id = base + "x" + k;
+    ensureRows_(sh, end + 1);
+    sh.getRange(end + 1, 1, 1, 6).setValues([[id, no, name, email, day, ""]]);
+  });
+}
 
 /* ==================== Master.gs ==================== */
 /* ==================================================================
@@ -305,14 +443,13 @@ const Master = (function(){
   const TTL = 300;
 
   function load(){
-    const c = CacheService.getScriptCache().get(KEY);
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
 
-    const ss = SpreadsheetApp.getActive();
     const subj = {};
 
     /* 教科マスタ */
-    const sv = ss.getSheetByName("教科マスタ").getDataRange().getValues();
+    const sv = sheetOf_("教科マスタ").getDataRange().getValues();
     for(let i = 1; i < sv.length; i++){
       const name = String(sv[i][0]).trim();
       if(!name) continue;
@@ -333,7 +470,7 @@ const Master = (function(){
     }
 
     /* 単元マスタ */
-    const uv = ss.getSheetByName("単元マスタ").getDataRange().getValues();
+    const uv = sheetOf_("単元マスタ").getDataRange().getValues();
     for(let i = 1; i < uv.length; i++){
       const sn = String(uv[i][0]).trim();
       if(!sn || !subj[sn]) continue;
@@ -349,7 +486,7 @@ const Master = (function(){
     Object.keys(subj).forEach(k => subj[k].units.sort((a, b) => a.from - b.from));
 
     const out = {subjects: subj};
-    CacheService.getScriptCache().put(KEY, JSON.stringify(out), TTL);
+    cache_().put(KEY, JSON.stringify(out), TTL);
     return out;
   }
 
@@ -372,7 +509,7 @@ const Master = (function(){
     return s.units.filter(u => no >= u.from && no <= u.to)[0] || null;
   }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
   return {load, subjectNames, subject, isOpen, unitOf, clearCache};
 })();
@@ -558,13 +695,16 @@ const Store = (function(){
   const COL = {subject:0, id:1, no:2, sym:3, savedAt:4, by:5};
   const WIDTH = 6;
 
-  function sheet(){ return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+  function sheet(){ return sheetOf_(SHEET); }
 
+  let PAST_ROWS = null;
   function allRows(){
+    if(PAST && PAST_ROWS && PAST_ROWS.y === PAST) return PAST_ROWS.v;   // 過年度は教科ごとに何度も読まない
     const sh = sheet();
-    const last = sh.getLastRow();
-    if(last < 2) return [];
-    return sh.getRange(2, 1, last - 1, WIDTH).getValues();
+    const last = sh ? sh.getLastRow() : 0;
+    const v = last < 2 ? [] : sh.getRange(2, 1, last - 1, WIDTH).getValues();
+    if(PAST) PAST_ROWS = {y: PAST, v: v};
+    return v;
   }
 
   /* ------------------------------------------------------------------
@@ -589,11 +729,11 @@ const Store = (function(){
   /* 記録シートを1回なめて全員ぶんの行索引を作る。
      0件の児童も鍵を作る（無いと、行が無い児童の保存ごとに作り直しになる）。 */
   function idxBuild_(){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const sh = sheet();
     const last = sh.getLastRow();
     const per = {};
-    Roster.all().forEach(st => { per[String(st.id)] = {}; });
+    Roster.every().forEach(st => { per[String(st.id)] = {}; });
     if(last >= 2){
       const v = sh.getRange(2, 1, last - 1, 3).getValues();
       for(let i = 0; i < v.length; i++){
@@ -616,8 +756,8 @@ const Store = (function(){
 
   /* 行の削除は全員の索引をずらすので、教科ではなくまとめて捨てる。 */
   function idxDrop_(){
-    const cs = CacheService.getScriptCache();
-    const keys = [IDX_BUILT].concat(Roster.all().map(st => idxKey(st.id)));
+    const cs = cache_();
+    const keys = [IDX_BUILT].concat(Roster.every().map(st => idxKey(st.id)));
     removeKeys_(cs, keys);
   }
 
@@ -648,7 +788,7 @@ const Store = (function(){
     const canCache = lock.hasLock();
     try{
       const by = {};
-      Roster.all().forEach(st => { by[st.id] = {}; });   // 空の児童も鍵を作る
+      Roster.every().forEach(st => { by[st.id] = {}; });   // 空の児童も鍵を作る
       allRows().forEach(r => {
         if(String(r[COL.subject]) !== subject) return;
         const id = String(r[COL.id]);
@@ -660,7 +800,7 @@ const Store = (function(){
         const put = {};
         Object.keys(by).forEach(id => { put[keyOf(subject, id)] = JSON.stringify(by[id]); });
         put[statKey(subject)] = JSON.stringify(statsFrom_(by));
-        try { CacheService.getScriptCache().putAll(put, TTL); } catch(e) { /* 入らなくても動く */ }
+        try { cache_().putAll(put, TTL); } catch(e) { /* 入らなくても動く */ }
       }
       return by;
     }finally{
@@ -672,11 +812,11 @@ const Store = (function(){
      **シートは読まない。** 29人ぶんの記録はすでにキャッシュにあるので、
      そこから組み直す。1人でも欠けていれば数がずれるので、そのときだけ読む。 */
   function lessonStats(subject){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const c  = cs.get(statKey(subject));
     if(c) return JSON.parse(c);
 
-    const ids  = Roster.all().map(st => String(st.id));
+    const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
     const by   = {};
@@ -704,17 +844,17 @@ const Store = (function(){
 
   /* 児童1人ぶんの {No: [記号, 保存時刻, 更新者]}。 */
   function recOf(subject, studentId){
-    const c = CacheService.getScriptCache().get(keyOf(subject, studentId));
+    const c = cache_().get(keyOf(subject, studentId));
     if(c) return JSON.parse(c);
     return loadAll_(subject)[String(studentId)] || {};
   }
 
   function dropCache(subject, studentId){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     if(studentId){
       removeKeys_(cs, [keyOf(subject, studentId), statKey(subject)]);
     }else{
-      const keys = [statKey(subject)].concat(Roster.all().map(st => keyOf(subject, st.id)));
+      const keys = [statKey(subject)].concat(Roster.every().map(st => keyOf(subject, st.id)));
       removeKeys_(cs, keys);
       idxDrop_();                    // 手直しを前提に全部捨てる
     }
@@ -724,7 +864,7 @@ const Store = (function(){
      捨てると、次に開いた1人がシート全体をなめ直すことになる。
      学級集計はその場で作り直せるので消してよい（読み直しは起きない）。 */
   function touchCache_(subject, studentId, no, sym, atMs, by){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const k  = keyOf(subject, studentId);
     const c  = cs.get(k);
     cs.remove(statKey(subject));
@@ -768,8 +908,8 @@ const Store = (function(){
   /* キャッシュから全員分の raw を組み立てる。1人でも欠けていれば loadAll_ にフォールバック。
      書き込み時は touchCache_ が最新を保つため、教師画面の通常表示ではシートを読まずに済む。 */
   function rawAllCached(subject){
-    const cs   = CacheService.getScriptCache();
-    const ids  = Roster.all().map(st => String(st.id));
+    const cs   = cache_();
+    const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
     const by   = {};
@@ -861,7 +1001,7 @@ const Store = (function(){
     if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
     try{
       const sh   = sheet();
-      const cs   = CacheService.getScriptCache();
+      const cs   = cache_();
       const iKey = idxKey(studentId), bKey = subject + "|" + no;
 
       let idx = JSON.parse(cs.get(iKey) || "null");
@@ -1235,10 +1375,10 @@ const Final = (function(){
   const SHEET = "確定";
   const COL = {subject:0, id:1, kind:2, target:3, value:4, at:5};
 
-  function sheet(){ return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+  function sheet(){ return sheetOf_(SHEET); }
 
   function all(){
-    const sh = sheet(), last = sh.getLastRow();
+    const sh = sheet(), last = sh ? sh.getLastRow() : 0;
     if(last < 2) return [];
     return sh.getRange(2, 1, last - 1, 6).getValues();
   }
@@ -1252,10 +1392,12 @@ const Final = (function(){
   const keyOf_ = (subject, studentId, kind, target) =>
     subject + "|" + studentId + "|" + kind + "|" + target;
 
+  let IDX_YEAR_ = 0;                // 索引を作った時の PAST。過年度と今年度の索引を取り違えない
   function idx(){
-    if(IDX_) return IDX_;
-    IDX_ = {};
-    IDX_LAST_ = sheet().getLastRow();
+    if(IDX_ && IDX_YEAR_ === PAST) return IDX_;
+    IDX_ = {}; IDX_YEAR_ = PAST;
+    const sh = sheet();
+    IDX_LAST_ = sh ? sh.getLastRow() : 0;
     all().forEach((r, i) => {
       IDX_[keyOf_(r[COL.subject], r[COL.id], r[COL.kind], r[COL.target])] =
         {row: i + 2, value: String(r[COL.value])};
@@ -1405,10 +1547,10 @@ const Meta = (function(){
   }
 
   function all(){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const c  = cs.get(KEY);
     if(c) return JSON.parse(c);
-    const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+    const sh = sheetOf_(SHEET);
     let rows = [];
     if(sh && sh.getLastRow() >= 2){
       rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().map(r => [
@@ -1421,7 +1563,7 @@ const Meta = (function(){
   }
 
   function clearCache(){
-    CacheService.getScriptCache().remove(KEY);
+    cache_().remove(KEY);
   }
 
   function set(kind, subject, target, key, value){
@@ -1666,8 +1808,8 @@ function apiRead(subject){
 /* 応答に載せる「だれの分か」。名簿にいない id は null。 */
 function viewedStudent_(id){
   if(!id) return null;
-  const s = Roster.all().filter(x => x.id === id)[0];
-  return s ? {id: s.id, no: s.no, name: s.name} : null;
+  const s = Roster.every().filter(x => x.id === id)[0];      // 転出した児童のカルテも見られる
+  return s ? {id: s.id, no: s.no, name: s.name, gone: !Roster.here(s)} : null;
 }
 
 /* 教師画面の「見る児童」選択用。メールは応答に要らないので載せない。 */
@@ -1789,6 +1931,8 @@ function latestUnitOf_(subject, units){
 }
 
 function apiTeacherBoot(){
+  /* 校務盤が年度を進めた直後でも、開き直せば新しい年度になるように、設定は読み直す */
+  if(!PAST) Config.clearCache();
   const bad = teacherOnly_(); if(bad) return bad;
   const subjects = {};
   const latestUnits = {};
@@ -1804,6 +1948,7 @@ function apiTeacherBoot(){
     subjects: subjects,
     latestUnits: latestUnits,
     names: Roster.all().map(s => ({id:s.id, no:s.no, name:s.name})),
+    moves: movesView_(),
     rule: Config.rule(),
     statNames: STAT_NAMES,
     lock: Config.lockTime(), open: Config.openTime(),
@@ -1813,7 +1958,8 @@ function apiTeacherBoot(){
     appUrl:   appUrl_(),
     releaseSyms: LEVELS.filter(isReleaseSym),
     syms: ALL_SYMS, off: OFF, skip: SKIP,
-    diagnose: diagnoseLines(),
+    diagnose: PAST ? [] : diagnoseLines(),
+    years: pastYears_(),
     build: SERVER_BUILD
   };
 }
@@ -2603,7 +2749,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_d2535ba6e0ed";
+const SERVER_BUILD = "BUILD_f48a8a7c52b1";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。
@@ -2940,6 +3086,9 @@ function migrateSymbols(){
      設定                    : 教師メール — 運用中の値。消去の対象外だが個人情報
      消しても残るもの        : スプレッドシートの版履歴、自由記述、設定の名前的情報 */
 const YEAR_TARGETS = ["名簿", "記録", "確定", "メモ"];
+/* 写すだけで、今年度の分はそのまま使い続けるシート。過年度を見る時に、その年度の単元・評定の式で出すため。
+   校務盤（apps/homeroom-hub/src/server/roster.gs）も、年度替わりに同じ写しを作る。変えたら両方を直す */
+const YEAR_KEEP = ["教科マスタ", "単元マスタ", "設定"];
 /* メモは初めて使ったときに作られるので、無くて当たり前。無くても警告しない。 */
 const YEAR_OPTIONAL = {"メモ": true};
 /* メモのうち、自由記述（個人を指す語が入りうる）を持つ種別。 */
@@ -3028,7 +3177,7 @@ function archiveYear_(){
 
   /* 値の写し。同名シートがあれば飛ばすので、途中で止まっても再実行できる。
      空の写しは「作りかけで止まった」と見なして消して作り直す。 */
-  YEAR_TARGETS.forEach(name => {
+  YEAR_TARGETS.concat(YEAR_KEEP).forEach(name => {
     const src = ss.getSheetByName(name), dn = name + "_" + year;
     if(!src){ if(!YEAR_OPTIONAL[name]) msg.push("△ 「" + name + "」が無い（飛ばす）"); return; }
     const dup = ss.getSheetByName(dn);
@@ -3037,6 +3186,7 @@ function archiveYear_(){
       ss.deleteSheet(dup);
     }
     const v = src.getDataRange().getValues();
+    if(name === "設定") v.forEach(r => { if(String(r[0]).trim() === "教師メール") r[1] = ""; });
     let sh = null;
     try{
       sh = ss.insertSheet(dn);
@@ -3061,6 +3211,13 @@ function archiveYear_(){
     msg.push("○ 「" + name + "」の今年度ぶん " + Math.max(0, n) + "行 を消した（写しに残る）");
   });
 
+  /* 「児童に見せている」を新しい学級に持ち越さない（前の年度の分は写しに残る） */
+  const unit = ss.getSheetByName("単元マスタ"), un = unit ? unit.getLastRow() - 1 : 0;
+  if(un > 0){
+    unit.getRange(2, 7, un, 1).setValues(Array.from({length: un}, () => [false]));
+    try{ Master.clearCache(); }catch(e){}
+  }
+
   /* 消した記録がキャッシュに残っていると、画面には前年の評価が
      キャッシュの寿命ぶん残り続ける。全教科ぶん捨てて、次の読み取りに
      作り直させる（名簿は消していないので Roster のキャッシュは残す）。 */
@@ -3075,6 +3232,127 @@ function archiveYear_(){
             /* この2行を最後に書く。止まったら再実行で追いつく */
   yearLog_("年度保存", year, msg.filter(m => m.slice(0, 1) === "○").join(" / "));
   return tell_("年度の保存", msg);
+}
+
+/* ------------------------------------------------------------------
+   年度替わり（教師画面の「設定」から、このアプリだけで行う時）。
+   archiveYear_ で控えを作って年度を進め、名簿を新しい学級に入れ替える。
+   校務盤の noteTurn（apps/homeroom-hub/src/server/roster.gs）と同じ結果にする。
+   名簿が最後なので、途中で止まっても、もう一度押せば続きから進む
+   （年度は進んだが記録が1件も無い状態なので、名簿の入れ替えだけが残る）。
+------------------------------------------------------------------ */
+/* 貼った文から 番号・氏名・メール（あれば学年と組）を読む。氏名より前にある最後の数字が番号 */
+function turnRead_(text){
+  const out = [], seen = {}, cls = {}; let title = "";
+  String(text || "").slice(0, 60000).split(/\r?\n/).forEach(line => {
+    if(!line.trim()) return;
+    let c = line.split("\t").map(x => x.normalize("NFKC").trim());
+    if(c.length === 1){ const m = /^(\d{1,2})[\s.,:番]+([^@]+?)(?:\s+(\S+@\S+))?$/.exec(c[0]); if(m) c = [m[1], m[2], m[3] || ""]; }
+    const at = c.findIndex(x => x && x.indexOf("@") < 0 && !/^\d+[年組番]?$/.test(x));
+    const nums = c.slice(0, Math.max(0, at)).filter(x => /^\d{1,2}[年組番]?$/.test(x)).map(x => parseInt(x, 10));
+    if(!nums.length){
+      if(at >= 0 && !/番号|氏名|名前|アドレス|メール|学年|^\d+年\s*\d+組/.test(line.normalize("NFKC"))) throw new Error("番号の読めない行があります：" + c[at].slice(0, 20));
+      return;
+    }
+    const no = nums[nums.length - 1], name = c[at].replace(/\s+/g, " ").replace(/^[=+\-@']+/, "").slice(0, 40);
+    let mail = (c.filter(x => x.indexOf("@") > 0)[0] || "").toLowerCase();
+    if(!/^[a-z0-9_][a-z0-9._+\-]*@[a-z0-9][a-z0-9.\-]*$/.test(mail)) mail = "";
+    if(nums.length >= 3){ title = nums[nums.length - 3] + "年" + nums[nums.length - 2] + "組"; cls[title] = 1; }
+    if(Object.keys(cls).length > 1) throw new Error("2つ以上の組が入っています。自分の組の分だけを貼ってください");
+    if(no < 1 || !name) throw new Error("番号か氏名の読めない行があります");
+    if(seen[no]) throw new Error(no + "番が2回あります");
+    if(mail && seen[mail]) throw new Error("同じメールの児童が2人います（" + no + "番）");
+    seen[no] = 1; if(mail) seen[mail] = 1;
+    out.push({no: no, name: name, email: mail});
+  });
+  if(!out.length) throw new Error("児童が1人も読めませんでした。番号と氏名の列を貼ってください");
+  if(out.length > 60) throw new Error("自分の組の分だけを貼ってください（60人まで）");
+  return {rows: out.sort((a, b) => a.no - b.no), title: title};
+}
+function turnPlan_(x){
+  const got = turnRead_(x.text), g = Number(x.grade), k = Number(x.cls);
+  const title = got.title || (g >= 1 && g <= 6 && k >= 1 && k <= 20 ? g + "年" + k + "組" : "");
+  if(!title) throw new Error("学年と組を入れてください");
+  const ss = SpreadsheetApp.getActive(), now = Number(yearStart_(rosterDay_(new Date())).slice(0, 4));
+  const year = Config.year(), rec = ss.getSheetByName("記録"), used = !!rec && rec.getLastRow() > 1;
+  const p = {now: now, year: year, late: year > 0 && year < now, title: title, say: [], stop: ""};
+  if(!p.late && used){ p.stop = "今年度の記録がもうあるので、名簿を入れ替えられません。児童の出入りは「転入・転出」で入れてください"; return p; }
+  /* 前に作った控えと、いまの中身が違う時は、消さずに止める（archiveYear_ は、ある控えを飛ばして元を消すため） */
+  if(p.late) YEAR_TARGETS.slice(1).forEach(n => {
+    const a = ss.getSheetByName(n), b = ss.getSheetByName(n + "_" + year);
+    if(a && b && a.getLastRow() > 1 && b.getLastRow() > 0
+       && JSON.stringify(a.getDataRange().getValues()) !== JSON.stringify(b.getDataRange().getValues()))
+      p.stop = "「" + n + "_" + year + "」シートがもうあり、いまの「" + n + "」と中身が違います。記録を失わないよう、1件も書かずに止めました";
+  });
+  if(p.stop) return p;
+  const bare = s => String(s).normalize("NFKC").replace(/\s/g, ""), by = {}, have = Roster.every();
+  have.forEach(s => { by[s.no] = s; });
+  const same = r => by[r.no] && bare(by[r.no].name) === bare(r.name);
+  const up = got.rows.filter(same).length * 2 > Math.max(got.rows.length, have.length);   /* 持ち上がり。同じ児童のメールを引き継ぐ */
+  p.rows = got.rows.map(r => ["k" + now + "n" + ("0" + r.no).slice(-2), r.no, r.name, r.email || (up && same(r) ? by[r.no].email : ""), "", ""]);
+  if(p.late){
+    p.say.push(year + "年度の控えを作る（「名簿_" + year + "」など" + YEAR_TARGETS.length + "〜" + (YEAR_TARGETS.length + YEAR_KEEP.length) + "枚のシート）");
+    p.say.push("年度を" + now + "年度に進める。記録・評定・メモは控えに移り、今年度の分は空になる");
+    const n = used ? rec.getRange(2, 5, rec.getLastRow() - 1, 1).getValues().filter(r => rosterDay_(r[0]) >= now + "-04-01").length : 0;
+    if(n) p.say.push("4月1日より後に書いた記録が" + n + "件ある。これも" + year + "年度の控えに入る");
+  }
+  p.say.push("名簿を" + title + "の" + p.rows.length + "人（" + p.rows[0][2] + " 〜 " + p.rows[p.rows.length - 1][2] + "）に入れ替える");
+  const none = p.rows.filter(r => !r[3]).length;
+  if(none) p.say.push("メールの無い児童が" + none + "人いる（本人の画面は開けない。後から「名簿」シートに入れられる）");
+  if(p.late) p.say.push("単元と評定の決め方は、" + year + "年度のまま残る。学年が変わった時は、この下の「教科」と「単元」で直す");
+  p.sig = JSON.stringify([now, year, used ? rec.getLastRow() : 0, title, p.rows]);
+  return p;
+}
+/* sig が無ければ、することを返すだけ（1件も書かない）。見せた時の sig を付けて呼ぶと、同じ内容の時だけ書く */
+function apiYearTurn(x, sig){
+  Config.clearCache();
+  const bad = teacherOnly_(); if(bad) return bad;
+  const lock = LockService.getScriptLock();
+  if(sig && !lock.tryLock(30000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
+  try{
+    Roster.clearCache();
+    const p = turnPlan_(x || {});
+    if(!sig) return {ok:true, say:p.say, stop:p.stop, sig:p.stop ? "" : p.sig};
+    if(p.stop) throw new Error(p.stop);
+    if(p.sig !== sig) throw new Error("見せた後に、名簿か記録が変わりました。もう一度「内容を確かめる」をおしてください");
+    if(p.late){
+      /* 暦で年度が替わったと分かっているので、二度押し・中断の見張り（最終保存年度・30日）は、この年度をまだ保存していない形にそろえる */
+      configSet({"最終保存年度": p.year - 1, "最終保存日時": ""});
+      const told = archiveYear_();
+      Config.clearCache();
+      if(Config.year() !== p.year + 1) throw new Error("年度を進められませんでした：" + told.join(" "));
+      if(Config.year() !== p.now) configSet({"年度": p.now});
+    }
+    const was = String(Config.get("学級", "")).trim();
+    if(!was || /^\d{1,2}年\d{1,2}組$/.test(was)) if(was !== p.title) configSet({"学級": p.title});
+    const sh = SpreadsheetApp.getActive().getSheetByName("名簿"), last = sh.getLastRow();
+    if(sh.getMaxColumns() < 6) sh.insertColumnsAfter(sh.getMaxColumns(), 6 - sh.getMaxColumns());
+    ensureRows_(sh, p.rows.length + 1);
+    sh.getRange(2, 1, p.rows.length, 6).setValues(p.rows);
+    if(last > p.rows.length + 1) sh.getRange(p.rows.length + 2, 1, last - p.rows.length - 1, 6).clearContent();
+  }catch(e){ return {ok:false, why:e.message}; }
+  finally{ Roster.clearCache(); if(sig) lock.releaseLock(); }
+  return {ok:true, done:true};
+}
+
+/* ------------------------------------------------------------------
+   過年度を見る（見るだけ）。教師画面の年度の欄から呼ぶ。
+   動かすのは読む口だけなので、写しにも今年度のシートにも書かない。
+------------------------------------------------------------------ */
+function pastYears_(){
+  return SpreadsheetApp.getActive().getSheets().map(s => (/^名簿_(\d{4})$/.exec(s.getName()) || [])[1])
+    .filter(Boolean).map(Number).sort((a, b) => b - a);
+}
+function apiPast(year, name, args){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const READ = {apiTeacherBoot: apiTeacherBoot, apiUnitTable: apiUnitTable,
+                apiTermTable: apiTermTable, apiStudentCarte: apiStudentCarte};
+  if(!Object.prototype.hasOwnProperty.call(READ, name)) return {ok:false, why:"過年度は見るだけです。直せません"};
+  const y = Number(year);
+  if(pastYears_().indexOf(y) < 0) return {ok:false, why: y + "年度の名簿の控えがありません"};
+  PAST = y; PAST_CACHE = {};
+  try{ return READ[name].apply(null, Array.isArray(args) ? args : []); }
+  finally{ PAST = 0; PAST_CACHE = {}; }
 }
 
 /* ------------------------------------------------------------------
@@ -3217,8 +3495,8 @@ function menuArchiveYear(){
   const year = Config.year();
   const r = ui.alert(
     "年度を保存して進める",
-    "次をします。\n"
-    + "・「名簿」「記録」「確定」「メモ」を 「◯_" + year + "」 に写します\n"
+    "次をします（校務盤から新しい学級の名簿を配る時は、校務盤が同じことをするので、押さなくて構いません）。\n"
+    + "・「名簿」「記録」「確定」「メモ」とマスタ・設定を 「◯_" + year + "」 に写します\n"
     + "・「記録」「確定」「メモ」の中身は消します（写しのほうに残ります）\n"
     + "・「年度」を " + (year + 1) + " に進めます\n"
     + "・「名簿」はそのまま残ります。新年度の名簿に書き換えるのは後でできます\n\n"
