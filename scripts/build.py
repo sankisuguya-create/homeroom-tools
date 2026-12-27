@@ -11,6 +11,7 @@
   apps/classroom-clock/src/
   apps/group-maker/src/
   apps/homeroom-hub/src/
+  apps/update-board/src/
 
 生成物:
   apps/note-assessment/gas/generated/
@@ -22,6 +23,7 @@
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
   apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
+  apps/update-board/dist/        （GitHub Pages に置く。icon.png と updates.json は update-board.yml が加える）
   apps/homeroom-hub/dist/gas/    （GAS に貼る2つ：Loader.gs・appsscript.json）
   apps/homeroom-hub/dist/auto/   （読み込み係が GitHub から取る4つ：server.js・Index.html・Clock.html・Group.html）
 
@@ -341,6 +343,25 @@ def hub_targets():
     for n in ("Loader.gs", "appsscript.json"):
         yield HUB / "dist" / "gas" / n, (src / "server" / n).read_text(encoding="utf-8")
 
+BOARD = ROOT / "apps" / "update-board"
+
+def board_targets():
+    """更新盤。GitHub Pages に置く1枚。アイコンは校務盤と同じ物を文字にして持たせる（更新の一覧 updates.json は GitHub の自動処理が作る）。"""
+    import json
+    src, ledger = BOARD / "src", json.loads((BOARD / "src" / "ledger.json").read_text(encoding="utf-8"))
+    pic = {}
+    for a in ledger["apps"]:
+        f = next((HUB / "src" / "icons").glob(a["id"] + ".*"))
+        pic[a["id"]] = "data:image/%s;base64,%s" % ("svg+xml" if f.suffix == ".svg" else "png", base64.b64encode(f.read_bytes()).decode())
+    ledger.pop("_")
+    page = render(src / "index.html", [src])
+    for key, val in (("__PIC__", pic), ("__LEDGER__", ledger)):
+        if page.count('"%s"' % key) != 1:
+            raise SystemExit("update-board の index.html に %s が1つありません" % key)
+        page = page.replace('"%s"' % key, json.dumps(val, ensure_ascii=False).replace("</", "<\\/"))
+    yield BOARD / "dist" / "index.html", page
+    yield BOARD / "dist" / "manifest.json", (src / "manifest.json").read_text(encoding="utf-8")
+
 def main():
     check = "--check" in sys.argv
     check_css_dups()
@@ -383,6 +404,11 @@ def main():
         write_or_check(dest, built, check, bad)
         if not check:
             print("  %-18s ← homeroom-hub/src" % ("%s/%s" % (dest.parent.name, dest.name)))
+
+    for dest, built in board_targets():
+        write_or_check(dest, built, check, bad)
+        if not check:
+            print("  %-18s ← update-board/src" % dest.name)
 
     if bad:
         print("\n" + ("正本と一致しない生成物" if check else "作れなかった生成物") + ":\n  " + "\n  ".join(bad))

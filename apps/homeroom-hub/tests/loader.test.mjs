@@ -54,7 +54,8 @@ test('新しい版が出たら替わる。開いたままの画面は、その�
   const w = world(one()); assert.equal(w.run('doGet'), '校務盤 1');
   w.sets[B] = w.main = two(); assert.equal(w.run('doGet'), '校務盤 1'); w.later();
   assert.equal(w.run('doGet'), '校務盤 2'); assert.equal(w.run('hubCall', A, 'apiWho', ['!']), '1!'); assert.equal(w.run('hubCall', '', 'apiWho'), '2');
-  assert.equal(w.run('hubCall', 'c'.repeat(40), 'apiWho'), '2'); // 知らない版は取りに行かない
+  assert.throws(() => w.run('hubCall', 'c'.repeat(40), 'apiWho'), /開き直して/); // 知らない版は、取りに行かず、違う版でも動かさない
+  w.cache = {}; w.down = { cdn: 1 }; assert.throws(() => w.run('hubCall', A, 'apiWho'), /開き直して/); assert.equal(w.run('hubCall', B, 'apiWho'), '2'); // 写しは、同じ版の画面にだけ使う
   assert.ok(!w.got.some(u => u.includes('cccc')));
 });
 test('指紋の合わない物は動かさず、最後に動いた版で開く', () => {
@@ -79,7 +80,7 @@ test('固定：HUB_PIN の版で止まり、消すと自動に戻る。戻せな
   w.props.HUB_PIN = 'main'; assert.match(w.run('doGet'), /HUB_PIN/);
 });
 test('画面から呼べるのは api で始まる関数だけ', () => {
-  const w = world(one()); for (const n of ['secret_', 'eval', 'hubCheck', 'apiNone', 'constructor', 'doGet']) assert.throws(() => w.run('hubCall', A, n, []), /ありません/, n);
+  const w = world(one()); w.run('doGet'); for (const n of ['secret_', 'eval', 'hubCheck', 'apiNone', 'constructor', 'doGet']) assert.throws(() => w.run('hubCall', A, n, []), /ありません/, n);
 });
 test('ほかの人が写しを書いている間も開ける', () => { const w = world(one()); w.busy = true; assert.equal(w.run('doGet'), '校務盤 1'); assert.ok(!w.props.HUB_COPY); });
 test('release.json を書く道具：指紋は、配る物の中身と一致する', () => {

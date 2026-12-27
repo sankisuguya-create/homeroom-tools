@@ -1,0 +1,1 @@
+{ "name": "更新盤", "short_name": "更新盤", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#0b203d", "theme_color": "#0b203d", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }
