@@ -1,4 +1,4 @@
-// サーバー（dist/gas/Code.gs）を、GAS の各サービスを真似た部品の上で動かして確かめる。
+// サーバー（gas/Code.gs）を、GAS の各サービスを真似た部品の上で動かして確かめる。
 //   node --test apps/child-support/tests/gas.test.mjs
 // GAS はコメントを消して配ることがある（principles/gas-javascript-notes.md §2）ので、
 // 「そのまま」と「コメントを消した形」の両方で同じ確かめをする。実機の GAS とは別物なので、
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeGas } from './gas-mock.mjs';
 
-const CODE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'gas', 'Code.gs'), 'utf8');
+const CODE = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'gas', 'Code.gs'), 'utf8');
 const strip = h => h.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 // 本物の GAS は google.script.run に「function 名前()」の宣言しか出さない。画面が呼ぶ api がすべて宣言されているか（模擬の GAS では分からない差）

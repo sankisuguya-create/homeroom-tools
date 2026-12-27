@@ -107,7 +107,7 @@
 - GAS の Webアプリ1本。「自分（所有者）として実行」、ドメイン内に公開し、サーバー側で `@edu.nishi.or.jp` を確認する。データのシートを教員に共有しないで済むため。
 - 計算と描画はブラウザ。サーバーは読み込み（学年ごとに1回）と保存だけ。保存は操作を即座に画面に反映し、背後で送る（失敗したら再試行し、画面上部に表示。送れていない保存がある間に閉じようとするとブラウザが確かめる）。
 - 事案の文書の名前は、登録の時に1回だけ所有者の権限で取る。所有者が開けない文書は取れないので、手で入力してもらう。
-- 版の照合：`scripts/build.py` が `dist/gas/` 一式の内容のハッシュを `SERVER_BUILD`（Code.gs）と `PAGE_BUILD`（Index.html）に焼き込む。食い違えば画面の上に警告（`principles/gas-javascript-notes.md` §4。note-assessment と同じ方式）。
+- 版の照合：`scripts/build.py` が `gas/` 一式の内容のハッシュを `SERVER_BUILD`（Code.gs）と `PAGE_BUILD`（Index.html）に焼き込む。食い違えば画面の上に警告（`principles/gas-javascript-notes.md` §4。note-assessment と同じ方式）。
 - サーバーは画面と同じ `config.js`・`engine.js` を Code.gs の先頭につないで使う（決定の時の番号の振り方を1か所にするため）。
 - 画面から呼ぶ関数は `apiXxx`。戻り値は JSON の文字列 `{ok, build, v | err, user}`。`user` の誤り（権限・凍結・同時保存など）は画面が再試行せずに知らせる。
 - 書き込みはスクリプトロックの中で行い、書き戻しは変えたセルだけ（`writeCell_`）。
@@ -157,7 +157,7 @@ CPU を1/4に落とした Chromium（低性能端末の代わり）、144人の�
 | `src/app/main.js`・`src/app/fakeprint.js` | 画面の切り替えと入力の振り分け |
 | `src/html/Index.html`・`Index-gas.html` / `src/css/app.css` ＋ `src/css/*.css` | 骨格と見た目。css は順に読む（後の規則が勝つ）。同じセレクタを2か所に書くと build.py が止める |
 | `src/server/appsscript.json` | GAS の設定（権限・公開の範囲） |
-| `dist/Index.html` | `python3 scripts/build.py` が作る1枚。直接直さない |
+| `dist/demo.html` | `python3 scripts/build.py` が作る1枚。直接直さない |
 
 ## 用語（画面の文はこの言葉にそろえる）
 | 使う言葉 | 意味 | 使わない言葉 |

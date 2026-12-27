@@ -1,15 +1,15 @@
 # ノート評価 — GAS配置
 
-`web/`のノート評価画面をGoogle Apps Scriptに載せたもの。**Step 1〜9 まで実装済み。** シート・スケール・本人確認・記録の読み書き・集計・児童画面・教師画面・一斉入力・学期・出力。手順の全体は [`../docs/implementation-plan.md`](../docs/implementation-plan.md)、仕様は [`../docs/spec.md`](../docs/spec.md)。
+`web/`のノート評価画面をGoogle Apps Scriptに載せたもの。**Step 1〜9 まで実装済み。** シート・スケール・本人確認・記録の読み書き・集計・児童画面・教師画面・一斉入力・学期・出力。手順の全体は [`implementation-plan.md`](implementation-plan.md)、仕様は [`../docs/spec.md`](../docs/spec.md)。
 
 ## 貼る前に手元で確かめる
 
 ```
-python3 scripts/build.py                 apps/note-assessment/gas/dist/ を作る・作り直す（貼るのはこの中身）
-node apps/note-assessment/gas/scripts/localcheck.js          サーバのコードを走らせて確かめる（181項目）
-node apps/note-assessment/gas/scripts/preview.js                    児童画面を1枚の HTML に書き出す
-node apps/note-assessment/gas/scripts/preview.js out.png            playwright-core があれば png も撮る
-node apps/note-assessment/gas/scripts/preview.js out.png teacher    教師画面を見る
+python3 scripts/build.py                 apps/note-assessment/gas/ を作る・作り直す（貼るのはこの中身）
+node apps/note-assessment/scripts/localcheck.js          サーバのコードを走らせて確かめる（181項目）
+node apps/note-assessment/scripts/preview.js                    児童画面を1枚の HTML に書き出す
+node apps/note-assessment/scripts/preview.js out.png            playwright-core があれば png も撮る
+node apps/note-assessment/scripts/preview.js out.png teacher    教師画面を見る
 ```
 
 `preview.js` は、gas/ のサーバコードをブラウザの中で動かし、`student.html` を実際に描く。`google.script.run` をその場の関数呼び出しに差し替えているだけなので、**画面もサーバも本物**が動く。Google のアカウントも配置も要らない。書き出した HTML はそのままブラウザで開ける。
@@ -20,12 +20,12 @@ Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコ�
 
 ## ファイル
 
-**貼るのは `apps/note-assessment/gas/dist/` の4本＋マニフェスト。** それ以外はすべて元（`src/`と`generated/`）で、直すのはこちら側。`python3 scripts/build.py` を実行すると `apps/note-assessment/gas/dist/` が作り直される。
+**貼るのは `apps/note-assessment/gas/` の4本＋マニフェスト。** それ以外はすべて元（`src/`と`generated/`）で、直すのはこちら側。`python3 scripts/build.py` を実行すると `apps/note-assessment/gas/` が作り直される。
 
-| 貼るもの（`apps/note-assessment/gas/dist/`） | 中身 |
+| 貼るもの（`apps/note-assessment/gas/`） | 中身 |
 |---|---|
 | `appsscript.json` | `src/appsscript.json`から複製するマニフェスト |
-| `src/Code.gs` | `src/*.gs`と`generated/Scale.gs`をこの順にまとめたもの（**生成物**） |
+| `gas/Code.gs` | `src/*.gs`と`generated/Scale.gs`をこの順にまとめたもの（**生成物**） |
 | `student.html` | 児童画面。`include()` を全部その場に展開ずみ（**生成物**） |
 | `teacher.html` | 教師画面（単元ごと／期末評定／設定）。同上（**生成物**） |
 | `hello.html` | Step 3 の確認画面。同上（**生成物**） |
@@ -35,7 +35,7 @@ Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコ�
 | | |
 |---|---|
 | `generated/Scale.gs` | スケールの定義（`apps/note-assessment/web/src/scale.js` からの**生成物**） |
-| `generated/scale.html` `generated/tokens.html` `generated/material.html` | 同じものをクライアントへ（**生成物**。`dist/*.html` へ展開して使う） |
+| `generated/scale.html` `generated/tokens.html` `generated/material.html` | 同じものをクライアントへ（**生成物**。`gas/*.html` へ展開して使う） |
 | `src/Setup.gs` | シート6枚を作る・検算する |
 | `src/Config.gs` | 設定シート。5分キャッシュ |
 | `src/Roster.gs` | 名簿。メール → 児童ID。転入・転出（最初に登校した日・最後に登校する日） |
@@ -45,14 +45,14 @@ Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコ�
 | `src/Store.gs` | 記録の読み書き。保存はサーバ側で全部確かめる |
 | `src/Aggregate.gs` | 単元評価・期末評定の計算と、確定シート |
 | `src/Api.gs` | 画面から `google.script.run` で呼ぶ入口 |
-| `src/student.html` `src/teacher.html` `src/hello.html` | 画面の元。`<?!= include('…') ?>` が残っている（貼るのは `dist/` のほう） |
+| `src/student.html` `src/teacher.html` `src/hello.html` | 画面の元。`<?!= include('…') ?>` が残っている（貼るのは `gas/` のほう） |
 | `src/Export.gs` | 通知表用の表の書き出し・シートのメニュー |
 | `Code.gs` | `doGet`・役割の判定・`include()` |
 | `scripts/localcheck.js` | 手元での検査 |
 | `scripts/preview.js` | デプロイせずに児童画面を見る |
 | `scripts/flowcheck.js` | 期末評定の画面を段階ごとに操作して実測する（主操作の数・位置の不変・操作の記録） |
 
-**`generated/`と`dist/`は直さない。** `python3 scripts/build.py`が`web/src/`・`shared/ui/`・`gas/src/`から作る。直すと次のビルドで消える。
+**`generated/`と`gas/`は直さない。** `python3 scripts/build.py`が`web/src/`・`shared/ui/`・`src/`から作る。直すと次のビルドで消える。
 
 **なぜ1本にまとめるか。** GAS はもともと `.gs` を全部1つのスコープで読む（ファイルをまたぐ関数呼び出しは元から効く）ので、ファイルを分けても速さも動きも変わらない。**分かれているのは開発のための整理であって、貼るときの都合ではない。** `.gs` が13本・HTML が6本もあると、Apps Script エディタで「＋ → 名前を付ける → 貼る」を19回繰り返すことになり、名前を1つ間違えるだけで `include()` が壊れる。`localcheck.js`で個別ソースを検査し、`python3 scripts/build.py --check`で配布版が同じ正本から再現できることを検査する。
 
@@ -64,18 +64,18 @@ Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコ�
 2. 拡張機能 → Apps Script
 3. ⚙ プロジェクトの設定 →「**`appsscript.json` マニフェスト ファイルをエディタで表示する**」にチェック
    - **先にやる。** 後回しにするとタイムゾーンとデプロイ設定を書けない
-4. `apps/note-assessment/gas/dist/` の中身を貼る（無ければ `python3 scripts/build.py` を1回実行して作る）
+4. `apps/note-assessment/gas/` の中身を貼る（無ければ `python3 scripts/build.py` を1回実行して作る）
 
    | 種類 | 名前 | 貼る中身 |
    |---|---|---|
-   | マニフェスト | `appsscript.json` | **既存のものを上書き**（`dist/appsscript.json`。新規作成ではない） |
-   | スクリプト | `Code` | `+` → スクリプト → 拡張子なしで `Code` → `apps/note-assessment/gas/dist/Code.gs` の中身を全部貼る |
-   | HTML | `student` `teacher` `hello` | `+` → HTML → 拡張子なしでそれぞれ命名 → `apps/note-assessment/gas/dist/` の同名ファイルを貼る |
+   | マニフェスト | `appsscript.json` | **既存のものを上書き**（`gas/appsscript.json`。新規作成ではない） |
+   | スクリプト | `Code` | `+` → スクリプト → 拡張子なしで `Code` → `apps/note-assessment/gas/Code.gs` の中身を全部貼る |
+   | HTML | `student` `teacher` `hello` | `+` → HTML → 拡張子なしでそれぞれ命名 → `apps/note-assessment/gas/` の同名ファイルを貼る |
    | 消してよい | （旧）`授業マスタ` シート | 実施日は使わなくなった |
-   | 貼らない | `apps/note-assessment/gas/src/*.gs`（`Code.gs` 以外）・`apps/note-assessment/gas/generated/scale.html` 等・`localcheck.js` `preview.js` `README.md` | 元・手元専用。`dist/` の材料 |
+   | 貼らない | `apps/note-assessment/src/*.gs`（`Code.gs` 以外）・`apps/note-assessment/generated/scale.html` 等・`localcheck.js` `preview.js` `README.md` | 元・手元専用。`gas/` の材料 |
 
    **貼るのはこれで全部（マニフェスト＋4ファイル）。** 個々の `.gs`（Config・Roster・Master…）は
-   `apps/note-assessment/gas/dist/Code.gs` の中に見出しコメント（`/* ==== Config.gs ==== */`）付きで
+   `apps/note-assessment/gas/Code.gs` の中に見出しコメント（`/* ==== Config.gs ==== */`）付きで
    全部入っている。あとから特定の処理を探すときは、そのコメントで検索する。
 
 5. `setupSheets` を実行 → シート6枚ができる
@@ -254,11 +254,11 @@ Apps Script の API を偽物に差し替えて、`.gs` を全部1つのスコ�
 ## 残っていること
 
 実装としては Step 9 まで終わっている。運用しながら決めるものは
-[`../docs/implementation-plan.md`](../docs/implementation-plan.md) の6節。
+[`implementation-plan.md`](implementation-plan.md) の6節。
 
 ## 現在のフォルダ対応
 
 - 手書きのGASコード・画面: `src/`
 - Web正本から作る断片: `generated/`（編集禁止）
-- Apps Scriptへ貼る完成物: `dist/`（編集禁止）
+- Apps Scriptへ貼る完成物: `gas/`（編集禁止）
 - ローカル検査・プレビュー: `scripts/`

@@ -1,4 +1,4 @@
-// 本番の画面（dist/gas/Index.html）と、模擬の GAS 上のサーバー（dist/gas/Code.gs）をつないで動かす。
+// 本番の画面（gas/Index.html）と、模擬の GAS 上のサーバー（gas/Code.gs）をつないで動かす。
 // google.script.run を、Playwright の exposeFunction 経由でサーバーの関数呼び出しに置き換える。
 //   node apps/child-support/tests/gas-ui.test.mjs
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.join(HERE, '..', 'dist', 'gas');
+const DIST = path.join(HERE, '..', 'gas');
 let chromium;
 try {
   const req = createRequire(import.meta.url);

@@ -3,8 +3,8 @@
 
 編集する正本:
   shared/ui/tokens.css
-  apps/note-assessment/web/src/   （scale.js・material.css のみ。画面の正本は gas/src）
-  apps/note-assessment/gas/src/
+  apps/note-assessment/web/src/   （scale.js・material.css のみ。画面の正本は src）
+  apps/note-assessment/src/
   apps/dance-count/src/
   apps/collection-check/src/
   apps/child-support/src/
@@ -13,18 +13,18 @@
   apps/homeroom-hub/src/
   apps/update-board/src/
 
-生成物:
-  apps/note-assessment/gas/generated/
-  apps/note-assessment/gas/dist/
+生成物（gas/＝Apps Script に貼るものだけ。dist/＝貼らないもの：ブラウザで開く・自動で読まれる）:
+  apps/note-assessment/generated/
+  apps/note-assessment/gas/
   apps/dance-count/dist/
   apps/collection-check/dist/
-  apps/child-support/dist/
+  apps/child-support/dist/demo.html   （見本。貼らない）
   apps/classroom-clock/dist/
   apps/group-maker/dist/
-  apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
-  apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
+  apps/child-support/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
+  apps/sociometry/gas/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
   apps/update-board/dist/        （GitHub Pages に置く。icon.png と updates.json は update-board.yml が加える）
-  apps/homeroom-hub/dist/gas/    （GAS に貼る2つ：Loader.gs・appsscript.json）
+  apps/homeroom-hub/gas/    （GAS に貼る2つ：Loader.gs・appsscript.json）
   apps/homeroom-hub/dist/auto/   （読み込み係が GitHub から取る4つ：server.js・Index.html・Clock.html・Group.html）
 
   python3 scripts/build.py
@@ -35,9 +35,9 @@ import sys, pathlib, re, hashlib, base64
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTE = ROOT / "apps" / "note-assessment"
 NOTE_WEB_SRC = NOTE / "web" / "src"
-GAS_SRC = NOTE / "gas" / "src"
-GAS_GENERATED = NOTE / "gas" / "generated"
-GAS_DIST = NOTE / "gas" / "dist"
+GAS_SRC = NOTE / "src"
+GAS_GENERATED = NOTE / "generated"
+NOTE_GAS = NOTE / "gas"
 DANCE = ROOT / "apps" / "dance-count"
 DANCE_SRC = DANCE / "src"
 DANCE_DIST = DANCE / "dist"
@@ -50,7 +50,7 @@ CLOCK_DIST = CLOCK / "dist"
 CLASS = ROOT / "apps" / "child-support"
 CLASS_SRC = CLASS / "src"
 CLASS_DIST = CLASS / "dist"
-CLASS_GAS_DIST = CLASS / "dist" / "gas"
+CLASS_GAS = CLASS / "gas"
 GROUP = ROOT / "apps" / "group-maker"
 GROUP_SRC = GROUP / "src"
 GROUP_DIST = GROUP / "dist"
@@ -63,7 +63,7 @@ SHARED_UI = ROOT / "shared" / "ui"
 PAGES = [
     (DANCE_SRC / "Index.html", DANCE_DIST / "Index.html", [DANCE_SRC, SHARED_UI], False),
     (COLLECT_SRC / "Index.html", COLLECT_DIST / "Index.html", [COLLECT_SRC, SHARED_UI], True),
-    (CLASS_SRC / "html" / "Index.html", CLASS_DIST / "Index.html", [CLASS_SRC], True),
+    (CLASS_SRC / "html" / "Index.html", CLASS_DIST / "demo.html", [CLASS_SRC], True),
     (CLOCK_SRC / "Index.html", CLOCK_DIST / "Index.html", [CLOCK_SRC], True),
     (CLOCK_SRC / "sounds.html", CLOCK_DIST / "sounds.html", [CLOCK_SRC], True),
     (GROUP_SRC / "Index.html", GROUP_DIST / "Index.html", [GROUP_SRC], True),
@@ -203,6 +203,7 @@ def merged_code() -> str:
     for name in GAS_ORDER:
         body = gas_file(name).read_text(encoding="utf-8").rstrip("\n")
         parts.append("/* ==================== %s ==================== */\n" % name + body)
+    # 1行目の gas/src/ は今の src/ のこと。直すと貼り直しが要るので、次に中身を変える時に一緒に直す
     return ("/* apps/note-assessment/gas/src/ と generated/ をまとめて\n"
             "   scripts/build.py が作る。正本を直すこと。 */\n\n"
             + "\n\n".join(parts) + "\n")
@@ -275,19 +276,19 @@ def class_gas_targets():
     hits = external_refs(page)
     if hits:
         raise SystemExit("child-support の GAS 画面に外部参照があります: " + "、".join(hits))
-    yield CLASS_GAS_DIST / "Code.gs", code
-    yield CLASS_GAS_DIST / "Index.html", page
-    yield CLASS_GAS_DIST / "appsscript.json", (CLASS_SRC / "server" / "appsscript.json").read_text(encoding="utf-8")
+    yield CLASS_GAS / "Code.gs", code
+    yield CLASS_GAS / "Index.html", page
+    yield CLASS_GAS / "appsscript.json", (CLASS_SRC / "server" / "appsscript.json").read_text(encoding="utf-8")
 
 def dist_targets():
-    yield GAS_DIST / "Code.gs", merged_code()
+    yield NOTE_GAS / "Code.gs", merged_code()
     for name in ("student.html", "teacher.html", "hello.html"):
-        yield GAS_DIST / name, merged_html(name)
-    yield GAS_DIST / "appsscript.json", (GAS_SRC / "appsscript.json").read_text(encoding="utf-8")
+        yield NOTE_GAS / name, merged_html(name)
+    yield NOTE_GAS / "appsscript.json", (GAS_SRC / "appsscript.json").read_text(encoding="utf-8")
 
-# 手貼り運用の版ずれ検知。gas/dist 一式（焼き込み前の本文）の内容ハッシュから
+# 手貼り運用の版ずれ検知。gas/ 一式（焼き込み前の本文）の内容ハッシュから
 # BUILD 値を決め、各ファイルの @@BUILD@@ 印に同じ値を焼き込む。
-# 生成時刻ではなく内容ハッシュにするのは、--check の決定性（dist ≡ 正本からの
+# 生成時刻ではなく内容ハッシュにするのは、--check の決定性（gas/ ≡ 正本からの
 # fresh render）を保つため。appsscript.json は JSON で印を置けないので、
 # ハッシュの入力だけに含める。
 BUILD_TOKEN = "@@BUILD@@"
@@ -317,7 +318,7 @@ def socio_targets():
     tail = ("\n\n/* ========== 画面の HTML（scripts/build.py が src/*.html から作る。ここは直さず src を直す） ========== */\n"
             "const HTML_ = " + json.dumps(pages, ensure_ascii=False, indent=0) + ";\n")
     head = "// 生成物：apps/sociometry/src から scripts/build.py が作る。GAS には、このファイル1つを「コード.gs」に貼る（HTML ファイルは要らない）\n"
-    yield SOCIO / "dist" / "Code.gs", head + code + tail
+    yield SOCIO / "gas" / "Code.gs", head + code + tail
 
 HUB = ROOT / "apps" / "homeroom-hub"
 
@@ -341,7 +342,7 @@ def hub_targets():
     yield HUB / "dist" / "auto" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
     yield HUB / "dist" / "auto" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
     for n in ("Loader.gs", "appsscript.json"):
-        yield HUB / "dist" / "gas" / n, (src / "server" / n).read_text(encoding="utf-8")
+        yield HUB / "gas" / n, (src / "server" / n).read_text(encoding="utf-8")
 
 BOARD = ROOT / "apps" / "update-board"
 
@@ -387,7 +388,7 @@ def main():
     for dest, built in stamped:
         write_or_check(dest, built, check, bad)
         if not check:
-            print("  %-18s ← gas/src + generated（%s）" % (("dist/" + dest.name), build))
+            print("  %-18s ← note-assessment/src + generated（%s）" % (("gas/" + dest.name), build))
 
     build, stamped = build_stamp(list(class_gas_targets()))
     for dest, built in stamped:
@@ -398,7 +399,7 @@ def main():
     for dest, built in socio_targets():
         write_or_check(dest, built, check, bad)
         if not check:
-            print("  %-18s ← sociometry/src（HTML を同梱）" % ("dist/" + dest.name))
+            print("  %-18s ← sociometry/src（HTML を同梱）" % ("gas/" + dest.name))
 
     for dest, built in hub_targets():
         write_or_check(dest, built, check, bad)

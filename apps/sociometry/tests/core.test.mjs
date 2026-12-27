@@ -263,10 +263,10 @@ test('名簿のE列の性別を読む（男・女・M・F。ほかは空）', ()
   assert.deepEqual(d.per['3学期'].socio.nodes.map(n => n.sex), ['M', 'F', 'M', '']);
 });
 
-// 1ファイルで貼る形（dist/Code.gs）：画面の HTML を全部持ち、HTML ファイルが無くても画面を作れる
-test('dist/Code.gs は src と同じ動きで、画面の HTML を全部持つ', async () => {
+// 1ファイルで貼る形（gas/Code.gs）：画面の HTML を全部持ち、HTML ファイルが無くても画面を作れる
+test('gas/Code.gs は src と同じ動きで、画面の HTML を全部持つ', async () => {
   const fs = await import('node:fs'); const path = await import('node:path'); const { fileURLToPath } = await import('node:url');
-  const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'Code.gs');
+  const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'gas', 'Code.gs');
   const G = loadCode({ sheets: BOOK2(), file: dist });
   for (const n of ['App', 'SocioView', 'EntryView', 'Analysis', 'Seats', 'Sidebar', 'Sociogram', 'Entry']) assert.equal(G.htmlSrc_(n), read(n + '.html'), n);
   assert.equal(j(G.appData_()).per['3学期'].R, 3);

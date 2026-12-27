@@ -199,7 +199,7 @@ var HubRead = (function () {
     return { left: on.length, unit: "件", rest: on.length ? "全員そろっていない提出物が" + on.length + "件（" + on.slice(0, 3).map(function (i) { return list[i].name || "名前なし"; }).join("、") + (on.length > 3 ? " ほか" : "") + "）" : "", say: on.length ? "" : list.length ? "集めている提出物は、全員そろいました" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
   }
 
-  /* ノート評価：終わったのに、まだ「単元の評価をする」を押していない単元。列の並びは note-assessment/gas/src/Setup.gs の SETUP_SHEETS が正本。
+  /* ノート評価：終わったのに、まだ「単元の評価をする」を押していない単元。列の並びは note-assessment/src/Setup.gs の SETUP_SHEETS が正本。
      終わった＝名簿の児童が1人でも、その単元の終了No（かその後）まで書いている（利用者の決定 2026-12）。記号の中身・平均は返さない */
   function notes(sheet, today) {
     need(sheet("単元マスタ"), "単元マスタ"); need(sheet("名簿"), "名簿");

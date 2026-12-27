@@ -1,4 +1,4 @@
-// 画面の確かめ（Playwright）。dist/Index.html を開き、主な流れを操作する。
+// 画面の確かめ（Playwright）。dist/demo.html を開き、主な流れを操作する。
 //   node apps/child-support/tests/ui.test.mjs
 // Playwright が無い環境では何もせずに終わる。
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 
-const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'Index.html');
+const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'demo.html');
 let chromium;
 try {
   const req = createRequire(import.meta.url);

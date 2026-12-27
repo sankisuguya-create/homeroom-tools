@@ -1,2 +1,6 @@
 # 生成物：GitHub の差分では畳んで見せる（正本は src）
 apps/**/dist/** linguist-generated=true
+apps/**/gas/** linguist-generated=true
+apps/slide-print/gas/** linguist-generated=false
+apps/score-reader/gas/** linguist-generated=false
+apps/child-support/tools/** linguist-generated=false

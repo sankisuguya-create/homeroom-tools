@@ -13,8 +13,13 @@ export function collect(dir, a) {
   const has = (rev, p) => git(dir, 'ls-tree', rev, '--', p).trim() !== '';
   for (const p of a.paths) if (!has('HEAD', p)) throw new Error(`${a.name}：${a.repo} に ${p} がありません。台帳（ledger.json）を直してください`);
   const at = rev => a.links && has(rev, a.links) ? speaks(git(dir, 'show', `${rev}:${a.links}`)) : {};
-  const v = git(dir, 'log', '--first-parent', '-m', '--no-show-signature', `-${MAX}`, '--format=%x1e%H%x1f%cI%x1f%s%x1f%b%x1f', '--name-only', 'HEAD', '--', ...a.paths).split('\x1e').slice(1).map(r => { const [sha, when, s, b] = r.split('\x1f'); return { sha, at: when, t: title(s, b.trim() || side(dir, sha, s)), s: at(sha) }; });
-  return { v: v.reverse(), now: at('HEAD') };
+  /* その版で貼る物の中身。前の置き場（was）が残る版は、そちらを見る。置き場を移しただけの更新は、中身が同じなので数えない */
+  const was = a.was || [], blobs = (rev, ps) => ps.length ? git(dir, 'ls-tree', '-r', rev, '--', ...ps).split('\n').filter(Boolean).map(l => { const [m, f] = l.split('\t'); return path.posix.basename(f) + ' ' + m.split(' ')[2]; }).sort().join('\n') : '';
+  const goods = rev => blobs(rev, was) || blobs(rev, a.paths);
+  const log = git(dir, 'log', '--first-parent', '-m', '--no-show-signature', `-${MAX * 4}`, '--format=%x1e%H%x1f%cI%x1f%s%x1f%b%x1f', '--name-only', 'HEAD', '--', ...a.paths, ...was).split('\x1e').slice(1).map(r => r.split('\x1f')).reverse();
+  let prev = null;
+  const v = log.filter(([sha]) => { const g = goods(sha), same = g === prev; prev = g; return !same; }).slice(-MAX).map(([sha, when, s, b]) => ({ sha, at: when, t: title(s, b.trim() || side(dir, sha, s)), s: at(sha) }));
+  return { v, now: at('HEAD') };
 }
 if (process.argv[1] && import.meta.url === new URL('file://' + path.resolve(process.argv[1])).href) {
   const dirs = {}, apps = {};

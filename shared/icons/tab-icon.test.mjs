@@ -1,7 +1,7 @@
 // タブのアイコン：GAS のアプリは版を固定した画像を渡し、付けられない時も画面を返す。ファイルで開くアプリは絵を中に持つ
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import vm from 'node:vm';
 const root = new URL('../../', import.meta.url), read = p => fs.readFileSync(new URL(p, root), 'utf8');
-const GAS = { note: 'apps/note-assessment/gas/dist/Code.gs', soc: 'apps/sociometry/dist/Code.gs', print: 'apps/slide-print/src/Code.gs' };
+const GAS = { note: 'apps/note-assessment/gas/Code.gs', soc: 'apps/sociometry/gas/Code.gs', print: 'apps/slide-print/gas/Code.gs' };
 for (const [id, path] of Object.entries(GAS)) test('GAS：' + path, () => {
   const code = read(path), url = /var TAB_ICON = ["']([^"']+)["']/.exec(code)[1];
   assert.match(url, new RegExp('^https://cdn\\.jsdelivr\\.net/gh/sankisuguya-create/homeroom-tools@[0-9a-f]{40}/shared/icons/favicon/' + id + '\\.png$'));

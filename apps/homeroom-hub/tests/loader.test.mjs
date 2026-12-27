@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const at = p => fileURLToPath(new URL('../' + p, import.meta.url)), read = p => fs.readFileSync(at(p), 'utf8');
-const loader = read('dist/gas/Loader.gs'), NAMES = ['server.js', 'Index.html', 'Clock.html', 'Group.html'], REAL = Object.fromEntries(NAMES.map(n => [n, read('dist/auto/' + n)]));
+const loader = read('gas/Loader.gs'), NAMES = ['server.js', 'Index.html', 'Clock.html', 'Group.html'], REAL = Object.fromEntries(NAMES.map(n => [n, read('dist/auto/' + n)]));
 const sha = t => crypto.createHash('sha256').update(t).digest('hex'), A = 'a'.repeat(40), B = 'b'.repeat(40);
 const make = (ver, at, text) => ({ rel: { ver, at, files: Object.fromEntries(NAMES.map(n => [n, sha(text[n])])) }, text });
 const small = tag => ({ 'server.js': `function hubOpen_(){ return HtmlService.createHtmlOutput(hubFile_("Index")); } function apiWho(x){ return "${tag}" + (x || ""); } function secret_(){ return 1; }`, 'Index.html': '校務盤 ' + tag, 'Clock.html': 'c' + tag, 'Group.html': 'g' + tag });
