@@ -294,12 +294,10 @@ test('席：前の回の席なら新しくし、手で貼った席（一部の�
   w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
 });
-test('席：番号が合わない・人数が大きく足りない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
+test('席：番号が合わない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
   const stop = (w, st, re) => { const r = w.sync().to.hw; assert.equal(r.st, st, r.why); assert.match(r.why, re); assert.deepEqual(w.g.wrote, []); };
   const w = seatWorld([...four(R1), seatRow(R1, 9, 900, 60)]); stop(w, 'fail', /名簿にいない番号.*9番/);
   w.b.hw['名簿'].push(['', '5', '1', '9', '組子 09']); assert.equal(w.sync().to.hw.did, 1); // 直すと届く
-  const big = seatWorld(four(R1)); [5, 6, 7, 8].forEach(n => big.b.hw['名簿'].push(['', '5', '1', String(n), '組子 0' + n])); stop(big, 'fail', /名簿（8人）より席が4人分少ない/);
-  [7, 8].forEach(n => big.b.hw['転入転出'].push([String(n), '', '2026-04-30'])); assert.equal(big.sync().to.hw.did, 1); // 転出児を除いた在籍が6人（差2人）なら届く
   stop(seatWorld([...four(R1), seatRow(R1, 1, 5, 5)]), 'fail', /1番の席が2つ/); stop(seatWorld([...four(R1).slice(0, 3), seatRow(R1, 4, 100, 60)]), 'fail', /同じ場所/);
   let v = seatWorld(four(R1)); v.b.hw['座席'] = [['名前', 'x', 'y']]; stop(v, 'fail', /形が違います/);
   v = seatWorld(four(R1)); delete v.b.hw['日の品目']; stop(v, 'fail', /ちがうスプレッドシート/);
