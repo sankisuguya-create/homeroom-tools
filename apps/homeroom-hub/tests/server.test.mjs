@@ -286,9 +286,10 @@ test('席：一番新しい回が宿題チェックに届く。同じ席は書�
   w.b.soc['席'].splice(4, 1); w.sync(); assert.equal(w.b.hw['座席'].length, 4); // 人数が減ったら、余った行を空ける
   w.b.soc['席'].length = 1; r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.equal(w.b.hw['座席'].length, 4); // 記録が無くなっても、席は消さない
 });
-test('席：前の回の席なら新しくし、手で貼った席は次の席替えまで残す', () => {
+test('席：前の回の席なら新しくし、手で貼った席（一部の児童だけの席も含む）は次の席替えまで残す', () => {
   let w = seatWorld([...four(R1), ...four(R2, 7)], put4()); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(w.g.wrote, []);
+  w = seatWorld(four(R1), put4().slice(0, 2)); assert.equal(w.sync().to.hw.st, 'none'); assert.match(w.sync().to.hw.why, /手で貼った席/); assert.deepEqual(w.g.wrote, []); // 過去の回の一部だけと座標が重なっても、人数が違えば手入力として守る
   w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(w.g.wrote, []);
   w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
