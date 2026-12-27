@@ -1,5 +1,5 @@
-*{box-sizing:border-box}:root{--bg:#0b203d;--board:#143258;--edge:#081a33;--ink:#eef5ff;--sub:#b9cce8;--line:#6d92c4;--card:#1b3e6b;--hot:#dcc692;--bad:#ff9c8f;--ok:#8fe6ff;--tube:#2f86c4;--water:#c4f0ff;--wire:#5c82b8;--cut:#ff6a55}
-body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a77;--line:#8097b8;--card:#fff;--hot:#755a26;--bad:#b3261e;--ok:#0a6a94;--tube:#7cc3ee;--water:#0b6fb8;--wire:#7d92b0;--cut:#c0330a}
+*{box-sizing:border-box}:root{--bg:#0b203d;--board:#143258;--edge:#081a33;--ink:#eef5ff;--sub:#b9cce8;--line:#6d92c4;--card:#1b3e6b;--hot:#dcc692;--bad:#ff9c8f;--ok:#8fe6ff;--tube:#2f86c4;--water:#c4f0ff;--wire:#5c82b8;--cut:#ff6a55;--band:#24406b}
+body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a77;--line:#8097b8;--card:#fff;--hot:#755a26;--bad:#b3261e;--ok:#0a6a94;--tube:#7cc3ee;--water:#0b6fb8;--wire:#7d92b0;--cut:#c0330a;--band:#4d6283}
 html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;font-weight:700;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
