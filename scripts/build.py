@@ -22,7 +22,8 @@
   apps/group-maker/dist/
   apps/child-support/dist/gas/   （GAS に貼る3つ：Code.gs・Index.html・appsscript.json）
   apps/sociometry/dist/Code.gs   （GAS に貼る1つ：src/Code.gs の末尾に画面の HTML を全部持たせた形）
-  apps/homeroom-hub/dist/        （GAS に貼る5つ：Code.gs・Index.html・Clock.html・Group.html・appsscript.json）
+  apps/homeroom-hub/dist/gas/    （GAS に貼る2つ：Loader.gs・appsscript.json）
+  apps/homeroom-hub/dist/auto/   （読み込み係が GitHub から取る4つ：server.js・Index.html・Clock.html・Group.html）
 
   python3 scripts/build.py
   python3 scripts/build.py --check
@@ -331,13 +332,14 @@ def hub_targets():
         raise SystemExit("homeroom-hub の Index.html に /* @icons */ が1つありません")
     page = page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";")
     parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs", "roster.gs")]
-    yield HUB / "dist" / "Code.gs", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
+    yield HUB / "dist" / "auto" / "server.js", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
                                      + "\n\n".join(parts) + "\n")
-    yield HUB / "dist" / "Index.html", page
-    # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を、GAS の HTML ファイルとして持たせる
-    yield HUB / "dist" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
-    yield HUB / "dist" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
-    yield HUB / "dist" / "appsscript.json", (src / "server" / "appsscript.json").read_text(encoding="utf-8")
+    yield HUB / "dist" / "auto" / "Index.html", page
+    # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を持たせる
+    yield HUB / "dist" / "auto" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
+    yield HUB / "dist" / "auto" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
+    for n in ("Loader.gs", "appsscript.json"):
+        yield HUB / "dist" / "gas" / n, (src / "server" / n).read_text(encoding="utf-8")
 
 def main():
     check = "--check" in sys.argv
@@ -380,7 +382,7 @@ def main():
     for dest, built in hub_targets():
         write_or_check(dest, built, check, bad)
         if not check:
-            print("  %-18s ← homeroom-hub/src" % ("dist/" + dest.name))
+            print("  %-18s ← homeroom-hub/src" % ("%s/%s" % (dest.parent.name, dest.name)))
 
     if bad:
         print("\n" + ("正本と一致しない生成物" if check else "作れなかった生成物") + ":\n  " + "\n  ".join(bad))

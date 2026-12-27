@@ -1,10 +1,11 @@
 /* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs をつないで scripts/build.py が作る。正本を直すこと。 */
 
-/* 校務盤（アプリのホームページ）のサーバー側。
+/* 校務盤（アプリのホームページ）のサーバー側。GAS には貼らない。貼るのは Loader.gs で、これは GitHub から取って動かす。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリへ書き込むのは、名簿を配る時だけ（roster.gs の HubRoster.write の1か所。tests/server.test.mjs が見張る） */
 var HUB_VER = 4;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
+var HUB_NEED = 1;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
 var HUB_MAX_APPS = 60;
 
 /* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
@@ -12,18 +13,16 @@ var HUB_PAGES = { clock: { file: "Clock", title: "教室の時計" }, grp: { fil
 var HUB_ICONS = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/";
 
 function hubPage_(id) {
-  var p = HUB_PAGES[id], out;
-  try { out = HtmlService.createHtmlOutputFromFile(p.file); }
-  catch (e) { return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:24px">「' + p.file + "」という名前の HTML がありません。配る人が、校務盤の dist/" + p.file + ".html を貼ると開けます。</p>").setTitle(p.title); }
+  var p = HUB_PAGES[id], out = HtmlService.createHtmlOutput(hubFile_(p.file));
   out.setTitle(p.title).addMetaTag("viewport", "width=device-width, initial-scale=1");
   try { out.setFaviconUrl(HUB_ICONS + id + ".png"); } catch (e) { /* アイコンが無くても開く */ }
   return out;
 }
 
-function doGet(e) {
+function hubOpen_(e) {
   var want = String((e && e.parameter && e.parameter.app) || "");
   if (Object.prototype.hasOwnProperty.call(HUB_PAGES, want)) return hubPage_(want);
-  var page = HtmlService.createHtmlOutputFromFile("Index").getContent();
+  var page = hubFile_("Index");
   var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
   var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
     .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
@@ -39,7 +38,7 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all) };
+  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }

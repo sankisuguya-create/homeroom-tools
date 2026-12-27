@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 const assertShape = (v, h, w) => { if (v.length !== h || v.some(a => a.length !== w)) throw new Error('行と列の数が違います'); };
-export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {} } = {}) {
+export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {}, loader = 1 } = {}) {
   const wrote = [];
   class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle(t) { this.title = t; return this; } addMetaTag() { return this; } setFaviconUrl(u) { this.icon = u; return this; } }
   const cellOf = v => String(v ?? '');
@@ -25,19 +25,22 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
   class FakeDate extends RealDate { constructor(...a) { super(...(a.length || !now ? a : [now])); } }
   const ctx = vm.createContext({
     Math, JSON, Object, Array, String, Number, RegExp, Error, console, Date: FakeDate,
-    HtmlService: { createHtmlOutputFromFile: n => { if (n === 'Index') return new Out(html); if (!pages[n]) throw new Error('No HTML file named ' + n); return new Out(pages[n]); }, createHtmlOutput: s => new Out(s) },
+    HtmlService: { createHtmlOutput: s => new Out(s) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => script[k] || null }), getUserProperties: () => ({ getProperties: () => ({ ...props }), setProperties: o => Object.assign(props, o), setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; } }) },
     ScriptApp: { getService: () => ({ getUrl: () => self }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
     SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
   });
+  /* 読み込み係（Loader.gs）の代わり。本物の読み込み係は tests/loader.test.mjs で試す */
+  Object.assign(ctx, { HUB_NOW: { rel: { ver: 'f'.repeat(40) } }, HUB_LOADER: loader, hubFile_: n => n === 'Index' ? html : pages[n], hubCall: (ver, n, a) => ctx[n](...a) });
   vm.runInContext(code, ctx);
+  ctx.doGet = ctx.hubOpen_;
   return { ctx, props, wrote };
 }
-export const distCode = () => fs.readFileSync(new URL('../dist/Code.gs', import.meta.url), 'utf8');
-export const distPages = () => Object.fromEntries(['Clock', 'Group'].map(n => [n, fs.readFileSync(new URL('../dist/' + n + '.html', import.meta.url), 'utf8')]));
-export const distHtml = () => fs.readFileSync(new URL('../dist/Index.html', import.meta.url), 'utf8');
+export const distCode = () => fs.readFileSync(new URL('../dist/auto/server.js', import.meta.url), 'utf8');
+export const distPages = () => Object.fromEntries(['Clock', 'Group'].map(n => [n, fs.readFileSync(new URL('../dist/auto/' + n + '.html', import.meta.url), 'utf8')]));
+export const distHtml = () => fs.readFileSync(new URL('../dist/auto/Index.html', import.meta.url), 'utf8');
 
 // 架空の学級（30人）。名前は「児童01」の形だけを使う
 const no = i => String(i).padStart(2, '0');
