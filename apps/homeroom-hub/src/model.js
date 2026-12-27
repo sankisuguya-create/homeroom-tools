@@ -32,7 +32,6 @@ var HubModel = (function () {
         screen: a.screen || "",
         page: a.page || "",
         inner: !s.url && !!a.url /* 校務盤の中に入っているアプリを開く */,
-        bondAt: a.bondAt || 0,
         custom: !!custom,
         url: s.url || a.url || "",
         sheet: s.sheet || "",

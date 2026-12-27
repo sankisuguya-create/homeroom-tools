@@ -128,6 +128,19 @@ test('先生が決めた配置：どこへ動かしても、置いた場所の�
   const r = dice(7), areas = [[-2, 2, -1, 1], [-3, 3, -1, 1], [-2, 2, -2, 2], [-2, 1, -2, 1], [-4, 4, -2, 2]];
   for (let i = 0; i < 60; i++) { const b = shuffled(areas[i % 5], r), m = make({}, CAT, b); sound(m, '配置' + i, 60); for (const id in b.at) assert.deepEqual([...m.nodes[id].cell], [...b.at[id]]); }
 });
+/* 線の付く所を、辺ごとに集める：[その辺の中央からのずれ] */
+function ends(m) {
+  const s = {}, add = (n, p) => { const x = p[0] - n.x, y = p[1] - n.y, side = Math.abs(x) > Math.abs(y); (s[n.id + (side ? 'x' : 'y') + ((side ? x : y) > 0)] ??= new Set()).add(Math.round(side ? y : x)); };
+  for (const l of [...Object.values(m.links).filter(l => l.raw), ...m.ties]) { add(m.nodes[l.a], l.raw[0]); add(m.nodes[l.b], l.raw[l.raw.length - 1]); }
+  return Object.values(s).map(v => [...v]);
+}
+const middle = v => Math.abs(v.reduce((a, b) => a + b, 0)) < 3;
+test('線は辺の中央にそろう：1本なら中点、2本なら中点をはさむ。混んだ配置でも、ほとんどがそろう', () => {
+  assert.ok(ends(base).every(middle), JSON.stringify(ends(base))); assert.ok(ends(base).filter(v => v.length > 1).length <= 1);
+  const r = dice(7), areas = [[-2, 2, -1, 1], [-3, 3, -1, 1], [-2, 2, -2, 2], [-2, 1, -2, 1], [-4, 4, -2, 2]]; let all = 0, ok = 0;
+  for (let i = 0; i < 60; i++) for (const v of ends(make({}, CAT, shuffled(areas[i % 5], r)))) { all++; if (middle(v)) ok++; }
+  assert.ok(ok / all > .97, `${ok}/${all}`);
+});
 test('盤を広げても縮めても、アプリは動かない。広げた所にも、後から足したアプリが入る', () => {
   const at = {}; for (const i in base.nodes) if (base.nodes[i].cell) at[i] = [...base.nodes[i].cell];
   for (const area of [[-5, 2, -1, 1], [-2, 6, -1, 1], [-2, 2, -4, 1], [-2, 2, -1, 4]]) { const m = make({ x1: app('追加', 'send', ['css', 'from']) }, CAT, { area, at }); sound(m, area.join()); stay(m, area.join()); assert.deepEqual([...m.board.area], area); }
