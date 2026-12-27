@@ -176,6 +176,135 @@ var HubLayout = (function () {
     });
     return out;
   }
+  /* 箱のどの辺に付いているか（向きの番号は ports と同じ） */
+  function face(n, p) {
+    var x = p[0] - n.x,
+      y = p[1] - n.y;
+    return Math.abs(x) > Math.abs(y) ? (x > 0 ? 0 : 1) : y > 0 ? 2 : 3;
+  }
+  /* 線の端を、辺の中央にそろえる。1本なら中点、2本なら中点をはさんで同じ間隔。
+     端の一区間だけを横へずらす。ずらすと箱に当たる・ほかの線に重なる時は、その辺だけ元のままにする */
+  function center(nodes, links, board, ties) {
+    var lines = Object.keys(links)
+        .map(function (j) {
+          return links[j];
+        })
+        .filter(function (l) {
+          return l.raw;
+        })
+        .concat(ties),
+      sides = {};
+    lines.forEach(function (l) {
+      [l.a, l.b].forEach(function (i, end) {
+        var n = nodes[i],
+          p = l.raw[end ? l.raw.length - 1 : 0],
+          k = i + face(n, p),
+          c = face(n, p) < 2 ? 1 : 0,
+          s = (sides[k] = sides[k] || { n: n, c: c, at: {}, ends: [] }),
+          v = Math.round(p[c] * 10) / 10;
+        s.at[v] = 1;
+        s.ends.push({ l: l, end: end, v: v });
+      });
+    });
+    function tidy(p) {
+      p = p.filter(function (a, i) {
+        return !i || Math.hypot(a[0] - p[i - 1][0], a[1] - p[i - 1][1]) > 0.5;
+      });
+      return p.filter(function (a, i) {
+        var o = p[i - 1],
+          n = p[i + 1];
+        return !o || !n || Math.abs((a[0] - o[0]) * (n[1] - o[1]) - (a[1] - o[1]) * (n[0] - o[0])) > 1e-6;
+      });
+    }
+    function slide(raw, end, c, to) {
+      var p = raw.map(function (q) {
+        return q.slice();
+      });
+      if (end) p.reverse();
+      if (p.length === 2) {
+        var r = 1 - c,
+          m = (p[0][r] + p[1][r]) / 2,
+          u = p[0].slice(),
+          v = p[1].slice();
+        u[c] = to;
+        u[r] = v[r] = m;
+        p.splice(1, 0, u, v);
+        p[0][c] = to;
+      } else p[0][c] = p[1][c] = to;
+      if (end) p.reverse();
+      return tidy(p);
+    }
+    /* 2本の線が、並んで重なっている長さ（10 より近い所） */
+    function lap(p, q) {
+      var most = 0;
+      for (var i = 1; i < p.length; i++)
+        for (var j = 1; j < q.length; j++) {
+          var c = Math.abs(p[i][0] - p[i - 1][0]) < 1 ? 0 : 1,
+            r = 1 - c;
+          if (Math.abs(q[j][c] - q[j - 1][c]) > 1 || Math.abs(p[i][c] - q[j][c]) > 12) continue;
+          most = Math.max(most, Math.min(Math.max(p[i][r], p[i - 1][r]), Math.max(q[j][r], q[j - 1][r])) - Math.max(Math.min(p[i][r], p[i - 1][r]), Math.min(q[j][r], q[j - 1][r])));
+        }
+      return most;
+    }
+    function hits(p) {
+      for (var i = 1; i < p.length; i++) {
+        var a = p[i - 1],
+          b = p[i],
+          x0 = Math.min(a[0], b[0]),
+          x1 = Math.max(a[0], b[0]),
+          y0 = Math.min(a[1], b[1]),
+          y1 = Math.max(a[1], b[1]);
+        if (x0 < board.x0 + 10 || x1 > board.x1 - 10 || y0 < board.y0 + 10 || y1 > board.y1 - 10) return true;
+        for (var k in nodes) {
+          var n = nodes[k],
+            h = n.w / 2 + (i > 1 && i < p.length - 1 ? 11 : 8);
+          if (x1 > n.x - h && x0 < n.x + h && y1 > n.y - h && y0 < n.y + h) return true;
+        }
+      }
+      return false;
+    }
+    function worse(l, next) {
+      return (
+        hits(next) ||
+        lines.some(function (o) {
+          return o !== l && !(o.feed && l.feed) && lap(next, o.raw) > Math.max(6, lap(l.raw, o.raw) + 0.5);
+        })
+      );
+    }
+    Object.keys(sides).forEach(function (k) {
+      var s = sides[k],
+        at = Object.keys(s.at)
+          .map(Number)
+          .sort(function (a, b) {
+            return a - b;
+          }),
+        mid = s.c ? s.n.y : s.n.x,
+        step = at.length > 1 ? Math.min(2 * G, (s.n.w - 36) / (at.length - 1)) : 0,
+        old = [];
+      var ok = s.ends.every(function (e) {
+        var to = mid + (at.indexOf(e.v) - (at.length - 1) / 2) * step,
+          next;
+        if (Math.abs(to - e.v) < 0.6) return true;
+        next = slide(e.l.raw, e.end, s.c, to);
+        old.push([e.l, e.l.raw]);
+        e.l.raw = next;
+        return true;
+      });
+      ok =
+        ok &&
+        old.every(function (o) {
+          var next = o[0].raw;
+          o[0].raw = o[1];
+          var bad = worse(o[0], next);
+          o[0].raw = next;
+          return !bad;
+        });
+      if (!ok)
+        old.reverse().forEach(function (o) {
+          o[0].raw = o[1];
+        });
+    });
+  }
   /* 脇に付くノードと相手の、中心どうしの間。相手からの線が見える分だけ離す */
   var SIDE = 155;
   var DIR = [
@@ -244,6 +373,12 @@ var HubLayout = (function () {
       });
       return near;
     }
+    /* その辺に、もう付いている線の数。空いた辺の中点を先に使う */
+    function busy(n, q) {
+      return (mouth[n.id] || []).filter(function (p) {
+        return p + "" !== q.p + "" && face(n, p) === q.d;
+      }).length;
+    }
     /* 書いてある通り道が使えるのは、両端がその箱に届いていて、途中でほかの箱に当たらない時だけ */
     function touches(n, p) {
       return Math.abs(Math.max(Math.abs(p[0] - n.x), Math.abs(p[1] - n.y)) - n.w / 2 - 9) < 1;
@@ -292,8 +427,8 @@ var HubLayout = (function () {
         s = Math.sign(b.x - a.x);
       if (a.y === b.y && Math.abs(a.x - b.x) === D)
         t.raw = [
-          [a.x + s * (a.w / 2 + 9), a.y + t.at],
-          [b.x - s * (b.w / 2 + 9), b.y + t.at],
+          [a.x + s * (a.w / 2 + 9), a.y],
+          [b.x - s * (b.w / 2 + 9), b.y],
         ];
       else t.raw = search(a, b);
       lay(t.raw);
@@ -370,6 +505,7 @@ var HubLayout = (function () {
       links[j].raw = least.raw[j];
       links[j].auto = true;
     });
+    center(nodes, links, board, ties);
 
     function search(a, b) {
       var cost = {},
@@ -413,7 +549,8 @@ var HubLayout = (function () {
         return g[0] >= x0 && g[0] <= x1 && g[1] >= y0 && g[1] <= y1;
       }
       function start(n, q) {
-        return q.off * 0.35 + free(n, q.p) * 25;
+        var k = busy(n, q);
+        return q.off * (k ? 0.35 : 8) + free(n, q.p) * 25 + k * 8;
       }
       ports(b).forEach(function (q) {
         if (inside(q.g) && wall[id(q.g[0], q.g[1])] === undefined) ends[id(q.g[0], q.g[1]) * 4 + (q.d ^ 1)] = q;
@@ -504,7 +641,7 @@ var HubLayout = (function () {
         return nodes[i].bond && nodes[nodes[i].bond];
       })
       .map(function (i) {
-        return { a: i, b: nodes[i].bond, at: nodes[i].bondAt };
+        return { a: i, b: nodes[i].bond };
       });
     route(nodes, model.links, b, model.ties);
     return b;
