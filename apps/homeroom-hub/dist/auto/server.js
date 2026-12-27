@@ -10,6 +10,8 @@ var HUB_MAX_APPS = 60;
 
 /* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
 var HUB_PAGES = { clock: { file: "Clock", title: "教室の時計" }, grp: { file: "Group", title: "グループ分け" } };
+/* 校務盤のタブのアイコン（apps/homeroom-hub/icon.png。版を固定。絵を変えたら、そのコミット番号に直す） */
+var HUB_ICON = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1f68c3d99c0291504d1461259fdb0af690b184ee/apps/homeroom-hub/icon.png";
 var HUB_ICONS = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/";
 
 function hubPage_(id) {
@@ -26,9 +28,7 @@ function hubOpen_(e) {
   var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
   var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
     .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
-  /* タブのアイコン：配る人がドライブに置いた icon.png の ID。ここで作ると、使う先生全員にドライブの許可を求めることになるので、手で置く */
-  var icon = PropertiesService.getScriptProperties().getProperty("HUB_ICON_ID");
-  if (/^[\w-]{20,}$/.test(icon || "")) try { out.setFaviconUrl("https://drive.google.com/uc?export=view&id=" + icon + "&.png"); } catch (e) { /* アイコンが無くても開く */ }
+  try { out.setFaviconUrl(HUB_ICON); } catch (e) { /* アイコンが無くても開く */ }
   return out;
 }
 
