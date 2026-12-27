@@ -228,7 +228,7 @@ var HubRead = (function () {
 })();
 
 /* 名簿：先生が校務盤に1回貼ると、登録してある各アプリの「名簿」シートへ配る。
-   校務盤がほかのアプリに書くのは、ここ（HubRoster.write）だけ。書くのは名簿のシート（人間関係分析は、在籍の番号を持つ「設定」も。宿題チェックは、転出を持つ「転入転出」も）だけで、
+   校務盤がほかのアプリに書くのは、ここ（HubRoster.write）だけ。書くのは名簿のシート（人間関係分析は、在籍の番号を持つ「設定」も。宿題チェックは、転入・転出を持つ「転入転出」も）だけで、
    必ず「何が変わるか」を先に見せ、先生が押した時に、見せた物と同じ変更だけを書く。
    正本は先生のユーザーのプロパティ roster：{ v, fy, grade, cls, at, rows:[[番号, 氏名, よみ, 性別, メール]], sent:{ アプリ: 届いた版 } } */
 var HUB_GIVE = { hw: "宿題チェック", note: "ノート評価", soc: "人間関係分析", base: "学習BASE" };
@@ -283,7 +283,6 @@ var HubRoster = (function () {
        cells … [行, 列, 値]／rows … 足す行と、その始まりの行・列／wipe … 先に空ける範囲 */
   function start() { return { cells: [], put: [], wipe: [], stop: "", left: [], say: [] }; }
   function talk(p, d, whole) {
-    function nos(a) { return a.map(function (x) { return (x.r ? x.r[0] : x.no || x[0]) + "番"; }).join("・"); }
     if (whole) p.say.push(whole);
     else {
       if (d.add.length) p.say.push(d.add.length + "人を足す" + (d.same ? "（" + d.add.map(function (r) { return r[0] + " " + r[1]; }).slice(0, 3).join("・") + (d.add.length > 3 ? "…" : "") + "）" : ""));
@@ -292,52 +291,70 @@ var HubRoster = (function () {
       if (sp) p.say.push("姓と名の間に空白を入れる：" + sp + "人");
       if (d.mail.length) p.say.push("メールを入れる：" + d.mail.length + "人");
     }
-    if (d.extra.length && !whole) p.left.push("貼った名簿にいない児童は、消さずに残します：" + nos(d.extra) + "。転出は、アプリの側で入れてください");
   }
   var SHIFT = "番号と児童の組み合わせが、いまの名簿とずれています。番号で記録をつないでいるので、1件も書かずに止めました";
 
-  /* 宿題チェックの転出：いままで在籍していて、貼った名簿にいない児童に「最後に登校する日」を入れる。名簿の行と記録は消さない。
-       日付は前の日（きょう出した記録があれば、きょう）。違えば、宿題チェックの「転入・転出」で直せる・取り消せる。
-       係の期限には触らない（宿題チェックが、最後に登校する日を過ぎた係を自分で止める）。
-       名簿を貼った日より後に転入した児童は、いなくて当たり前なので転出にしない。4人以上が一度にいない時は、名簿の一部だけを貼った疑いがあるので、入れない */
-  var GONE = 3;
+  /* 転入・転出（4つのアプリで同じ決まり）。名簿の行と記録は消さない。違えば、アプリの側で直せる・取り消せる
+       転出 … いままで在籍していて、貼った名簿にいない児童。日付で持つアプリは「最後に登校する日」に前の日（きょう記録があれば、きょう）を入れる
+       転入 … 年度の途中（もう記録がある）に、名簿に増えた児童。「最初に登校した日」に、きょうを入れる
+       一度に GONE 人より多い時は、名簿の一部だけを貼った・はじめの名簿に抜けがあった疑いがあるので、入れない
+       名簿を貼った日より後に転入した児童は、いなくて当たり前なので転出にしない */
+  var GONE = 3, IN = "最初に登校した日", OUT = "最後に登校する日";
   function day(v) { var m = /^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/.exec(str(v)); return m ? m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2) : ""; }
   function before(d) { var a = d.split("-").map(Number); return new Date(Date.UTC(a[0], a[1] - 1, a[2] - 1)).toISOString().slice(0, 10); }
-  function leave(book, p, d, rows, year, when) {
-    var s = tab(book, "転入転出"), v = grid(s, 3), lo = year + "-04-01", mv = {};
-    v.forEach(function (r, i) { var a = day(r[1]), b = day(r[2]); if (i && num(r[0])) mv[num(r[0])] = { at: i + 1, a: a >= lo ? a : "", b: b >= lo ? b : "" }; }); /* 前の年度の日付は、宿題チェックも見ない */
-    function m(no) { return mv[no] || { a: "", b: "" }; }
-    var back = rows.filter(function (r) { return m(r[0]).b && m(r[0]).b < when.today; });
-    if (back.length) p.left.push("宿題チェックで転出になっています：" + back.map(function (r) { return r[0] + "番 " + r[1]; }).join("・") + "。在籍しているなら、宿題チェックの「転入・転出」で取り消してください");
-    d.extra = d.extra.filter(function (h) { return !m(h.no).b; }); /* 転出を入れてある児童は、残っているのが正しい */
-    var gone = d.extra.filter(function (h) { return !(m(h.no).a && m(h.no).a >= when.at); }); d.extra = [];
-    if (!gone.length) return;
-    var who = gone.map(function (h) { return h.no + "番 " + h.name; }).join("・");
-    if (gone.length > GONE) { p.left.push("貼った名簿に" + gone.length + "人がいません（" + gone.map(function (h) { return h.no + "番"; }).join("・") + "）。名簿の一部だけを貼っていないか、確かめてください。転出にはしていません"); return; }
-    if (!s) { p.left.push("転出にできませんでした：" + who + "。宿題チェックを一度開いてから、もう一度反映してください"); return; }
-    var came = {}; grid(tab(book, "記録"), 11).forEach(function (r) { if (day(r[0]) === when.today && r.slice(2).some(function (c) { return str(c).charAt(0) === "○"; })) came[num(r[1])] = 1; });
-    var eve = before(when.today), end = Math.max(1, tail(v, [0, 1, 2]));
-    p.move = gone.map(function (h) { var x = m(h.no), last = came[h.no] || eve < lo || x.a > eve ? when.today : eve; return x.at ? [x.at, 1, [[h.no, x.a, last]]] : [++end, 1, [[h.no, "", last]]]; });
-    p.say.push("転出にする：" + gone.map(function (h, i) { return h.no + "番 " + h.name + "（最後に登校した日 " + p.move[i][2][0][2].slice(5).split("-").map(Number).join("/") + "）"; }).join("・"));
+  function short(d) { return d.slice(5).split("-").map(Number).join("/"); }
+  function span(a, b, year) { var lo = year + "-04-01"; a = day(a); b = day(b); return { a: a >= lo ? a : "", b: b >= lo ? b : "" }; } /* 前の年度の日付は、どのアプリも見ない */
+  function who(h) { return h.no + "番 " + h.name; }
+  function away(p, name, list) { if (list.length) p.left.push(name + "で転出になっています：" + list.map(who).join("・") + "。在籍しているなら、" + name + "の「転入・転出」で取り消してください"); }
+  function many(p, list, what) { if (list.length > GONE) p.left.push("貼った名簿に" + what + list.length + "人がいません（" + list.map(function (h) { return h.no + "番"; }).join("・") + "）。名簿の一部だけを貼っていないか、確かめてください。転出にはしていません"); return list.length > GONE; }
+  /* 日付で持つアプリの分。o = { name, rows, get(番号) → { a, b }, came(児童) → きょう記録があるか, used }。返す：{ out:[{ h, x, day }], in:[番号] } */
+  function dates(p, d, year, when, o) {
+    away(p, o.name, o.rows.filter(function (r) { var b = o.get(r[0]).b; return b && b < when.today; }).map(function (r) { return { no: r[0], name: r[1] }; }));
+    var gone = d.extra.filter(function (h) { var x = o.get(h.no); return !x.b && !(x.a && x.a >= when.at); }), eve = before(when.today), res = { out: [], in: [] }; /* 転出を入れてある児童は、残っているのが正しい */
+    if (gone.length && !many(p, gone, "")) res.out = gone.map(function (h) { var x = o.get(h.no); return { h: h, x: x, day: eve < year + "-04-01" || x.a > eve || o.came(h) ? when.today : eve }; });
+    if (o.used && d.same && d.add.length && d.add.length <= GONE) res.in = d.add.map(function (r) { return r[0]; }).filter(function (n) { return !o.get(n).a; });
+    return res;
+  }
+  function tell(p, m) {
+    if (m.in.length) p.say.push("転入にする：" + m.in.map(function (n) { return n + "番"; }).join("・") + "（" + IN + " " + short(m.today) + "）");
+    if (m.out.length) p.say.push("転出にする：" + m.out.map(function (g) { return who(g.h) + "（最後に登校した日 " + short(g.day) + "）"; }).join("・"));
+  }
+  function leave(book, p, d, rows, year, when, used) {
+    var s = tab(book, "転入転出"), v = grid(s, 3), mv = {}, came = {};
+    v.forEach(function (r, i) { if (i && num(r[0])) { var x = span(r[1], r[2], year); x.at = i + 1; mv[num(r[0])] = x; } });
+    if (d.extra.length) grid(tab(book, "記録"), 11).forEach(function (r) { if (day(r[0]) === when.today && r.slice(2).some(function (c) { return str(c).charAt(0) === "○"; })) came[num(r[1])] = 1; });
+    var m = dates(p, d, year, when, { name: "宿題チェック", rows: rows, used: used, get: function (n) { return mv[n] || { a: "", b: "" }; }, came: function (h) { return came[h.no]; } }); m.today = when.today;
+    if (!m.out.length && !m.in.length) return;
+    if (!s) { p.left.push("転入・転出を入れられませんでした。宿題チェックを一度開いてから、もう一度反映してください"); return; }
+    var end = Math.max(1, tail(v, [0, 1, 2]));
+    p.move = m.out.map(function (g) { return [g.h.no, g.x.a, g.day]; }).concat(m.in.map(function (n) { return [n, when.today, ""]; })).map(function (l) { var x = mv[l[0]]; return [x ? x.at : ++end, 1, [l]]; });
+    tell(p, m);
   }
 
   function homework(book, me, year, month, when) {
     var s = tab(book, "名簿", 1), v = grid(s, 5), p = start(), old = v.slice(1).some(function (r) { return num(r[0]); });
     var c = old ? { no: 0, name: 1, mail: 2 } : { no: 3, name: 4, mail: 0 }, have = kids(v, c), d = compare(have, me.rows);
     function line(r) { return old ? [r[0], r[1], r[4]] : [r[4], me.grade, me.cls, r[0], r[1]]; }
+    var used = grid(tab(book, "記録"), 2).some(function (r) { var m = /^(\d{4})[-\/](\d{1,2})/.exec(str(r[0])); return m && +m[1] - (+m[2] < 4 ? 1 : 0) >= year; });
     if (d.swap || d.shift.length) {
-      var used = grid(tab(book, "記録"), 2).some(function (r) { var m = /^(\d{4})[-\/](\d{1,2})/.exec(str(r[0])); return m && +m[1] - (+m[2] < 4 ? 1 : 0) >= year; });
       if (used) { p.stop = d.swap ? "今年度の記録がある、別の学級の名簿が入っています。1件も書かずに止めました" : SHIFT; return p; }
       p.wipe.push([2, 1, Math.max(1, v.length - 1), 5]); p.put.push([2, 1, me.rows.map(line)]); talk(p, d, "名簿を" + me.rows.length + "人に入れ替える（今年度の記録は、まだありません）"); return p;
     }
     d.fix.forEach(function (f) { p.cells.push([f.h.at, c.name + 1, f.r[1]]); });
     d.mail.forEach(function (f) { p.cells.push([f.h.at, c.mail + 1, f.r[4]]); });
     if (d.add.length) p.put.push([tail(v, [0, 1, 3, 4]) + 1, 1, d.add.map(line)]);
-    leave(book, p, d, me.rows, year, when);
-    talk(p, d);
+    talk(p, d); leave(book, p, d, me.rows, year, when, used);
     var up = old ? [] : have.filter(function (h) { return num(h.row[1]) !== me.grade || num(h.row[2]) !== me.cls; }); /* クラス替えなしの持ち上がりは、氏名が同じでも学年と組だけが変わる */
     if (up.length) { up.forEach(function (h) { p.cells.push([h.at, 2, me.grade], [h.at, 3, me.cls]); }); p.say.push("学年と組を" + me.grade + "年" + me.cls + "組にする"); }
     return p;
+  }
+
+  /* 転入・転出の日付を、名簿の列に入れる。a・b は列（0から）。見出しが無ければ置く */
+  function stamp(p, m, head, a, b, d, end) {
+    if (!m.out.length && !m.in.length) return;
+    if (!str(head[a])) p.cells.push([1, a + 1, IN]); if (!str(head[b])) p.cells.push([1, b + 1, OUT]);
+    m.out.forEach(function (g) { p.cells.push([g.h.at, b + 1, g.day]); });
+    d.add.forEach(function (r, i) { if (m.in.indexOf(r[0]) >= 0) p.cells.push([end + i, a + 1, m.today]); });
   }
 
   function confs(book) { return grid(tab(book, "設定"), 2); }
@@ -345,57 +362,83 @@ var HubRoster = (function () {
   function socLate(book, year) { var m = /(\d{4})年度/.exec(book.getName()); return m && +m[1] < year ? m[1] + "年度のシートです。人間関係分析の「設定」→「シートを替える」で今年度のシートを作り、そのURLを登録し直してください" : ""; }
   /* 年度替わりに、名簿を配る前に済ませること。済んでいれば "" */
   function late(id, book, year) { return id === "note" ? noteLate(book, year) : id === "soc" ? socLate(book, year) : ""; }
-  function note(book, me, year) {
-    var s = tab(book, "名簿", 1), v = grid(s, 4), p = start(), c = { no: 1, name: 2, mail: 3 }, have = kids(v, c), d = compare(have, me.rows), ids = {};
+  function note(book, me, year, month, when) {
+    var s = tab(book, "名簿", 1), v = grid(s, 6), p = start(), c = { no: 1, name: 2, mail: 3 }, have = kids(v, c), d = compare(have, me.rows), ids = {};
     if (!/児童ID/.test(str((v[0] || [])[0]))) throw new Error("「名簿」の見出しが違います。ちがうスプレッドシートかもしれません");
     var late = noteLate(book, year); if (late) { p.stop = late + "。1件も書いていません"; return p; }
     v.forEach(function (r) { ids[str(r[0])] = 1; });
     var title = me.grade + "年" + me.cls + "組"; confs(book).forEach(function (r, i) { if (str(r[0]) === "学級" && /^\d{1,2}年\d{1,2}組$/.test(str(r[1])) && str(r[1]) !== title) { p.conf = [[i + 1, 2, [[title]]]]; p.say.push("学級名を" + title + "にする"); } });
     function line(r) { var b = "k" + year + "n" + ("0" + r[0]).slice(-2), id = b, i = 2; while (ids[id]) id = b + "x" + i++; ids[id] = 1; return [id, r[0], r[1], r[4]]; }
+    var rec = tab(book, "記録"), used = !!rec && rec.getLastRow() > 1;
     if (d.swap || d.shift.length) {
-      var rec = tab(book, "記録");
-      if (rec && rec.getLastRow() > 1) { p.stop = d.swap ? "前の学級の記録が残っています。先に、ノート評価の「年度の保存」をしてください。1件も書いていません" : SHIFT; return p; }
-      p.wipe.push([2, 1, Math.max(1, v.length - 1), 4]); p.put.push([2, 1, me.rows.map(line)]); talk(p, d, "名簿を" + me.rows.length + "人に入れ替える（記録は、まだありません）"); return p;
+      if (used) { p.stop = d.swap ? "前の学級の記録が残っています。先に、ノート評価の「年度の保存」をしてください。1件も書いていません" : SHIFT; return p; }
+      p.wipe.push([2, 1, Math.max(1, v.length - 1), 6]); p.put.push([2, 1, me.rows.map(line)]); talk(p, d, "名簿を" + me.rows.length + "人に入れ替える（記録は、まだありません）"); return p;
     }
     d.fix.forEach(function (f) { p.cells.push([f.h.at, 3, f.r[1]]); });
     d.mail.forEach(function (f) { p.cells.push([f.h.at, 4, f.r[4]]); });
-    if (d.add.length) p.put.push([tail(v, [0, 1, 2]) + 1, 1, d.add.map(line)]);
-    talk(p, d); return p;
+    var end = tail(v, [0, 1, 2]) + 1; if (d.add.length) p.put.push([end, 1, d.add.map(line)]);
+    var log = d.extra.length ? grid(rec, 6) : [], by = {}; have.forEach(function (h) { by[h.no] = span(h.row[4], h.row[5], year); });
+    var m = dates(p, d, year, when, { name: "ノート評価", rows: me.rows, used: used, get: function (n) { return by[n] || { a: "", b: "" }; }, came: function (h) { return log.some(function (r) { return str(r[1]) === str(h.row[0]) && day(r[4]) === when.today && h.mail && mail(r[5]) === h.mail; }); } }); m.today = when.today;
+    talk(p, d); tell(p, m); stamp(p, m, v[0], 4, 5, d, end); return p;
   }
 
-  /* 人間関係分析：指名を入れる前なら、名簿と在籍（設定の最大番号・除外番号）をまとめて置く。入れた後の転入は、学期を選ぶ必要があるので、アプリの側で入れてもらう */
-  function relation(book, me, year, month) {
+  /* 人間関係分析：指名を入れる前なら、名簿と在籍（設定の最大番号・除外番号）をまとめて置く。
+     転入・転出は「どの回（学期か月）から」で持つ（名簿の K・L 列）。回は、いまの回から先で、
+       転出 … その児童の指名（した・された）がまだ無い、いちばん早い回。入力済みの回の結果は変わらない
+       転入 … まだだれの指名も無い、いちばん早い回
+     年度の終わりまでに当てはまる回が無ければ、転出は入れなくてよい（もう調査が無い）。転入はアプリの側で入れてもらう */
+  function rounds(cv, month) {
+    var names = cv.slice(1).map(function (r) { return str(r[0]); }).filter(Boolean), kind = str((cv[1] || [])[5]) || (names.length && names.every(function (n) { return /^\d{1,2}月$/.test(n); }) ? "月" : "学期");
+    var list = kind === "月" ? [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3].map(function (m) { return m + "月"; }) : ["1学期", "2学期", "3学期"];
+    return { list: list, now: list.indexOf(kind === "月" ? month + "月" : month >= 4 && month <= 8 ? "1学期" : month >= 9 ? "2学期" : "3学期"), ok: names.every(function (n) { return list.indexOf(n) >= 0; }) };
+  }
+  function relation(book, me, year, month, when) {
     var s = tab(book, "名簿", 1), conf = tab(book, "設定", 1), v = grid(s, 12), p = start(), c = { no: 0, name: 1, mail: -1 }, have = kids(v, c);
     var rows = me.rows.map(function (r) { return r.slice(0, 4).concat(""); }), d = compare(have, rows), sex = [];
     var past = socLate(book, year); if (past) { p.stop = past + "。1件も書いていません"; return p; }
-    var used = grid(tab(book, "指名", 1), 2).slice(1).some(function (r) { return num(r[1]); });
+    var nom = grid(tab(book, "指名", 1), 3).slice(1), used = nom.some(function (r) { return num(r[1]); }), cv = grid(conf, 6), rd = rounds(cv, month), met = {};
+    nom.forEach(function (r) { var o = met[str(r[0])] = met[str(r[0])] || {}; if (num(r[1])) { o.any = 1; o[num(r[1])] = 1; if (num(r[2])) o[num(r[2])] = 1; } });
+    function from(k) { for (var i = rd.now; i < rd.list.length; i++) if (!(met[rd.list[i]] || {})[k]) return rd.list[i]; return ""; }
+    var last = cv.slice(1).filter(function (r) { return str(r[0]); }).pop() || [], off = {}; str(last[2]).split(/[^0-9０-９]+/).forEach(function (x) { if (num(x)) off[num(x)] = 1; });
+    /* 転出にする児童。もう転出か、最後の回の除外番号に入っている児童は除く。貼り直していない時は、アプリの側で転入を入れた児童も除く */
+    function leavers() {
+      away(p, "人間関係分析", have.filter(function (h) { var i = rd.list.indexOf(str(h.row[11])); return i >= 0 && i <= rd.now && rows.some(function (r) { return r[0] === h.no; }); }));
+      var g = d.extra.filter(function (h) { return !str(h.row[11]) && !off[h.no] && !(when.at < when.today && str(h.row[10])); });
+      if (!g.length || many(p, g, "")) return [];
+      if (!rd.ok) { p.left.push("回の名前が読めないので、転出にしていません：" + g.map(who).join("・") + "。人間関係分析の「転入・転出」で入れてください"); return []; }
+      g = g.map(function (h) { return { h: h, term: from(h.no) }; }).filter(function (x) { return x.term; });
+      if (g.length) p.say.push("転出にする：" + g.map(function (x) { return who(x.h) + "（" + x.term + "から外す）"; }).join("・")); return g;
+    }
     rows.forEach(function (r) { var h = have.filter(function (x) { return x.no === r[0] && key(x.name) === key(r[1]); })[0]; if (h && r[3] && !str(h.row[4])) sex.push({ h: h, r: r }); });
     if (used) {
       if (d.swap) { p.stop = "前の学級の指名が入っています。人間関係分析で、今年度の新しいシートを作ってから、そのURLを登録し直してください。1件も書いていません"; return p; }
       if (d.shift.length) { p.stop = SHIFT; return p; }
-      if (d.add.length) p.left.push("学期の途中の転入は、人間関係分析の「転入・転出」で入れてください：" + d.add.map(function (r) { return r[0] + "番 " + r[1]; }).join("・"));
+      var top = Math.max.apply(null, [0].concat(have.map(function (h) { return h.no; }), cv.slice(1).map(function (r) { return num(r[1]); }))), t = rd.ok ? from("any") : "";
+      var into = t && d.add.length <= GONE && d.same ? d.add.filter(function (r) { return r[0] > top; }) : [], hand = d.add.filter(function (r) { return into.indexOf(r) < 0; }), end = tail(v, [0, 1]) + 1; /* 前からある番号は、その回の結果で別の児童を指すので使わない */
+      if (hand.length) p.left.push("転入は、人間関係分析の「転入・転出」で入れてください：" + hand.map(function (r) { return r[0] + "番 " + r[1]; }).join("・"));
+      if (into.length) { p.put.push([end, 1, into.map(function (r) { return [r[0], r[1], "", "", r[3]]; })], [end, 11, into.map(function () { return [t, ""]; })]); }
       d.add = []; d.fix.forEach(function (f) { p.cells.push([f.h.at, 2, f.r[1]]); });
       sex.forEach(function (x) { p.cells.push([x.h.at, 5, x.r[3]]); });
-      talk(p, d); if (sex.length) p.say.push("性別を入れる：" + sex.length + "人"); return p;
+      talk(p, d); if (sex.length) p.say.push("性別を入れる：" + sex.length + "人"); if (into.length) p.say.push("転入にする：" + into.map(function (r) { return r[0] + "番 " + r[1]; }).join("・") + "（" + t + "から在籍）");
+      leavers().forEach(function (x) { p.cells.push([x.h.at, 12, x.term]); }); return p;
     }
-    var cv = grid(conf, 6), terms = cv.map(function (r, i) { return { at: i + 1, name: str(r[0]), max: num(r[1]), out: str(r[2]) }; }).slice(1).filter(function (t) { return t.name; });
+    var terms = cv.map(function (r, i) { return { at: i + 1, name: str(r[0]), max: num(r[1]), out: str(r[2]) }; }).slice(1).filter(function (t) { return t.name; });
     var max = rows[rows.length - 1][0], gone = []; for (var i = 1; i <= max; i++) if (!rows.some(function (r) { return r[0] === i; })) gone.push(i); gone = gone.join(", ");
-    var stay = !d.swap && !d.shift.length ? d.extra : [];
+    var stay = !d.swap && !d.shift.length ? d.extra : [], quit = {}; if (stay.length) leavers().forEach(function (x) { quit[x.h.no] = x.term; });
     if (stay.length) max = Math.max(max, stay[stay.length - 1].no);
     var fresh = !terms.length || terms.some(function (t) { return t.max !== max; });
-    if (!d.add.length && !d.fix.length && !d.swap && !d.shift.length && !sex.length && !fresh) return talk(p, d), p;
+    if (!d.add.length && !d.fix.length && !d.swap && !d.shift.length && !sex.length && !fresh && !Object.keys(quit).length) return talk(p, d), p;
     var all = rows.map(function (r) { var h = have.filter(function (x) { return key(x.name) === key(r[1]); })[0], q = h ? h.row : []; return { no: r[0], a: [r[0], r[1], str(q[2]), str(q[3]), r[3] || str(q[4])], b: [str(q[10]), str(q[11])] }; })
-      .concat(stay.map(function (h) { return { no: h.no, a: [h.no, h.name, str(h.row[2]), str(h.row[3]), str(h.row[4])], b: [str(h.row[10]), str(h.row[11])] }; })).sort(function (a, b) { return a.no - b.no; });
+      .concat(stay.map(function (h) { return { no: h.no, a: [h.no, h.name, str(h.row[2]), str(h.row[3]), str(h.row[4])], b: [str(h.row[10]), quit[h.no] || str(h.row[11])] }; })).sort(function (a, b) { return a.no - b.no; });
     var n = Math.max(1, tail(v, [0, 1]) - 1);
     p.wipe.push([2, 1, n, 5], [2, 11, n, 2]); p.put.push([2, 1, all.map(function (x) { return x.a; })], [2, 11, all.map(function (x) { return x.b; })]);
     if (fresh) p.conf = terms.length ? terms.map(function (t) { return [t.at, 1, [[t.name, max, gone]]]; }) : [[2, 1, [[str((cv[1] || [])[5]) === "月" ? month + "月" : month >= 4 && month <= 8 ? "1学期" : month >= 9 ? "2学期" : "3学期", max, gone]]]];
     talk(p, d, "名簿" + rows.length + "人と、在籍の番号を置く（指名は、まだありません）");
-    if (stay.length) p.left.push("貼った名簿にいない児童は、消さずに残します：" + stay.map(function (h) { return h.no + "番"; }).join("・"));
     return p;
   }
 
   /* 学習BASE：学校のほかの学級と一緒に使う名簿なので、この学級の行を足す・直すだけ。入れ替えはしない。学習者IDには触らない（空の行は、学習BASEが自分で付ける） */
-  var HEAD = { lid: ["学習者ID", "lid"], mail: ["メール", "email", "mail"], grade: ["学年"], cls: ["組"], no: ["番号"], sei: ["姓"], mei: ["名"], seiKana: ["せい"], meiKana: ["めい"], name: ["氏名", "名前"] };
+  var HEAD = { lid: ["学習者ID", "lid"], mail: ["メール", "email", "mail"], grade: ["学年"], cls: ["組"], no: ["番号"], sei: ["姓"], mei: ["名"], seiKana: ["せい"], meiKana: ["めい"], name: ["氏名", "名前"], in: [IN], out: [OUT] };
   function baseRead(book, name) {
     var s = tab(book, name || "roster", 1), v = grid(s), c = {}, head = (v[0] || []).map(str);
     Object.keys(HEAD).forEach(function (k) { c[k] = -1; HEAD[k].forEach(function (h) { if (c[k] < 0) c[k] = head.indexOf(h); }); });
@@ -409,7 +452,9 @@ var HubRoster = (function () {
   }
   function two(t) { var a = str(t).split(/\s+/); return [a[0] || "", a.slice(1).join(" ")]; }
   function fill(c, o, r) { var n = two(r[1]), y = two(r[2]); if (c.sei >= 0) { o[c.sei] = n[0]; if (c.mei >= 0) o[c.mei] = n[1]; } else o[c.name] = r[1]; if (y[1]) { if (c.seiKana >= 0) o[c.seiKana] = y[0]; if (c.meiKana >= 0) o[c.meiKana] = y[1]; } return o; }
-  function base(book, me) {
+  function day2(b, row, year) { return span(b.c.in < 0 ? "" : row[b.c.in], b.c.out < 0 ? "" : row[b.c.out], year); }
+  function marks(p, b, m, d, end) { var a = b.c.in < 0 ? b.w : b.c.in, z = b.c.out < 0 ? b.w + (b.c.in < 0 ? 1 : 0) : b.c.out; stamp(p, m, b.v[0], a, z, d, end); }
+  function base(book, me, year, month, when) {
     var b = baseRead(book), c = b.c, p = start(), have = [], other = [];
     b.all.forEach(function (x) { (x.grade === me.grade && x.cls === me.cls ? have : other).push(x); });
     var known = have.filter(function (x) { return x.no && x.name; }), d = compare(known, me.rows), names = {}, mails = {}; other.forEach(function (x) { names[key(x.name)] = 1; if (x.mail) mails[x.mail] = x; });
@@ -422,12 +467,14 @@ var HubRoster = (function () {
     d.mail = d.mail.filter(function (f) { return !mails[f.r[4]]; });
     d.mail.forEach(function (f) { p.cells.push([f.h.at, c.mail + 1, f.r[4]]); });
     if (d.add.length) p.put.push([b.v.length + 1, 1, d.add.map(function (r) { var o = []; for (var i = 0; i < b.w; i++) o.push(""); o[c.mail] = r[4]; o[c.grade] = me.grade; o[c.cls] = me.cls; o[c.no] = r[0]; return filled(o, r); })]);
-    talk(p, d); if (p.cells.length || p.put.length) p.left.push("学習BASEの画面に出るまで、長くて6時間かかります"); return p;
+    var by = {}; known.forEach(function (h) { by[h.no] = day2(b, h.row, year); });
+    var m = dates(p, d, year, when, { name: "学習BASE", rows: me.rows, used: month !== 4, get: function (n) { return by[n] || { a: "", b: "" }; }, came: function () { return false; } }); m.today = when.today; /* 4月は、名簿をそろえている途中 */
+    talk(p, d); tell(p, m); marks(p, b, m, d, b.v.length + 1); if (p.cells.length || p.put.length) p.left.push("学習BASEの画面に出るまで、長くて6時間かかります"); return p;
   }
 
   /* 学習BASEを、全校の名簿とくらべる。all = [[学年, 組, 番号, 氏名, よみ, メール, 児童コード]]
        年度替わり（1つ下の学年に同じ児童がいる方が多い）… 前の年度の名簿を roster_<前年度> に写してから、全員を入れ替える。メールと学習者IDは同じ児童から引き継ぐ
-       それ以外 … いない児童を足し、空いているメールを入れるだけ。組や番号の違いは直さずに知らせる
+       それ以外 … いない児童を足し、空いているメールを入れる。いなくなった児童は転出、4月より後に増えた児童は転入にする（どちらも学級ごとに GONE 人まで）。組や番号の違いは直さずに知らせる
      who は 学年-組-番号 → メール（ほかのアプリの名簿にも使う） */
   function room(v) { return str(v).normalize("NFKC").replace(/\s+/g, "").replace(/組$/, "").replace(/^0+(?=\d)/, ""); }
   function spot(g, c, n) { return g + "-" + room(c) + "-" + n; }
@@ -435,7 +482,7 @@ var HubRoster = (function () {
     var a = (Array.isArray(list) ? list : []).map(function (r) { return [num(r[0]), text(room(r[1]), 20), num(r[2]) || "", text(r[3], 40), text(r[4], 60), mail(r[5]), /^[A-Za-z0-9_-]{4,20}$/.test(str(r[6])) ? str(r[6]).toLowerCase() : ""]; }).filter(function (r) { return r[0] >= 1 && r[0] <= 6 && r[3]; });
     if (a.length > 2000) throw new Error("全校の名簿が大きすぎます（2000人まで）。"); return a;
   }
-  function school(book, all, year, month) {
+  function school(book, all, year, month, when) {
     var p = start(), b = baseRead(book), c = b.c, prev = "roster_" + (year - 1), kept = book.getSheetByName(prev), from = b.all, who = {}; p.who = who;
     if (!from.length && kept) from = baseRead(book, prev).all;
     function local(m) { return m.split("@")[0]; }
@@ -459,14 +506,23 @@ var HubRoster = (function () {
     function line(r, m, lid) { var o = []; for (var i = 0; i < b.w; i++) o.push(""); o[c.mail] = m; o[c.grade] = r[0]; o[c.cls] = r[1]; o[c.no] = r[2]; if (c.lid >= 0) o[c.lid] = lid; return fill(c, o, [r[2], r[3], r[4]]); }
     var none = all.filter(function (r, i) { return !mails[i]; }), late = "学習BASEの画面に出るまで、長くて6時間かかります";
     if (!turn) {
-      var here = bag(b.all, function (x) { return spot(x.grade, x.row[c.cls], x.no || ""); }), taken = {}, add = [], odd = [], fillIn = 0; b.all.forEach(function (x) { if (x.mail) taken[x.mail] = 1; });
+      var here = bag(b.all, function (x) { return spot(x.grade, x.row[c.cls], x.no || ""); }), taken = {}, add = [], fresh = [], odd = [], fillIn = 0; b.all.forEach(function (x) { if (x.mail) taken[x.mail] = 1; });
       all.forEach(function (r, i) {
         var h = hit[i], q = here[spot(r[0], r[1], r[2])];
         if (h) { if (h.grade !== r[0] || room(h.row[c.cls]) !== r[1] || (h.no || "") !== r[2]) odd.push(name(r)); else if (!h.mail && mails[i] && !taken[mails[i]]) { p.cells.push([h.at, c.mail + 1, mails[i]]); fillIn++; } }
         else if ((r[2] && q) || (byName[r[0] + key(r[3])] || []).length || (mails[i] && taken[mails[i]])) odd.push(name(r));
-        else add.push(line(r, mails[i], ""));
+        else { add.push(line(r, mails[i], "")); fresh.push(r); }
       });
       if (add.length) { p.put.push([b.v.length + 1, 1, add]); p.say.push(add.length + "人を足す"); } if (fillIn) p.say.push("メールを入れる：" + fillIn + "人");
+      /* 学級ごとに見る。同じ学年に同じ氏名がいる・同じ番号に別の児童がいる時は、組替えか書き間違いなので転出にしない。表に無い学級は見ない */
+      function cls(g, k) { return g + "-" + room(k); }
+      var there = bag(all, function (r) { return cls(r[0], r[1]); }), lost = bag(b.all.filter(function (x) { var y = day2(b, x.row, year); return x.name && !once[x.at] && there[cls(x.grade, x.row[c.cls])] && !mine[x.grade + key(x.name)] && who[spot(x.grade, x.row[c.cls], x.no)] === undefined && !y.b && !(y.a && y.a >= when.at); }), function (x) { return cls(x.grade, x.row[c.cls]); }), m = { out: [], in: [], today: when.today }, eve = before(when.today);
+      function kid(x) { return { at: x.at, no: x.grade + "年" + str(x.row[c.cls]).replace(/組$/, "") + "組" + (x.no || "−"), name: x.name }; }
+      Object.keys(lost).forEach(function (k) { if (!many(p, lost[k].map(kid), "")) lost[k].forEach(function (x) { m.out.push({ h: kid(x), day: eve < year + "-04-01" || day2(b, x.row, year).a > eve ? when.today : eve }); }); });
+      var more = bag(fresh, function (r) { return cls(r[0], r[1]); }), end = b.v.length + 1; if (month !== 4) fresh.forEach(function (r, i) { if (more[cls(r[0], r[1])].length <= GONE && (here[spot(r[0], r[1], r[2])] || b.all.some(function (x) { return cls(x.grade, x.row[c.cls]) === cls(r[0], r[1]); }))) m.in.push(i); });
+      if (m.out.length) p.say.push("転出にする：" + some(m.out.map(function (g) { return g.h.no + "番 " + g.h.name; })) + "（最後に登校した日 " + short(m.out[0].day) + "）"); if (m.in.length) p.say.push("転入にする：" + some(m.in.map(function (i) { return name(fresh[i]); })) + "（" + IN + " " + short(when.today) + "）");
+      marks(p, b, m, { add: fresh.map(function (r, i) { return [i]; }) }, end);
+      away(p, "学習BASE", hit.filter(function (h) { var o = h && day2(b, h.row, year).b; return o && o < when.today; }).map(kid));
       if (odd.length) p.left.push("組・番号・氏名のどれかが、学習BASEの名簿と違います。直していません：" + some(odd)); if (p.say.length) p.left.push(late); return p;
     }
     if (b.all.length && (month < 4 || month > 6)) { p.stop = "全校の入れ替えは、4〜6月だけできます（前の年度の名簿として残すため）。貼った表の学年と、いまの名簿が1年ずれています。1件も書いていません"; return p; }
@@ -515,6 +571,7 @@ var HubRoster = (function () {
     }
     p.wipe.forEach(function (w) { s.getRange(w[0], w[1], w[2], w[3]).clearContent(); });
     p.put.forEach(function (w) { put(s, w); });
+    var wide = p.cells.reduce(function (a, c) { return Math.max(a, c[1]); }, 0) - s.getMaxColumns(); if (wide > 0) s.insertColumnsAfter(s.getMaxColumns(), wide);
     p.cells.forEach(function (c) { s.getRange(c[0], c[1]).setValue(c[2]); });
     (p.conf || []).forEach(function (w) { put(book.getSheetByName("設定"), w); });
     (p.move || []).forEach(function (w) { put(book.getSheetByName("転入転出"), w); });
@@ -546,8 +603,9 @@ function apiRosterRun(draft, go) {
   }
   if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was;
   else return { me: null, old: !!was, apps: [], boot: hubBoot_(), steps: ["note", "soc"].filter(function (id) { return books[id] || bad[id]; }).map(function (id) { var t = bad[id] || ""; if (!t) try { t = HubRoster.late(id, books[id], y.fy); } catch (e) { t = String(e && e.message || e).slice(0, 200); } return { id: id, name: HUB_GIVE[id], say: t }; }) };
+  var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
-  if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
+  if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month, when); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
   var lost = {}, keep = {};
   /* 前に貼った名簿から補うのも、同じ年度・同じ学級の時だけ。同じ氏名が2人いれば補わない */
   function once(rows) { var n = {}; rows.forEach(function (r) { var k = HubRoster.key(r[1]); n[k] = (n[k] || 0) + 1; }); return n; }
@@ -558,7 +616,6 @@ function apiRosterRun(draft, go) {
   Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id], me, y.fy); } catch (e) { return; } me.rows.forEach(function (r) { var k = HubRoster.key(r[1]); if (!r[4] && many[k] === 1 && m[k]) r[4] = m[k]; }); });
   me.rows.forEach(function (r) { if (r[4]) { if (lost[r[4]]) throw new Error("同じメールが2人に付いています：" + lost[r[4]] + "番・" + r[0] + "番。"); lost[r[4]] = r[0]; } });
 
-  var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var body = JSON.stringify([y.fy, me.grade, me.cls, me.rows]), same = was && JSON.stringify([was.fy, was.grade, was.cls, was.rows]) === body, sent = same && was.sent || {}, v2 = same ? was.v : now.getTime().toString(36);
   var lock = LockService.getUserLock(); if (go && !lock.tryLock(10000)) throw new Error("ほかの画面が反映しています。少し待って、もう一度押してください。");
   try {

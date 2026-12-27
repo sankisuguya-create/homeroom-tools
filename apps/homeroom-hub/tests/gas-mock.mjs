@@ -11,7 +11,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     const trim = () => { while (rows.length && rows[rows.length - 1].every(x => x === '')) rows.pop(); };
     const mark = () => { wrote.push(id + '/' + n); };
     return {
-      getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)), getMaxRows: () => Math.max(rows.length, 40), insertRowsAfter: () => {},
+      getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map(r => r.length)), getMaxRows: () => Math.max(rows.length, 40), insertRowsAfter: () => {}, getMaxColumns: () => Math.max(26, ...rows.map(r => r.length)), insertColumnsAfter: () => {},
       getRange: (r, c, h = 1, w = 1) => ({
         getDisplayValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => cellOf((rows[r - 1 + i] || [])[c - 1 + j]))),
         setValues: v => { assertShape(v, h, w); v.forEach((a, i) => a.forEach((x, j) => put(r + i, c + j, x))); trim(); mark(); },

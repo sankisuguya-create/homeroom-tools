@@ -144,7 +144,7 @@ var Session = {
 var ScriptApp = { getService:function(){ return {getUrl:function(){ return ""; }}; } };
 var Utilities = { formatDate:function(d, tz, f){
   var p = function(n){ return String(n).padStart(2,"0"); };
-  return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : d.toISOString(); } };
+  return f === "HH:mm" ? p(d.getHours()) + ":" + p(d.getMinutes()) : f === "yyyy-MM-dd" ? d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) : d.toISOString(); } };
 var Logger = { log:function(){} };
 var LockService = { getScriptLock:function(){ var h=false; return {tryLock:function(){h=true;return true;}, hasLock:function(){return h;}, releaseLock:function(){h=false;}}; } };
 var HtmlService = { createHtmlOutputFromFile:function(){ return {getContent:function(){return "";}}; } };

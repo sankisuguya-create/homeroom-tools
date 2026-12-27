@@ -134,8 +134,8 @@ function apiRead(subject){
 /* 応答に載せる「だれの分か」。名簿にいない id は null。 */
 function viewedStudent_(id){
   if(!id) return null;
-  const s = Roster.all().filter(x => x.id === id)[0];
-  return s ? {id: s.id, no: s.no, name: s.name} : null;
+  const s = Roster.every().filter(x => x.id === id)[0];      // 転出した児童のカルテも見られる
+  return s ? {id: s.id, no: s.no, name: s.name, gone: !Roster.here(s)} : null;
 }
 
 /* 教師画面の「見る児童」選択用。メールは応答に要らないので載せない。 */
@@ -272,6 +272,7 @@ function apiTeacherBoot(){
     subjects: subjects,
     latestUnits: latestUnits,
     names: Roster.all().map(s => ({id:s.id, no:s.no, name:s.name})),
+    moves: movesView_(),
     rule: Config.rule(),
     statNames: STAT_NAMES,
     lock: Config.lockTime(), open: Config.openTime(),

@@ -191,6 +191,7 @@ const sandbox = {
   Utilities: { formatDate: (d, tz, fmt) => {
     const p = n => String(n).padStart(2, "0");
     if(fmt === "HH:mm") return p(d.getHours()) + ":" + p(d.getMinutes());
+    if(fmt === "yyyy-MM-dd") return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
     return d.toISOString();
   } },
   LockService: { getScriptLock: LOCK_FAKE },
@@ -617,6 +618,30 @@ ok("教科マスタに開始Noが無いのは △ 情報行（動くので × �
    "diagnose().join('|').indexOf('開始No') >= 0 && diagnose().join('|').indexOf('△') >= 0 && diagnose().join('|').indexOf('× 「教科マスタ」') < 0");
 SHEETS["教科マスタ"][0] = ["教科","時数","公開","開始No"];
 clockReal();
+
+console.log("■ 転入・転出");
+clockAt("2026-05-22T12:00:00+09:00");
+as("aoi@example.ed.jp");
+ok("児童は転入・転出を入れられない", "apiSaveMove('s09','out','2026-05-21').ok===false && apiAddStudent({no:20,name:'x',date:'2026-05-21'}).ok===false");
+as("sensei@example.ed.jp");
+ev("Store.saveAs('算数','s09',14,'A')");
+ok("最後に登校する日は、その日までは学級にいる", "apiSaveMove('s09','out','2026-05-22').ok && Roster.all().length===4");
+ok("翌日から、一覧に出ない。名簿の行は残る", "apiSaveMove('s09','out','2026-05-21').ok && Roster.all().length===3 && apiTeacherBoot().names.length===3 && Roster.every().length===4");
+ok("単元表・見取り・見る児童にも出ない", "apiUnitTable('算数','九九の表とかけ算').rows.length===3 && apiDashboard('算数').matrix.rows.length===3 && apiReadAs('算数','s01').roster.length===3");
+ok("記録は残り、個人カルテは見られる", "(function(){var c=apiStudentCarte('s09');return c.ok && c.student.gone && Store.readAll('算数',true)['s09'][14]==='A';})()");
+as("sakura@example.ed.jp");
+ok("転出した児童は開けない", "whoAmI().role==='unknown' && apiBoot().ok===false");
+as("sensei@example.ed.jp");
+ok("取り消すと戻る", "apiSaveMove('s09','out','').ok && Roster.all().length===4");
+ok("転入：名簿の終わりに足す。最初に登校した日の前は出ない",
+   "(function(){var r=apiAddStudent({no:'２０',name:'てん  にゅう',email:'Ten@example.ed.jp',date:'2026-05-23'});return r.ok && Roster.every().length===5 && Roster.all().length===4;})()");
+ok("その日から出る", "apiSaveMove('k2026n20','in','2026-05-22').ok && Roster.all().length===5 && Roster.byEmail('ten@example.ed.jp').name==='てん にゅう'");
+ok("同じ番号・前の年度の日付・逆の順は断る",
+   "!apiAddStudent({no:20,name:'x',date:'2026-05-22'}).ok && !apiSaveMove('s09','out','2026-03-31').ok && !apiSaveMove('k2026n20','out','2026-05-01').ok");
+ok("前の年度の日付は効かない", (function(){ SHEETS["名簿"][1][5] = "2026-03-20"; ev("Roster.clearCache()"); const n = ev("Roster.all().length"); SHEETS["名簿"][1][5] = ""; return n === 5; })());
+ok("見出しを足している", SHEETS["名簿"][0][4] === "最初に登校した日" && SHEETS["名簿"][0][5] === "最後に登校する日");
+ev("Store.saveAs('算数','s09',14,null)");
+SHEETS["名簿"].pop(); ev("clearAllCache()");
 
 console.log("■ 教師画面の入口");
 clockAt("2026-05-22T12:00:00+09:00");

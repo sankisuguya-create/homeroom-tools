@@ -76,7 +76,7 @@ const Store = (function(){
     const sh = sheet();
     const last = sh.getLastRow();
     const per = {};
-    Roster.all().forEach(st => { per[String(st.id)] = {}; });
+    Roster.every().forEach(st => { per[String(st.id)] = {}; });
     if(last >= 2){
       const v = sh.getRange(2, 1, last - 1, 3).getValues();
       for(let i = 0; i < v.length; i++){
@@ -100,7 +100,7 @@ const Store = (function(){
   /* 行の削除は全員の索引をずらすので、教科ではなくまとめて捨てる。 */
   function idxDrop_(){
     const cs = CacheService.getScriptCache();
-    const keys = [IDX_BUILT].concat(Roster.all().map(st => idxKey(st.id)));
+    const keys = [IDX_BUILT].concat(Roster.every().map(st => idxKey(st.id)));
     removeKeys_(cs, keys);
   }
 
@@ -131,7 +131,7 @@ const Store = (function(){
     const canCache = lock.hasLock();
     try{
       const by = {};
-      Roster.all().forEach(st => { by[st.id] = {}; });   // 空の児童も鍵を作る
+      Roster.every().forEach(st => { by[st.id] = {}; });   // 空の児童も鍵を作る
       allRows().forEach(r => {
         if(String(r[COL.subject]) !== subject) return;
         const id = String(r[COL.id]);
@@ -159,7 +159,7 @@ const Store = (function(){
     const c  = cs.get(statKey(subject));
     if(c) return JSON.parse(c);
 
-    const ids  = Roster.all().map(st => String(st.id));
+    const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
     const by   = {};
@@ -197,7 +197,7 @@ const Store = (function(){
     if(studentId){
       removeKeys_(cs, [keyOf(subject, studentId), statKey(subject)]);
     }else{
-      const keys = [statKey(subject)].concat(Roster.all().map(st => keyOf(subject, st.id)));
+      const keys = [statKey(subject)].concat(Roster.every().map(st => keyOf(subject, st.id)));
       removeKeys_(cs, keys);
       idxDrop_();                    // 手直しを前提に全部捨てる
     }
@@ -252,7 +252,7 @@ const Store = (function(){
      書き込み時は touchCache_ が最新を保つため、教師画面の通常表示ではシートを読まずに済む。 */
   function rawAllCached(subject){
     const cs   = CacheService.getScriptCache();
-    const ids  = Roster.all().map(st => String(st.id));
+    const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
     const by   = {};

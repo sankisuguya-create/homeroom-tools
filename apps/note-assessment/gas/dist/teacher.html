@@ -331,6 +331,9 @@ details.ltbox summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(
 .ltitem{display:flex;align-items:center;gap:6px;font-size:12px}
 .ltitem span{font-family:var(--font-mono);color:var(--ink-faint);min-width:34px}
 .ltitem input{flex:1;min-width:0;font-size:12px;padding:3px 7px;border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink)}
+.mvh{font-size:13px;width:34px}
+.mvrow{display:flex;align-items:center;gap:10px;font-size:13px;min-height:36px;border-top:1px solid var(--rule)}
+.mvrow span{width:420px}
 .carte-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .carte-subj{background:var(--sheet);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;
   display:flex;flex-direction:column;gap:8px;page-break-inside:avoid}
@@ -593,6 +596,26 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
         <b>閉室はロック時刻と同じ瞬間</b>に起きる。</p>
     </section>
     <section style="margin-top:14px">
+      <h2>転入・転出</h2>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="actions">
+          <b class="mvh">転出</b><select class="plain" id="mvKid" aria-label="転出する児童"></select>
+          <label class="note" for="mvOut">最後に登校する日</label><input class="txt" type="date" id="mvOut">
+          <button class="btn" id="mvOutGo">転出にする</button>
+        </div>
+        <div class="actions">
+          <b class="mvh">転入</b><input class="txt num" id="mvNo" inputmode="numeric" placeholder="番号" aria-label="番号">
+          <input class="txt" id="mvName" placeholder="氏名（姓と名の間に空白）" aria-label="氏名" style="width:190px">
+          <input class="txt" id="mvMail" placeholder="メール（後でもよい）" aria-label="メール" style="width:210px">
+          <label class="note" for="mvIn">最初に登校した日</label><input class="txt" type="date" id="mvIn">
+          <button class="btn" id="mvInGo">転入を足す</button>
+        </div>
+        <div id="mvList"></div>
+        <p class="note">転出した児童は、翌日から一覧・集計・書き出しに出ず、画面も開けない。記録は消えず、個人カルテの最後に「（転出）」で残る。
+          校務盤から名簿を配ると、いなくなった児童は転出、増えた児童は転入で入る。</p>
+      </div>
+    </section>
+    <section style="margin-top:14px">
       <h2>教科</h2>
       <div class="tablecard"><table id="subjTbl"></table></div>
       <div class="actions">
@@ -747,7 +770,7 @@ const SYM_MIGRATION = {
 const $ = id => document.getElementById(id);
 /* 貼り付け一式の版。build.py が dist を作るとき焼き込む。
    サーバが返す build と違ったら、Code.gs と html が別の版で混在している。 */
-const PAGE_BUILD = "BUILD_d2535ba6e0ed";
+const PAGE_BUILD = "BUILD_462b70b506d9";
 let B = null, subject = null, tab = "unit", unitName = null, term = 0;
 let editUnits = [];
 let unitData = null;                         // 直近の apiUnitTable 応答
@@ -804,6 +827,7 @@ const BUSY_MSG = {
   apiAdoptAll:"採用しています", apiAdoptAllUnits:"全単元の仮値を採用しています",
   apiAdoptRanks:"採用しています",
   apiBulk:"全員に入れています", apiSaveUnits:"単元を保存しています",
+  apiSaveMove:"名簿を直しています", apiAddStudent:"名簿に足しています",
   apiSaveRule:"設定を保存しています", apiSaveSubject:"教科を保存しています",
   apiSetRated:"単元の評価をしています", apiExportTerm:"書き出しています",
   apiExportAllSubjects:"全教科一覧を書き出しています"
@@ -1948,19 +1972,25 @@ $("exportAllBtn").onclick = ()=> closeExportMenu() || call("apiExportAllSubjects
   say("全" + r.subjects + "教科をシート「" + r.sheet + "」に書き出した"));
 
 /* ---------------- 個人カルテ（全教科まとめ・面談／所見用） ---------------- */
+/* いまの児童の後に、転出した児童を並べる（転出先へ渡す記録を見る時のため）。転入の日がまだ先の児童は出さない */
+function carteKids(){
+  if(!B) return [];
+  return (B.names || []).concat((B.moves || []).filter(s => !s.here && s.out && !B.names.some(x => x.id === s.id)).map(s => ({id:s.id, no:s.no, name:s.name + "（転出）"})));
+}
 function loadCarte(){
-  if(!B || !B.names || !B.names.length){
+  const kids = carteKids();
+  if(!kids.length){
     $("carteBody").innerHTML = '<div class="card note">名簿に児童がいません。</div>';
     return;
   }
-  if(!carteId || !B.names.some(s => s.id === carteId)) carteId = B.names[0].id;
+  if(!carteId || !kids.some(s => s.id === carteId)) carteId = kids[0].id;
   const sel = $("carteSel");
-  sel.innerHTML = B.names.map(s =>
+  sel.innerHTML = kids.map(s =>
     '<option value="' + s.id + '"' + (s.id === carteId ? ' selected' : '') + '>' +
     s.no + '番 ' + esc(s.name) + '</option>').join("");
-  const idx = B.names.findIndex(s => s.id === carteId);
+  const idx = kids.findIndex(s => s.id === carteId);
   $("cartePrev").disabled = idx <= 0;
-  $("carteNext").disabled = idx < 0 || idx >= B.names.length - 1;
+  $("carteNext").disabled = idx < 0 || idx >= kids.length - 1;
   call("apiStudentCarte", [carteId], drawCarte);
 }
 function miniTrendSVG(pts){
@@ -2029,12 +2059,14 @@ function drawCarte(c){
 }
 $("carteSel").onchange = ()=>{ carteId = $("carteSel").value; loadCarte(); };
 $("cartePrev").onclick = ()=>{
-  const idx = B.names.findIndex(s => s.id === carteId);
-  if(idx > 0){ carteId = B.names[idx - 1].id; loadCarte(); }
+  const kids = carteKids();
+  const idx = kids.findIndex(s => s.id === carteId);
+  if(idx > 0){ carteId = kids[idx - 1].id; loadCarte(); }
 };
 $("carteNext").onclick = ()=>{
-  const idx = B.names.findIndex(s => s.id === carteId);
-  if(idx >= 0 && idx < B.names.length - 1){ carteId = B.names[idx + 1].id; loadCarte(); }
+  const kids = carteKids();
+  const idx = kids.findIndex(s => s.id === carteId);
+  if(idx >= 0 && idx < kids.length - 1){ carteId = kids[idx + 1].id; loadCarte(); }
 };
 $("cartePrint").onclick = ()=> window.print();
 
@@ -2089,6 +2121,8 @@ function renderSetup(){
   wireFeat("togRefl",   "ひとことふりかえり", "showReflection", !!feat.reflection);
   wireFeat("togTitle",  "授業No.見出し", "showLessonTitle", !!feat.lessonTitle);
 
+  drawMoves();
+
   let h = '<thead><tr><th>教科</th><th style="width:96px">開始No</th>' +
           '<th style="width:96px">時数</th><th style="width:96px">範囲</th>' +
           '<th style="width:150px">児童に見せる</th></tr></thead><tbody>';
@@ -2132,6 +2166,34 @@ function renderSetup(){
   editUnits = ((B.subjects[subject] || {}).units || []).map(u => ({...u}));
   drawUnitEdit();
 }
+
+/* 転入・転出。日付の既定はきょう */
+function drawMoves(){
+  const list = B.moves || [], d = new Date(), p = n => String(n).padStart(2, "0");
+  const today = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  const md = x => Number(x.slice(5, 7)) + "/" + Number(x.slice(8));
+  $("mvKid").innerHTML = '<option value="">児童をえらぶ</option>' + list.filter(s => !s.out).map(s =>
+    '<option value="' + esc(s.id) + '">' + s.no + '番 ' + esc(s.name) + '</option>').join("");
+  if(!$("mvOut").value) $("mvOut").value = today;
+  if(!$("mvIn").value)  $("mvIn").value  = today;
+  const rows = [];
+  list.forEach(s => {
+    if(s.out) rows.push([s, "out", "最後に登校する日 " + md(s.out) + (s.here ? "" : "（転出）")]);
+    if(s.in)  rows.push([s, "in",  "最初に登校した日 " + md(s.in)]);
+  });
+  $("mvList").innerHTML = rows.map(r => '<div class="mvrow"><span>' + r[0].no + '番 ' + esc(r[0].name) + '　' + r[2] +
+    '</span><button class="btn ghost" data-mv="' + esc(r[0].id) + '" data-kind="' + r[1] + '">日付を取り消す</button></div>').join("");
+  $("mvList").querySelectorAll("button[data-mv]").forEach(b => {
+    b.onclick = ()=> call("apiSaveMove", [b.dataset.mv, b.dataset.kind, ""], ()=>{ say("取り消した"); reload(); });
+  });
+}
+$("mvOutGo").onclick = ()=>{
+  if(!$("mvKid").value){ showErr("転出する児童をえらんでください"); return; }
+  call("apiSaveMove", [$("mvKid").value, "out", $("mvOut").value], ()=>{ say("転出を入れた"); reload(); });
+};
+$("mvInGo").onclick = ()=> call("apiAddStudent",
+  [{no:$("mvNo").value, name:$("mvName").value, email:$("mvMail").value, date:$("mvIn").value}], ()=>{
+    say("名簿に足した"); $("mvNo").value = $("mvName").value = $("mvMail").value = ""; reload(); });
 
 function validateUnitEdit(){
   const subj = B.subjects[subject] || {};

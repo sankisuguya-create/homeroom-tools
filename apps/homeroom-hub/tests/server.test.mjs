@@ -127,7 +127,7 @@ test('名簿：1つのアプリに入っているメールは、ほかのアプ�
 test('名簿：転入は足し、氏名の直しは見せてから直す。貼った名簿にいない児童は消さない', () => {
   const have = many(5).map(k => ['', '5', '1', k[0], k[1]]), w = world({ hw: hwBook(have), note: noteBook(many(5).map(k => ['S' + k[0], k[0], k[1], ''])) });
   w.b.note['記録'].push(['算数', 'S1', '1', '○', '', '']); w.b.hw['記録'].push(['2026/5/1', '1', '○']);
-  const want = [kid(1), kid(2), kid(3, '組子 参'), kid(4), kid(6)], see = w.run(D(want)); assert.match(w.of(see, 'hw').say.join(), /1人を足す（6 .*3番 組子 03→組子 参/); assert.match(w.of(see, 'note').left.join(), /5番/);
+  const want = [kid(1), kid(2), kid(3, '組子 参'), kid(4), kid(6)], see = w.run(D(want)); assert.match(w.of(see, 'hw').say.join(), /1人を足す（6 .*3番 組子 03→組子 参/); assert.match(w.of(see, 'note').say.join(), /転出にする：5番/);
   w.push(D(want)); assert.deepEqual(w.b.note['名簿'].slice(1).map(r => r[0]), ['S1', 'S2', 'S3', 'S4', 'S5', 'k2026n06']); assert.equal(w.b.note['名簿'][3][2], '組子 参'); assert.equal(w.b.hw['名簿'].length, 7);
 });
 test('名簿：番号のずれ・別の学級は、記録があれば1件も書かずに止まる。記録が無ければ入れ替える', () => {
@@ -164,9 +164,32 @@ test('転出：4月1日は、前の日が前の年度なので、その日を入
   const b = hwBook(many(5).map(k => ['', '5', '1', k[0], k[1]])), g = makeGas(code, { books: { [IDS.hw]: b }, now: new Date('2026-04-01T09:00:00+09:00'), props: { app_hw: JSON.stringify({ sheet: IDS.hw }) } }), d = D(without(5, 5)), see = plain(g.ctx.apiRosterRun(d, null));
   g.ctx.apiRosterRun(d, { hw: see.apps[0].sig }); assert.deepEqual(b['転入転出'][1], ['5', '', '2026-04-01']);
 });
-test('名簿：指名を入れた後の人間関係分析には、転入を勝手に足さない', () => {
-  const w = world({ soc: socBook(many(3).map(k => [k[0], k[1], 'あだ名', '', '']), [['1学期', '3', '']], [['1学期', '1', '2']]) }), r = w.push(D(many(4)));
-  assert.match(w.of(r, 'soc').left.join(), /4番/); assert.equal(w.b.soc['名簿'].length, 4); assert.deepEqual(w.b.soc['名簿'][1].slice(0, 5).map(String), ['1', '組子 01', 'あだ名', '', '男']); assert.equal(w.b.soc['設定'][1][1], '3');
+/* 人間関係分析：転入・転出は「どの回から」で持つ（K・L列＝11・12番目） */
+const KL = w => w.b.soc['名簿'].slice(1).map(r => [r[0], r[10] || '', r[11] || ''].join('/'));
+test('転入・転出：人間関係分析は、入力済みの回を変えない、いちばん早い回から', () => {
+  const have = () => many(5).map(k => [k[0], k[1], 'あだ名']), T = [['1学期', '5', ''], ['2学期', '5', '']], T0 = JSON.stringify(T);
+  let w = world({ soc: socBook(have(), T, [['1学期', '1', '2'], ['1学期', '3', '1']]) }), r = w.run(D([...without(5, 2, 5), kid(6)]));
+  assert.deepEqual(w.g.wrote, []); assert.match(w.of(r, 'soc').say.join(), /転入にする：6番 組子 06（2学期から在籍）.*転出にする：2番 組子 02（2学期から外す）・5番 組子 05（1学期から外す）/);
+  w.push(D([...without(5, 2, 5), kid(6)])); assert.deepEqual(KL(w), ['1//', '2//2学期', '3//', '4//', '5//1学期', '6/2学期/']); assert.equal(w.b.soc['名簿'][1][2], 'あだ名'); assert.deepEqual(w.b.soc['設定'].slice(1), JSON.parse(T0));
+  r = w.run(D([...without(5, 2, 5), kid(6)])); assert.ok(!w.of(r, 'soc').n, JSON.stringify(w.of(r, 'soc')));
+  w = world({ soc: socBook(have(), [['4月', '5', ''], ['5月', '5', '']], [['5月', '1', '2']]) }); w.push(D(without(5, 2))); assert.deepEqual(KL(w)[1], '2//6月');
+  w = world({ soc: socBook(have(), [['1学期', '5', '5']], [['1学期', '1', '2']]) }); r = w.run(D(without(5, 5))); assert.ok(!/転出/.test(w.of(r, 'soc').say.join()), '除外番号に入れてある児童は、もう外れている');
+  w = world({ soc: socBook(have().filter(k => k[0] !== 4), [['1学期', '5', '4']], [['1学期', '1', '2']]) }); r = w.push(D(many(5))); assert.match(w.of(r, 'soc').left.join(), /「転入・転出」で入れてください：4番/); assert.equal(w.b.soc['名簿'].length, 5);
+  w = world({ soc: socBook(have(), [['1学期', '5', '']]) }); w.push(D(without(5, 5))); assert.equal(KL(w)[4], '5//1学期'); r = w.run(D(without(5, 5))); assert.ok(!w.of(r, 'soc').n, JSON.stringify(w.of(r, 'soc')));
+});
+test('転入・転出：ノート評価と学習BASEは、名簿の列に日付を入れる。もう一度配っても変わらない', () => {
+  const w = world({ note: noteBook(many(5).map(k => ['S' + k[0], k[0], k[1], `c${k[0]}@example.com`])), base: baseBook(many(5).map(k => [`c${k[0]}@example.com`, '5', '1', k[0], '組子', k[1].slice(3), '', '', 'L' + k[0]]).concat([['x@example.com', '5', '2', '5', '他', '子', '', '', 'Lx']])) });
+  w.b.note['記録'].push(['算数', 'S4', '1', '○', '2026-05-12 08:30:00', 'c4@example.com'], ['算数', 'S5', '1', '○', '2026-05-12 08:30:00', 'teacher@example.com']);
+  const d = D([...without(5, 4, 5), kid(6)]), see = w.run(d); for (const id of ['note', 'base']) { assert.match(w.of(see, id).say.join(), /転入にする：6番/, id); assert.match(w.of(see, id).say.join(), /転出にする：4番 .*5番/, id); }
+  assert.deepEqual(w.g.wrote, []); w.push(d);
+  assert.deepEqual(w.b.note['名簿'].map(r => [r[4] || '', r[5] || '']), [['最初に登校した日', '最後に登校する日'], ['', ''], ['', ''], ['', ''], ['', '2026-05-12'], ['', '2026-05-11'], ['2026-05-12', '']]);
+  assert.deepEqual(w.b.base.roster.map(r => [r[9] || '', r[10] || '']), [['最初に登校した日', '最後に登校する日'], ['', ''], ['', ''], ['', ''], ['', '2026-05-11'], ['', '2026-05-11'], ['', ''], ['2026-05-12', '']]);
+  const r = w.run(d); assert.ok(r.apps.filter(a => !a.none).every(a => !a.n), JSON.stringify(r.apps));
+  assert.match(w.of(w.run(D(many(6))), 'base').left.join(), /4番 組子 04・5番 組子 05。在籍しているなら/);
+});
+test('転入：記録がまだ無い時・4人以上を足す時は、日付を入れない。宿題チェックは「転入転出」に入れる', () => {
+  let w = world({ hw: inClass(5), note: noteBook(many(5).map(k => ['S' + k[0], k[0], k[1], ''])) }); w.push(D(many(6))); assert.deepEqual(w.b.hw['転入転出'][1], ['6', '2026-05-12', '']); assert.ok(!w.b.note['名簿'][6][4]);
+  w = world({ hw: inClass(5) }); w.push(D(many(9))); assert.equal(w.b.hw['転入転出'].length, 1); assert.equal(w.b.hw['名簿'].length, 10);
 });
 test('名簿：学習BASEが前の年度のまま・同じメールが別の行にいる時は止まる。学習者IDには触らない', () => {
   let w = world({ base: baseBook(many(4).map(k => [`c${k[0]}@example.com`, '4', '2', k[0], '組子', '0' + k[0], '', '', 'L' + k[0]])) }), r = w.push(D(many(4))); assert.match(w.of(r, 'base').stop, /前の年度/); assert.deepEqual(w.g.wrote, []);
@@ -245,6 +268,13 @@ test('年度替わり：ノート評価と人間関係分析は、前の年度�
   const w = april({ props: { roster: JSON.stringify({ v: 'a', fy: 2026, grade: 3, cls: 3, at: '2026-04-08', rows: [[1, '前 子', '', '', '']], sent: {} }) } }); w.b[IDS.note]['設定'][2][1] = '2026'; w.b[IDS.soc].$name = 'ソシオメトリ分析（2026年度）';
   const o = w.run(null); assert.ok(o.old); assert.deepEqual(o.steps.map(x => !!x.say), [true, true]); const r = w.push(mineOf(thisYear())); assert.match(w.of(r, 'note').stop, /年度を保存して進める/); assert.match(w.of(r, 'soc').stop, /今年度のシート/); assert.ok(!w.g.wrote.some(x => x.startsWith(IDS.note) || x.startsWith(IDS.soc)));
   w.b[IDS.note]['設定'][2][1] = '2027'; w.b[IDS.soc].$name = 'ソシオメトリ分析（2027年度）'; const again = w.run(null); assert.ok(w.of(again, 'note').n && w.of(again, 'soc').n, '済ませて開き直せば、貼り直さずに配れる');
+});
+test('全校の名簿を年の途中で貼る：いない児童は学級ごとに転出、増えた児童は転入。組替え・4人以上・表に無い学級は、転出にしない', () => {
+  const w = april(); w.push(mineOf(thisYear())); const b = w.b[IDS.base], head = b.roster[0].length, s = thisYear(), n = b.roster.length;
+  const at = (g, k) => s.filter(x => x[0] === g && String(x[1]) === String(k)), drop = l => l.forEach(x => s.splice(s.indexOf(x), 1));
+  const a = at(4, 2).slice(0, 2), c = at(5, 2).slice(0, 4), gone = a.map(x => x[3]); drop(a); drop(c); const o = s.filter(x => x[0] === 6 && String(x[1]) === '2'); drop(o);
+  const see = w.run(mineOf(s)); assert.match(w.of(see, 'base').say.join(), /転出にする：/); assert.match(w.of(see, 'base').left.join(), /4人がいません（5年2組/);
+  w.push(mineOf(s)); const out = b.roster.filter(x => x[head + 1] && x[0] !== 'メール' && /^\d/.test(x[head + 1])); assert.deepEqual(out.map(x => x[4] + ' ' + x[5]).sort(), gone.sort()); assert.equal(b.roster.length, n);
 });
 test('持ち上がり：氏名が同じでも、宿題チェックの学年と組を直す', () => {
   const w = world({ hw: hwBook(many(5).map(k => ['', '4', '2', k[0], k[1]])) }); w.push(D(many(5))); assert.ok(w.b.hw['名簿'].slice(1).every(r => r[1] === '5' && r[2] === '1'));
