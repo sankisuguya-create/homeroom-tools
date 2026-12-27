@@ -38,7 +38,8 @@ var ICON = {
 function ic(i) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[i] + "</svg>";
 }
-function bend(p) {
+/* 角を丸める。束の線（lane＝中央からのずれ）は、角でも間がそろうように、内側を小さく外側を大きく曲げる */
+function bend(p, lane) {
   var o = [p[0]];
   for (var i = 1; i < p.length - 1; i++) {
     var a = p[i - 1],
@@ -46,7 +47,7 @@ function bend(p) {
       c = p[i + 1],
       la = Math.hypot(b[0] - a[0], b[1] - a[1]),
       lc = Math.hypot(c[0] - b[0], c[1] - b[1]),
-      q = Math.min(22, la / 2, lc / 2),
+      q = Math.min(22 - (lane || 0) * Math.sign(Math.round((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]))), la / 2, lc / 2),
       s = [b[0] + ((a[0] - b[0]) * q) / la, b[1] + ((a[1] - b[1]) * q) / la],
       e = [b[0] + ((c[0] - b[0]) * q) / lc, b[1] + ((c[1] - b[1]) * q) / lc];
     for (var j = 0; j <= 6; j++) {
@@ -98,6 +99,15 @@ function name(i) {
 /* まだ動いていない線：どちらかのアプリが未接続か、受け渡しをまだ作っていない */
 function dead(l) {
   return !!(off[l.a] || off[l.b] || l.how === "plan");
+}
+/* 最新の内容が届いていない線（赤く途切れる）。止まった時は、切れ目に×も付ける */
+function broken(l) {
+  return !dead(l) && (l.st === "wait" || l.st === "fail");
+}
+/* 切れ目を押した時にすること。名簿は、変わる所を見せる画面を開く。取り込み画面のあるアプリは、それを開く */
+function mend(l) {
+  if (l.feed) return "名簿の画面を開く";
+  return l.how === "auto" && NODES[l.b].pull && NODES[l.b].url ? "取り込みの画面を開く" : "";
 }
 function setCam() {
   var a = cam.yaw * RAD,
@@ -958,7 +968,7 @@ function at(l, s) {
   var t = (s - l.len[j - 1]) / (l.len[j] - l.len[j - 1]);
   return [l.p[j - 1][0] + (l.p[j][0] - l.p[j - 1][0]) * t, l.p[j - 1][1] + (l.p[j][1] - l.p[j - 1][1]) * t, j];
 }
-/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し */
+/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し（届いていない） */
 function cable(g, a, tone, w, drop) {
   var pp = pal.paper,
     st = function (dx, dy, c, wd) {
@@ -975,8 +985,8 @@ function cable(g, a, tone, w, drop) {
   g.save();
   g.lineCap = "butt";
   if (moving) {
-    w *= tone === "hot" ? 1.5 : tone === "bad" ? 1.1 : 0.72;
-    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? "#c4685c" : pp ? "#9aabc2" : "#4a6e9f", w);
+    w *= tone === "hot" ? 1.5 : tone === "bad" ? 0.9 : 0.72;
+    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? pal.cut : pal.wire, w);
     g.restore();
     return;
   }
@@ -992,9 +1002,9 @@ function cable(g, a, tone, w, drop) {
     st(0, 0, pp ? "#4a4029" : "#2b2a25", w * 0.7);
     st(-w * 0.1, -w * 0.24, pp ? "rgba(255,255,255,.4)" : "rgba(255,248,225,.3)", Math.max(0.8, w * 0.1));
   } else {
-    w *= tone === "bad" ? 1.1 : 0.72;
+    w *= tone === "bad" ? 0.9 : 0.72;
     st(1, drop, pp ? "rgba(40,60,90,.16)" : "rgba(3,12,28,.5)", w);
-    st(0, 0, tone === "bad" ? (pp ? "#b3483e" : "#c4685c") : pp ? "#9aabc2" : "#4a6e9f", w);
+    st(0, 0, tone === "bad" ? pal.cut : pal.wire, w);
   }
   g.restore();
 }
@@ -1015,7 +1025,7 @@ function light(pt, l, see, w) {
   }
   if (px < 12) return;
   /* 陰に入る所と両端では、大きさ0にして消す（動かすのは transform だけ） */
-  var dur = Math.max(1800, (px / 45) * 1000),
+  var dur = Math.max(1300, Math.min(3000, (px / 170) * 1000)),
     now = performance.now(),
     make = function (size, cls, lag) {
       var kf = q.map(function (p, n) {

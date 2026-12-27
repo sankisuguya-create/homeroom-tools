@@ -7,8 +7,8 @@
 <meta name="ui-layout" content="target=44; unit=8; reader=teacher">
 <style>
 /* ▼ src/style.css から。直すのは src のほう ▼ */
-*{box-sizing:border-box}:root{--bg:#0b203d;--board:#143258;--edge:#081a33;--ink:#eef5ff;--sub:#b9cce8;--line:#6d92c4;--card:#1b3e6b;--hot:#dcc692;--bad:#ff9c8f;--ok:#8fe6ff;--tube:#2f86c4;--water:#c4f0ff}
-body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a77;--line:#8097b8;--card:#fff;--hot:#755a26;--bad:#b3261e;--ok:#0a6a94;--tube:#7cc3ee;--water:#0b6fb8}
+*{box-sizing:border-box}:root{--bg:#0b203d;--board:#143258;--edge:#081a33;--ink:#eef5ff;--sub:#b9cce8;--line:#6d92c4;--card:#1b3e6b;--hot:#dcc692;--bad:#ff9c8f;--ok:#8fe6ff;--tube:#2f86c4;--water:#c4f0ff;--wire:#5c82b8;--cut:#ff6a55;--band:#24406b}
+body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a77;--line:#8097b8;--card:#fff;--hot:#755a26;--bad:#b3261e;--ok:#0a6a94;--tube:#7cc3ee;--water:#0b6fb8;--wire:#7d92b0;--cut:#c0330a;--band:#4d6283}
 html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;font-weight:700;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -18,7 +18,7 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 8px;bo
 .near #back{opacity:.34}.plan #back{opacity:.13}
 #ui{position:absolute;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
 .side{position:absolute;transform:translateX(-50%);margin:0;font-size:16px;line-height:24px;color:var(--ink);white-space:nowrap}
-.mini{position:absolute;display:flex;flex-direction:column;justify-content:center;border:0;border-radius:16px;padding:0;min-height:0;line-height:1.35;font-size:15px;text-align:left;font-weight:700}.mini.in{text-align:right}.cargo{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:36px;padding:0 9px;border-radius:18px;background:var(--card);border:2px solid var(--line);font-size:17px;line-height:1}.plan .mini:hover{background:none}.plan .mini:hover .cargo{border-color:var(--ink)}.plan .mini{border-radius:24px}.wait .cargo{border-color:var(--hot)}.fail .cargo{border-color:var(--bad);color:var(--bad)}.did .cargo{border-color:var(--ok);color:var(--ok)}.idle .cargo{color:var(--sub);border-color:transparent}.idle.dash .cargo{border:2px dashed var(--line)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}#mid button.ic{width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:16px}#mid button.ic svg{width:26px;height:26px}.plan #note{text-align:center;width:max-content;max-width:min(400px,calc(100% - 24px))}.mini:hover{background:rgba(127,165,220,.16)}.mini:active{background:rgba(127,165,220,.3)}.mini small{font-size:14px;font-weight:400;color:var(--sub)}.mini.wait small{color:var(--hot);font-weight:700}.mini.fail small{color:var(--bad);font-weight:700}.mini.did small{color:var(--ok);font-weight:700}#stage:not(.still) .mini,#stage:not(.still) .side{visibility:hidden}
+.mini{position:absolute;display:flex;flex-direction:column;justify-content:center;border:0;border-radius:16px;padding:0;min-height:0;line-height:1.35;font-size:15px;text-align:left;font-weight:700}.mini.in{text-align:right}.cargo{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:36px;padding:0 9px;border-radius:18px;background:var(--card);border:2px solid var(--line);font-size:17px;line-height:1}.plan .mini:hover{background:none}.plan .mini:hover .cargo{border-color:var(--ink)}.plan .mini{border-radius:24px}.wait .cargo{border-color:var(--cut)}.fail .cargo{border-color:var(--bad);color:var(--bad)}.did .cargo{border-color:var(--ok);color:var(--ok)}.idle .cargo{color:var(--sub);border-color:transparent}.idle.dash .cargo{border:2px dashed var(--line)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}#mid button.ic{width:52px;height:52px;padding:0;display:grid;place-items:center;border-radius:16px}#mid button.ic svg{width:26px;height:26px}.plan #note{text-align:center;width:max-content;max-width:min(400px,calc(100% - 24px))}.mini:hover{background:rgba(127,165,220,.16)}.mini:active{background:rgba(127,165,220,.3)}.mini small{font-size:14px;font-weight:400;color:var(--sub)}.mini.wait small{color:var(--hot);font-weight:700}.mini.fail small{color:var(--bad);font-weight:700}.mini.did small{color:var(--ok);font-weight:700}#stage:not(.still) .mini,#stage:not(.still) .side{visibility:hidden}
 #lights{position:absolute;inset:0;overflow:hidden;pointer-events:none}#lights i{position:absolute;left:0;top:0;width:4px;height:4px;border-radius:50%;background:#fff0c4;will-change:transform}#lights svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;stroke:var(--water);stroke-width:4;stroke-linecap:butt}#lights i.tube{background:var(--tube)}#lights i.water{background:var(--water);z-index:2}
 #note{position:absolute;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:15px}#note:empty{display:none}#note p,#note ul{margin:0;padding:0;list-style:none}#note .sub{font-size:14px;color:var(--sub)}#note .bad{color:var(--bad);font-weight:700}#note .ok{color:var(--ok);font-weight:700}#note button{margin-top:6px}.card.fail small{color:var(--bad);font-weight:700}
 #mid{position:absolute;transform:translateX(-50%);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px)}#mid button{background:var(--card)}#mid button.main{background:var(--ink)}.sr{position:absolute!important;width:1px;height:1px;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;opacity:0}#mid .nm{font-size:19px;font-weight:700;flex-basis:auto;align-self:center;order:1}#mid .nm~button{order:2}#mid .nm img{width:28px;height:28px;vertical-align:-7px;margin-right:8px}#mid .lv2{font-weight:700;color:var(--hot)}#mid .sub{font-size:14px;color:var(--sub)}#mid p{flex-basis:100%;text-align:center;margin:0}
@@ -56,7 +56,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">流れ</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
@@ -1047,7 +1047,8 @@ var ICON = {
 function ic(i) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[i] + "</svg>";
 }
-function bend(p) {
+/* 角を丸める。束の線（lane＝中央からのずれ）は、角でも間がそろうように、内側を小さく外側を大きく曲げる */
+function bend(p, lane) {
   var o = [p[0]];
   for (var i = 1; i < p.length - 1; i++) {
     var a = p[i - 1],
@@ -1055,7 +1056,7 @@ function bend(p) {
       c = p[i + 1],
       la = Math.hypot(b[0] - a[0], b[1] - a[1]),
       lc = Math.hypot(c[0] - b[0], c[1] - b[1]),
-      q = Math.min(22, la / 2, lc / 2),
+      q = Math.min(22 - (lane || 0) * Math.sign(Math.round((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]))), la / 2, lc / 2),
       s = [b[0] + ((a[0] - b[0]) * q) / la, b[1] + ((a[1] - b[1]) * q) / la],
       e = [b[0] + ((c[0] - b[0]) * q) / lc, b[1] + ((c[1] - b[1]) * q) / lc];
     for (var j = 0; j <= 6; j++) {
@@ -1107,6 +1108,15 @@ function name(i) {
 /* まだ動いていない線：どちらかのアプリが未接続か、受け渡しをまだ作っていない */
 function dead(l) {
   return !!(off[l.a] || off[l.b] || l.how === "plan");
+}
+/* 最新の内容が届いていない線（赤く途切れる）。止まった時は、切れ目に×も付ける */
+function broken(l) {
+  return !dead(l) && (l.st === "wait" || l.st === "fail");
+}
+/* 切れ目を押した時にすること。名簿は、変わる所を見せる画面を開く。取り込み画面のあるアプリは、それを開く */
+function mend(l) {
+  if (l.feed) return "名簿の画面を開く";
+  return l.how === "auto" && NODES[l.b].pull && NODES[l.b].url ? "取り込みの画面を開く" : "";
 }
 function setCam() {
   var a = cam.yaw * RAD,
@@ -1967,7 +1977,7 @@ function at(l, s) {
   var t = (s - l.len[j - 1]) / (l.len[j] - l.len[j - 1]);
   return [l.p[j - 1][0] + (l.p[j][0] - l.p[j - 1][0]) * t, l.p[j - 1][1] + (l.p[j][1] - l.p[j - 1][1]) * t, j];
 }
-/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し */
+/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し（届いていない） */
 function cable(g, a, tone, w, drop) {
   var pp = pal.paper,
     st = function (dx, dy, c, wd) {
@@ -1984,8 +1994,8 @@ function cable(g, a, tone, w, drop) {
   g.save();
   g.lineCap = "butt";
   if (moving) {
-    w *= tone === "hot" ? 1.5 : tone === "bad" ? 1.1 : 0.72;
-    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? "#c4685c" : pp ? "#9aabc2" : "#4a6e9f", w);
+    w *= tone === "hot" ? 1.5 : tone === "bad" ? 0.9 : 0.72;
+    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? pal.cut : pal.wire, w);
     g.restore();
     return;
   }
@@ -2001,9 +2011,9 @@ function cable(g, a, tone, w, drop) {
     st(0, 0, pp ? "#4a4029" : "#2b2a25", w * 0.7);
     st(-w * 0.1, -w * 0.24, pp ? "rgba(255,255,255,.4)" : "rgba(255,248,225,.3)", Math.max(0.8, w * 0.1));
   } else {
-    w *= tone === "bad" ? 1.1 : 0.72;
+    w *= tone === "bad" ? 0.9 : 0.72;
     st(1, drop, pp ? "rgba(40,60,90,.16)" : "rgba(3,12,28,.5)", w);
-    st(0, 0, tone === "bad" ? (pp ? "#b3483e" : "#c4685c") : pp ? "#9aabc2" : "#4a6e9f", w);
+    st(0, 0, tone === "bad" ? pal.cut : pal.wire, w);
   }
   g.restore();
 }
@@ -2024,7 +2034,7 @@ function light(pt, l, see, w) {
   }
   if (px < 12) return;
   /* 陰に入る所と両端では、大きさ0にして消す（動かすのは transform だけ） */
-  var dur = Math.max(1800, (px / 45) * 1000),
+  var dur = Math.max(1300, Math.min(3000, (px / 170) * 1000)),
     now = performance.now(),
     make = function (size, cls, lag) {
       var kf = q.map(function (p, n) {
@@ -2108,7 +2118,7 @@ function lights() {
         function (u) {
           return l.vis[Math.round((u * l.L) / 4)] !== false;
         },
-        thick() * 1.5,
+        thick() * (l.feed ? 0.9 : 1.5),
       );
     });
   else
@@ -2257,8 +2267,8 @@ function plug(g, id, front) {
     if ((f > 0.03 && CT > 0.05) !== front) return;
     var l = j.l && LINKS[j.l];
     if (l && thin(l)) return;
-    var tone = !l ? "cool" : l.st === "fail" ? "bad" : l.amp > 0.02 ? "hot" : "cool",
-      w = thick() * (j.bond ? 0.8 : 1),
+    var tone = !l ? "cool" : broken(l) ? "bad" : l.amp > 0.02 ? "hot" : "cool",
+      w = thick() * (j.bond ? 0.8 : tone === "hot" && l.feed ? 0.6 : 1),
       x = j.x - j.u * 9,
       y = j.y - j.v * 9;
     if (front && top > 2) socket(g, x, y, j.u, j.v, Math.min(1, top - 2), j.bond ? 4 : tone === "hot" ? 7 : 5, Math.min(4, Math.max(2, top - 1)));
@@ -2269,7 +2279,7 @@ function lineOn(g, l, time) {
   var d = dead(l),
     al = g.globalAlpha,
     hot = l.amp > 0.02,
-    w = thick();
+    w = thick() * (hot && l.base && l.feed ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
   if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
@@ -2281,17 +2291,87 @@ function lineOn(g, l, time) {
     g.globalAlpha = al;
     return;
   }
-  if (l.st === "fail") {
-    cable(g, trace(l, 0, l.L * 0.5 - 12, time), "bad", w, 3 * k);
-    cable(g, trace(l, l.L * 0.5 + 12, l.L, time), "bad", w, 3 * k);
-    var m = at(l, l.L * 0.5),
-      q = P(m[0], m[1], 2);
-    cross(g, q);
+  if (broken(l)) {
+    var bend = l.gap + l.curl * CURL[CURL.length - 1][0];
+    cable(g, trace(l, 0, l.cut - bend).concat(torn(l, -1)), "bad", w, 3 * k);
+    cable(g, torn(l, 1).reverse().concat(trace(l, l.cut + bend, l.L)), "bad", w, 3 * k);
+    if (l.lead) {
+      var r = stand(l);
+      if (l.st === "fail") cross(g, r.mid);
+      else bang(g, r, [r.x, P(l.mark[0], l.mark[1], 0)[1]]);
+    }
   } else cable(g, trace(l, 0, l.L, time), hot ? "hot" : "cool", w, 3 * k);
   g.globalAlpha = al;
 }
+/* ちぎれた端：床から、丸く上へ反る。[進んだ長さ, 上がった高さ]（反りの半径を1とする） */
+var CURL = [0, 15, 30, 45, 60, 75].map(function (d) {
+  return [Math.sin(d * RAD), 1 - Math.cos(d * RAD)];
+});
+function torn(l, side) {
+  var far = l.gap + l.curl * CURL[CURL.length - 1][0];
+  return CURL.slice(1).map(function (c) {
+    var p = at(l, l.cut + side * (far - l.curl * c[0]));
+    return P(p[0], p[1], 2 + l.curl * c[1]);
+  });
+}
+/* 切れ目の印：盤に垂直に立つ、細い「!」。切れ目の少し上に浮かせ、真下に影を落とす。
+   foot＝真下の床、x・y(h)＝画面の位置。真上から見る時は、つぶれて点にならないよう、手前へ起こす */
+function stand(l) {
+  var m = P(l.mark[0], l.mark[1], 2),
+    n = P(l.next[0], l.next[1], 2),
+    s = Math.max(k, 0.62) /* 小さい画面でも読める大きさ */,
+    lift = 30;
+  /* 画面で縦に走る所では、反った端に重なるので、脇に立てる */
+  if (Math.abs(n[1] - m[1]) > Math.abs(n[0] - m[0])) {
+    lift = 8;
+    m[0] -= l.wide * k + 18;
+  }
+  return rod(m[0], m[1] - lift * k * Math.max(CT, 0.35), s, Math.max(CT, 0.7));
+}
+/* x・底の高さ・大きさ・立ち方から、棒の寸法を出す */
+function rod(x, y, s, up) {
+  return { x: x, y: y, s: s, up: up, mid: [x, y - 28 * s * up] };
+}
+function bang(g, r, foot) {
+  var v = function (h) {
+      return r.y - h * r.s * r.up;
+    },
+    w = 3.4 * r.s,
+    G = g.createLinearGradient(r.x - w, 0, r.x + w, 0),
+    arc = function (h, a, from) {
+      for (var i = 0; i <= 10; i++) {
+        var t = from + (Math.PI * i) / 10;
+        g.lineTo(r.x + Math.cos(t) * a * r.s, v(h + Math.sin(t) * a));
+      }
+    };
+  g.save();
+  if (foot) {
+    g.beginPath();
+    g.ellipse(foot[0], foot[1], 8 * r.s, 8 * r.s * ST, 0, 0, 7);
+    g.fillStyle = pal.paper ? "rgba(40,60,90,.28)" : "rgba(3,10,24,.45)";
+    g.fill();
+  }
+  (pal.paper ? ["#6b4303", "#c98a18", "#a86c06", "#5c3902"] : ["#e0a02a", "#ffe08a", "#ffd257", "#c98a18"]).forEach(function (c, i) {
+    G.addColorStop(i / 3, c);
+  });
+  g.fillStyle = G;
+  g.beginPath();
+  arc(3.4, 3.4, 0);
+  arc(3.4, 3.4, Math.PI);
+  g.fill();
+  g.beginPath();
+  arc(53.4, 3.4, 0);
+  arc(15.2, 2.4, Math.PI);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+/* 印の真ん中（画面の位置） */
+function seamAt(l) {
+  return stand(l).mid;
+}
 function cross(g, q) {
-  g.strokeStyle = pal.bad;
+  g.strokeStyle = pal.cut;
   g.lineWidth = 3;
   poly(g, [
     [q[0] - 7, q[1] - 7],
@@ -2383,7 +2463,7 @@ function drawBack(time) {
   });
   /* 名簿の線は幹が重なるので、太い線・光る線を後から描いて上にする */
   function rank(i) {
-    return thin(LINKS[i]) ? 0 : LINKS[i].amp > 0.02 ? 2 : 1;
+    return thin(LINKS[i]) ? 0 : LINKS[i].amp > 0.02 ? 2 : broken(LINKS[i]) ? 3 : 1;
   }
   Object.keys(LINKS)
     .filter(function (i) {
@@ -2395,6 +2475,13 @@ function drawBack(time) {
     .forEach(function (i) {
       lineOn(g, LINKS[i], time);
     });
+  BANDS.forEach(function (b) {
+    if (Object.keys(LINKS).some(function (i) { return LINKS[i].mark && Math.hypot(LINKS[i].mark[0] - b[2][0], LINKS[i].mark[1] - b[2][1]) < 62; })) return;
+    poly(g, [P(b[0][0], b[0][1], 3), P(b[1][0], b[1][1], 3)]);
+    g.strokeStyle = pal.band;
+    g.lineWidth = Math.max(2, thick() * 0.62);
+    g.stroke();
+  });
   ids = ids.filter(function (i) {
     var q = P(NODES[i].x, NODES[i].y, 0),
       m = NODES[i].w * k;
@@ -2483,6 +2570,16 @@ function drawHub() {
     if (ok && spread(sel)) sheets(gu, sel, topH(sel) - (2 * gapL(sel) * rise * NODES[sel].w) / 150);
   }
   if (sel && hot && hot.n === sel && hot.c !== "face" && tw >= 1 && !leaving) hint(gu, SAY[hot.c](sel));
+  if (seam && !sel && LINKS[seam] && broken(LINKS[seam])) {
+    var s = seamAt(LINKS[seam]),
+      say = mend(LINKS[seam]);
+    gu.beginPath();
+    gu.arc(s[0], s[1], 24, 0, 7);
+    gu.strokeStyle = pal.ink;
+    gu.lineWidth = 2.5;
+    gu.stroke();
+    label(gu, LINKS[seam].what + "：" + stat(LINKS[seam]) + (say ? "。押すと、" + say : ""), s[0], s[1] > 64 ? s[1] - 58 : s[1] + 32);
+  }
   if (hover && hover !== sel && !sel) {
     var n = NODES[hover],
       c = hot && hot.n === hover && hot.c !== "face" ? hot.c : null;
@@ -2589,7 +2686,7 @@ function part(w, a, b) {
 }
 function toneOf(w) {
   var l = LINKS[w.id];
-  return thin(l) ? 0 : l.st === "fail" ? 1 : l.amp > 0.02 ? 3 : 2;
+  return thin(l) ? 0 : broken(l) ? 1 : l.amp > 0.02 ? 3 : 2;
 }
 function drawWire(g, w) {
   var l = LINKS[w.id],
@@ -2605,11 +2702,22 @@ function drawWire(g, w) {
   } else if (v === 1) {
     var o = w.own || 0,
       c0 = o + (1 - o) * (mode === "plan" ? (o ? 0.1 : 0.24) : 0.5),
-      e = 11 / w.len[w.len.length - 1];
+      T = w.len[w.len.length - 1],
+      R = Math.min(26, T * 0.2),
+      e = (10 + R * CURL[CURL.length - 1][0]) / T,
+      pt = wirePt(w, true),
+      tip = function (s) {
+        return CURL.slice(1).map(function (c) {
+          var p = pt(c0 + s * (e - (R * c[0]) / T));
+          return [p[0], p[1] - R * c[1]];
+        });
+      };
     if (o) cable(g, part(w, f, o), "cool", 7, 4);
-    cable(g, part(w, o, c0 - e), "bad", 7, 4);
-    cable(g, part(w, c0 + e, 1), "bad", 7, 4);
-    cross(g, wirePt(w, true)(c0));
+    cable(g, part(w, o, c0 - e).concat(tip(-1)), "bad", 7, 4);
+    cable(g, tip(1).reverse().concat(part(w, c0 + e, 1)), "bad", 7, 4);
+    var m = pt(c0);
+    if (l.st === "fail") cross(g, [m[0], m[1] - R - 5]);
+    else bang(g, rod(m[0], m[1] - R - 2, 0.8, 0.8));
   } else cable(g, part(w, f, 1), v === 3 ? "hot" : "cool", 7, 4);
 }
 /* 差し込み口。幹は1本なので、主役の側は1つだけ */
@@ -2707,7 +2815,7 @@ function tick(t) {
   moving = tw < 1 || !!(drag && drag.on) || !!pinch || zoomT !== 0;
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!seam;
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
@@ -2727,13 +2835,14 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover;
+  var need = !!sel || !!hover || !!seam;
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
 }
 var leaving = false,
-  hover = null;
+  hover = null,
+  seam = null; /* 指している、途切れた線 */
 function go() {
   if (!raf) {
     last = 0;
@@ -3169,7 +3278,7 @@ function home() {
 }
 function theme() {
   var c = getComputedStyle(document.body);
-  ["bg", "board", "edge", "ink", "sub", "line", "card", "hot", "bad", "ok", "tube", "water"].forEach(function (v) {
+  ["bg", "board", "edge", "ink", "sub", "line", "card", "hot", "bad", "ok", "tube", "water", "wire", "cut", "band"].forEach(function (v) {
     pal[v] = c.getPropertyValue("--" + v).trim();
   });
   pal.paper = document.body.classList.contains("paper");
@@ -3210,6 +3319,16 @@ function find(X, Y) {
       if (h <= 0) break;
     }
   }
+  /* 切れ目は、押せる大きさ（44px）で先に取る */
+  var cut = Object.keys(LINKS).filter(function (i) {
+    var l = LINKS[i];
+    if (l.quiet || !broken(l)) return false;
+    /* 「!」と、切れ目の、どちらを押してもよい */
+    return [seamAt(l), P(l.mark[0], l.mark[1], 2)].some(function (s) {
+      return Math.hypot(s[0] - X, s[1] - Y) < 22;
+    });
+  })[0];
+  if (cut) return { l: cut, n: LINKS[cut].b, cut: true };
   var best = null,
     bd = 18;
   Object.keys(LINKS).forEach(function (i) {
@@ -3305,6 +3424,12 @@ B.addEventListener("pointermove", function (e) {
         nh = h && f.c ? { n: h, c: f.c } : null,
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
       hot = nh;
+      var at = f && f.cut ? f.l : null;
+      if (at !== seam) {
+        seam = at;
+        B.style.cursor = at ? "pointer" : "";
+        ch = true;
+      }
       if (!sel && h !== hover) {
         hover = h;
         kb = false;
@@ -3340,7 +3465,12 @@ B.addEventListener("pointerup", function (e) {
     return;
   }
   if (!sel) {
-    if (f) focusOn(f.n, f.l);
+    if (f && f.cut && mend(LINKS[f.l])) {
+      seam = null;
+      B.style.cursor = "";
+      if (LINKS[f.l].feed) roster(true);
+      else visit(f.n, "import", LINKS[f.l].a);
+    } else if (f) focusOn(f.n, f.l);
     return;
   }
   if (f) return;
@@ -3769,8 +3899,83 @@ function call(name, args, ok, ng) {
 }
 
 function measure(l) {
-  l.p = bend(l.raw); l.len = [0]; l.L = 0;
+  l.p = bend(l.raw, l.lane); l.len = [0]; l.L = 0;
   for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
+}
+/* 名簿の線は、受け取るアプリの数だけの細い線を、すき間なく束ねて出し、1本ずつ分かれていく。
+   どの線が切れているかが、束の中でも分かる。曲がる側の線ほど外に並べるので、分かれる時に交わらない */
+var STRAND = 5.4, BANDS = [];
+function snap() {
+  var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), set;
+  all.forEach(function (l) { l.lane = l.cut = l.gap = l.curl = 0; l.mark = null; l.lead = false; measure(l); });
+  set = all.filter(function (l) { return l.feed && l.st !== "none"; }); set.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; });
+  set.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b < b.b ? -1 : 1); });
+  set.forEach(function (l, i) { l.lane = (i - (set.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, set); measure(l); } });
+  bands(set);
+  var late = set.filter(broken), one = late.reduce(function (s, l) { return Math.min(s, together(late[0].base, l.base)); }, late.length ? late[0].base.L : 0);
+  late.concat(all.filter(function (l) { return !l.feed && broken(l); })).forEach(function (l) {
+    var b = l.feed ? l.base : l, from = 0, to = b.L, o = late[0];
+    if (l.feed && one >= 60) { /* 切れた線が一緒に通る所で、まとめて切る。印は1つ */
+      if (l !== o) { l.gap = o.gap; l.curl = o.curl; l.mark = o.mark; l.next = o.next; l.wide = o.wide; l.cut = nearest(l, l.mark); return; }
+      to = one;
+    } else if (l.feed) late.forEach(function (x) { if (x !== l) from = Math.max(from, together(b, x.base)); });
+    /* 曲がり角を避けて、いちばん長い真っすぐな所の真ん中で切る */
+    var run = [from, from]; for (var j = 1; j < b.p.length; j++) { var u = Math.max(from, b.len[j - 1]), v = Math.min(to, b.len[j]); if (v - u > run[1] - run[0]) run = [u, v]; }
+    var f = Math.min(1, (run[1] - run[0]) / 118); l.gap = 20 * f; l.curl = 36 * f; /* curl＝ちぎれた端の反りの大きさ */
+    l.mark = at(b, (run[0] + run[1]) / 2); l.next = at(b, (run[0] + run[1]) / 2 + 4); l.wide = l.feed ? (set.length * STRAND) / 2 : 3; l.cut = nearest(l, l.mark); l.lead = true;
+  });
+}
+function nearest(l, m) {
+  for (var s = 0, d = 1e9, best = 0; s <= l.L; s += 2) { var p = at(l, s), e = Math.hypot(p[0] - m[0], p[1] - m[1]); if (e < d) { d = e; best = s; } }
+  return best;
+}
+/* 2本の線が、始まりから一緒に通る長さ */
+function together(a, b) {
+  if (a === b) return a.L;
+  for (var s = 0; s < Math.min(a.L, b.L); s += 4) { var p = at(a, s), q = at(b, s); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 5) return s; }
+  return s;
+}
+/* b と分かれる所で、a がどちらへ曲がるか（左 -1、真っすぐ 0、右 1） */
+function turnAt(a, b) {
+  if (a === b) return 0;
+  function way(p, s) { var u = at(p, Math.max(0, s - 1)), v = at(p, Math.min(p.L, s + 1)), d = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / d, (v[1] - u[1]) / d]; }
+  var s = together(a, b), u = way(a, Math.max(1, s - 30)), v = way(a, Math.min(a.L - 1, s + 24)), c = u[0] * v[1] - u[1] * v[0];
+  return Math.abs(c) < 0.3 ? 0 : Math.sign(c);
+}
+/* 束の中の1本の道。アプリに入る所は、辺の中央に戻す */
+function strand(l, set) {
+  var a = l.base.raw, n = a.length - 1, q = beside(a, l.lane), c = Math.abs(a[n][0] - a[n - 1][0]) < 1 ? 0 : 1, r = 1 - c, tail = Math.abs(a[n][r] - a[n - 1][r]);
+  var alone = n > 1 && set.every(function (x) { return x === l || together(l.base, x.base) < l.base.L - tail + 24; });
+  if (alone) q[n - 1][c] = a[n][c];
+  else { var e = Math.sign(a[n][r] - a[n - 1][r]), u = [], v = []; u[c] = q[n][c]; v[c] = a[n][c]; u[r] = a[n][r] - e * Math.min(44, tail * 0.76); v[r] = a[n][r] - e * Math.min(12, tail * 0.2); q.splice(n, 0, u, v); } /* なだらかに寄せる */
+  q[q.length - 1] = a[n]; return q;
+}
+/* 束を留める帯：分かれ目から次の分かれ目までの、真っすぐな所に置く */
+function bands(set) {
+  BANDS = []; var seen = {};
+  set.forEach(function (l) {
+    var cuts = set.filter(function (x) { return x !== l; }).map(function (x) { return together(l.base, x.base); }).sort(function (a, b) { return a - b; }), s0 = 0;
+    cuts.forEach(function (s1) {
+      var mates = set.filter(function (x) { return x === l || together(l.base, x.base) >= s1; }), id = mates.map(function (x) { return x.b; }).join();
+      if (s1 - s0 > 8 && mates.length > 1 && !seen[id]) {
+        seen[id] = 1;
+        for (var j = 1; j < l.base.p.length; j++) {
+          var u = Math.max(s0, l.base.len[j - 1]) + 14, v = Math.min(s1, l.base.len[j]) - 14, n = v < u ? 0 : Math.max(1, Math.round((v - u) / 90));
+          for (var m = 0; m < n; m++) {
+            var p = at(l.base, u + ((v - u) * (m + 0.5)) / n), a = l.base.p[j - 1], b = l.base.p[j], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, lo = mates[0].lane - STRAND * 0.75, hi = mates[mates.length - 1].lane + STRAND * 0.75;
+            BANDS.push([[p[0] + nx * lo, p[1] + ny * lo], [p[0] + nx * hi, p[1] + ny * hi], p]);
+          }
+        }
+      }
+      s0 = Math.max(s0, s1);
+    });
+  });
+}
+/* 届いた時の光は、図が見えてから少しの間だけ流して、静かな線に戻す */
+var settleT;
+function settle() {
+  clearTimeout(settleT); if (!Object.keys(LINKS).some(function (i) { return LINKS[i].amp; })) return;
+  settleT = setTimeout(function () { if (!$("ros").hidden || document.hidden) return settle(); Object.keys(LINKS).forEach(function (i) { LINKS[i].amp = 0; }); go(); }, 5000);
 }
 /* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
@@ -3788,10 +3993,9 @@ function rebuild() {
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
-    if (!l.quiet) measure(l);
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
-  joints();
+  snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -3875,7 +4079,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

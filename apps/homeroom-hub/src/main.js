@@ -18,8 +18,83 @@ function call(name, args, ok, ng) {
 }
 
 function measure(l) {
-  l.p = bend(l.raw); l.len = [0]; l.L = 0;
+  l.p = bend(l.raw, l.lane); l.len = [0]; l.L = 0;
   for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
+}
+/* 名簿の線は、受け取るアプリの数だけの細い線を、すき間なく束ねて出し、1本ずつ分かれていく。
+   どの線が切れているかが、束の中でも分かる。曲がる側の線ほど外に並べるので、分かれる時に交わらない */
+var STRAND = 5.4, BANDS = [];
+function snap() {
+  var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), set;
+  all.forEach(function (l) { l.lane = l.cut = l.gap = l.curl = 0; l.mark = null; l.lead = false; measure(l); });
+  set = all.filter(function (l) { return l.feed && l.st !== "none"; }); set.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; });
+  set.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b < b.b ? -1 : 1); });
+  set.forEach(function (l, i) { l.lane = (i - (set.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, set); measure(l); } });
+  bands(set);
+  var late = set.filter(broken), one = late.reduce(function (s, l) { return Math.min(s, together(late[0].base, l.base)); }, late.length ? late[0].base.L : 0);
+  late.concat(all.filter(function (l) { return !l.feed && broken(l); })).forEach(function (l) {
+    var b = l.feed ? l.base : l, from = 0, to = b.L, o = late[0];
+    if (l.feed && one >= 60) { /* 切れた線が一緒に通る所で、まとめて切る。印は1つ */
+      if (l !== o) { l.gap = o.gap; l.curl = o.curl; l.mark = o.mark; l.next = o.next; l.wide = o.wide; l.cut = nearest(l, l.mark); return; }
+      to = one;
+    } else if (l.feed) late.forEach(function (x) { if (x !== l) from = Math.max(from, together(b, x.base)); });
+    /* 曲がり角を避けて、いちばん長い真っすぐな所の真ん中で切る */
+    var run = [from, from]; for (var j = 1; j < b.p.length; j++) { var u = Math.max(from, b.len[j - 1]), v = Math.min(to, b.len[j]); if (v - u > run[1] - run[0]) run = [u, v]; }
+    var f = Math.min(1, (run[1] - run[0]) / 118); l.gap = 20 * f; l.curl = 36 * f; /* curl＝ちぎれた端の反りの大きさ */
+    l.mark = at(b, (run[0] + run[1]) / 2); l.next = at(b, (run[0] + run[1]) / 2 + 4); l.wide = l.feed ? (set.length * STRAND) / 2 : 3; l.cut = nearest(l, l.mark); l.lead = true;
+  });
+}
+function nearest(l, m) {
+  for (var s = 0, d = 1e9, best = 0; s <= l.L; s += 2) { var p = at(l, s), e = Math.hypot(p[0] - m[0], p[1] - m[1]); if (e < d) { d = e; best = s; } }
+  return best;
+}
+/* 2本の線が、始まりから一緒に通る長さ */
+function together(a, b) {
+  if (a === b) return a.L;
+  for (var s = 0; s < Math.min(a.L, b.L); s += 4) { var p = at(a, s), q = at(b, s); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 5) return s; }
+  return s;
+}
+/* b と分かれる所で、a がどちらへ曲がるか（左 -1、真っすぐ 0、右 1） */
+function turnAt(a, b) {
+  if (a === b) return 0;
+  function way(p, s) { var u = at(p, Math.max(0, s - 1)), v = at(p, Math.min(p.L, s + 1)), d = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / d, (v[1] - u[1]) / d]; }
+  var s = together(a, b), u = way(a, Math.max(1, s - 30)), v = way(a, Math.min(a.L - 1, s + 24)), c = u[0] * v[1] - u[1] * v[0];
+  return Math.abs(c) < 0.3 ? 0 : Math.sign(c);
+}
+/* 束の中の1本の道。アプリに入る所は、辺の中央に戻す */
+function strand(l, set) {
+  var a = l.base.raw, n = a.length - 1, q = beside(a, l.lane), c = Math.abs(a[n][0] - a[n - 1][0]) < 1 ? 0 : 1, r = 1 - c, tail = Math.abs(a[n][r] - a[n - 1][r]);
+  var alone = n > 1 && set.every(function (x) { return x === l || together(l.base, x.base) < l.base.L - tail + 24; });
+  if (alone) q[n - 1][c] = a[n][c];
+  else { var e = Math.sign(a[n][r] - a[n - 1][r]), u = [], v = []; u[c] = q[n][c]; v[c] = a[n][c]; u[r] = a[n][r] - e * Math.min(44, tail * 0.76); v[r] = a[n][r] - e * Math.min(12, tail * 0.2); q.splice(n, 0, u, v); } /* なだらかに寄せる */
+  q[q.length - 1] = a[n]; return q;
+}
+/* 束を留める帯：分かれ目から次の分かれ目までの、真っすぐな所に置く */
+function bands(set) {
+  BANDS = []; var seen = {};
+  set.forEach(function (l) {
+    var cuts = set.filter(function (x) { return x !== l; }).map(function (x) { return together(l.base, x.base); }).sort(function (a, b) { return a - b; }), s0 = 0;
+    cuts.forEach(function (s1) {
+      var mates = set.filter(function (x) { return x === l || together(l.base, x.base) >= s1; }), id = mates.map(function (x) { return x.b; }).join();
+      if (s1 - s0 > 8 && mates.length > 1 && !seen[id]) {
+        seen[id] = 1;
+        for (var j = 1; j < l.base.p.length; j++) {
+          var u = Math.max(s0, l.base.len[j - 1]) + 14, v = Math.min(s1, l.base.len[j]) - 14, n = v < u ? 0 : Math.max(1, Math.round((v - u) / 90));
+          for (var m = 0; m < n; m++) {
+            var p = at(l.base, u + ((v - u) * (m + 0.5)) / n), a = l.base.p[j - 1], b = l.base.p[j], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, lo = mates[0].lane - STRAND * 0.75, hi = mates[mates.length - 1].lane + STRAND * 0.75;
+            BANDS.push([[p[0] + nx * lo, p[1] + ny * lo], [p[0] + nx * hi, p[1] + ny * hi], p]);
+          }
+        }
+      }
+      s0 = Math.max(s0, s1);
+    });
+  });
+}
+/* 届いた時の光は、図が見えてから少しの間だけ流して、静かな線に戻す */
+var settleT;
+function settle() {
+  clearTimeout(settleT); if (!Object.keys(LINKS).some(function (i) { return LINKS[i].amp; })) return;
+  settleT = setTimeout(function () { if (!$("ros").hidden || document.hidden) return settle(); Object.keys(LINKS).forEach(function (i) { LINKS[i].amp = 0; }); go(); }, 5000);
 }
 /* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
@@ -37,10 +112,9 @@ function rebuild() {
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
-    if (!l.quiet) measure(l);
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
-  joints();
+  snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -124,7 +198,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
