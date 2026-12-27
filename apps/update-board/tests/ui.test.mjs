@@ -36,9 +36,9 @@ await Promise.all([
     await p.tap('[data-i=css]'); ok('一覧でも押せる', await p.locator('[data-i=css]').isDisabled()); ok('題は文字のまま出す', await p.locator('#list small b').count() === 0); await o.ctx.close();
   },
   async () => {
-    const d = sample({ hw: 2 }); d.apps.hw.v[0].s = {}; d.apps.hw.v[1].s = { hub: [2, 2] }; d.apps.hub.now = { hw: [2, 2] };
+    const d = sample({ note: 2 }); d.apps.note.v[0].s = {}; d.apps.note.v[1].s = { hub: [2, 2] }; d.apps.hub.now = { note: [2, 2] }; // 手で貼るアプリで試す（自動のアプリは、貼らなくても番号が進む）
     const o = await open(d, all), { p } = o, red = () => p.locator('path[stroke="var(--cut)"]').count();
-    ok('版の合わない線は赤く切れ、直す側を先に出す', await red() === 2 && /宿題チェック/.test(await next(p)) && /合っていない/.test(await p.textContent('#next .warn')), await red());
+    ok('版の合わない線は赤く切れ、直す側を先に出す', await red() === 2 && /ノート評価/.test(await next(p)) && /合っていない/.test(await p.textContent('#next .warn')), await red());
     await p.tap('#done'); await p.waitForTimeout(350); ok('貼ったと記録すると、つながる', await red() === 0); await o.ctx.close();
   },
   async () => {
