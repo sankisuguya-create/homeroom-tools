@@ -80,7 +80,7 @@ test('固定：HUB_PIN の版で止まり、消すと自動に戻る。戻せな
   w.props.HUB_PIN = 'main'; assert.match(w.run('doGet'), /HUB_PIN/);
 });
 test('画面から呼べるのは api で始まる関数だけ', () => {
-  const w = world(one()); for (const n of ['secret_', 'eval', 'hubCheck', 'apiNone', 'constructor', 'doGet']) assert.throws(() => w.run('hubCall', A, n, []), /ありません/, n);
+  const w = world(one()); w.run('doGet'); for (const n of ['secret_', 'eval', 'hubCheck', 'apiNone', 'constructor', 'doGet']) assert.throws(() => w.run('hubCall', A, n, []), /ありません/, n);
 });
 test('ほかの人が写しを書いている間も開ける', () => { const w = world(one()); w.busy = true; assert.equal(w.run('doGet'), '校務盤 1'); assert.ok(!w.props.HUB_COPY); });
 test('release.json を書く道具：指紋は、配る物の中身と一致する', () => {
