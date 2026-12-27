@@ -42,7 +42,7 @@ var HubRead = (function () {
       });
       if (miss) on.push(i);
     });
-    return { left: on.length, unit: "人", say: on.length ? "" : "きょうの宿題は、全員そろいました", cells: { n: nos.length, cols: 6, on: on } };
+    return { left: on.length, unit: "人", rest: on.length ? "きょうの宿題がまだの人が" + on.length + "人" : "", say: on.length ? "" : "きょうの宿題は、全員そろいました", cells: { n: nos.length, cols: 6, on: on } };
   }
 
   /* 一回の提出物：まだそろっていない件数 */
@@ -54,10 +54,10 @@ var HubRead = (function () {
     body(sheet("一回の提出物")).forEach(function (r) {
       if (!str(r[0]) || str(r[5]) || day(r[4]) < lo) return;
       var ok = {}; (str(r[7]) + "," + str(r[8])).split(/[^0-9]+/).forEach(function (n) { ok[+n] = true; });
-      list.push(nos.some(function (n) { return !ok[n]; }));
+      list.push({ name: str(r[1]).replace(/\s+/g, " ").slice(0, 16), wait: nos.some(function (n) { return !ok[n]; }) });
     });
-    var on = []; list.forEach(function (v, i) { if (v) on.push(i); });
-    return { left: on.length, unit: "件", say: on.length ? "" : list.length ? "集めている提出物は、全員そろいました" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
+    var on = []; list.forEach(function (v, i) { if (v.wait) on.push(i); });
+    return { left: on.length, unit: "件", rest: on.length ? "全員そろっていない提出物が" + on.length + "件（" + on.slice(0, 3).map(function (i) { return list[i].name || "名前なし"; }).join("、") + (on.length > 3 ? " ほか" : "") + "）" : "", say: on.length ? "" : list.length ? "集めている提出物は、全員そろいました" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
   }
 
   /* 「ハブ連携」シート：アプリの側が、決まった形で書いておく（docs/contract.md）。[種類, 項目, 値] の行 */

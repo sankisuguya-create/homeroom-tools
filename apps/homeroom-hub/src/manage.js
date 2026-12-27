@@ -93,7 +93,7 @@ $("apps").addEventListener("click", function (e) {
   else if (d.probe !== undefined) {
     grab(); var m = /\/d\/([\w-]{20,})/.exec(draft.sheet || ""); if (!m) { $("probe").textContent = "シートのURLを貼ってください"; return; }
     busy($("probe"), "読んでいます"); var my = ++readable;
-    call("apiStatus", [[{ id: "t", read: d.probe, sheet: m[1] }]], function (r) { var s = r.apps.t; if (my === readable && $("probe")) $("probe").textContent = s.err ? s.err : "読めました" + (s.left ? "（あと" + s.left + s.unit + "）" : s.say ? "（" + s.say + "）" : ""); }, function (t) { if ($("probe")) $("probe").textContent = t; });
+    call("apiStatus", [[{ id: "t", read: d.probe, sheet: m[1] }]], function (r) { var s = r.apps.t; if (my === readable && $("probe")) $("probe").textContent = s.err ? s.err : "読めました" + (s.left ? "（" + (s.rest || "残り" + s.left + s.unit) + "）" : s.say ? "（" + s.say + "）" : ""); }, function (t) { if ($("probe")) $("probe").textContent = t; });
   }
   else if (d.del) {
     if (b.dataset.sure) { var map = {}; map[d.del] = null; call("apiSaveApps", [map], function (x) { editing = draft = null; took(x, "一覧から消しました"); list(); }, function (t) { $("err").textContent = t; }); }
