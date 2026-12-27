@@ -99,6 +99,15 @@ function name(i) {
 function dead(l) {
   return !!(off[l.a] || off[l.b] || l.how === "plan");
 }
+/* 最新の内容が届いていない線（赤く途切れる）。止まった時は、切れ目に×も付ける */
+function broken(l) {
+  return !dead(l) && (l.st === "wait" || l.st === "fail");
+}
+/* 切れ目を押した時にすること。名簿は、変わる所を見せる画面を開く。取り込み画面のあるアプリは、それを開く */
+function mend(l) {
+  if (l.feed) return "名簿の画面を開く";
+  return l.how === "auto" && NODES[l.b].pull && NODES[l.b].url ? "取り込みの画面を開く" : "";
+}
 function setCam() {
   var a = cam.yaw * RAD,
     b = cam.tilt * RAD;
@@ -958,7 +967,7 @@ function at(l, s) {
   var t = (s - l.len[j - 1]) / (l.len[j] - l.len[j - 1]);
   return [l.p[j - 1][0] + (l.p[j][0] - l.p[j - 1][0]) * t, l.p[j - 1][1] + (l.p[j][1] - l.p[j - 1][1]) * t, j];
 }
-/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し */
+/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し（届いていない） */
 function cable(g, a, tone, w, drop) {
   var pp = pal.paper,
     st = function (dx, dy, c, wd) {
@@ -976,7 +985,7 @@ function cable(g, a, tone, w, drop) {
   g.lineCap = "butt";
   if (moving) {
     w *= tone === "hot" ? 1.5 : tone === "bad" ? 1.1 : 0.72;
-    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? "#c4685c" : pp ? "#9aabc2" : "#4a6e9f", w);
+    st(0, 0, tone === "hot" ? (flow === "pump" ? pal.tube : pp ? "#8a7748" : "#8d7f59") : tone === "bad" ? pal.cut : pal.wire, w);
     g.restore();
     return;
   }
@@ -994,7 +1003,7 @@ function cable(g, a, tone, w, drop) {
   } else {
     w *= tone === "bad" ? 1.1 : 0.72;
     st(1, drop, pp ? "rgba(40,60,90,.16)" : "rgba(3,12,28,.5)", w);
-    st(0, 0, tone === "bad" ? (pp ? "#b3483e" : "#c4685c") : pp ? "#9aabc2" : "#4a6e9f", w);
+    st(0, 0, tone === "bad" ? pal.cut : pal.wire, w);
   }
   g.restore();
 }
@@ -1015,7 +1024,7 @@ function light(pt, l, see, w) {
   }
   if (px < 12) return;
   /* 陰に入る所と両端では、大きさ0にして消す（動かすのは transform だけ） */
-  var dur = Math.max(1800, (px / 45) * 1000),
+  var dur = Math.max(1300, Math.min(3000, (px / 170) * 1000)),
     now = performance.now(),
     make = function (size, cls, lag) {
       var kf = q.map(function (p, n) {

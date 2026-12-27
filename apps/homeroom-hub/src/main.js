@@ -21,6 +21,41 @@ function measure(l) {
   l.p = bend(l.raw); l.len = [0]; l.L = 0;
   for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
 }
+/* 途切れた線の、切れ目の真ん中（cut）と、切れ目の半分の長さ（gap）を決める。
+   名簿の線は幹が重なる。届いている線と届いていない線は、本数の少ない方を幹の脇へ寄せて並べ、赤い線を端から端まで見せる。
+   届いていない線が何本あっても、切れ目は一緒に通る所に1つ（1回押せば、まとめて反映できるため） */
+var LANE = 13;
+function snap() {
+  var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), late = all.filter(function (l) { return l.feed && broken(l); });
+  var done = all.filter(function (l) { return l.feed && l.st === "done"; }), few = late.length > done.length ? done : late;
+  if (late.length && done.length) {
+    var r = few[0].raw, z = r.length - 1, side = z < 2 ? 1 : Math.sign((r[z - 1][0] - r[z - 2][0]) * (r[z][1] - r[z - 1][1]) - (r[z - 1][1] - r[z - 2][1]) * (r[z][0] - r[z - 1][0])) || 1;
+    few.forEach(function (l) {
+      var a = l.raw, n = a.length - 1, q = beside(a, side * LANE), c = Math.abs(a[n][0] - a[n - 1][0]) < 1 ? 0 : 1;
+      if (n > 1) { q[n] = a[n]; q[n - 1][c] = a[n][c]; l.raw = q; } /* アプリに入る所は、辺の中央のまま */
+    });
+  }
+  all.forEach(measure);
+  var one = late.reduce(function (s, l) { return Math.min(s, together(late[0], l)); }, late.length ? late[0].L : 0);
+  all.forEach(function (l) {
+    l.cut = l.gap = 0; if (!broken(l)) return;
+    var from = 0, to = l.L;
+    if (l.feed && one >= 60) to = one; else if (l.feed) late.forEach(function (o) { if (o !== l) from = Math.max(from, together(l, o)); });
+    l.cut = (from + to) / 2; l.gap = Math.min(15, (to - from) * 0.24);
+  });
+}
+/* 2本の線が、始まりから一緒に通る長さ */
+function together(a, b) {
+  if (a === b) return a.L;
+  for (var s = 0; s < Math.min(a.L, b.L); s += 4) { var p = at(a, s), q = at(b, s); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 5) return s; }
+  return s;
+}
+/* 届いた時の光は、図が見えてから少しの間だけ流して、静かな線に戻す */
+var settleT;
+function settle() {
+  clearTimeout(settleT); if (!Object.keys(LINKS).some(function (i) { return LINKS[i].amp; })) return;
+  settleT = setTimeout(function () { if (!$("ros").hidden || document.hidden) return settle(); Object.keys(LINKS).forEach(function (i) { LINKS[i].amp = 0; }); go(); }, 5000);
+}
 /* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
   var was = {};
@@ -37,10 +72,9 @@ function rebuild() {
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = was[i] === "wait" && x.st === "done" ? 1 : 0; l.amp = x.st === "wait" && !dead(l) ? 1 : 0;
-    if (!l.quiet) measure(l);
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
-  joints();
+  snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -124,7 +158,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
