@@ -123,12 +123,14 @@ function hubWhy_(e, can) {
 function hubBook_(id) {
   var ss, memo = {};
   try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error(hubWhy_(e, "見る")); }
-  return function (name) {
-    if (memo[name] !== undefined) return memo[name];
-    var sh = ss.getSheetByName(name); if (!sh) return (memo[name] = null);
-    var last = sh.getLastRow(), cols = Math.min(12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[name] = []);
-    /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある） */
-    var from = name === "記録" ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
-    return (memo[name] = from > 1 ? [[]].concat(rows) : rows);
-  };
+  function read(name, w) {
+    var k = name + "/" + (w || ""); if (memo[k] !== undefined) return memo[k];
+    var sh = ss.getSheetByName(name); if (!sh) return (memo[k] = null);
+    var last = sh.getLastRow(), cols = Math.min(w || 12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[k] = []);
+    /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある）。列の数を決めて頼まれた時は、全部の行を読む */
+    var from = name === "記録" && !w ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
+    return (memo[k] = from > 1 ? [[]].concat(rows) : rows);
+  }
+  read.title = ss.getName();
+  return read;
 }
