@@ -281,7 +281,7 @@ function hubGive_(all) {
      go    … null＝見せるだけ（1件も書かない）／{ アプリ: 見せた時の印 }＝書く。印が違う（見せた後に相手が変わった）アプリには書かず、いまの差を見せ直す */
 function apiRosterRun(draft, go) {
   var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), books = {}, bad = {}, apps = hubGive_(all), me;
-  apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = "シートを開けません。消したか、編集する権限がないようです"; } });
+  apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = hubWhy_(e, "編集する"); } });
   if (draft === "hw") {
     if (!books.hw) throw new Error(bad.hw || "宿題チェックの、記録のスプレッドシートのURLが未登録です。");
     var v = hubBook_(apps.filter(function (a) { return a.id === "hw"; })[0].sheet), r1 = (v("名簿") || []).slice(1).filter(function (r) { return String(r[0]).indexOf("@") >= 0 || r[0] === ""; })[0] || [];

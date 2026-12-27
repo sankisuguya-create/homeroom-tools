@@ -113,10 +113,16 @@ function apiStatus(list) {
   return { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
 }
 
+/* シートを開けないわけ。Google の文も付ける（許可の不足・相手の権限・Excel のままを、同じ文にしない） */
+function hubWhy_(e, can) {
+  var m = String(e && e.message || e).replace(/\s+/g, " ").trim();
+  if (/auth\/spreadsheets|指定された権限|permissions are not sufficient/i.test(m)) return "校務盤に、スプレッドシートの許可が付いていません。校務盤を許可し直してください";
+  return "シートを開けません。" + can + "権限がないか、消したか、Excel のままのファイルです（" + m.slice(0, 90) + "）";
+}
 /* 1冊を開き、シートの中身を返す関数を作る。同じシートは1回しか読まない */
 function hubBook_(id) {
   var ss, memo = {};
-  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error("シートを開けません。消したか、見る権限がないようです"); }
+  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error(hubWhy_(e, "見る")); }
   return function (name) {
     if (memo[name] !== undefined) return memo[name];
     var sh = ss.getSheetByName(name); if (!sh) return (memo[name] = null);
