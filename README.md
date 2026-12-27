@@ -50,7 +50,8 @@ node --test apps/group-maker/tests/core.test.mjs
 node apps/group-maker/tests/ui.test.mjs
 node --test apps/sociometry/tests/core.test.mjs
 node apps/sociometry/tests/ui.test.mjs
-node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs
+node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs apps/homeroom-hub/tests/sheets.test.mjs
+node scripts/check-sheets.mjs
 node apps/homeroom-hub/tests/ui.test.mjs
 node --test apps/update-board/tests/core.test.mjs
 node apps/update-board/tests/ui.test.mjs

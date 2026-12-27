@@ -5,9 +5,11 @@
 **読み手と操作者**：教師だけ。児童には見せない。
 
 - 高さ＝手の要り方。床とぴったり＝することなし／少し上がる＝いつもの仕事が残っている／高く上がる＝まだ届いていない・止まっている
-- 本物の様子が読めるのは、いまは **宿題チェック・提出物・時計** だけ。ほかはアイコンのまま（作り物の様子は出さない）
-- ほかのアプリのシートは**読むだけ**。書くのは「名簿」を配る時だけで、何が変わるかを見せ、先生が押した時に限る
-- 「いま取り込む」「自動」は、受け取るアプリが対応した時に出る（[docs/contract.md](docs/contract.md)）。いま対応しているアプリは無い
+- 本物の様子が読めるのは、**宿題チェック・提出物・ノート評価・人間関係分析・時計**。ほかはアイコンのまま（作り物の様子は出さない）
+- ほかのアプリのシートに**書くのは2つだけ**。ほかは読むだけ
+  - 名簿（転入・転出、年度替わりも）：何が変わるかを見せ、先生が押した時に限る
+  - いまの席：席替えで決めると、宿題チェックの「座席」へ、見せずに届ける
+- 「いま取り込む」「自動」は、受け取るアプリが対応した時に出る（[docs/contract.md](docs/contract.md)）。いま対応しているアプリは無く、増やす予定も無い
 
 ## 配る人（1回だけ）
 
@@ -36,7 +38,7 @@
 
 1. URL を開き、最初の1回だけ「許可」する（スプレッドシートを読み、名簿を配るためと、GitHub から校務盤の新しい版を読むため）
 2. 「アプリの管理」で、使うアプリの URL を貼って保存する。1行に1つ「宿題チェック　https://…」の形で、まとめて貼ることもできる
-3. 宿題チェックは「記録のスプレッドシートのURL」も貼ると、残りの人数と提出物の件数が図に出る。「読めるか確かめる」で確かめられる
+3. 宿題チェック・ノート評価・人間関係分析は「記録のスプレッドシートのURL」も貼ると、残りの数が図に出る。「読めるか確かめる」で確かめられる
 4. 置き場は「設定」→「配置を変える」で決める。アプリを押して、移す先を押す（引きずってもよい。アプリの上なら入れ替わる）。盤の端の＋と－で広さを変える。線は自動で引き直され、「保存する」で先生ごとに覚える
 5. 使わないアプリは「しまう」。アプリがほかのアプリに置きかわった時は「まとめる」（線が付け替わる）。一覧に無いアプリは「足す」
 
@@ -125,12 +127,14 @@
 | 台帳と登録の合成／置き場と線の通り道 | `src/model.js`／`src/layout.js` |
 | 図・動き・配置を変える画面・管理画面・つなぎ役 | `src/draw.js`・`src/figure.js`・`src/arrange.js`・`src/manage.js`・`src/main.js` |
 | 名簿：画面と読み取り／アプリごとの差と書き込み | `src/roster.js`／`src/server/roster.gs` |
-| サーバー（読み取りは `read.gs`） | `src/server/` |
+| サーバー（読み取りは `read.gs`、1人の転入・転出と点検は `move.gs`、席は `seat.gs`） | `src/server/` |
+| 相手のシートの、当てにしている見出し | `sheets.json`（`tests/sheets.test.mjs` と `scripts/check-sheets.mjs` が見張る） |
 | 中に入っているアプリ（時計・グループ分け） | `apps/classroom-clock/src/`・`apps/group-maker/src/`（ビルドが `dist/Clock.html`・`Group.html` を作る） |
 
 ```
 python3 scripts/build.py
-node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
+node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/sheets.test.mjs
+node scripts/check-sheets.mjs                # 宿題チェック・学習BASE の main と、シートの形をくらべる
 node apps/homeroom-hub/tests/ui.test.mjs      # flow・size・rest・font・move・roster・feed・zoom を付けると、その部分だけ
 ```
 
