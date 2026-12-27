@@ -6,11 +6,13 @@ const Core = {
   left: a => a.at === null ? 0 : a.v.length - 1 - a.at,
   due: a => a.v.length > 0 && (a.at === null || a.v.length - 1 > a.at),
   what: a => !a.v.length ? '更新なし' : a.at === null ? '版が不明' : Core.left(a) ? Core.left(a) + '回分' : '最新',
-  speak(a, to, i) { const s = a.auto ? a.now : (a.v[Math.max(0, i)] || {}).s; return (s && s[to]) || [1, 1]; },
+  speak(a, to, i) { const s = a.auto ? a.now : (a.v[i] || {}).s; return (s && s[to]) || [1, 1]; },
   meet: (p, q) => p[0] <= q[1] && q[0] <= p[1],
-  /* ok＝合っている、soon＝片方だけ貼ると合わなくなる、cut＝もう合っていない、none＝貼った版が不明 */
+  /* ok＝合っている、soon＝片方だけ貼ると合わなくなる、cut＝もう合っていない、none＝貼った版か、その番号が不明 */
   link(a, b) {
-    if (a.at === null || b.at === null || !a.v.length || !b.v.length) return { st: 'none' };
+    /* 一覧に残っていないほど古い版は、番号が分からないので不明にする（自動更新のアプリは、いまの番号で見るので分かる） */
+    const lost = x => x.at === null || !x.v.length || (x.at < 0 && !x.auto);
+    if (lost(a) || lost(b)) return { st: 'none' };
     const ok = (i, j) => Core.meet(Core.speak(a, b.id, i), Core.speak(b, a.id, j)), la = Core.last(a), lb = Core.last(b), pa = Core.left(a) > 0, pb = Core.left(b) > 0;
     if (!ok(a.at, b.at)) return { st: 'cut', fix: pa && ok(la, b.at) ? a : pb ? b : pa ? a : null };
     const badA = pa && !ok(la, b.at), badB = pb && !ok(a.at, lb);

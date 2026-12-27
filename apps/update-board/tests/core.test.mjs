@@ -15,6 +15,9 @@ test('線：番号の範囲が重なれば合う。片方だけ貼ると外れ�
   const hub = (at, ...s) => app('hub', at, s.map(x => ({ hw: x }))), hw = (at, ...s) => app('hw', at, s.map(x => ({ hub: x })));
   assert.equal(Core.link(hub(0, [1, 1]), hw(0, [1, 1])).st, 'ok');
   assert.equal(Core.link(hub(null, [1, 1]), hw(0, [1, 1])).st, 'none');
+  assert.equal(Core.link(hub(-1, [1, 1]), hw(0, [1, 1])).st, 'none'); // 一覧に無いほど古い版は、番号が分からない
+  assert.equal(Core.link(hub(0, [1, 1]), hw(-1, [2, 2])).st, 'none');
+  assert.equal(Core.link({ ...hub(-1, [1, 1]), auto: true, now: { hw: [1, 1] } }, hw(0, [1, 1])).st, 'ok');
   const cut = Core.link(hub(0, [1, 1], [2, 2]), hw(0, [2, 2])); assert.equal(cut.st, 'cut'); assert.equal(cut.fix.id, 'hub');
   assert.equal(Core.link(hub(0, [1, 1]), hw(0, [2, 2])).fix, null); // 直す更新がまだ無い
   assert.equal(Core.link(hub(0, [1, 1], [2, 2]), hw(0, [1, 1], [2, 2])).st, 'soon');
