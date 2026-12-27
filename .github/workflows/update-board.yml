@@ -1,0 +1,42 @@
+# 更新盤（GitHub Pages）：main が変わった時と、7〜21時の1時間ごとに、更新の一覧を作り直して載せる。
+# ほかのリポジトリの更新は、1時間ごとの回で入る。急ぐ時は Actions の画面から「Run workflow」。
+# 初めに1回だけ、Settings → Pages → Source を「GitHub Actions」にする。
+name: update-board
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 22,23,0-12 * * *' # 日本時間 7:17〜21:17
+  workflow_dispatch:
+concurrency:
+  group: update-board
+  cancel-in-progress: false
+jobs:
+  site:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 判定の試験
+        run: node --test apps/update-board/tests/core.test.mjs
+      - name: 載せる物をそろえる
+        run: |
+          mkdir site work
+          cp apps/update-board/dist/* apps/update-board/src/icon.png site/
+          node apps/update-board/scripts/updates.mjs work site/updates.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

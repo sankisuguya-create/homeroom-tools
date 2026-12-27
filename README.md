@@ -13,6 +13,7 @@
 | [教室の時計](apps/classroom-clock/) | 教室のモニターに時計・タイマー・ストップウォッチを映す。操作は手元のPCだけ | [概要](apps/classroom-clock/README.md) | `dist/Index.html` を開く |
 | [グループ分け](apps/group-maker/) | 名簿からランダムに2〜30人組を作り、モニターに枠で大きく映す。欠席・離す組合せ・前回の相手を避ける | [概要](apps/group-maker/README.md) | `dist/Index.html` を開く |
 | [校務盤](apps/homeroom-hub/) | 校務のアプリを1枚の図に並べ、つながりと「いまの様子」（残りの人数など）を見て、押すとそのアプリが開くホームページ。アプリの追加・統廃合は画面で行う。教室の時計とグループ分けは中に入っている | [概要](apps/homeroom-hub/README.md) | GAS：`dist/` の5つ |
+| [更新盤](apps/update-board/) | アプリの新しい版を貼り直したかを、スマホで見て記録する。貼っていない更新が重なるほど高くなり、版の合わない組は線が切れる | [概要](apps/update-board/README.md) | GitHub Pages（自動。貼る物は無い） |
 | [CSS（児童理解支援システム）](apps/child-support/) | 学年の名簿（配慮項目・事案・経年の記録）・事案と報告書・クラス替えの案づくりと決定 | [概要](apps/child-support/README.md) | GAS：`dist/gas/` の3つ（`dist/Index.html` は見本） |
 | [スライドまとめ印刷](apps/slide-print/) | Classroomで提出されたGoogleスライドの指定した枚目を一括で画像化して印刷する（GAS） | [概要](apps/slide-print/README.md) | GAS：`src/` の2つ（ビルドなし） |
 | [点数読み上げ](apps/score-reader/) | 成績のスプレッドシートで出席番号と指定列の値を「1番、90…」と読み上げ、紙との照合を耳で行う（GAS・シートに紐づけ） | [概要](apps/score-reader/README.md) | GAS：`src/` の2つ（ビルドなし） |
@@ -51,6 +52,8 @@ node --test apps/sociometry/tests/core.test.mjs
 node apps/sociometry/tests/ui.test.mjs
 node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs
 node apps/homeroom-hub/tests/ui.test.mjs
+node --test apps/update-board/tests/core.test.mjs
+node apps/update-board/tests/ui.test.mjs
 node --test shared/icons/tab-icon.test.mjs
 ```
 
