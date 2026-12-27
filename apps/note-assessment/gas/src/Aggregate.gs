@@ -197,10 +197,10 @@ const Final = (function(){
   const SHEET = "確定";
   const COL = {subject:0, id:1, kind:2, target:3, value:4, at:5};
 
-  function sheet(){ return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+  function sheet(){ return sheetOf_(SHEET); }
 
   function all(){
-    const sh = sheet(), last = sh.getLastRow();
+    const sh = sheet(), last = sh ? sh.getLastRow() : 0;
     if(last < 2) return [];
     return sh.getRange(2, 1, last - 1, 6).getValues();
   }
@@ -214,10 +214,12 @@ const Final = (function(){
   const keyOf_ = (subject, studentId, kind, target) =>
     subject + "|" + studentId + "|" + kind + "|" + target;
 
+  let IDX_YEAR_ = 0;                // 索引を作った時の PAST。過年度と今年度の索引を取り違えない
   function idx(){
-    if(IDX_) return IDX_;
-    IDX_ = {};
-    IDX_LAST_ = sheet().getLastRow();
+    if(IDX_ && IDX_YEAR_ === PAST) return IDX_;
+    IDX_ = {}; IDX_YEAR_ = PAST;
+    const sh = sheet();
+    IDX_LAST_ = sh ? sh.getLastRow() : 0;
     all().forEach((r, i) => {
       IDX_[keyOf_(r[COL.subject], r[COL.id], r[COL.kind], r[COL.target])] =
         {row: i + 2, value: String(r[COL.value])};
@@ -367,10 +369,10 @@ const Meta = (function(){
   }
 
   function all(){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const c  = cs.get(KEY);
     if(c) return JSON.parse(c);
-    const sh = SpreadsheetApp.getActive().getSheetByName(SHEET);
+    const sh = sheetOf_(SHEET);
     let rows = [];
     if(sh && sh.getLastRow() >= 2){
       rows = sh.getRange(2, 1, sh.getLastRow() - 1, 6).getValues().map(r => [
@@ -383,7 +385,7 @@ const Meta = (function(){
   }
 
   function clearCache(){
-    CacheService.getScriptCache().remove(KEY);
+    cache_().remove(KEY);
   }
 
   function set(kind, subject, target, key, value){

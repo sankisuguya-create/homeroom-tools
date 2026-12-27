@@ -29,6 +29,9 @@
      設定                    : 教師メール — 運用中の値。消去の対象外だが個人情報
      消しても残るもの        : スプレッドシートの版履歴、自由記述、設定の名前的情報 */
 const YEAR_TARGETS = ["名簿", "記録", "確定", "メモ"];
+/* 写すだけで、今年度の分はそのまま使い続けるシート。過年度を見る時に、その年度の単元・評定の式で出すため。
+   校務盤（apps/homeroom-hub/src/server/roster.gs）も、年度替わりに同じ写しを作る。変えたら両方を直す */
+const YEAR_KEEP = ["教科マスタ", "単元マスタ", "設定"];
 /* メモは初めて使ったときに作られるので、無くて当たり前。無くても警告しない。 */
 const YEAR_OPTIONAL = {"メモ": true};
 /* メモのうち、自由記述（個人を指す語が入りうる）を持つ種別。 */
@@ -117,7 +120,7 @@ function archiveYear_(){
 
   /* 値の写し。同名シートがあれば飛ばすので、途中で止まっても再実行できる。
      空の写しは「作りかけで止まった」と見なして消して作り直す。 */
-  YEAR_TARGETS.forEach(name => {
+  YEAR_TARGETS.concat(YEAR_KEEP).forEach(name => {
     const src = ss.getSheetByName(name), dn = name + "_" + year;
     if(!src){ if(!YEAR_OPTIONAL[name]) msg.push("△ 「" + name + "」が無い（飛ばす）"); return; }
     const dup = ss.getSheetByName(dn);
@@ -126,6 +129,7 @@ function archiveYear_(){
       ss.deleteSheet(dup);
     }
     const v = src.getDataRange().getValues();
+    if(name === "設定") v.forEach(r => { if(String(r[0]).trim() === "教師メール") r[1] = ""; });
     let sh = null;
     try{
       sh = ss.insertSheet(dn);
@@ -150,6 +154,13 @@ function archiveYear_(){
     msg.push("○ 「" + name + "」の今年度ぶん " + Math.max(0, n) + "行 を消した（写しに残る）");
   });
 
+  /* 「児童に見せている」を新しい学級に持ち越さない（前の年度の分は写しに残る） */
+  const unit = ss.getSheetByName("単元マスタ"), un = unit ? unit.getLastRow() - 1 : 0;
+  if(un > 0){
+    unit.getRange(2, 7, un, 1).setValues(Array.from({length: un}, () => [false]));
+    try{ Master.clearCache(); }catch(e){}
+  }
+
   /* 消した記録がキャッシュに残っていると、画面には前年の評価が
      キャッシュの寿命ぶん残り続ける。全教科ぶん捨てて、次の読み取りに
      作り直させる（名簿は消していないので Roster のキャッシュは残す）。 */
@@ -164,6 +175,26 @@ function archiveYear_(){
             /* この2行を最後に書く。止まったら再実行で追いつく */
   yearLog_("年度保存", year, msg.filter(m => m.slice(0, 1) === "○").join(" / "));
   return tell_("年度の保存", msg);
+}
+
+/* ------------------------------------------------------------------
+   過年度を見る（見るだけ）。教師画面の年度の欄から呼ぶ。
+   動かすのは読む口だけなので、写しにも今年度のシートにも書かない。
+------------------------------------------------------------------ */
+function pastYears_(){
+  return SpreadsheetApp.getActive().getSheets().map(s => (/^名簿_(\d{4})$/.exec(s.getName()) || [])[1])
+    .filter(Boolean).map(Number).sort((a, b) => b - a);
+}
+function apiPast(year, name, args){
+  const bad = teacherOnly_(); if(bad) return bad;
+  const READ = {apiTeacherBoot: apiTeacherBoot, apiUnitTable: apiUnitTable,
+                apiTermTable: apiTermTable, apiStudentCarte: apiStudentCarte};
+  if(!Object.prototype.hasOwnProperty.call(READ, name)) return {ok:false, why:"過年度は見るだけです。直せません"};
+  const y = Number(year);
+  if(pastYears_().indexOf(y) < 0) return {ok:false, why: y + "年度の名簿の控えがありません"};
+  PAST = y; PAST_CACHE = {};
+  try{ return READ[name].apply(null, Array.isArray(args) ? args : []); }
+  finally{ PAST = 0; PAST_CACHE = {}; }
 }
 
 /* ------------------------------------------------------------------
@@ -306,8 +337,8 @@ function menuArchiveYear(){
   const year = Config.year();
   const r = ui.alert(
     "年度を保存して進める",
-    "次をします。\n"
-    + "・「名簿」「記録」「確定」「メモ」を 「◯_" + year + "」 に写します\n"
+    "次をします（校務盤から新しい学級の名簿を配る時は、校務盤が同じことをするので、押さなくて構いません）。\n"
+    + "・「名簿」「記録」「確定」「メモ」とマスタ・設定を 「◯_" + year + "」 に写します\n"
     + "・「記録」「確定」「メモ」の中身は消します（写しのほうに残ります）\n"
     + "・「年度」を " + (year + 1) + " に進めます\n"
     + "・「名簿」はそのまま残ります。新年度の名簿に書き換えるのは後でできます\n\n"

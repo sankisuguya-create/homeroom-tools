@@ -339,6 +339,14 @@ test('中央：URL で今のシートを使う。開けない URL は理由を�
   assert.equal(d.fy, d.nowFy);
 });
 
+test('過年度：使ったシートを年度つきで覚え、読むだけで開く。使うシートは替わらない', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' }, sheetName: 'ソシオメトリ分析（2020年度）' } });
+  const old = j(G.apiLoad()); assert.deepEqual([old.fy, old.years], [2020, [2020]]);
+  const now = j(G.apiCreateSheet()), id = G.__created[0].getId(); assert.deepEqual(now.years, [now.nowFy, 2020]); assert.equal(now.past, undefined);
+  const past = j(G.apiPast(2020)); assert.ok(past.past); assert.equal(past.fy, 2020); assert.deepEqual(past.per, old.per); assert.equal(G.__userProps.SOCIO_SS_ID, id);
+  assert.throws(() => G.apiPast(2019), /覚えていません/);
+});
+
 test('中央：前の版のスクリプト共通の ID は、持ち主が自分の時だけ引き継ぐ', () => {
   const mine = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { scriptProps: { SOCIO_SS_ID: 'SSID' }, email: 'me@t.jp', owner: 'me@t.jp' } });
   assert.equal(j(mine.apiLoad()).per['3学期'].R, 3);

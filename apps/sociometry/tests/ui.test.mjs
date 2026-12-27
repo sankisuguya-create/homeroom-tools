@@ -1129,6 +1129,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await ctx.close();
 }
 
+/* ---------- 年度の切り替え：過年度は見るだけ ---------- */
+{
+  const b = book(); b['設定'] = [['学期', '最大出席番号', '除外番号'], ['2学期', 29, ''], ['3学期', 29, '']];
+  const G = loadCode({ sheets: b, central: { userProps: { SOCIO_SS_ID: 'SSID' }, sheetName: 'ソシオメトリ分析（2020年度）' } });
+  G.apiLoad(); G.apiCreateSheet(); G.apiSetRoster('1\t今 一子\n2\t今 二子', '1学期');
+  const file = page('App.html', G.jsonForHtml_(G.appData_())), ctx = await browser.newContext({ viewport: { width: 1366, height: 650 } }), p = await ctx.newPage(), errs = [], sent = []; p.on('pageerror', e => errs.push(e.message));
+  await p.exposeFunction('__srv', (name, args) => { sent.push(name); G.SS_CACHE_ = null; G.vmReset && G.vmReset(); return JSON.parse(JSON.stringify(G[name](...args))); });
+  await p.addInitScript(() => { const mk = () => { let ok = () => {}, ng = () => {}; const r = { withSuccessHandler(f) { ok = f; return r; }, withFailureHandler(f) { ng = f; return r; } }; ['apiLoad', 'apiPast', 'apiSetObs', 'saveNomination'].forEach(n => { r[n] = (...a) => setTimeout(() => window.__srv(n, a).then(ok, e => ng(e)), 10); }); return r; }; window.google = { script: { get run() { return mk(); } } }; });
+  await p.goto('file://' + file);
+  ok(await p.locator('#apYear').isVisible() && await p.locator('#apPast').isHidden() && await p.locator('#apNow').isHidden() && await p.$$eval('#apYear option', o => o.length) === 2, '年度：前の年度のシートがあれば、上の段で選べる');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '年度：今年度の画面でも、上の段がはみ出さない'); await p.screenshot({ path: path.join(OUT, 'now.png') });
+  await p.selectOption('#apYear', '2020'); await p.waitForFunction(() => document.body.classList.contains('past'));
+  ok(await p.locator('#apPast').isVisible() && await p.locator('#apNow').isVisible() && await p.locator('#vSocio').isVisible(), '年度：過年度と分かる帯になり、関係図が出る');
+  ok(await p.locator('[data-tab=entry]').isHidden() && await p.locator('[data-tab=setting]').isHidden() && await p.locator('[data-tab=seat]').isHidden() && await p.locator('#apGuide').isHidden(), '年度：過年度では、直す画面を出さない');
+  await p.click('.ap-tabs [data-tab=rank]'); ok(/佐藤 健太/.test(await p.textContent('#rankBox')) && !/今 一子/.test(await p.textContent('#rankBox')), '年度：順位は前の年度の児童');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), '年度：上の段が画面からはみ出さない');
+  await p.screenshot({ path: path.join(OUT, 'past.png') });
+  await p.click('#apReload'); await p.waitForFunction(() => /に読み込み/.test(document.getElementById('apStatus').textContent)); ok(sent.every(n => n === 'apiPast'), '年度：過年度の間は、過年度を読む口だけを呼ぶ ' + sent.join());
+  await p.screenshot({ path: path.join(OUT, 'past.png') });
+  const id = G.__created[0].getId(); ok(G.__userProps.SOCIO_SS_ID === id, '年度：使うシートは替わらない');
+  ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(fails ? `\n${fails} 件 NG` : '\nすべて ok', '（画面の写し：' + OUT + '）');
 process.exit(fails ? 1 : 0);

@@ -41,13 +41,16 @@ const Store = (function(){
   const COL = {subject:0, id:1, no:2, sym:3, savedAt:4, by:5};
   const WIDTH = 6;
 
-  function sheet(){ return SpreadsheetApp.getActive().getSheetByName(SHEET); }
+  function sheet(){ return sheetOf_(SHEET); }
 
+  let PAST_ROWS = null;
   function allRows(){
+    if(PAST && PAST_ROWS && PAST_ROWS.y === PAST) return PAST_ROWS.v;   // 過年度は教科ごとに何度も読まない
     const sh = sheet();
-    const last = sh.getLastRow();
-    if(last < 2) return [];
-    return sh.getRange(2, 1, last - 1, WIDTH).getValues();
+    const last = sh ? sh.getLastRow() : 0;
+    const v = last < 2 ? [] : sh.getRange(2, 1, last - 1, WIDTH).getValues();
+    if(PAST) PAST_ROWS = {y: PAST, v: v};
+    return v;
   }
 
   /* ------------------------------------------------------------------
@@ -72,7 +75,7 @@ const Store = (function(){
   /* 記録シートを1回なめて全員ぶんの行索引を作る。
      0件の児童も鍵を作る（無いと、行が無い児童の保存ごとに作り直しになる）。 */
   function idxBuild_(){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const sh = sheet();
     const last = sh.getLastRow();
     const per = {};
@@ -99,7 +102,7 @@ const Store = (function(){
 
   /* 行の削除は全員の索引をずらすので、教科ではなくまとめて捨てる。 */
   function idxDrop_(){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const keys = [IDX_BUILT].concat(Roster.every().map(st => idxKey(st.id)));
     removeKeys_(cs, keys);
   }
@@ -143,7 +146,7 @@ const Store = (function(){
         const put = {};
         Object.keys(by).forEach(id => { put[keyOf(subject, id)] = JSON.stringify(by[id]); });
         put[statKey(subject)] = JSON.stringify(statsFrom_(by));
-        try { CacheService.getScriptCache().putAll(put, TTL); } catch(e) { /* 入らなくても動く */ }
+        try { cache_().putAll(put, TTL); } catch(e) { /* 入らなくても動く */ }
       }
       return by;
     }finally{
@@ -155,7 +158,7 @@ const Store = (function(){
      **シートは読まない。** 29人ぶんの記録はすでにキャッシュにあるので、
      そこから組み直す。1人でも欠けていれば数がずれるので、そのときだけ読む。 */
   function lessonStats(subject){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const c  = cs.get(statKey(subject));
     if(c) return JSON.parse(c);
 
@@ -187,13 +190,13 @@ const Store = (function(){
 
   /* 児童1人ぶんの {No: [記号, 保存時刻, 更新者]}。 */
   function recOf(subject, studentId){
-    const c = CacheService.getScriptCache().get(keyOf(subject, studentId));
+    const c = cache_().get(keyOf(subject, studentId));
     if(c) return JSON.parse(c);
     return loadAll_(subject)[String(studentId)] || {};
   }
 
   function dropCache(subject, studentId){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     if(studentId){
       removeKeys_(cs, [keyOf(subject, studentId), statKey(subject)]);
     }else{
@@ -207,7 +210,7 @@ const Store = (function(){
      捨てると、次に開いた1人がシート全体をなめ直すことになる。
      学級集計はその場で作り直せるので消してよい（読み直しは起きない）。 */
   function touchCache_(subject, studentId, no, sym, atMs, by){
-    const cs = CacheService.getScriptCache();
+    const cs = cache_();
     const k  = keyOf(subject, studentId);
     const c  = cs.get(k);
     cs.remove(statKey(subject));
@@ -251,7 +254,7 @@ const Store = (function(){
   /* キャッシュから全員分の raw を組み立てる。1人でも欠けていれば loadAll_ にフォールバック。
      書き込み時は touchCache_ が最新を保つため、教師画面の通常表示ではシートを読まずに済む。 */
   function rawAllCached(subject){
-    const cs   = CacheService.getScriptCache();
+    const cs   = cache_();
     const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
@@ -344,7 +347,7 @@ const Store = (function(){
     if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
     try{
       const sh   = sheet();
-      const cs   = CacheService.getScriptCache();
+      const cs   = cache_();
       const iKey = idxKey(studentId), bKey = subject + "|" + no;
 
       let idx = JSON.parse(cs.get(iKey) || "null");

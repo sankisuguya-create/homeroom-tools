@@ -1550,7 +1550,35 @@ function setTransfer_(n, key, term) {
   return appData_();
 }
 
+/* 過年度：シートは年度ごとに別のファイルなので、使ったファイルを年度つきで、使う人ごとに覚えておき、画面の「年度」で開き直す。
+   名前に「○年度」の無いファイルは覚えない。同じ年度に2つあれば、後に使った方 */
+const PROP_YEARS = 'SOCIO_YEARS';
+function yearsMap_() {
+  try { return JSON.parse(PropertiesService.getUserProperties().getProperty(PROP_YEARS) || '{}') || {}; } catch (e) { return {}; }
+}
+function yearOf_(ss) { const m = /(\d{4})年度/.exec(ss.getName ? ss.getName() : ''); return m ? parseInt(m[1], 10) : null; }
+function rememberYear_(ss) {
+  const y = yearOf_(ss), map = yearsMap_();
+  if (!y || map[y] === ss.getId()) return;
+  map[y] = ss.getId();
+  PropertiesService.getUserProperties().setProperty(PROP_YEARS, JSON.stringify(map));
+}
+// 過年度のシートを読むだけ（使うシートは替えない。書く関数は、いつも今のシートに書く）
+function apiPast(year) {
+  checkUser_();
+  const id = yearsMap_()[parseInt(year, 10)];
+  if (!id) throw new Error(year + '年度のシートを覚えていません。');
+  let ss;
+  try { ss = SpreadsheetApp.openById(id); }
+  catch (e) { throw new Error(year + '年度のシートを開けません（消した・権限が無いなど）。'); }
+  SS_CACHE_ = ss; ROSTER_CACHE_ = null;
+  const d = appData_();
+  d.past = true;
+  return d;
+}
+
 function useSheet_(ss) {
+  try { rememberYear_(ss_()); } catch (e) { /* 替える前のシートが無い・開けない */ }
   PropertiesService.getUserProperties().setProperty(PROP_SS, ss.getId());
   SS_CACHE_ = ss; ROSTER_CACHE_ = null;
   return appData_();
@@ -1572,6 +1600,7 @@ function appData_() {
     };
   });
   const obs = readObsRows_();
+  try { rememberYear_(ss_()); } catch (e) { /* 覚えられなくても、今の画面は出す */ }
   terms.forEach(t => { per[t.name].obs = obs.filter(o => o.term === t.name).map(o => ({ a: o.a, b: o.b, kind: o.kind, sure: o.sure, memo: o.memo, date: o.date })); });
   const ss = ss_();
   return {
@@ -1585,7 +1614,8 @@ function appData_() {
     // 名簿（転入・転出の画面用）：番号・氏名・転入の学期・転出の学期
     roster: Object.keys(roster).map(Number).sort((a, b) => a - b).map(n => ({ n, name: roster[n].name, tin: roster[n].tin, tout: roster[n].tout })),
     // 年度替わりの知らせ用：シートの名前の「○年度」と今の年度
-    fy: (function () { const m = /(\d{4})年度/.exec(ss.getName ? ss.getName() : ''); return m ? parseInt(m[1], 10) : null; })(),
+    fy: yearOf_(ss),
+    years: Object.keys(yearsMap_()).map(Number).sort((a, b) => b - a),   // 開ける年度
     nowFy: fiscalYear_(new Date()),
     loadedAt: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d HH:mm'),
   };

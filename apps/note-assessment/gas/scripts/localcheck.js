@@ -169,6 +169,7 @@ const sandbox = {
       getSpreadsheetTimeZone: () => "Asia/Tokyo",
       setSpreadsheetTimeZone: () => {},
       getSheetByName: fakeSheet,
+      getSheets: () => Object.keys(SHEETS).map(n => ({ getName: () => n })),
       getOwner: () => ({ getEmail: () => "sensei@example.ed.jp" }),
       deleteSheet: sh => { if(sh && sh.__name) delete SHEETS[sh.__name]; },
       insertSheet: n => { SHEETS[n] = [[]]; MAXR[n] = 1000; return fakeSheet(n) || {
@@ -1045,7 +1046,10 @@ ev("apiSaveLessonTitle('算数',1,'かけ算のきまり');");
 ok("記録の更新者にメールが入る（消去対象の列）",
    SHEETS["記録"].slice(1).some(r => r[5] === "sensei@example.ed.jp"));
 
+SHEETS["単元マスタ"][1][6] = true;
 ev("archiveYear();");
+ok("「児童に見せている」は写しに残り、新しい年度には持ち越さない",
+   SHEETS["単元マスタ_2026"][1][6] === true && SHEETS["単元マスタ"].slice(1).every(r => r[6] === false));
 ok("名簿_2026 に名簿が値で残る",
    SHEETS["名簿_2026"] && SHEETS["名簿_2026"][1][2] === "あおい"
    && SHEETS["名簿_2026"][1][3] === "aoi@example.ed.jp");
@@ -1067,6 +1071,36 @@ ev("clearAllCache()");
 ok("名簿を替えても名簿_2026の前年値は残る",
    SHEETS["名簿_2026"][1][2] === "あおい" && SHEETS["名簿_2026"][1][3] === "aoi@example.ed.jp");
 ok("新しい名簿が読める", "Roster.all()[0].name==='ひなた'");
+
+/* 過年度を見る（見るだけ） */
+ok("教科・単元・設定も写り、写しに教師メールは残らない",
+   SHEETS["単元マスタ_2026"].length === SHEETS["単元マスタ"].length && !!SHEETS["教科マスタ_2026"]
+   && SHEETS["設定_2026"].some(r => r[0] === "教師メール" && r[1] === ""));
+ok("今年度の画面は新しい名簿で、選べる過年度が付く",
+   "(function(){var b=apiTeacherBoot();return b.ok&&b.year===2027&&b.names.length===1&&b.years.join()==='2026';})()");
+ok("過年度の画面は前の年度の名簿と年度",
+   "(function(){var b=apiPast(2026,'apiTeacherBoot',[]);return b.ok&&b.year===2026&&b.names.some(function(s){return s.name==='あおい';});})()");
+const beforePast = JSON.stringify(SHEETS);
+ok("過年度の単元の表に前の年度の記号と見出しが出る",
+   "(function(){var t=apiPast(2026,'apiUnitTable',['算数','九九の表とかけ算',true]);" +
+   "return t.ok&&t.rows.some(function(r){return r.id==='s01'&&r.n>0;})&&t.lessonTitles['1']==='かけ算のきまり';})()");
+ok("過年度の期末評定と個人カルテも読める",
+   "apiPast(2026,'apiTermTable',['算数',0,true,null]).rows.length>1 && apiPast(2026,'apiStudentCarte',['s01']).ok");
+ok("過年度を見ても、今年度の表は今年度のまま（キャッシュが混ざらない）",
+   "(function(){var t=apiUnitTable('算数','九九の表とかけ算',false);return t.ok&&t.rows.length===1&&t.rows[0].id==='t01'&&t.rows[0].n===0&&PAST===0;})()");
+ok("過年度では書く口を断り、どのシートも変わらない",
+   "!apiPast(2026,'apiSaveAs',['算数','s01',1,'B']).ok && !apiPast(2026,'constructor',[]).ok && !apiPast(2025,'apiTeacherBoot',[]).ok");
+ok("過年度を見ただけでは、どのシートも変わらない", JSON.stringify(SHEETS) === beforePast);
+const mast_ = SHEETS["単元マスタ_2026"]; delete SHEETS["単元マスタ_2026"];
+ok("単元の写しが無い年度は、今の単元で読む", "apiPast(2026,'apiUnitTable',['算数','九九の表とかけ算',true]).ok");
+SHEETS["単元マスタ_2026"] = mast_;
+as("sakura@example.ed.jp");
+ok("教師でなければ過年度を読めない", "!apiPast(2026,'apiTeacherBoot',[]).ok");
+as("sensei@example.ed.jp");
+/* 校務盤が年度だけ先に進めた時：前の年度の記録がキャッシュから出ない */
+ev("apiUnitTable('算数','九九の表とかけ算',false); CacheService.getScriptCache().put('rec|算数|t01','[[\"x\"]]',60); CacheService.getScriptCache().put('cfgYear','2026',60);");
+ok("年度が外から進んだら、前の年度のキャッシュを捨てる",
+   "(function(){Config.clearCache();Config.year();return CacheService.getScriptCache().get('rec|算数|t01')===null;})()");
 
 /* 保存直後の再実行は行を重ねない（二度押し・冪等は「最終保存日時」で守る） */
 const rosterSnapshotLen = SHEETS["名簿_2026"].length;

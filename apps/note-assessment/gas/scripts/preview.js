@@ -87,6 +87,13 @@ var SH = ${JSON.stringify(SHEETS)};
    そのままでも動くが、実物に近づけておく）。 */
 SH["記録"].slice(1).forEach(function(r){ if(r[4]) r[4] = new Date(r[4]); });
 
+/* 年度の切り替えを見るための、前の年度の写し（架空） */
+["名簿","記録","確定","メモ","教科マスタ","単元マスタ","設定"].forEach(function(n){
+  if(!SH[n]) return;
+  var y = Number((SH["設定"].filter(function(r){ return r[0] === "年度"; })[0] || [0, 2026])[1]) - 1;
+  SH[n + "_" + y] = SH[n].map(function(r, i){ r = r.slice(); if(i && n === "名簿") r[2] = "前 " + r[2]; return r; });
+});
+
 var CURRENT_EMAIL = "__WHO__";
 
 function fakeSheet(name){
@@ -123,6 +130,7 @@ var SpreadsheetApp = {
     getSpreadsheetTimeZone:function(){ return "Asia/Tokyo"; },
     setSpreadsheetTimeZone:function(){},
     getSheetByName:fakeSheet,
+    getSheets:function(){ return Object.keys(SH).map(function(n){ return {getName:function(){ return n; }}; }); },
     insertSheet:function(n){ SH[n]=[[]]; return fakeSheet(n); },
     deleteSheet:function(sh){ if(sh && sh.__name) delete SH[sh.__name]; }
   }; },

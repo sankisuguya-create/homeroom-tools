@@ -1,5 +1,6 @@
 /* 名簿：先生が校務盤に1回貼ると、登録してある各アプリの「名簿」シートへ配る。
-   校務盤がほかのアプリに書くのは、ここ（HubRoster.write）と、席を届ける seat.gs だけ。書くのは名簿のシート（人間関係分析は、在籍の番号を持つ「設定」も。宿題チェックは、転入・転出を持つ「転入転出」も）だけで、
+   校務盤がほかのアプリに書くのは、ここ（HubRoster.write）と、席を届ける seat.gs だけ。書くのは名簿のシート（人間関係分析は、在籍の番号を持つ「設定」も。宿題チェックは、転入・転出を持つ「転入転出」も）と、
+   年度替わりの控え（<名前>_<年度>）だけで、
    必ず「何が変わるか」を先に見せ、先生が押した時に、見せた物と同じ変更だけを書く。
    正本は先生のユーザーのプロパティ roster：{ v, fy, grade, cls, at, rows:[[番号, 氏名, よみ, 性別, メール]], sent:{ アプリ: 届いた版 } } */
 var HUB_GIVE = { hw: "宿題チェック", note: "ノート評価", soc: "人間関係分析", base: "学習BASE" };
@@ -102,11 +103,39 @@ var HubRoster = (function () {
     tell(p, m);
   }
 
+  /* 年度替わり：前の年度の控えを作り、年度で入れ替わるシートを空ける。宿題チェックとノート評価で同じ決まり。
+     控えは <名前>_<年度>。各アプリの「年度」の欄は、この控えを読む（宿題チェックの README・ノート評価の Year.gs と、シートの並びを合わせる）
+       空けるのは、控えができている（中身が同じ）シートだけ。途中で止まっても、もう一度反映すれば続きから進む
+       控えと中身の違うシートは空けず、f.odd に入れて呼んだ側に任せる */
+  var FOLD = { hw: { keep: ["名簿", "転入転出", "免除", "座席", "品目"], empty: ["転入転出", "免除", "座席"] }, note: { keep: ["名簿", "記録", "確定", "メモ", "教科マスタ", "単元マスタ", "設定"], empty: ["記録", "確定", "メモ"] } };
+  function twin(a, b) { return JSON.stringify(grid(a)) === JSON.stringify(grid(b)); }
+  function fold(id, book, y) {
+    var f = { y: y, copy: [], clear: [], odd: [], half: [] };
+    FOLD[id].keep.forEach(function (n) {
+      var s = tab(book, n), c = tab(book, n + "_" + y), last = s ? s.getLastRow() : 0, go = FOLD[id].empty.indexOf(n) >= 0 && last > 1; if (!last) return;
+      if (!c) f.copy.push([n, last]); else if (!c.getLastRow()) f.half.push(n + "_" + y); if (!go) return;
+      if (!c || twin(s, c)) f.clear.push([n, last]); else f.odd.push(n);
+    });
+    return f;
+  }
+  function told(p, name, f) { p.say.push(f.copy.length ? f.y + "年度の控えを作る（「名簿_" + f.y + "」など" + f.copy.length + "枚のシート）" : f.y + "年度の控えは、もうできている"); p.left.push(f.y + "年度は、" + name + "の画面の「年度」で見られます"); }
+  /* 持ち上がりでは、番号も氏名も同じ児童のメールを引き継ぐ。別の学級との入れ替えでは、同姓同名を取り違えるので引き継がない */
+  function carry(d, have, r) { var h = r[4] || d.swap ? null : have.filter(function (x) { return x.no === r[0] && key(x.name) === key(r[1]); })[0]; return h && h.mail ? r.slice(0, 4).concat(h.mail) : r; }
+  function half(f) { return "控えの「" + f.half.join("」「") + "」シートが空です。作りかけなので、そのシートを消してから、もう一度反映してください。1件も書いていません"; }
+
   function homework(book, me, year, month, when) {
     var s = tab(book, "名簿", 1), v = grid(s, 5), p = start(), old = v.slice(1).some(function (r) { return num(r[0]); });
     var c = old ? { no: 0, name: 1, mail: 2 } : { no: 3, name: 4, mail: 0 }, have = kids(v, c), d = compare(have, me.rows);
     function line(r) { return old ? [r[0], r[1], r[4]] : [r[4], me.grade, me.cls, r[0], r[1]]; }
     var used = grid(tab(book, "記録"), 2).some(function (r) { var m = /^(\d{4})[-\/](\d{1,2})/.exec(str(r[0])); return m && +m[1] - (+m[2] < 4 ? 1 : 0) >= year; });
+    /* 前の年度の記録があり、今年度の記録がまだ無く、その年度の控えが無い（または、控えを作った所で止まっている）なら、年度替わり */
+    var past = have.length ? lastUsed(book, year) : 0, raised = !old && have.filter(function (h) { return num(h.row[1]) !== me.grade; }).length * 2 > have.length, kept = past && tab(book, "名簿_" + past);
+    if (past && !used && (!kept || ((d.swap || d.shift.length || raised) && twin(s, kept)))) {
+      p.fold = fold("hw", book, past); if (p.fold.half.length) { p.stop = half(p.fold); return p; }
+      p.turn = { keep: "", was: v.length, w: old ? 3 : 5, rows: me.rows.map(function (r) { return line(carry(d, have, r)); }) }; told(p, "宿題チェック", p.fold); p.say.push("名簿を" + me.rows.length + "人に入れ替え、転入・転出・免除・座席を空にする（記録は残る）"); return p;
+    }
+    /* 持ち上がりで、もう今年度の記録がある時は、控えだけを作る。今年度に入れた免除や座席を消さないため */
+    if (past && used && !kept && raised && !d.swap && !d.shift.length) { p.fold = fold("hw", book, past); p.fold.clear = []; if (p.fold.half.length) { p.stop = half(p.fold); return p; } told(p, "宿題チェック", p.fold); p.left.push("今年度の記録がもうあるので、免除・座席はそのままです。要らない物は、宿題チェックで消してください"); }
     if (d.swap || d.shift.length) {
       if (used) { p.stop = d.swap ? "今年度の記録がある、別の学級の名簿が入っています。1件も書かずに止めました" : SHIFT; return p; }
       p.wipe.push([2, 1, Math.max(1, v.length - 1), 5]); p.put.push([2, 1, me.rows.map(line)]); talk(p, d, "名簿を" + me.rows.length + "人に入れ替える（今年度の記録は、まだありません）"); return p;
@@ -120,6 +149,11 @@ var HubRoster = (function () {
     return p;
   }
 
+  /* 宿題チェックに残っている、いちばん新しい「前の年度」。無ければ 0 */
+  function lastUsed(book, year) {
+    var top = 0; ["記録", "日の品目"].forEach(function (n) { grid(tab(book, n), 1).forEach(function (r) { var m = /^(\d{4})[-\/](\d{1,2})/.exec(str(r[0])), y = m ? +m[1] - (+m[2] < 4 ? 1 : 0) : 0; if (y < year && y > top) top = y; }); }); return top;
+  }
+
   /* 転入・転出の日付を、名簿の列に入れる。a・b は列（0から）。見出しが無ければ置く */
   function stamp(p, m, head, a, b, d, end) {
     if (!m.out.length && !m.in.length) return;
@@ -129,20 +163,37 @@ var HubRoster = (function () {
   }
 
   function confs(book) { return grid(tab(book, "設定"), 2); }
-  function noteLate(book, year) { var y = confs(book).filter(function (r) { return str(r[0]) === "年度"; })[0], n = y ? Number(y[1]) : 0; return n && n < year ? "ノート評価が" + n + "年度のままです。シートのメニュー「ノート評価」→「年度を保存して進める」を押してください" : ""; }
+  function noteYear(book) { var y = confs(book).filter(function (r) { return str(r[0]) === "年度"; })[0]; return y ? Number(y[1]) || 0 : 0; }
+  function noteLate(book, year) { var n = noteYear(book); return !!n && n < year; }
   function socLate(book, year) { var m = /(\d{4})年度/.exec(book.getName()); return m && +m[1] < year ? m[1] + "年度のシートです。人間関係分析の「設定」→「シートを替える」で今年度のシートを作り、そのURLを登録し直してください" : ""; }
-  /* 年度替わりに、名簿を配る前に済ませること。済んでいれば "" */
-  function late(id, book, year) { return id === "note" ? noteLate(book, year) : id === "soc" ? socLate(book, year) : ""; }
+  /* 年度替わりに、名簿を配る前に済ませること。済んでいれば ""（人間関係分析だけは、年度ごとに別のファイルなので、先生が新しいシートを作る） */
+  function late(id, book, year) { return id === "soc" ? socLate(book, year) : ""; }
+  /* ノート評価の年度を進める。ノート評価のメニュー「年度を保存して進める」（Year.gs の archiveYear）と同じ結果にする */
+  function noteTurn(book, me, year, when, p, v, d, have) {
+    var y = noteYear(book), f = p.fold = fold("note", book, y), cv = confs(book), end = Math.max(1, tail(cv, [0, 1])), set = { "年度": year, "最終保存年度": y, "最終保存日時": when.today }, title = me.grade + "年" + me.cls + "組";
+    if (f.half.length) { p.stop = half(f); return p; }
+    if (f.odd.length) { p.stop = "「" + f.odd[0] + "_" + y + "」シートがもうあり、いまの「" + f.odd[0] + "」と中身が違います。記録を失わないよう、1件も書かずに止めました"; return p; }
+    if (cv.some(function (r) { return str(r[0]) === "学級" && /^\d{1,2}年\d{1,2}組$/.test(str(r[1])) && str(r[1]) !== title; })) { set["学級"] = title; p.say.push("学級名を" + title + "にする"); }
+    /* 年度は最後に進める。先に進めると、途中で止まった時に、残りの記録が新しい年度の物に見える */
+    f.conf = ["学級", "最終保存年度", "最終保存日時", "年度"].filter(function (k) { return set[k] !== undefined; }).map(function (k) { var at = 0; cv.forEach(function (r, i) { if (i && str(r[0]) === k) at = i + 1; }); return [at || ++end, 1, [[k, set[k]]]]; });
+    var mail = cv.map(function (r, i) { return str(r[0]) === "教師メール" ? i + 1 : 0; }).filter(Boolean); if (mail.length && f.copy.some(function (c) { return c[0] === "設定"; })) f.blank = mail; /* 控えに、教師のメールは要らない */
+    var u = tab(book, "単元マスタ"); if (u && u.getLastRow() > 1 && /評価/.test(str((grid(u, 7)[0] || [])[6]))) f.unrate = u.getLastRow() - 1; /* 「児童に見せている」を、新しい学級に持ち越さない */
+    var log = tab(book, "運用ログ"); if (log) f.log = [when.today, "年度保存", y, "教師", "校務盤から。控え" + f.copy.length + "枚"];
+    p.turn = { keep: "", was: v.length, w: 6, rows: me.rows.map(function (r) { r = carry(d, have, r); return ["k" + year + "n" + ("0" + r[0]).slice(-2), r[0], r[1], r[4], "", ""]; }) };
+    told(p, "ノート評価", f); p.say.push("年度を" + year + "年度に進め、名簿を" + me.rows.length + "人に入れ替える（記録・評定・メモは控えに移る）");
+    var n = grid(tab(book, "記録"), 5).filter(function (r, i) { return i && day(r[4]) >= year + "-04-01"; }).length; if (n) p.left.push("4月1日より後に書いた記録が" + n + "件あります。これも" + y + "年度の控えに入ります");
+    p.left.push("単元と評定の決め方は、" + y + "年度のまま残ります。学年が変わった時は、ノート評価の「設定」で直してください"); return p;
+  }
   function note(book, me, year, month, when) {
     var s = tab(book, "名簿", 1), v = grid(s, 6), p = start(), c = { no: 1, name: 2, mail: 3 }, have = kids(v, c), d = compare(have, me.rows), ids = {};
     if (!/児童ID/.test(str((v[0] || [])[0]))) throw new Error("「名簿」の見出しが違います。ちがうスプレッドシートかもしれません");
-    var late = noteLate(book, year); if (late) { p.stop = late + "。1件も書いていません"; return p; }
+    if (noteLate(book, year)) return noteTurn(book, me, year, when, p, v, d, have);
     v.forEach(function (r) { ids[str(r[0])] = 1; });
     var title = me.grade + "年" + me.cls + "組"; confs(book).forEach(function (r, i) { if (str(r[0]) === "学級" && /^\d{1,2}年\d{1,2}組$/.test(str(r[1])) && str(r[1]) !== title) { p.conf = [[i + 1, 2, [[title]]]]; p.say.push("学級名を" + title + "にする"); } });
     function line(r) { var b = "k" + year + "n" + ("0" + r[0]).slice(-2), id = b, i = 2; while (ids[id]) id = b + "x" + i++; ids[id] = 1; return [id, r[0], r[1], r[4]]; }
     var rec = tab(book, "記録"), used = !!rec && rec.getLastRow() > 1;
     if (d.swap || d.shift.length) {
-      if (used) { p.stop = d.swap ? "前の学級の記録が残っています。先に、ノート評価の「年度の保存」をしてください。1件も書いていません" : SHIFT; return p; }
+      if (used) { p.stop = d.swap ? "今年度の記録がある、別の学級の名簿が入っています。1件も書かずに止めました" : SHIFT; return p; }
       p.wipe.push([2, 1, Math.max(1, v.length - 1), 6]); p.put.push([2, 1, me.rows.map(line)]); talk(p, d, "名簿を" + me.rows.length + "人に入れ替える（記録は、まだありません）"); return p;
     }
     d.fix.forEach(function (f) { p.cells.push([f.h.at, 3, f.r[1]]); });
@@ -333,9 +384,23 @@ var HubRoster = (function () {
     return o;
   }
   function plan(id, book, me, year, month, when) { return APP[id](book, me, year, month, when); }
-  function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0) + (p.move ? 1 : 0) + (p.turn ? 1 : 0); }
+  function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0) + (p.move ? 1 : 0) + (p.turn || p.fold ? 1 : 0); }
   function write(id, book, p) {
-    var s = book.getSheetByName(TAB[id]), t = p.turn;
+    var s = book.getSheetByName(TAB[id]), t = p.turn, f = p.fold;
+    if (f) { /* 全部の控えを作って行数を確かめてから、空ける。名簿は最後（止まった時に、続きからできる印になる） */
+      f.copy.forEach(function (c) {
+        var a = book.getSheetByName(c[0]), b, w = a.getLastColumn(); a.copyTo(book).setName(c[0] + "_" + f.y); b = book.getSheetByName(c[0] + "_" + f.y);
+        if (a.getRange(1, 1, c[1], w).getFormulas().some(function (r) { return r.some(Boolean); })) b.getRange(1, 1, c[1], w).setValues(a.getRange(1, 1, c[1], w).getValues()); /* 数式のままでは、元を替えると控えも変わる */
+      });
+      if (f.blank) f.blank.forEach(function (n) { book.getSheetByName("設定_" + f.y).getRange(n, 2).clearContent(); });
+      SpreadsheetApp.flush();
+      f.copy.concat(f.clear).forEach(function (c) { var b = book.getSheetByName(c[0] + "_" + f.y); if (!b || b.getLastRow() !== c[1] || book.getSheetByName(c[0]).getLastRow() !== c[1]) throw new Error("「" + c[0] + "」の控えを確かめられなかったので、入れ替えていません。もう一度反映してください"); });
+      f.clear.forEach(function (c) { var a = book.getSheetByName(c[0]); a.getRange(2, 1, c[1] - 1, a.getLastColumn()).clearContent(); });
+      if (f.unrate) { var no = []; for (var i = 0; i < f.unrate; i++) no.push([false]); put(book.getSheetByName("単元マスタ"), [2, 7, no]); }
+      if (f.log) { var l = book.getSheetByName("運用ログ"); put(l, [l.getLastRow() + 1, 1, [f.log]]); }
+      (f.conf || []).forEach(function (w) { put(book.getSheetByName("設定"), w); });
+      SpreadsheetApp.flush();
+    }
     if (t) { /* 先に写しを作って確かめ、新しい名簿を上から置いてから、余った行だけを空ける（名簿が空になる時間を作らない） */
       if (t.keep) { s.copyTo(book).setName(t.keep); SpreadsheetApp.flush(); if (book.getSheetByName(t.keep).getLastRow() !== t.was) throw new Error("前の年度の名簿の写しを作れなかったので、入れ替えていません"); }
       put(s, [2, 1, t.rows]); if (t.was > t.rows.length + 1) s.getRange(t.rows.length + 2, 1, t.was - t.rows.length - 1, t.w).clearContent();
@@ -373,7 +438,7 @@ function apiRosterRun(draft, go) {
     if (!draft.grade || !draft.cls) return { need: draft, apps: [] };
   }
   if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was;
-  else return { me: null, old: !!was, apps: [], boot: hubBoot_(), steps: ["note", "soc"].filter(function (id) { return books[id] || bad[id]; }).map(function (id) { var t = bad[id] || ""; if (!t) try { t = HubRoster.late(id, books[id], y.fy); } catch (e) { t = String(e && e.message || e).slice(0, 200); } return { id: id, name: HUB_GIVE[id], say: t }; }) };
+  else return { me: null, old: !!was, apps: [], boot: hubBoot_(), steps: ["soc"].filter(function (id) { return books[id] || bad[id]; }).map(function (id) { var t = bad[id] || ""; if (!t) try { t = HubRoster.late(id, books[id], y.fy); } catch (e) { t = String(e && e.message || e).slice(0, 200); } return { id: id, name: HUB_GIVE[id], say: t }; }) };
   var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
   if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month, when); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }

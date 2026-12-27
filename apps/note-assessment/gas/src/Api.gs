@@ -257,6 +257,8 @@ function latestUnitOf_(subject, units){
 }
 
 function apiTeacherBoot(){
+  /* 校務盤が年度を進めた直後でも、開き直せば新しい年度になるように、設定は読み直す */
+  if(!PAST) Config.clearCache();
   const bad = teacherOnly_(); if(bad) return bad;
   const subjects = {};
   const latestUnits = {};
@@ -282,7 +284,8 @@ function apiTeacherBoot(){
     appUrl:   appUrl_(),
     releaseSyms: LEVELS.filter(isReleaseSym),
     syms: ALL_SYMS, off: OFF, skip: SKIP,
-    diagnose: diagnoseLines(),
+    diagnose: PAST ? [] : diagnoseLines(),
+    years: pastYears_(),
     build: SERVER_BUILD
   };
 }

@@ -176,6 +176,12 @@
   #qPop{position:fixed; z-index:50; max-width:420px; background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:12px;
     box-shadow:0 8px 24px rgba(27,31,42,.16); padding:calc(var(--unit)*1.5) calc(var(--unit)*2); font-size:14px; line-height:1.7; white-space:pre-wrap;}
   #qPop[hidden]{display:none;}
+  /* 過年度を見ている間：上の段に色と破線を付け、直す画面は出さない */
+  body.past .ap-bar{background:#FFE9A8; color:#1F2937; border-bottom:4px dashed #1F2937;}
+  body.past [data-tab=entry], body.past [data-tab=seat], body.past [data-tab=setting], body.past #emBtn{display:none;}
+  body.past .ap-tabs{display:flex;} body.past .ap-tabs [data-tier=small]{width:calc(var(--unit)*10);}
+  #apYear[hidden], #apNow[hidden]{display:none;}
+  #apYear{width:auto; flex:none;} #apPast{flex:none; font-size:15px;}
   body.wide .ap-bar{display:none;}
   #apNarrow{position:fixed; right:calc(var(--unit)*2); bottom:calc(var(--unit)*2); z-index:40; display:none; width:auto; padding:0 calc(var(--unit)*2);
     box-shadow:0 4px 12px rgba(27,31,42,.18);}
@@ -304,6 +310,9 @@
       <button type="button" role="tab" data-tab="setting" data-tier="std" aria-controls="vSetting">設定</button>
     </div>
     <div id="apStatus" class="ap-status" aria-live="polite"></div>
+    <b id="apPast" hidden>過年度（見るだけ）</b>
+    <select id="apYear" class="ap-term" aria-label="年度" hidden></select>
+    <button type="button" id="apNow" class="ap-btn main" data-tier="std" hidden>今年度に戻る</button>
     <button type="button" id="apReload" class="ap-btn" data-tier="std">読み直す</button>
     <a id="apSheet" class="ap-btn" data-tier="std" target="_blank" rel="noopener">シートを開く</a>
     <button type="button" id="apWide" class="ap-btn" data-tier="small" style="width:var(--target)" aria-label="画面を広げる（上の段を隠す）" title="画面を広げる">⤢</button>
@@ -466,7 +475,12 @@ function stamp() {
   setStatus(w + esc(D.loadedAt || '') + ' に読み込み', !!w);
 }
 
+// 過年度を見ている間は、読み直しだけをその年度のシートから。書く関数は送らない（送ると今年度のシートに入ってしまう）
 function call(name, args) {
+  if (S.past && name !== 'apiPast') {
+    if (name !== 'apiLoad') return Promise.reject(new Error('過年度は見るだけです。直せません。'));
+    name = 'apiPast'; args = [S.past];
+  }
   return new Promise(function (res, rej) {
     if (!window.google || !google.script || !google.script.run) return rej(new Error('サーバーにつながっていません'));
     var r = google.script.run.withSuccessHandler(res).withFailureHandler(rej);
@@ -769,6 +783,39 @@ function reload(then) {
   });
 }
 
+/* ---------- 年度の切り替え ---------- */
+function syncYear() {
+  if (!S.past) S.thisYear = D.fy || D.nowFy;
+  var ys = (D.years || []).filter(function (y) { return y < S.thisYear; }), sel = $('apYear');
+  document.body.classList.toggle('past', !!S.past);
+  $('apPast').hidden = $('apNow').hidden = !S.past;
+  sel.hidden = !ys.length;
+  sel.innerHTML = [S.thisYear].concat(ys).map(function (y) { return '<option value="' + (y === S.thisYear ? 0 : y) + '">' + y + '年度</option>'; }).join('');
+  sel.value = String(S.past || 0);
+}
+function setYear(y) {
+  if (S.busy) { syncYear(); return; }
+  leaveEntry(function () {
+    var was = S.past || 0;
+    S.past = y;
+    S.busy = true; $('apYear').disabled = true;
+    setStatus('読み込み中<span class="ldots" aria-hidden="true"></span>');
+    call('apiLoad').then(function (d) {
+      S.busy = false; $('apYear').disabled = false;
+      D = d; S.dirty = false; S.entryTerm = null; S.mxCur = null;
+      if (D.terms.indexOf(S.term) < 0) S.term = D.terms[D.terms.length - 1] || null;
+      $('apNotice').hidden = true;
+      if (y && ['entry', 'seat', 'setting'].indexOf(S.tab) >= 0) S.tab = 'socio';
+      afterData(); showTab(S.tab);
+    }, function (err) {
+      S.busy = false; $('apYear').disabled = false; S.past = was; syncYear();
+      setStatus('開けませんでした：' + esc(err && err.message ? err.message : err), true);
+    });
+  });
+}
+$('apYear').addEventListener('change', function () { setYear(Number(this.value)); });
+$('apNow').addEventListener('click', function () { setYear(0); });
+
 // 3回まで：回を並べたピル。4回以上：◀ 今の回 ▾ ▶（全回は中央の一覧から）
 function manyTerms() { return (D.terms || []).length > 3; }
 function markTerm(t) {
@@ -806,6 +853,7 @@ function buildTerms() {
   markTerm(S.term);
   if (S.booted) syncTerm();
   if (D.sheetUrl) $('apSheet').href = D.sheetUrl;
+  syncYear();
 }
 
 /* ---------- 最初の画面（使う人のシートを決める） ---------- */
@@ -918,15 +966,15 @@ function renderGuide(list, compact) {
 }
 function refreshGuide() {
   if (!S.booted) return;
-  var show = !D.error && !firstDone();
+  var show = !D.error && !S.past && !firstDone();
   var was = document.body.classList.contains('guide');
   document.body.classList.toggle('guide', show);
   $('apGuide').hidden = !show;
   if (show) renderGuide($('gdList'));
   if (!$('apRoster').hidden) syncRoGuide();
   if (was !== show) window.dispatchEvent(new Event('resize'));
-  if (was && !show) S.justFinished = true;
-  if (was && !show) notice('最初の入力が終わりました。結果は「関係図」「順位」などで見られます。', { btns: [['関係図へ', function () { leaveEntry(function () { showTab('socio'); }); }]] });
+  if (was && !show && !S.past) S.justFinished = true;
+  if (was && !show && !S.past) notice('最初の入力が終わりました。結果は「関係図」「順位」などで見られます。', { btns: [['関係図へ', function () { leaveEntry(function () { showTab('socio'); }); }]] });
 }
 $('gdMini').addEventListener('click', function () {
   var on = !document.body.classList.contains('gd-mini');
@@ -943,6 +991,7 @@ function refreshEmpty() {
   } else if ((['socio', 'rank', 'matrix'].indexOf(t) >= 0 && S.term && termCount(S.term).done === 0) || (t === 'more' && !anyInput())) {
     m = { h: (S.term || '') + 'の指名がまだありません', p: '紙の調査を「入力」で入れると、ここに結果が出ます。', b: '入力へ', f: goEntry };
   }
+  if (m && S.past) m = { h: 'この回の記録はありません', p: '上の段で、ほかの回か年度を選んでください。', b: '', f: null };
   $('apEmpty').hidden = !m;
   if (!m) return;
   $('emTitle').textContent = m.h; $('emText').textContent = m.p; $('emBtn').textContent = m.b;

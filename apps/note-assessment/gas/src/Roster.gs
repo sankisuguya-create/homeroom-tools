@@ -13,9 +13,9 @@ const Roster = (function(){
   const TTL = 300;
 
   function every(){
-    const c = CacheService.getScriptCache().get(KEY);
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
-    const sh = SpreadsheetApp.getActive().getSheetByName("名簿");
+    const sh = sheetOf_("名簿");
     const v  = sh.getDataRange().getValues();
     const list = [];
     for(let i = 1; i < v.length; i++){
@@ -30,16 +30,16 @@ const Roster = (function(){
       });
     }
     list.sort((a, b) => a.no - b.no);
-    CacheService.getScriptCache().put(KEY, JSON.stringify(list), TTL);
+    cache_().put(KEY, JSON.stringify(list), TTL);
     return list;
   }
 
   /* その日に学級にいるか */
   function here(s, day){
-    const d = day || rosterDay_(new Date()), lo = yearStart_(d);
+    const d = day || nowDay_(), lo = yearStart_(d);
     return !(s.in >= lo && d < s.in) && !(s.out >= lo && d > s.out);
   }
-  function all(){ const d = rosterDay_(new Date()); return every().filter(s => here(s, d)); }
+  function all(){ const d = nowDay_(); return every().filter(s => here(s, d)); }
 
   function byEmail(email){
     if(!email) return null;
@@ -49,7 +49,7 @@ const Roster = (function(){
 
   function names(){ return all().map(s => s.name); }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
   return {all, every, here, byEmail, names, clearCache};
 })();
@@ -69,7 +69,7 @@ const MOVE_HEAD = ["最初に登校した日", "最後に登校する日"];
 
 /* 名簿の全員（転出した児童も）。今年度の日付だけを返す */
 function movesView_(){
-  const lo = yearStart_(rosterDay_(new Date()));
+  const lo = yearStart_(nowDay_());
   return Roster.every().map(s => ({id:s.id, no:s.no, name:s.name,
     in: s.in >= lo ? s.in : "", out: s.out >= lo ? s.out : "", here: Roster.here(s)}));
 }

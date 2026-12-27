@@ -3,12 +3,34 @@
    1回のリクエストで何度も読むので CacheService に5分置く。
    教師が設定を変えたら clearCache() を呼ぶ。
 ================================================================== */
+/* 過年度（見るだけ）。apiPast（Year.gs）が動いている間だけ、年度が入る。
+   その間は、名簿・記録などを「<名前>_<年度>」の写しから読み、キャッシュは
+   今年度のものと混ざらないよう、その1回の呼び出しの中だけで持つ。 */
+var PAST = 0, PAST_CACHE = {};
+const PAST_FAKE = {
+  get:       k => (k in PAST_CACHE ? PAST_CACHE[k] : null),
+  getAll:    ks => { const o = {}; ks.forEach(k => { if(k in PAST_CACHE) o[k] = PAST_CACHE[k]; }); return o; },
+  put:       (k, v) => { PAST_CACHE[k] = String(v); },
+  putAll:    m => { Object.keys(m).forEach(k => { PAST_CACHE[k] = String(m[k]); }); },
+  remove:    k => { delete PAST_CACHE[k]; },
+  removeAll: ks => { ks.forEach(k => { delete PAST_CACHE[k]; }); }
+};
+function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
+/* 年度で中身が替わるシート。過年度は写しを読む。マスタだけは、写しが無い年度（この仕組みより前）に今のものを使う */
+function sheetOf_(name){
+  const ss = SpreadsheetApp.getActive();
+  if(!PAST) return ss.getSheetByName(name);
+  return ss.getSheetByName(name + "_" + PAST) || (/マスタ$/.test(name) ? ss.getSheetByName(name) : null);
+}
+/* きょう。過年度は、その年度の終わり */
+function nowDay_(){ return PAST ? (PAST + 1) + "-03-31" : rosterDay_(new Date()); }
+
 const Config = (function(){
   const KEY = "cfg";
   const TTL = 300;                                  // 5分
 
   function raw(){
-    const c = CacheService.getScriptCache().get(KEY);
+    const c = cache_().get(KEY);
     if(c) return JSON.parse(c);
     const sh = SpreadsheetApp.getActive().getSheetByName("設定");
     const v  = sh.getDataRange().getValues();
@@ -17,11 +39,32 @@ const Config = (function(){
       if(v[i][0] === "") continue;
       o[String(v[i][0]).trim()] = v[i][1];
     }
-    CacheService.getScriptCache().put(KEY, JSON.stringify(o), TTL);
+    if(PAST) pastConf_(o); else turned_(o);
+    cache_().put(KEY, JSON.stringify(o), TTL);
     return o;
   }
+  /* 過年度の評定の式と学級名は、その年度の設定の写しから。教師メールは今のもの（だれが見てよいかは、今で決める） */
+  function pastConf_(o){
+    const sh = sheetOf_("設定");
+    if(sh) sh.getDataRange().getValues().slice(1).forEach(r => {
+      if(r[0] !== "" && String(r[0]).trim() !== "教師メール") o[String(r[0]).trim()] = r[1];
+    });
+    else o["学級"] = "";
+    o["年度"] = PAST;
+  }
+  /* 校務盤が年度を進めると、このアプリのキャッシュには前の年度の記録が残る。
+     年度が前に見た時と違えば、全部捨てる（設定は5分ごとに読み直すので、長くて5分で替わる） */
+  function turned_(o){
+    const cs = CacheService.getScriptCache(), was = cs.get("cfgYear"), now = String(o["年度"]);
+    cs.put("cfgYear", now, 21600);
+    if(was === null || was === undefined || was === now) return;
+    try{
+      Roster.clearCache(); Master.clearCache(); Meta.clearCache();
+      Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
+    }catch(e){ /* 捨てられなくても、30分で切れる */ }
+  }
 
-  function clearCache(){ CacheService.getScriptCache().remove(KEY); }
+  function clearCache(){ cache_().remove(KEY); }
 
   function get(key, fallback){
     const v = raw()[key];
