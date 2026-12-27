@@ -110,8 +110,8 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l);
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
   snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
@@ -121,6 +121,20 @@ function rebuild() {
   render();
 }
 
+function redraw() {
+  var b = document.activeElement, k = b && b.dataset && b.dataset.l;
+  rebuild(); fly(true); if (arr) grid();
+  var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
+}
+/* 新しい席があれば届ける。様子を読むたびに確かめ、変わった時だけ描き直す */
+function seatSync() {
+  if (!Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; })) return;
+  call("apiSeatSync", [], function (r) {
+    if (JSON.stringify(r) === JSON.stringify(BOOT.seat)) return;
+    BOOT.seat = r; redraw();
+    if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; }); /* 光は、届いた時の1回だけ */
+  });
+}
 /* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと */
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
@@ -129,9 +143,7 @@ function refresh(force) {
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
   call("apiStatus", [list], function (r) {
     reading = false; readAt = Date.now(); STATUS = r.apps || {};
-    var b = document.activeElement, k = b && b.dataset && b.dataset.l;
-    rebuild(); fly(true); if (arr) grid();
-    var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
+    redraw(); seatSync();
     $("now").textContent = r.at + " の様子";
   }, function (t) { reading = false; readAt = Date.now(); $("now").textContent = "読めません"; toast(t); });
 }

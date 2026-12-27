@@ -7,11 +7,12 @@ const ID = 'A'.repeat(44), ID2 = 'B'.repeat(44), NOW = '2026-05-12T00:30:00Z';
 const code = distCode();
 const plain = x => JSON.parse(JSON.stringify(x));
 
-test('書き込む命令は、名簿を配る1か所（HubRoster.write と put）だけにある', () => {
-  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), only = body.replace(/  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/, m => { assert.match(m, /setValues/); return ''; });
-  assert.notEqual(only, body);
-  for (const w of ['setValue', 'clearContent', 'insertRows']) assert.ok(!only.includes(w), w);
-  for (const w of ['appendRow', 'insertSheet', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
+test('書き込む命令は、名簿を配る所（HubRoster.write と put）と、席を届ける所（HubSeat の write）だけにある', () => {
+  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), cut = (t, re) => { const r = t.replace(re, m => { assert.match(m, /setValues/); return ''; }); assert.notEqual(r, t); return r; };
+  const some = cut(body, /  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/), only = cut(some, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/);
+  for (const w of ['setValue', 'clearContent', 'insertRows', 'insertSheet']) assert.ok(!only.includes(w), w);
+  assert.ok(!cut(body, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
+  for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
@@ -262,4 +263,44 @@ test('シートを開けないわけ：Google の文を付け、許可が付い�
   assert.match(g.ctx.hubWhy_(new Error('You do not have permission to access the requested document.'), '見る'), /見る権限がないか.*requested document/);
   for (const m of ['Specified permissions are not sufficient to call SpreadsheetApp.openById. Required permissions: https://www.googleapis.com/auth/spreadsheets', '指定された権限では SpreadsheetApp.openById を呼び出すことができません。']) assert.match(g.ctx.hubWhy_(new Error(m), '見る'), /許可し直して/);
   assert.ok(g.ctx.hubWhy_(new Error('x'.repeat(500)), '編集する').length < 160);
+});
+
+/* ---- いまの席を届ける ---- */
+const seatRow = (at, n, x, y) => [at, '標準', String(n), '1', String(x), String(y)], R1 = '2026/04/10 08:00', R2 = '2026/05/11 15:20';
+function seatWorld(rounds, seat, props) {
+  const soc = socBook(many(4)), hw = hwBook(many(4).map(k => ['', '5', '1', String(k[0]), k[1]]));
+  soc['席'] = [['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'], ...rounds]; if (seat) hw['座席'] = [['番号', '横', '縦'], ...seat];
+  const w = world({ soc, hw }, props); w.sync = () => plain(w.g.ctx.apiSeatSync()); return w;
+}
+const four = (at, d = 0) => [1, 2, 3, 4].map(n => seatRow(at, n, n * 100 + d, 60)), put4 = (d = 0) => [1, 2, 3, 4].map(n => [String(n), String(n * 100 + d), '60']);
+
+test('席：一番新しい回が宿題チェックに届く。同じ席は書き直さず、決め直し・取り消しは届け直す', () => {
+  const w = seatWorld([...four(R1), ...four(R2, 7)]); let r = w.sync();
+  assert.deepEqual(r, { at: R2, n: 4, to: { hw: { st: 'done', why: '', did: 1 } } }); assert.deepEqual(w.b.hw['座席'], [['番号', '横', '縦'], ...put4(7)]);
+  assert.ok(w.g.wrote.every(x => /\/\+?座席$/.test(x)), w.g.wrote.join());
+  const n = w.g.wrote.length; r = w.sync(); assert.equal(r.to.hw.st, 'done'); assert.equal(r.to.hw.did, undefined); assert.equal(w.g.wrote.length, n);
+  const kept = JSON.parse(w.g.props.seat); assert.deepEqual(kept.rows[0], [1, 107, 60]); assert.ok(!/組子|標準/.test(w.g.props.seat));
+  const boot = plain(w.g.ctx.hubBoot_()).seat; assert.deepEqual(boot, { at: R2, n: 4, to: { hw: { st: 'done' } } });
+  w.b.soc['席'].splice(5, 4, ...four(R2, 9)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(9)); // 同じ回を直した
+  w.b.soc['席'].splice(5, 4); assert.equal(w.sync().at, R1); assert.deepEqual(w.b.hw['座席'].slice(1), put4()); // 取り消した
+  w.b.soc['席'].splice(4, 1); w.sync(); assert.equal(w.b.hw['座席'].length, 4); // 人数が減ったら、余った行を空ける
+  w.b.soc['席'].length = 1; r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.equal(w.b.hw['座席'].length, 4); // 記録が無くなっても、席は消さない
+});
+test('席：前の回の席なら新しくし、手で貼った席は次の席替えまで残す', () => {
+  let w = seatWorld([...four(R1), ...four(R2, 7)], put4()); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
+  w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(w.g.wrote, []);
+  w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(w.g.wrote, []);
+  w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
+  w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
+});
+test('席：番号が合わない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
+  const stop = (w, st, re) => { const r = w.sync().to.hw; assert.equal(r.st, st, r.why); assert.match(r.why, re); assert.deepEqual(w.g.wrote, []); };
+  const w = seatWorld([...four(R1), seatRow(R1, 9, 900, 60)]); stop(w, 'fail', /名簿にいない番号.*9番/);
+  w.b.hw['名簿'].push(['', '5', '1', '9', '組子 09']); assert.equal(w.sync().to.hw.did, 1); // 直すと届く
+  stop(seatWorld([...four(R1), seatRow(R1, 1, 5, 5)]), 'fail', /1番の席が2つ/); stop(seatWorld([...four(R1).slice(0, 3), seatRow(R1, 4, 100, 60)]), 'fail', /同じ場所/);
+  let v = seatWorld(four(R1)); v.b.hw['座席'] = [['名前', 'x', 'y']]; stop(v, 'fail', /形が違います/);
+  v = seatWorld(four(R1)); delete v.b.hw['日の品目']; stop(v, 'fail', /ちがうスプレッドシート/);
+  v = seatWorld(four(R1)); v.b.soc.$name = '人間関係 2025年度'; stop(v, 'none', /2025年度/);
+  v = seatWorld([]); stop(v, 'none', /まだ席を決めていません/); delete v.b.soc['席']; stop(v, 'none', /まだ席を決めていません/); delete v.b.soc['名簿']; stop(v, 'fail', /人間関係分析の「名簿」/);
+  v = seatWorld(four(R1)); delete v.g.props.app_hw; stop(v, 'none', /宿題チェックの.*未登録/); delete v.g.props.app_soc; stop(v, 'none', /人間関係分析.*未登録/);
 });

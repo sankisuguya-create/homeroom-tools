@@ -137,5 +137,7 @@ var HubRead = (function () {
     else if (!r && !own && kind !== "quiet") throw new Error("このアプリには、様子を読むための「ハブ連携」シートがまだありません");
     return o;
   }
-  return { one: one, names: function (sheet, today) { need(sheet("名簿"), "名簿"); return names(sheet, today); } };
+  /* 名簿にいる番号の全部（転出した児童も含む）。{ 番号: true } */
+  function nos(rows) { var o = {}; body(rows).forEach(function (r) { var n = num(str(r[0]).indexOf("@") >= 0 || str(r[0]) === "" ? r[3] : r[0]); if (n) o[n] = true; }); return o; }
+  return { nos: nos, one: one, names: function (sheet, today) { need(sheet("名簿"), "名簿"); return names(sheet, today); } };
 })();

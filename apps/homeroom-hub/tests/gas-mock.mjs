@@ -30,7 +30,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     ScriptApp: { getService: () => ({ getUrl: () => self }) },
     LockService: { getUserLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
     Utilities: { formatDate: (d, z, f) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value])); return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${+p.hour}:${p.minute}`; } },
-    SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
+    SpreadsheetApp: { flush: () => {}, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { insertSheet: n => { books[id][n] = []; wrote.push(id + "/+" + n); return bk.getSheetByName(n); }, getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
   });
   /* 読み込み係（Loader.gs）の代わり。本物の読み込み係は tests/loader.test.mjs で試す */
   Object.assign(ctx, { HUB_NOW: { rel: { ver: 'f'.repeat(40) } }, HUB_LOADER: loader, hubFile_: n => n === 'Index' ? html : pages[n], hubCall: (ver, n, a) => ctx[n](...a) });
