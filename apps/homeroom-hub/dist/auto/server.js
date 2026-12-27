@@ -851,10 +851,10 @@ var HubSeat = (function () {
     var s = book.getSheetByName(to.tab), v0 = grid(s, to.head.length);
     if (v0.length && line(v0[0].map(str)) !== line(to.head)) return { st: "fail", why: to.name + "の「" + to.tab + "」シートの形が違います" };
     var have = v0.slice(1).filter(function (r) { return str(r[0]); }).map(function (r) { return r.map(Number); });
-    function inside(r) { var m = {}; r.rows.forEach(function (x) { m[line(x)] = 1; }); return have.every(function (x) { return m[line(x)]; }); }
-    if (have.length === now.rows.length && inside(now)) return { st: "done", mark: mark };
+    function same(r) { if (have.length !== r.rows.length) return false; var m = {}; r.rows.forEach(function (x) { m[line(x)] = 1; }); return have.every(function (x) { return m[line(x)]; }); }
+    if (same(now)) return { st: "done", mark: mark };
     /* はじめてつなぐ時、席替えのどの回とも違う席がもう入っていれば、先生が手で貼った物。次の席替えまで残す */
-    if (!known && have.length && !all.some(inside)) { mark.kept = 1; return { st: "none", why: KEPT, mark: mark }; }
+    if (!known && have.length && !all.some(same)) { mark.kept = 1; return { st: "none", why: KEPT, mark: mark }; }
     write(book, to, now.rows, v0.length); SpreadsheetApp.flush();
     return { st: "done", mark: mark, did: 1 };
   }
