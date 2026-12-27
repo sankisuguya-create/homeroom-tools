@@ -768,6 +768,8 @@ function stat(l) {
     ? "未接続"
     : l.feed
       ? feedSay(l)
+    : l.seat
+      ? seatSay(l)
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -808,13 +810,13 @@ function note(j) {
     n.innerHTML = "<p>" + esc(name(l.a) + " → " + name(l.b)) + "　<b>" + esc(l.what) + "</b>　" + stat(l) + "</p>";
     return;
   }
-  var pull = l.how === "auto" && NODES[l.b].pull && !lost,
+  var pull = l.how === "auto" && !l.seat && NODES[l.b].pull && !lost,
     b = lost
       ? '<button class="main" data-edit="' + lost + '">' + esc(name(lost)) + "のURLを登録する</button>"
       : pull && (l.st === "wait" || l.st === "fail")
         ? '<button class="main" data-pull="' + j + '">' + esc(name(l.b)) + "の取り込み画面を開く</button>"
-        : l.feed && NODES[l.b].give && !NODES[l.b].sheet
-          ? '<button class="main" data-edit="' + l.b + '">シートのURLを登録する</button>'
+        : (l.feed && NODES[l.b].give && !NODES[l.b].sheet) || (l.seat && !(NODES[l.a].sheet && NODES[l.b].sheet))
+          ? '<button class="main" data-edit="' + (l.seat && !NODES[l.a].sheet ? NODES[l.a].bond || l.a : l.b) + '">シートのURLを登録する</button>'
           : NODES[o].paste
           ? '<button data-ros>名簿を開く</button>'
           : NODES[o].url
@@ -825,6 +827,8 @@ function note(j) {
       ? "<p>" + esc(name(lost)) + "が、まだ図にはまっていません</p>"
       : l.feed
         ? "<p>" + esc(feedSay(l)) + "</p>"
+      : l.seat && l.st !== "fail"
+        ? "<p>" + esc(seatSay(l)) + "</p>" + line(l.why || l.note)
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"

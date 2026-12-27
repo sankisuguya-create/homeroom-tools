@@ -7,11 +7,12 @@ const ID = 'A'.repeat(44), ID2 = 'B'.repeat(44), NOW = '2026-05-12T00:30:00Z';
 const code = distCode();
 const plain = x => JSON.parse(JSON.stringify(x));
 
-test('書き込む命令は、名簿を配る1か所（HubRoster.write と put）だけにある', () => {
-  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), only = body.replace(/  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/, m => { assert.match(m, /setValues/); return ''; });
-  assert.notEqual(only, body);
-  for (const w of ['setValue', 'clearContent', 'insertRows']) assert.ok(!only.includes(w), w);
-  for (const w of ['appendRow', 'insertSheet', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
+test('書き込む命令は、名簿を配る所（HubRoster.write と put）と、席を届ける所（HubSeat の write）だけにある', () => {
+  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), cut = (t, re) => { const r = t.replace(re, m => { assert.match(m, /setValues/); return ''; }); assert.notEqual(r, t); return r; };
+  const some = cut(body, /  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/), only = cut(some, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/);
+  for (const w of ['setValue', 'clearContent', 'insertRows', 'insertSheet']) assert.ok(!only.includes(w), w);
+  assert.ok(!cut(body, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
+  for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
@@ -47,6 +48,40 @@ test('提出物：ちがうファイルは知らせ、まだ使っていない�
   assert.match(ask({ ...none, [name]: [rows[0]] }).say, /ありません/);
   assert.equal(ask({ ...none, [name]: [rows[0], ...['ア', 'イ', '', 'エ'].map((n, i) => ['g' + i, n, '', '', '2026-05-01', '', '', '1', ''])] }).rest, '全員そろっていない提出物が4件（ア、イ、名前なし ほか）');
   assert.match(ask({ ...none, [name]: rows.map((x, i) => i ? [...x.slice(0, 7), Array.from({ length: 40 }, (_, k) => k + 1).join(','), ''] : x) }).say, /全員そろいました/);
+});
+test('ノート評価：1人でも終わりまで書いた単元だけを数え、評価した単元は残りに入れない', () => {
+  const kids = Array.from({ length: 10 }, (_, i) => 'k' + (i + 1)), rec = (s, id, no) => [s, id, String(no), 'A', '', ''];
+  const old = Array.from({ length: 500 }, () => rec('国語', 'k1', 1)); // 400行より前の記録も数える
+  const b = {
+    '設定': [['キー', '値'], ['年度', '2026']], '名簿': [['児童ID', '出席番号', '氏名', 'メール'], ...kids.map((k, i) => [k, String(i + 1), '児童' + i, k + '@example.com'])],
+    '単元マスタ': [['教科', '単元名', '開始No', '終了No', '色', '学期', '評価公開'], ['算数', 'わり算', '1', '8', '', '1', 'FALSE'], ['算数', '円と球', '9', '15', '', '1', 'FALSE'], ['国語', '詩', '1', '3', '', '1', 'TRUE'], ['社会', '町', '1', '3', '', '1', '']],
+    '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], rec('算数', 'k2', 8), ...kids.map(k => rec('算数', k, 7)), rec('算数', 'k3', 14), ...kids.map(k => rec('国語', k, 3)), ...old, ...kids.map(k => rec('社会', k, 2)), rec('社会', 'いない子', 3), ['社会', 'k9', '3', '', '', '']]
+  };
+  const g = makeGas(code, { books: { [ID]: b }, now: NOW }), ask = () => plain(g.ctx.apiStatus([{ id: 'n', read: 'notes', sheet: ID }])).apps.n, r = ask();
+  assert.equal(r.left, 1); assert.equal(r.rest, '評価がまだの単元が1つ（算数「わり算」）'); assert.deepEqual(r.cells, { n: 2, cols: 2, on: [0] });
+  assert.ok(!/児童|@/.test(JSON.stringify(r))); assert.deepEqual(g.wrote, []);
+  b['単元マスタ'][1][6] = 'TRUE'; assert.equal(ask().left, 0); assert.match(ask().say, /全部評価/);
+  b['記録'].length = 1; assert.match(ask().say, /まだ、終わった/); assert.equal(ask().cells, null);
+  b['設定'][1][1] = '2025'; assert.equal(ask().left, undefined); assert.match(ask().say, /2025年度のまま/);
+  delete b['単元マスタ']; assert.match(ask().err, /ちがうスプレッドシート/);
+});
+test('人間関係分析：いちばん新しい調査の、入力がまだの人数。だれを挙げたかは返さない', () => {
+  const row = (n, tin = '', tout = '') => [String(n), '児童' + n, '', '', '', '', '', '', '', '', tin, tout];
+  const b = {
+    '名簿': [['出席番号', '氏名'], row(1), row(2), row(3), row(4), row(5, '', '1学期'), row(6), row(9, '2学期')],
+    '設定': [['学期', '最大出席番号', '除外番号', '未回答番号'], ['1学期', '7', '7', '4'], ['2学期', '7', '7', '']],
+    '指名': [['学期', 'A', 'B'], ['1学期', '1', '2'], ['1学期', '1', '3'], ['1学期', '2', '']]
+  };
+  const g = now => makeGas(code, { books: { [ID]: b }, now }), ask = (now = NOW) => plain(g(now).ctx.apiStatus([{ id: 's', read: 'survey', sheet: ID }])).apps.s, r = ask();
+  // 5番は転出、7番は除外、9番は2学期から。4番は未回答（済み）。0人と答えた2番も済み → 3番と6番が残る
+  assert.equal(r.left, 2); assert.equal(r.rest, '1学期の入力がまだの人が2人'); assert.deepEqual(r.cells, { n: 5, cols: 6, on: [2, 4] }); assert.ok(!/児童/.test(JSON.stringify(r)));
+  const o = ask('2026-10-05T00:30:00Z'); assert.equal(o.left, undefined); assert.match(o.say, /1学期の調査は、2人/); assert.deepEqual(o.cells.on, []); // 前の学期の入れ残しでは上げない
+  b['指名'].push(['2学期', '1', '2']); const s = ask('2026-10-05T00:30:00Z'); assert.equal(s.left, 5); assert.equal(s.cells.n, 6); // 9番が加わる
+  [2, 3, 4, 6, 9].forEach(n => b['指名'].push(['2学期', String(n), ''])); const d = ask('2026-10-05T00:30:00Z'); assert.equal(d.left, 0); assert.match(d.say, /2学期の入力は、全員済み/);
+  b['設定'] = [b['設定'][0], ['4月', '4', '', '']]; b['指名'] = [b['指名'][0], ['4月', '1', '2']]; b['名簿'] = b['名簿'].slice(0, 5);
+  assert.equal(ask().left, 3); assert.equal(ask('2026-06-10T00:30:00Z').left, undefined); assert.equal(ask('2027-03-10T00:30:00Z').left, undefined);
+  b['指名'].length = 1; assert.match(ask().say, /まだ始まっていません/);
+  b.$name = '人間関係 2025年度'; assert.match(ask().say, /2025年度/);
 });
 test('「ハブ連携」シートを読む。きょうの物でなければ、残りの数は出さない', () => {
   const rows = [['種類', '項目', '値'], ['更新', '', '2026-05-12 08:20'], ['残り', '人', '4'], ['マス', '6', '30:1,3,99'], ['送る', 'seat', '7'], ['受ける', 'css', '3'], ['止めた', 'css', '12番の氏名が違います'], ['取り込み画面', '', '1'], ['自動', '入', ''], ['知らない', 'a', 'b']];
@@ -284,4 +319,44 @@ test('シートを開けないわけ：Google の文を付け、許可が付い�
   assert.match(g.ctx.hubWhy_(new Error('You do not have permission to access the requested document.'), '見る'), /見る権限がないか.*requested document/);
   for (const m of ['Specified permissions are not sufficient to call SpreadsheetApp.openById. Required permissions: https://www.googleapis.com/auth/spreadsheets', '指定された権限では SpreadsheetApp.openById を呼び出すことができません。']) assert.match(g.ctx.hubWhy_(new Error(m), '見る'), /許可し直して/);
   assert.ok(g.ctx.hubWhy_(new Error('x'.repeat(500)), '編集する').length < 160);
+});
+
+/* ---- いまの席を届ける ---- */
+const seatRow = (at, n, x, y) => [at, '標準', String(n), '1', String(x), String(y)], R1 = '2026/04/10 08:00', R2 = '2026/05/11 15:20';
+function seatWorld(rounds, seat, props) {
+  const soc = socBook(many(4)), hw = hwBook(many(4).map(k => ['', '5', '1', String(k[0]), k[1]]));
+  soc['席'] = [['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'], ...rounds]; if (seat) hw['座席'] = [['番号', '横', '縦'], ...seat];
+  const w = world({ soc, hw }, props); w.sync = () => plain(w.g.ctx.apiSeatSync()); return w;
+}
+const four = (at, d = 0) => [1, 2, 3, 4].map(n => seatRow(at, n, n * 100 + d, 60)), put4 = (d = 0) => [1, 2, 3, 4].map(n => [String(n), String(n * 100 + d), '60']);
+
+test('席：一番新しい回が宿題チェックに届く。同じ席は書き直さず、決め直し・取り消しは届け直す', () => {
+  const w = seatWorld([...four(R1), ...four(R2, 7)]); let r = w.sync();
+  assert.deepEqual(r, { at: R2, n: 4, to: { hw: { st: 'done', why: '', did: 1 } } }); assert.deepEqual(w.b.hw['座席'], [['番号', '横', '縦'], ...put4(7)]);
+  assert.ok(w.g.wrote.every(x => /\/\+?座席$/.test(x)), w.g.wrote.join());
+  const n = w.g.wrote.length; r = w.sync(); assert.equal(r.to.hw.st, 'done'); assert.equal(r.to.hw.did, undefined); assert.equal(w.g.wrote.length, n);
+  const kept = JSON.parse(w.g.props.seat); assert.deepEqual(kept.rows[0], [1, 107, 60]); assert.ok(!/組子|標準/.test(w.g.props.seat));
+  const boot = plain(w.g.ctx.hubBoot_()).seat; assert.deepEqual(boot, { at: R2, n: 4, to: { hw: { st: 'done' } } });
+  w.b.soc['席'].splice(5, 4, ...four(R2, 9)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(9)); // 同じ回を直した
+  w.b.soc['席'].splice(5, 4); assert.equal(w.sync().at, R1); assert.deepEqual(w.b.hw['座席'].slice(1), put4()); // 取り消した
+  w.b.soc['席'].splice(4, 1); w.sync(); assert.equal(w.b.hw['座席'].length, 4); // 人数が減ったら、余った行を空ける
+  w.b.soc['席'].length = 1; r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.equal(w.b.hw['座席'].length, 4); // 記録が無くなっても、席は消さない
+});
+test('席：前の回の席なら新しくし、手で貼った席は次の席替えまで残す', () => {
+  let w = seatWorld([...four(R1), ...four(R2, 7)], put4()); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
+  w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(w.g.wrote, []);
+  w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(w.g.wrote, []);
+  w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
+  w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
+});
+test('席：番号が合わない・重なる・ちがうシート・前の年度・未登録の時は、書かずにわけを言う', () => {
+  const stop = (w, st, re) => { const r = w.sync().to.hw; assert.equal(r.st, st, r.why); assert.match(r.why, re); assert.deepEqual(w.g.wrote, []); };
+  const w = seatWorld([...four(R1), seatRow(R1, 9, 900, 60)]); stop(w, 'fail', /名簿にいない番号.*9番/);
+  w.b.hw['名簿'].push(['', '5', '1', '9', '組子 09']); assert.equal(w.sync().to.hw.did, 1); // 直すと届く
+  stop(seatWorld([...four(R1), seatRow(R1, 1, 5, 5)]), 'fail', /1番の席が2つ/); stop(seatWorld([...four(R1).slice(0, 3), seatRow(R1, 4, 100, 60)]), 'fail', /同じ場所/);
+  let v = seatWorld(four(R1)); v.b.hw['座席'] = [['名前', 'x', 'y']]; stop(v, 'fail', /形が違います/);
+  v = seatWorld(four(R1)); delete v.b.hw['日の品目']; stop(v, 'fail', /ちがうスプレッドシート/);
+  v = seatWorld(four(R1)); v.b.soc.$name = '人間関係 2025年度'; stop(v, 'none', /2025年度/);
+  v = seatWorld([]); stop(v, 'none', /まだ席を決めていません/); delete v.b.soc['席']; stop(v, 'none', /まだ席を決めていません/); delete v.b.soc['名簿']; stop(v, 'fail', /人間関係分析の「名簿」/);
+  v = seatWorld(four(R1)); delete v.g.props.app_hw; stop(v, 'none', /宿題チェックの.*未登録/); delete v.g.props.app_soc; stop(v, 'none', /人間関係分析.*未登録/);
 });

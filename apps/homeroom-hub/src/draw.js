@@ -292,10 +292,12 @@ function level(i) {
 }
 function why(i) {
   var n = NODES[i],
-    m = missing(i).map(function (j) {
+    m = missing(i).filter(function (j) {
+      return !LINKS[j].seat;
+    }).map(function (j) {
       return LINKS[j].what;
     }),
-    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (n.paste) return rosSay();
@@ -564,7 +566,7 @@ function shown(id) {
 function needs(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && l.how === "auto" && !l.feed;
+    return l.b === i && l.how === "auto" && !l.feed && !l.seat;
   });
 }
 function waiting(i) {

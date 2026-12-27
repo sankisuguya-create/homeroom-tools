@@ -17,7 +17,18 @@ function feedSay(l) {
   if (!n.give) return !n.inner ? "登録したURLのアプリへは配れません" : filled() ? "開くたびに同じ名簿" : "名簿がまだ";
   return !n.sheet ? "シートが未登録" : !filled() ? "名簿がまだ" : n.ros ? "まだ届いていません" : l.did ? "届きました" : "届いている";
 }
+/* 席の線：校務盤が持つ「いまの席」が、届いているか。BOOT.seat は apiSeatSync の返事 */
+function seatState(l) {
+  var lost = [l.a, l.b].filter(function (i) { return !NODES[i].sheet; })[0],
+    s = BOOT.seat && BOOT.seat.to[l.b];
+  if (lost) return { how: "auto", st: "none", why: name(lost) + "の、記録のスプレッドシートのURLが未登録です" };
+  return { how: "auto", st: s ? s.st : "none", why: (s && s.why) || "" };
+}
+function seatSay(l) {
+  var day = BOOT.seat && BOOT.seat.at.slice(5, 10).split("/").map(Number).join("/");
+  return !NODES[l.a].sheet || !NODES[l.b].sheet ? "シートが未登録" : l.st === "fail" ? "止まっています" : l.st === "done" ? (l.did ? "届きました" : "届いている") + (day ? "（" + day + "の席）" : "") : "まだ届けていません";
+}
 /* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
 function thin(l) {
-  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || (l.feed && l.st === "none"));
+  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || ((l.feed || l.seat) && l.st === "none"));
 }

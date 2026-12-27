@@ -13,6 +13,7 @@
      feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
+           seat … 校務盤が「いまの席」を届ける線（src/server/seat.gs の HUB_SEAT_TO と同じ相手）
            quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
@@ -21,9 +22,9 @@ var HUB_CATALOG = {
     { id: "ros", name: "名簿", kind: "paste", beside: "css" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0] },
+    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
     { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 0] },
-    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
+    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
@@ -72,8 +73,9 @@ var HUB_CATALOG = {
       b: "hw",
       what: "新しい席",
       icons: ["seat"],
-      how: "hand",
-      note: "席替えの「席」シートを写して、宿題チェックの座席に貼ります",
+      how: "auto",
+      seat: true,
+      note: "席を決めると、校務盤を開いている間に、宿題チェックの立体の座席へ届きます",
       path: [
         [-285, 201],
         [-285, 84],

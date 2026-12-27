@@ -6,7 +6,7 @@ import { sampleBook } from './gas-mock.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest・font・move・roster を書くと、その部分だけ。書かなければ全部
+const only = process.argv[2] || ''; // flow・size・rest・font・seat・move・roster を書くと、その部分だけ。書かなければ全部
 const part = n => !only || only === n;
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
@@ -130,6 +130,22 @@ console.log('名簿の線');
     const q = await p.evaluate(() => { const n = HUB_TEST.NODES.ros, a = HUB_TEST.P(n.x, n.y, 0), r = document.querySelector('#stage').getBoundingClientRect(); return [a[0] + r.left, a[1] + r.top]; }); await p.mouse.click(...q); await wait(p, 300); ok('　名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#ros')); await p.keyboard.press('Escape'); await wait(p, 200);
     await focus(p, 'note'); ok('　受け取るアプリの画面に、まだ届いていないと出る', /まだ届いていません/.test(await p.textContent('.mini[data-l="ros>note"]')) && !(await near(p)).bad.length); if (w > 760) { await p.click('.mini[data-l="ros>note"]'); await p.click('#note [data-ros]'); await wait(p, 300); ok('　そこから名簿の画面が開く', await p.isVisible('#ros')); await p.keyboard.press('Escape'); await wait(p, 200); }
     ok('　エラーなし', !errors.length, errors); await close(); }
+}
+
+}
+if (part('seat')) {
+console.log('いまの席の線');
+for (const [w, h] of [[1366, 768], [390, 844]]) {
+  const kids = [1, 2, 3], soc = { '名簿': [['出席番号', '氏名'], ...kids.map(n => [String(n), '児童' + n])], '設定': [['学期'], ['1学期', '3', '', '']], '指名': [['学期']], '席': [['回'], ...kids.map(n => ['2026/05/11 15:20', '標準', String(n), '1', String(n * 100), '60'])] };
+  const pr = urls(ALL), one = 'seat>hw', at = p => p.evaluate(j => { const l = HUB_TEST.LINKS[j]; return [l.st, l.did, l.gap > 0]; }, one), again = async p => { await p.evaluate(() => document.querySelector('#now').click()); await wait(p); };
+  if (w > 760) { const { p, errors, close } = await open(browser, gas(pr)); await focus(p, 'seat'); await p.click('.mini[data-l="' + one + '"]'); ok('シートが未登録なら、登録する所へ案内する', /シートが未登録/.test(await p.textContent('#note')) && (await p.getAttribute('#note [data-edit]', 'data-edit')) === 'soc'); ok('　エラーなし', !errors.length, errors); await close(); }
+  pr.app_soc = JSON.stringify({ url: 'https://example.com/soc', sheet: ID2 });
+  const books = { [ID2]: soc }, g = gas(pr, books), { p, errors, close } = await open(browser, g); await wait(p);
+  ok(w + '：開くだけで、席が宿題チェックに届く', String(await at(p)) === 'done,1,false' && g.wrote.some(x => /座席$/.test(x)), await at(p));
+  await focus(p, 'hw'); ok('　いつの席かが出る', /届きました（5\/11の席）/.test(await p.textContent('.mini[data-l="' + one + '"]')), await p.textContent('.mini[data-l="' + one + '"]'));
+  const n = g.wrote.length; await again(p); ok('　読み直しても、同じ席は書かない', g.wrote.length === n && /届いている|届きました/.test(await p.textContent('.mini[data-l="' + one + '"]')));
+  soc['席'].push(['2026/05/12 08:00', '標準', '99', '1', '100', '60']); await again(p); ok('　番号が合わない時は途切れ、高く上がる', String(await at(p)) === 'fail,0,true' && (await p.evaluate(() => HUB_TEST.hgt('hw'))) === 40, await at(p));
+  await p.click('.mini[data-l="' + one + '"]'); ok('　わけが出る', /1件も書かずに止まっています.*99番/.test(await p.textContent('#note')), await p.textContent('#note')); ok('　押し違い・はみ出しなし', !(await near(p)).bad.length); ok('　エラーなし', !errors.length, errors); await close();
 }
 
 }

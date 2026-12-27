@@ -83,6 +83,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
      feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
+           seat … 校務盤が「いまの席」を届ける線（src/server/seat.gs の HUB_SEAT_TO と同じ相手）
            quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
@@ -91,9 +92,9 @@ var HUB_CATALOG = {
     { id: "ros", name: "名簿", kind: "paste", beside: "css" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0] },
+    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
     { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 0] },
-    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], memo: "席替えと同じアプリです" },
+    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [0, 1], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool", cell: [2, 0] },
@@ -142,8 +143,9 @@ var HUB_CATALOG = {
       b: "hw",
       what: "新しい席",
       icons: ["seat"],
-      how: "hand",
-      note: "席替えの「席」シートを写して、宿題チェックの座席に貼ります",
+      how: "auto",
+      seat: true,
+      note: "席を決めると、校務盤を開いている間に、宿題チェックの立体の座席へ届きます",
       path: [
         [-285, 201],
         [-285, 84],
@@ -301,6 +303,7 @@ var HubModel = (function () {
           if (old.icons.indexOf(i) < 0 && old.icons.length < 3) old.icons.push(i);
         });
         if (!l.quiet) old.quiet = false;
+        if (l.seat) old.seat = true;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -314,6 +317,7 @@ var HubModel = (function () {
         note: l.note || "",
         quiet: !!l.quiet,
         feed: !!l.feed,
+        seat: !!l.seat,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });
@@ -1301,10 +1305,12 @@ function level(i) {
 }
 function why(i) {
   var n = NODES[i],
-    m = missing(i).map(function (j) {
+    m = missing(i).filter(function (j) {
+      return !LINKS[j].seat;
+    }).map(function (j) {
       return LINKS[j].what;
     }),
-    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : ""].filter(Boolean).join("。"),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (n.paste) return rosSay();
@@ -1573,7 +1579,7 @@ function shown(id) {
 function needs(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
-    return l.b === i && l.how === "auto" && !l.feed;
+    return l.b === i && l.how === "auto" && !l.feed && !l.seat;
   });
 }
 function waiting(i) {
@@ -2867,6 +2873,8 @@ function stat(l) {
     ? "未接続"
     : l.feed
       ? feedSay(l)
+    : l.seat
+      ? seatSay(l)
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -2907,13 +2915,13 @@ function note(j) {
     n.innerHTML = "<p>" + esc(name(l.a) + " → " + name(l.b)) + "　<b>" + esc(l.what) + "</b>　" + stat(l) + "</p>";
     return;
   }
-  var pull = l.how === "auto" && NODES[l.b].pull && !lost,
+  var pull = l.how === "auto" && !l.seat && NODES[l.b].pull && !lost,
     b = lost
       ? '<button class="main" data-edit="' + lost + '">' + esc(name(lost)) + "のURLを登録する</button>"
       : pull && (l.st === "wait" || l.st === "fail")
         ? '<button class="main" data-pull="' + j + '">' + esc(name(l.b)) + "の取り込み画面を開く</button>"
-        : l.feed && NODES[l.b].give && !NODES[l.b].sheet
-          ? '<button class="main" data-edit="' + l.b + '">シートのURLを登録する</button>'
+        : (l.feed && NODES[l.b].give && !NODES[l.b].sheet) || (l.seat && !(NODES[l.a].sheet && NODES[l.b].sheet))
+          ? '<button class="main" data-edit="' + (l.seat && !NODES[l.a].sheet ? NODES[l.a].bond || l.a : l.b) + '">シートのURLを登録する</button>'
           : NODES[o].paste
           ? '<button data-ros>名簿を開く</button>'
           : NODES[o].url
@@ -2924,6 +2932,8 @@ function note(j) {
       ? "<p>" + esc(name(lost)) + "が、まだ図にはまっていません</p>"
       : l.feed
         ? "<p>" + esc(feedSay(l)) + "</p>"
+      : l.seat && l.st !== "fail"
+        ? "<p>" + esc(seatSay(l)) + "</p>" + line(l.why || l.note)
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"
@@ -3508,9 +3518,20 @@ function feedSay(l) {
   if (!n.give) return !n.inner ? "登録したURLのアプリへは配れません" : filled() ? "開くたびに同じ名簿" : "名簿がまだ";
   return !n.sheet ? "シートが未登録" : !filled() ? "名簿がまだ" : n.ros ? "まだ届いていません" : l.did ? "届きました" : "届いている";
 }
+/* 席の線：校務盤が持つ「いまの席」が、届いているか。BOOT.seat は apiSeatSync の返事 */
+function seatState(l) {
+  var lost = [l.a, l.b].filter(function (i) { return !NODES[i].sheet; })[0],
+    s = BOOT.seat && BOOT.seat.to[l.b];
+  if (lost) return { how: "auto", st: "none", why: name(lost) + "の、記録のスプレッドシートのURLが未登録です" };
+  return { how: "auto", st: s ? s.st : "none", why: (s && s.why) || "" };
+}
+function seatSay(l) {
+  var day = BOOT.seat && BOOT.seat.at.slice(5, 10).split("/").map(Number).join("/");
+  return !NODES[l.a].sheet || !NODES[l.b].sheet ? "シートが未登録" : l.st === "fail" ? "止まっています" : l.st === "done" ? (l.did ? "届きました" : "届いている") + (day ? "（" + day + "の席）" : "") : "まだ届けていません";
+}
 /* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
 function thin(l) {
-  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || (l.feed && l.st === "none"));
+  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || ((l.feed || l.seat) && l.st === "none"));
 }
 /* ▲ src/feed.js ここまで ▲ */
 /* ▼ src/arrange.js から。直すのは src のほう ▼ */
@@ -3991,8 +4012,8 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) };
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l);
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
   snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
@@ -4002,6 +4023,20 @@ function rebuild() {
   render();
 }
 
+function redraw() {
+  var b = document.activeElement, k = b && b.dataset && b.dataset.l;
+  rebuild(); fly(true); if (arr) grid();
+  var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
+}
+/* 新しい席があれば届ける。様子を読むたびに確かめ、変わった時だけ描き直す */
+function seatSync() {
+  if (!Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; })) return;
+  call("apiSeatSync", [], function (r) {
+    if (JSON.stringify(r) === JSON.stringify(BOOT.seat)) return;
+    BOOT.seat = r; redraw();
+    if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; }); /* 光は、届いた時の1回だけ */
+  });
+}
 /* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと */
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
@@ -4010,9 +4045,7 @@ function refresh(force) {
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
   call("apiStatus", [list], function (r) {
     reading = false; readAt = Date.now(); STATUS = r.apps || {};
-    var b = document.activeElement, k = b && b.dataset && b.dataset.l;
-    rebuild(); fly(true); if (arr) grid();
-    var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
+    redraw(); seatSync();
     $("now").textContent = r.at + " の様子";
   }, function (t) { reading = false; readAt = Date.now(); $("now").textContent = "読めません"; toast(t); });
 }

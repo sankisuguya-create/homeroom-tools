@@ -1,7 +1,7 @@
 /* 校務盤（アプリのホームページ）のサーバー側。GAS には貼らない。貼るのは Loader.gs で、これは GitHub から取って動かす。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
-   ほかのアプリへ書き込むのは、名簿を配る時だけ（roster.gs の HubRoster.write の1か所。tests/server.test.mjs が見張る） */
+   ほかのアプリへ書き込むのは、名簿を配る時（roster.gs の HubRoster.write）と、席を届ける時（seat.gs の HubSeat の write）の2か所だけ（tests/server.test.mjs が見張る） */
 var HUB_VER = 4;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_NEED = 1;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
 var HUB_MAX_APPS = 60;
@@ -36,7 +36,7 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all) };
+  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }
@@ -123,12 +123,14 @@ function hubWhy_(e, can) {
 function hubBook_(id) {
   var ss, memo = {};
   try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error(hubWhy_(e, "見る")); }
-  return function (name) {
-    if (memo[name] !== undefined) return memo[name];
-    var sh = ss.getSheetByName(name); if (!sh) return (memo[name] = null);
-    var last = sh.getLastRow(), cols = Math.min(12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[name] = []);
-    /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある） */
-    var from = name === "記録" ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
-    return (memo[name] = from > 1 ? [[]].concat(rows) : rows);
-  };
+  function read(name, w) {
+    var k = name + "/" + (w || ""); if (memo[k] !== undefined) return memo[k];
+    var sh = ss.getSheetByName(name); if (!sh) return (memo[k] = null);
+    var last = sh.getLastRow(), cols = Math.min(w || 12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[k] = []);
+    /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある）。列の数を決めて頼まれた時は、全部の行を読む */
+    var from = name === "記録" && !w ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
+    return (memo[k] = from > 1 ? [[]].concat(rows) : rows);
+  }
+  read.title = ss.getName();
+  return read;
 }
