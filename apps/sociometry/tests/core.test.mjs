@@ -1,5 +1,6 @@
 // 計算とサーバーのテスト。 node --test apps/sociometry/tests/core.test.mjs
 // 環境変数 SOCIO_CODE に別の Code.gs を渡すと、そのファイルで走る（改修前の版で失敗することを確かめる用）
+import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadCode, read, stripComments } from './gas-env.mjs';
@@ -345,6 +346,25 @@ test('過年度：使ったシートを年度つきで覚え、読むだけで�
   const now = j(G.apiCreateSheet()), id = G.__created[0].getId(); assert.deepEqual(now.years, [now.nowFy, 2020]); assert.equal(now.past, undefined);
   const past = j(G.apiPast(2020)); assert.ok(past.past); assert.equal(past.fy, 2020); assert.deepEqual(past.per, old.per); assert.equal(G.__userProps.SOCIO_SS_ID, id);
   assert.throws(() => G.apiPast(2019), /覚えていません/);
+});
+
+test('年度替わり：古いシートに次の年度のシートを書き残し、古い方を使っている人も、次に開いた時に新しいシートへ替わる', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' }, sheetName: 'ソシオメトリ分析（2020年度）' } });
+  const d = j(G.apiCreateSheet()), id = G.__created[0].getId();
+  assert.deepEqual(j(G.__book['次の年度'].g), [['年度', 'シートのID'], [d.nowFy, id]]);
+  G.__userProps.SOCIO_SS_ID = 'SSID'; vm.runInContext('SS_CACHE_ = null', G);
+  const e = j(G.apiLoad()); assert.equal(G.__userProps.SOCIO_SS_ID, id); assert.equal(e.fy, e.nowFy); assert.deepEqual(e.years, [e.nowFy, 2020]);
+});
+test('年度替わり：校務盤が作ったシート（名簿・設定・指名だけ）に付いて行き、足りない物を足す。名簿は消さない', () => {
+  const G = loadCode({ strip: true, sheets: BOOK2(), file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' }, sheetName: 'ソシオメトリ分析（2020年度）' } });
+  const n = G.SpreadsheetApp.create('ソシオメトリ分析（' + j(G.apiLoad()).nowFy + '年度）'), put = (name, rows) => n.insertSheet(name).getRange(1, 1, rows.length, rows[0].length).setValues(rows);
+  put('名簿', [['出席番号', '氏名', '表示名（任意・図用）', '匿名ラベル（分析用）', '性別（男・女／任意）'], [1, '今 一', '', '', ''], [2, '今 二', '', '', '']]); put('設定', [['学期', '最大出席番号', '除外番号（欠番・転出／カンマ区切り）'], ['1学期', 2, '']]); put('指名', [['学期', '指名する番号(A)', '指名される番号(B)']]);
+  G.__book['次の年度'] = null; G.SpreadsheetApp.openById('SSID').insertSheet('次の年度').getRange(1, 1, 2, 2).setValues([['年度', 'シートのID'], [2099, n.getId()]]);
+  vm.runInContext('SS_CACHE_ = null', G); const d = j(G.apiLoad());
+  assert.equal(G.__userProps.SOCIO_SS_ID, n.getId()); assert.deepEqual(d.roster.map(x => x.name), ['今 一', '今 二']); assert.deepEqual(d.terms, ['1学期']); assert.equal(d.per['1学期'].N, 2);
+  /* 開けない時は、今のシートのまま */
+  const H = loadCode({ strip: true, sheets: { ...BOOK2(), '次の年度': [['年度', 'シートのID'], [2099, 'GONE']] }, file: FILE, central: { userProps: { SOCIO_SS_ID: 'SSID' }, sheetName: 'ソシオメトリ分析（2020年度）' } });
+  assert.equal(j(H.apiLoad()).fy, 2020); assert.equal(H.__userProps.SOCIO_SS_ID, 'SSID');
 });
 
 test('中央：前の版のスクリプト共通の ID は、持ち主が自分の時だけ引き継ぐ', () => {

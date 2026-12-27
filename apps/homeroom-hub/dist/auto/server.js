@@ -283,7 +283,7 @@ var HubRead = (function () {
 
 /* 名簿：先生が校務盤に1回貼ると、登録してある各アプリの「名簿」シートへ配る。
    校務盤がほかのアプリに書くのは、ここ（HubRoster.write）と、席を届ける seat.gs だけ。書くのは名簿のシート（人間関係分析は、在籍の番号を持つ「設定」も。宿題チェックは、転入・転出を持つ「転入転出」も）と、
-   年度替わりの控え（<名前>_<年度>）だけで、
+   年度替わりの控え（<名前>_<年度>）・人間関係分析の今年度の新しいファイルと、その行き先を書く「次の年度」シートだけで、
    必ず「何が変わるか」を先に見せ、先生が押した時に、見せた物と同じ変更だけを書く。
    正本は先生のユーザーのプロパティ roster：{ v, fy, grade, cls, at, rows:[[番号, 氏名, よみ, 性別, メール]], sent:{ アプリ: 届いた版 } } */
 var HUB_GIVE = { hw: "宿題チェック", note: "ノート評価", soc: "人間関係分析", base: "学習BASE" };
@@ -448,8 +448,36 @@ var HubRoster = (function () {
   function confs(book) { return grid(tab(book, "設定"), 2); }
   function noteYear(book) { var y = confs(book).filter(function (r) { return str(r[0]) === "年度"; })[0]; return y ? Number(y[1]) || 0 : 0; }
   function noteLate(book, year) { var n = noteYear(book); return !!n && n < year; }
-  function socLate(book, year) { var m = /(\d{4})年度/.exec(book.getName()); return m && +m[1] < year ? m[1] + "年度のシートです。人間関係分析の「設定」→「シートを替える」で今年度のシートを作り、そのURLを登録し直してください" : ""; }
-  /* 年度替わりに、名簿を配る前に済ませること。済んでいれば ""（人間関係分析だけは、年度ごとに別のファイルなので、先生が新しいシートを作る） */
+  /* 人間関係分析は、年度ごとに別のファイル。前の年度のファイルに「次の年度」シートを置いて、新しいファイルを指す（形は人間関係分析の markNext_ と同じ。
+     読むのも両方：校務盤が作れば人間関係分析が、人間関係分析で作れば校務盤が、新しいファイルに付いて行く） */
+  var NEXT = "次の年度";
+  function socYear(book) { var m = /(\d{4})年度/.exec(book.getName()); return m ? +m[1] : 0; }
+  function socOld(book, year) { var y = socYear(book); return y && y < year ? y : 0; }
+  function socLate(book, year) { var y = socOld(book, year); return y ? y + "年度のシートです。校務盤の「名簿」で今年度の名簿を配ると、今年度のシートができます" : ""; }
+  function socNext(book, year) { return socOld(book, year) ? str((grid(tab(book, NEXT), 2)[1] || [])[1]) : ""; }
+  var SOC = { "名簿": ["出席番号", "氏名", "表示名（任意・図用）", "匿名ラベル（分析用）", "性別（男・女／任意）"], "設定": ["学期", "最大出席番号", "除外番号（欠番・転出／カンマ区切り）"], "指名": ["学期", "指名する番号(A)", "指名される番号(B)"] };
+  /* まだ無い今年度のファイルを、見出しだけの物に見立てて、置く物を決める */
+  function socTurn(book, me, year, month, when) {
+    var y = socOld(book, year), have = kids(grid(tab(book, "名簿"), 12), { no: 0, name: 1, mail: -1 }), d = compare(have, me.rows), unit = str((grid(tab(book, "設定"), 6)[1] || [])[5]) === "月" ? "月" : "", was = {};
+    if (!d.swap) have.forEach(function (h) { was[h.no + key(h.name)] = h.row; }); /* 持ち上がりでは、同じ児童の表示名と性別を引き継ぐ */
+    function old(r) { return was[r[0] + key(r[1])] || []; }
+    var blank = { getName: function () { return year + "年度"; }, getSheetByName: function (n) { var v = SOC[n] && [SOC[n].slice()]; if (!v) return null; if (n === "設定" && unit) v = [v[0].concat("", "", "調査の区切り（学期／月）"), ["", "", "", "", "", unit]];
+      return { getLastRow: function () { return v.length; }, getLastColumn: function () { return v[0].length; }, getRange: function (a, b, h, w) { return { getDisplayValues: function () { return v.map(function (r) { var o = []; for (var i = 0; i < w; i++) o.push(r[i] || ""); return o; }); } }; } }; } };
+    var p = relation(blank, { grade: me.grade, cls: me.cls, rows: me.rows.map(function (r) { return [r[0], r[1], r[2], r[3] || str(old(r)[4]), ""]; }) }, year, month, when);
+    p.put[0][2].forEach(function (r) { r[2] = str(old(r)[2]); });
+    p.born = { title: "ソシオメトリ分析（" + year + "年度）", year: year, unit: unit };
+    p.say = [year + "年度の新しいシートを作り、名簿" + me.rows.length + "人を置く（" + y + "年度のシートは、そのまま残る）"];
+    p.left.push("人間関係分析は、次に開いた時から新しいシートになります。" + y + "年度は、上の段の「年度」で見られます"); return p;
+  }
+  /* 作ってすぐ、前の年度のファイルに書き残す。この後で止まっても、次は同じファイルに続きを置く */
+  function socBorn(book, b) {
+    var n = SpreadsheetApp.create(b.title), m;
+    n.getSheets()[0].setName("名簿"); /* 作った時からある空のシートを使う（校務盤は、シートを消す命令を持たない） */
+    Object.keys(SOC).forEach(function (k) { put(tab(n, k) || n.insertSheet(k), [1, 1, [SOC[k]]]); });
+    if (b.unit) put(n.getSheetByName("設定"), [1, 6, [["調査の区切り（学期／月）"], [b.unit]]]);
+    SpreadsheetApp.flush();
+    m = tab(book, NEXT) || book.insertSheet(NEXT); put(m, [1, 1, [["年度", "シートのID"], [b.year, n.getId()]]]); SpreadsheetApp.flush(); return n;
+  }
   function late(id, book, year) { return id === "soc" ? socLate(book, year) : ""; }
   /* ノート評価の年度を進める。ノート評価のメニュー「年度を保存して進める」（Year.gs の archiveYear）と同じ結果にする */
   function noteTurn(book, me, year, when, p, v, d, have) {
@@ -500,7 +528,7 @@ var HubRoster = (function () {
   function relation(book, me, year, month, when) {
     var s = tab(book, "名簿", 1), conf = tab(book, "設定", 1), v = grid(s, 12), p = start(), c = { no: 0, name: 1, mail: -1 }, have = kids(v, c);
     var rows = me.rows.map(function (r) { return r.slice(0, 4).concat(""); }), d = compare(have, rows), sex = [];
-    var past = socLate(book, year); if (past) { p.stop = past + "。1件も書いていません"; return p; }
+    if (socOld(book, year)) return socTurn(book, me, year, month, when);
     var nom = grid(tab(book, "指名", 1), 3).slice(1), used = nom.some(function (r) { return num(r[1]); }), cv = grid(conf, 6), rd = rounds(cv, month), met = {};
     nom.forEach(function (r) { var o = met[str(r[0])] = met[str(r[0])] || {}; if (num(r[1])) { o.any = 1; o[num(r[1])] = 1; if (num(r[2])) o[num(r[2])] = 1; } });
     function from(k) { for (var i = rd.now; i < rd.list.length; i++) if (!(met[rd.list[i]] || {})[k]) return rd.list[i]; return ""; }
@@ -516,7 +544,7 @@ var HubRoster = (function () {
     }
     rows.forEach(function (r) { var h = have.filter(function (x) { return x.no === r[0] && key(x.name) === key(r[1]); })[0]; if (h && r[3] && !str(h.row[4])) sex.push({ h: h, r: r }); });
     if (used) {
-      if (d.swap) { p.stop = "前の学級の指名が入っています。人間関係分析で、今年度の新しいシートを作ってから、そのURLを登録し直してください。1件も書いていません"; return p; }
+      if (d.swap) { p.stop = socYear(book) ? "今年度のシートに、別の学級の指名が入っています。1件も書いていません" : "前の学級の指名が入っていて、シートの名前に年度がありません。スプレッドシートの名前に「" + (year - 1) + "年度」と入れてから、もう一度開くと、今年度のシートを作れます。1件も書いていません"; return p; }
       if (d.shift.length) { p.stop = SHIFT; return p; }
       var top = Math.max.apply(null, [0].concat(have.map(function (h) { return h.no; }), cv.slice(1).map(function (r) { return num(r[1]); }))), t = rd.ok ? from("any") : "";
       var into = t && d.add.length <= GONE && d.same ? d.add.filter(function (r) { return r[0] > top; }) : [], hand = d.add.filter(function (r) { return into.indexOf(r) < 0; }), end = tail(v, [0, 1]) + 1; /* 前からある番号は、その回の結果で別の児童を指すので使わない */
@@ -669,6 +697,7 @@ var HubRoster = (function () {
   function plan(id, book, me, year, month, when) { return APP[id](book, me, year, month, when); }
   function size(p) { return p.cells.length + p.put.length + (p.conf ? 1 : 0) + (p.move ? 1 : 0) + (p.turn || p.fold ? 1 : 0); }
   function write(id, book, p) {
+    if (p.born) book = socBorn(book, p.born);
     var s = book.getSheetByName(TAB[id]), t = p.turn, f = p.fold;
     if (f) { /* 全部の控えを作って行数を確かめてから、空ける。名簿は最後（止まった時に、続きからできる印になる） */
       f.copy.forEach(function (c) {
@@ -694,9 +723,10 @@ var HubRoster = (function () {
     p.cells.forEach(function (c) { s.getRange(c[0], c[1]).setValue(c[2]); });
     (p.conf || []).forEach(function (w) { put(book.getSheetByName("設定"), w); });
     (p.move || []).forEach(function (w) { put(book.getSheetByName("転入転出"), w); });
+    return p.born ? book.getId() : "";
   }
   function put(s, w) { var need = w[0] + w[2].length - 1 - s.getMaxRows(); if (need > 0) s.insertRowsAfter(s.getMaxRows(), need); s.getRange(w[0], w[1], w[2].length, w[2][0].length).setValues(w[2]); }
-  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key, late: late, school: school, cleanSchool: cleanSchool, spot: spot };
+  return { clean: clean, plan: plan, size: size, write: write, mails: mails, key: key, late: late, next: socNext, school: school, cleanSchool: cleanSchool, spot: spot };
 })();
 
 function hubYear_(now) { var d = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd").split("-"); return { fy: +d[0] - (+d[1] < 4 ? 1 : 0), month: +d[1] }; }
@@ -713,6 +743,12 @@ function hubGive_(all) {
 function apiRosterRun(draft, go) {
   var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), books = {}, bad = {}, apps = hubGive_(all), me;
   apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = hubWhy_(e, "編集する"); } });
+  /* 人間関係分析：今年度のシートがもうできていれば、登録をそちらに替える */
+  function move(id) { var r = {}; try { r = JSON.parse(props.getProperties().app_soc || "{}"); } catch (e) { /* 壊れた登録は、作り直す */ } r.sheet = id; props.setProperty("app_soc", JSON.stringify(r)); }
+  if (books.soc) try {
+    var to = HubRoster.next(books.soc, y.fy);
+    if (to) { books.soc = SpreadsheetApp.openById(to); move(to); }
+  } catch (e) { bad.soc = "今年度のシートを開けません。" + hubWhy_(e, "編集する"); }
   if (draft === "hw") {
     if (!books.hw) throw new Error(bad.hw || "宿題チェックの、記録のスプレッドシートのURLが未登録です。");
     var v = hubBook_(apps.filter(function (a) { return a.id === "hw"; })[0].sheet), r1 = (v("名簿") || []).slice(1).filter(function (r) { return String(r[0]).indexOf("@") >= 0 || r[0] === ""; })[0] || [];
@@ -721,7 +757,7 @@ function apiRosterRun(draft, go) {
     if (!draft.grade || !draft.cls) return { need: draft, apps: [] };
   }
   if (draft) me = HubRoster.clean(draft); else if (was && was.fy === y.fy) me = was;
-  else return { me: null, old: !!was, apps: [], boot: hubBoot_(), steps: ["soc"].filter(function (id) { return books[id] || bad[id]; }).map(function (id) { var t = bad[id] || ""; if (!t) try { t = HubRoster.late(id, books[id], y.fy); } catch (e) { t = String(e && e.message || e).slice(0, 200); } return { id: id, name: HUB_GIVE[id], say: t }; }) };
+  else return { me: null, old: !!was, apps: [], boot: hubBoot_() };
   var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
   if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month, when); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
@@ -746,7 +782,7 @@ function apiRosterRun(draft, go) {
         var p = a.id === "base" && all6 ? all6 : HubRoster.plan(a.id, books[a.id], me, y.fy, y.month, when); o.sig = JSON.stringify(p); o.say = p.say; o.left = p.left; o.stop = p.stop; o.n = HubRoster.size(p);
         if (go && o.n && !p.stop && go[a.id] !== undefined) {
           if (go[a.id] !== o.sig) o.moved = true;
-          else { HubRoster.write(a.id, books[a.id], p); SpreadsheetApp.flush(); o.did = true; o.n = 0; }
+          else { var made = HubRoster.write(a.id, books[a.id], p); if (made) move(made); SpreadsheetApp.flush(); o.did = true; o.n = 0; }
         }
       } catch (e) { o.stop = String(e && e.message || e).slice(0, 200); }
       if (!o.stop && !o.n) sent[a.id] = v2; else delete sent[a.id];

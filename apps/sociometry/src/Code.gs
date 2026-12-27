@@ -1113,7 +1113,7 @@ function errorData_(err) {
   return { ver: SOCIO_VER, error: msg };
 }
 
-function apiLoad() { checkUser_(); return appData_(); }
+function apiLoad() { checkUser_(); followNext_(); return appData_(); }
 
 /* ---------- 担任の観察（児童の回答とは別の層） ----------
    1行＝1つの見立て。学期・児童A・児童B・種類・確かさ・メモ・記入日。
@@ -1401,6 +1401,7 @@ function apiCreateSheet() {
   const first = ss.getSheets()[0];
   setupCore_(ss, { noTerms: true });
   if (first && ss.getSheets().length > 1 && first.getLastRow() === 0) ss.deleteSheet(first);
+  SS_CACHE_ = null;   // 上の setupCore_ が新しいシートに替えている。useSheet_ で、替える前のシートを開き直すため
   return useSheet_(ss);
 }
 
@@ -1413,6 +1414,7 @@ function apiUseSheet(urlOrId) {
   try { ss = SpreadsheetApp.openById(m[1]); }
   catch (e) { throw new Error('そのスプレッドシートを開けません。自分が編集できるファイルか確かめてください。'); }
   if (!ss.getSheetByName(SHEET_CONF) || !ss.getSheetByName(SHEET_EDGE) || !ss.getSheetByName(SHEET_ROSTER)) setupCore_(ss);
+  SS_CACHE_ = null;
   return useSheet_(ss);
 }
 
@@ -1577,8 +1579,37 @@ function apiPast(year) {
   return d;
 }
 
-function useSheet_(ss) {
-  try { rememberYear_(ss_()); } catch (e) { /* 替える前のシートが無い・開けない */ }
+/* 年度替わりの引き継ぎ。古い年度のシートに「次の年度」シート（見出しと、[年度, シートのID] の1行）を置き、次の年度のシートを指す。
+   置くのは、ここ（このアプリで新しいシートに替えた時）と、校務盤（名簿を配って新しいシートを作った時。apps/homeroom-hub/src/server/roster.gs の socBorn）。
+   読むのも両方：校務盤が作ればこのアプリが、このアプリで作れば校務盤が、新しいシートに付いて行く。形を変えたら両方を直し、links.json の番号を上げる */
+const SHEET_NEXT = '次の年度';
+function markNext_(from, to) {
+  const a = yearOf_(from), b = yearOf_(to);
+  if (!a || !b || b <= a) return;
+  const sh = from.getSheetByName(SHEET_NEXT) || from.insertSheet(SHEET_NEXT);
+  sh.getRange(1, 1, 2, 2).setValues([['年度', 'シートのID'], [b, to.getId()]]);
+}
+// 使っているシートが前の年度の物で、次の年度のシートができていれば、そちらに替える。シートの側から開いた時（getActive がある）は替えない
+function followNext_() {
+  if (SpreadsheetApp.getActive()) return;
+  const ss = ss_(), y = yearOf_(ss);
+  if (!y || y >= fiscalYear_(new Date())) return;
+  const sh = ss.getSheetByName(SHEET_NEXT);
+  const id = sh ? String(sh.getRange(2, 2).getValue()).trim() : '';
+  if (!id || id === ss.getId()) return;
+  let next;
+  try { next = SpreadsheetApp.openById(id); } catch (e) { return; }   // 消した・権限が無い。今のシートのまま使う
+  if (!(yearOf_(next) > y)) return;
+  setupCore_(next, { noTerms: true });   // 校務盤が作った物に、足りないシートと数式を足す（名簿と設定は消さない）
+  useSheet_(next, ss);
+}
+
+function useSheet_(ss, was) {
+  try {
+    const from = was || ss_();
+    rememberYear_(from);
+    if (from.getId() !== ss.getId()) markNext_(from, ss);
+  } catch (e) { /* 替える前のシートが無い・開けない */ }
   PropertiesService.getUserProperties().setProperty(PROP_SS, ss.getId());
   SS_CACHE_ = ss; ROSTER_CACHE_ = null;
   return appData_();

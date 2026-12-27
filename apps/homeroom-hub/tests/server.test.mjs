@@ -7,12 +7,12 @@ const ID = 'A'.repeat(44), ID2 = 'B'.repeat(44), NOW = '2026-05-12T00:30:00Z';
 const code = distCode();
 const plain = x => JSON.parse(JSON.stringify(x));
 
-test('書き込む命令は、名簿を配る所（HubRoster.write と put）と、席を届ける所（HubSeat の write）だけにある', () => {
-  const body = code.replace(/\/\*[\s\S]*?\*\//g, ''), cut = (t, re) => { const r = t.replace(re, m => { assert.match(m, /setValues/); return ''; }); assert.notEqual(r, t); return r; };
+test('書き込む命令は、名簿を配る所（HubRoster.write と put、人間関係分析の新しいファイルを作る socBorn）と、席を届ける所（HubSeat の write）だけにある', () => {
+  const full = code.replace(/\/\*[\s\S]*?\*\//g, ''), born = full.match(/  function socBorn\(book, b\) \{[\s\S]*?\n  \}\n/)[0], body = full.replace(born, ''), cut = (t, re) => { const r = t.replace(re, m => { assert.match(m, /setValues/); return ''; }); assert.notEqual(r, t); return r; };
   const some = cut(body, /  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/), only = cut(some, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/);
-  for (const w of ['setValue', 'clearContent', 'insertRows', 'insertSheet']) assert.ok(!only.includes(w), w);
+  for (const w of ['setValue', 'clearContent', 'insertRows', 'insertSheet']) assert.ok(!only.includes(w), w); assert.ok(!body.includes('SpreadsheetApp.create')); assert.ok(!/setValue|clearContent|delete/.test(born)); // ファイルを作るのは socBorn だけ
   assert.ok(!cut(body, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
-  for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
+  for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!full.includes(w), w);
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
@@ -299,14 +299,30 @@ test('年度替わり：1年と特別支援学級。後から貼り直せば足�
 test('年度替わり：学習BASEを先に手で空けていても、前の年度の名簿からメールを引き継ぐ', () => {
   const w = april(), s = mineOf(thisYear(false)); delete s.school; w.b[IDS.base].roster_2026 = w.b[IDS.base].roster; w.b[IDS.base].roster = [SH]; const r = w.push(s); assert.ok(w.of(r, 'base').did); assert.ok(w.b[IDS.base].roster.slice(1).every(x => /@s\.example/.test(x[0])));
 });
-test('年度替わり：人間関係分析は、前の年度のシートなら書かず、先にすることを言う。名簿が古い時は手順を出す', () => {
-  const w = april({ props: { roster: JSON.stringify({ v: 'a', fy: 2026, grade: 3, cls: 3, at: '2026-04-08', rows: [[1, '前 子', '', '', '']], sent: {} }) } }); w.b[IDS.soc].$name = 'ソシオメトリ分析（2026年度）';
-  const o = w.run(null); assert.ok(o.old); assert.deepEqual(o.steps.map(x => [x.id, !!x.say]), [['soc', true]]); const r = w.push(mineOf(thisYear())); assert.match(w.of(r, 'soc').stop, /今年度のシート/); assert.ok(!w.g.wrote.some(x => x.startsWith(IDS.soc)));
-  w.b[IDS.soc].$name = 'ソシオメトリ分析（2027年度）'; const again = w.run(null); assert.ok(w.of(again, 'soc').n, '済ませて開き直せば、貼り直さずに配れる');
+const copyOf = x => JSON.parse(JSON.stringify(x));
+const socOld = () => ({ ...socBook([['1', '前 子', '前ちゃん', '', '女'], ['2', '前 二', '', '', '']], [['3学期', '2', '']], [['3学期', '1', '2']]), $name: 'ソシオメトリ分析（2026年度）' });
+const socReg = w => JSON.parse(w.g.props.app_soc).sheet, made = w => Object.keys(w.b).filter(k => k.startsWith('made'));
+test('年度替わり：人間関係分析は、前の年度のファイルを残し、今年度の新しいファイルを作って名簿を置き、登録も替える', () => {
+  const w = april(); w.b[IDS.soc] = socOld(); w.g.props.app_soc = JSON.stringify({ url: 'https://example.com/soc', sheet: IDS.soc }); const was = copyOf(w.b[IDS.soc]);
+  const see = w.run(mineOf(thisYear())); assert.match(w.of(see, 'soc').say.join(), /2027年度の新しいシートを作り、名簿10人を置く/); assert.equal(w.of(see, 'soc').stop, ''); assert.deepEqual(w.g.wrote, []);
+  const r = w.push(mineOf(thisYear())); assert.ok(w.of(r, 'soc').did, JSON.stringify(w.of(r, 'soc'))); const id = made(w)[0], n = w.b[id];
+  assert.equal(made(w).length, 1); assert.equal(n.$name, 'ソシオメトリ分析（2027年度）'); assert.equal(n['名簿'].length, 11); assert.deepEqual(n['名簿'][1].slice(0, 5), ['1', mineOf(thisYear()).rows[0][1], '', '', '男']); assert.deepEqual(n['設定'][1].slice(0, 2), ['1学期', '10']); assert.equal(n['シート1'], undefined);
+  assert.deepEqual(w.b[IDS.soc]['次の年度'], [['年度', 'シートのID'], ['2027', id]]); for (const k of ['名簿', '設定', '指名']) assert.deepEqual(w.b[IDS.soc][k], was[k]);
+  assert.equal(socReg(w), id); assert.equal(JSON.parse(w.g.props.app_soc).url, 'https://example.com/soc'); assert.equal(r.boot.apps.soc.sheet, id);
+  const c = w.g.wrote.length, again = w.run(null); assert.ok(!w.of(again, 'soc').n); assert.equal(w.g.wrote.length, c); assert.equal(made(w).length, 1);
+});
+test('年度替わり：人間関係分析の途中で止まった・アプリの側で先に作った時は、その今年度のファイルに続きを置く。2つ目は作らない', () => {
+  const w = april(); w.b[IDS.soc] = { ...socOld(), '次の年度': [['年度', 'シートのID'], ['2027', 'n'.repeat(30)]] }; w.b['n'.repeat(30)] = { ...socBook(), $name: 'ソシオメトリ分析（2027年度）' };
+  const r = w.push(mineOf(thisYear())); assert.ok(w.of(r, 'soc').did); assert.equal(made(w).length, 0); assert.equal(w.b['n'.repeat(30)]['名簿'].length, 11); assert.equal(socReg(w), 'n'.repeat(30));
+  const x = april(); x.b[IDS.soc] = { ...socOld(), '次の年度': [['年度', 'シートのID'], ['2027', 'z'.repeat(30)]] }; assert.match(x.of(x.run(mineOf(thisYear())), 'soc').stop, /今年度のシートを開けません/); assert.equal(socReg(x), IDS.soc);
+});
+test('年度替わり：人間関係分析の持ち上がりは、表示名と性別と区切り（月）を引き継ぐ。名前に年度の無いシートは、入れてもらう', () => {
+  const w = april(), o = socOld(); o['設定'] = [['学期', '最大', '除外', '', '', '区切り'], ['3月', '2', '', '', '', '月']]; w.b[IDS.soc] = o; w.push({ grade: 4, cls: 3, rows: [[1, '前 子', '', '', ''], [2, '前 二', '', '', '']] });
+  const n = w.b[made(w)[0]]; assert.deepEqual(n['名簿'][1].slice(0, 5), ['1', '前 子', '前ちゃん', '', '女']); assert.equal(n['設定'][1][0], '4月'); assert.equal(n['設定'][1][5], '月');
+  const v = april(); v.b[IDS.soc] = { ...socOld(), $name: 'ソシオメトリ分析' }; assert.match(v.of(v.run(mineOf(thisYear())), 'soc').stop, /名前に「2026年度」と入れて/);
 });
 
 /* ---- 年度替わり：宿題チェックとノート評価の控え ---- */
-const copyOf = x => JSON.parse(JSON.stringify(x));
 const oldHw = () => ({ ...hwBook(many(5, n => kid(n, '前子 0' + n)).map(k => [`o${k[0]}@example.com`, '3', '1', String(k[0]), k[1]])), '転入転出': [['番号', '最初に登校した日', '最後に登校する日'], ['5', '', '2026-10-01']], '免除': [['開始日', '終了日', '番号', '枠', 'メモ'], ['', '', '2', '1', '']], '座席': [['番号', '横', '縦'], ['1', '100', '60']], '品目': [['枠', '名前', 'アイコン', 'いつも出す', '色'], ['1', '漢字', '', '1', '']], '記録': [['日付', '番号', '枠1'], ['2027-03-20', '1', '○ 8:12']] });
 const oldNote = () => ({ ...noteBook(many(5, n => kid(n, '前子 0' + n)).map(k => ['k2026n0' + k[0], String(k[0]), k[1], `o${k[0]}@example.com`, '', k[0] === 5 ? '2026-10-01' : ''])), '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], ['算数', 'k2026n01', '1', 'A', '2027-03-01', ''], ['算数', 'k2026n02', '1', 'B', '2027-04-02', '']], '確定': [['教科', '児童ID', '種別', 'キー', '値'], ['算数', 'k2026n01', '単元', 'かけ算', 'A']], 'メモ': [['種別', '教科', '児童ID', 'キー', '値']], '教科マスタ': [['教科', '時数', '公開'], ['算数', '10', 'true']], '単元マスタ': [['教科', '単元名', '開始No', '終了No', '色', '学期', '評価公開'], ['算数', 'かけ算', '1', '5', '0', '1', 'true']], '設定': [['キー', '値'], ['学級', '3年1組'], ['年度', '2026'], ['教師メール', 'sensei@example.com']], '運用ログ': [['日時', '操作', '対象年度', '実行者', '内容']] });
 const turnWorld = (hw = oldHw(), note = oldNote()) => { const w = april(); w.b[IDS.hw] = hw; w.b[IDS.note] = note; delete w.b[IDS.soc]; delete w.b[IDS.base]; const g = makeGas(code, { books: w.b, now: APR, props: { app_hw: JSON.stringify({ sheet: IDS.hw }), app_note: JSON.stringify({ sheet: IDS.note }) } }), run = (d, go = null) => plain(g.ctx.apiRosterRun(d, go)), sig = r => Object.fromEntries(r.apps.filter(a => a.n && !a.stop).map(a => [a.id, a.sig])); return { b: w.b, hw, note, g, run, push: d => run(d, sig(run(d))) }; };

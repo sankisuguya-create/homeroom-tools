@@ -622,6 +622,23 @@ svg.mini-trend{width:100%;max-width:520px;height:64px;display:block}
       </div>
     </section>
     <section style="margin-top:14px">
+      <h2>新しい年度の名簿に替える</h2>
+      <details class="card" id="ytBox"><summary>自分の組の名簿を貼って、年度を進める</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <p class="note">前の年度の名簿・記録・評定の控えを作ってから、新しい学級の名簿に入れ替える。前の年度は、上の年度の欄で見られる。
+            校務盤で名簿を配る時は、校務盤が同じことをするので要らない。</p>
+          <label class="note" for="ytText">番号・氏名・メールの列を、表からコピーして貼る（メールは後でもよい）</label>
+          <textarea class="txt" id="ytText" rows="6" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box"></textarea>
+          <div class="actions">
+            <input class="txt num" id="ytGrade" inputmode="numeric" placeholder="学年" aria-label="学年">
+            <input class="txt num" id="ytCls" inputmode="numeric" placeholder="組" aria-label="組">
+            <button class="btn" id="ytSee">内容を確かめる</button>
+          </div>
+          <div id="ytOut" role="status"></div>
+        </div>
+      </details>
+    </section>
+    <section style="margin-top:14px">
       <h2>教科</h2>
       <div class="tablecard"><table id="subjTbl"></table></div>
       <div class="actions">
@@ -776,7 +793,7 @@ const SYM_MIGRATION = {
 const $ = id => document.getElementById(id);
 /* 貼り付け一式の版。build.py が dist を作るとき焼き込む。
    サーバが返す build と違ったら、Code.gs と html が別の版で混在している。 */
-const PAGE_BUILD = "BUILD_c41df7c091fa";
+const PAGE_BUILD = "BUILD_537fa0101d39";
 let B = null, subject = null, tab = "unit", unitName = null, term = 0;
 let editUnits = [];
 let unitData = null;                         // 直近の apiUnitTable 応答
@@ -833,7 +850,7 @@ const BUSY_MSG = {
   apiAdoptAll:"採用しています", apiAdoptAllUnits:"全単元の仮値を採用しています",
   apiAdoptRanks:"採用しています",
   apiBulk:"全員に入れています", apiSaveUnits:"単元を保存しています",
-  apiSaveMove:"名簿を直しています", apiAddStudent:"名簿に足しています",
+  apiYearTurn:"年度替わりの内容を確かめています", apiSaveMove:"名簿を直しています", apiAddStudent:"名簿に足しています",
   apiSaveRule:"設定を保存しています", apiSaveSubject:"教科を保存しています",
   apiSetRated:"単元の評価をしています", apiExportTerm:"書き出しています",
   apiExportAllSubjects:"全教科一覧を書き出しています"
@@ -2246,6 +2263,20 @@ $("mvOutGo").onclick = ()=>{
 $("mvInGo").onclick = ()=> call("apiAddStudent",
   [{no:$("mvNo").value, name:$("mvName").value, email:$("mvMail").value, date:$("mvIn").value}], ()=>{
     say("名簿に足した"); $("mvNo").value = $("mvName").value = $("mvMail").value = ""; reload(); });
+
+/* 年度替わり。貼る → 内容を確かめる → 替える。貼り直したら、確かめるところからやり直す */
+function ytForm(){ return {text:$("ytText").value, grade:$("ytGrade").value, cls:$("ytCls").value}; }
+["ytText", "ytGrade", "ytCls"].forEach(id => { $(id).oninput = ()=>{ $("ytOut").innerHTML = ""; }; });
+$("ytSee").onclick = ()=>{
+  const x = ytForm();
+  call("apiYearTurn", [x], r => {
+    if(r.stop){ $("ytOut").innerHTML = '<p class="note"><b>' + esc(r.stop) + '</b></p>'; return; }
+    $("ytOut").innerHTML = '<b>次のことをする</b><ul style="margin:6px 0 10px;padding-left:1.4em;line-height:1.7">' +
+      r.say.map(s => '<li>' + esc(s) + '</li>').join("") + '</ul><button class="btn" id="ytGo">この内容で替える</button>';
+    $("ytGo").onclick = ()=> call("apiYearTurn", [x, r.sig], ()=>{
+      say("新しい年度の名簿に替えた"); $("ytText").value = ""; $("ytOut").innerHTML = ""; $("ytBox").open = false; reload(); });
+  });
+};
 
 function validateUnitEdit(){
   const subj = B.subjects[subject] || {};

@@ -1195,6 +1195,27 @@ ev("archiveYear();");
 ok("日が経てば今年度を普通に保存できる",
    SHEETS["名簿_2031"] && ev("Config.year()") === 2032);
 
+/* ---- 年度替わりを、教師画面だけで行う ---- */
+console.log("\n[年度替わり（教師画面）]");
+{
+  Object.keys(SHEETS).filter(n => /_\d{4}$/.test(n)).forEach(n => { delete SHEETS[n]; });
+  ev("configSet({'年度':2025,'最終保存年度':2024,'最終保存日時':'','学級':'3年1組'}); clearAllCache();");
+  SHEETS["名簿"] = [["児童ID","出席番号","氏名","メール","最初に登校した日","最後に登校する日"], ["a1",1,"旧 一","old1@example.ed.jp","",""], ["a2",2,"旧 二","","","2025-10-01"], ["a3",3,"旧 三","","",""]];
+  SHEETS["記録"] = [SHEETS["記録"][0], ["算数","a1",1,"A",new Date("2025-06-01T09:00:00+09:00"),"old1@example.ed.jp"]];
+  const X = {text:"番号\t氏名\tメール\n1\t新　一\tNEW1@example.ed.jp\n２\t新 二\t", grade:"4", cls:"2"};
+  const before = JSON.stringify(SHEETS), see = ev("apiYearTurn(" + JSON.stringify(X) + ")");
+  ok("見せるだけでは1件も書かない", see.ok && !see.stop && JSON.stringify(SHEETS) === before && /2025年度の控えを作る/.test(see.say[0]) && /4年2組の2人/.test(see.say.join()));
+  const roster = JSON.stringify(SHEETS["名簿"]), rec = JSON.stringify(SHEETS["記録"]);
+  const done = ev("apiYearTurn(" + JSON.stringify(X) + "," + JSON.stringify(see.sig) + ")");
+  ok("控えを作り、年度・学級・名簿が新しくなり、記録は空になる" + (done.ok ? "" : "（" + done.why + "）"), done.ok && JSON.stringify(SHEETS["名簿_2025"]) === roster && JSON.stringify(SHEETS["記録_2025"]) === rec
+     && ev("Config.year()") === 2026 && ev("Config.className()") === "4年2組" && SHEETS["記録"].length === 1
+     && ev("Roster.every().map(s=>s.id+s.name+s.email).join()") === "k2026n01新 一new1@example.ed.jp,k2026n02新 二" && !SHEETS["名簿"][2][5]);
+  ok("記録がまだ無ければ、名簿だけを入れ替え直せる（途中で止まった時の続き）", (() => { const a = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'})"); const b = ev("apiYearTurn({text:'4\\t2\\t1\\t直 一'}," + JSON.stringify(a.sig) + ")"); return b.ok && ev("Roster.every().length") === 1 && ev("Config.year()") === 2026 && !SHEETS["名簿_2026"]; })());
+  SHEETS["記録"].push(["算数","k2026n01",1,"A",new Date("2026-05-01T09:00:00+09:00"),""]);
+  ok("今年度の記録があれば止まる", /入れ替えられません/.test(ev("apiYearTurn(" + JSON.stringify(X) + ")").stop) && ev("apiYearTurn(" + JSON.stringify(X) + ",'x')").ok === false && ev("Roster.every().length") === 1);
+  ok("読めない名簿は、わけを言う", /2回あります/.test(ev("apiYearTurn({text:'1 あ\\n1 い',grade:1,cls:1})").why) && /学年と組/.test(ev("apiYearTurn({text:'1 あ'})").why));
+}
+
 /* ---- テンプレートとして開けるか ----
    doGet は dist の html を createTemplateFromFile で読む。GAS は文字列の中でも
    「<?」をテンプレートの始まりとみなすので、JS に "<?" と書くと、そこから先が
