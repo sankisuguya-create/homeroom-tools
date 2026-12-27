@@ -1,0 +1,38 @@
+# 校務盤の自動更新：main に校務盤の配る物（dist/auto）が入ったら、全部の検査を通した上で release.json（版と指紋）を書く。
+# 学校の読み込み係（apps/homeroom-hub/src/server/Loader.gs）は、それを読んで10分ほどで新しい版にする。
+# つまり、PR のマージが「学校に出してよい」の承認になる。検査が落ちたら release.json は変わらず、学校は前の版のまま。
+name: release-hub
+on:
+  push:
+    branches: [main]
+    paths: ['apps/homeroom-hub/dist/auto/**']
+  workflow_dispatch:
+concurrency:
+  group: release-hub
+  cancel-in-progress: false
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+  release:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: release.json を書いて push
+        run: |
+          node scripts/release-hub.mjs "$GITHUB_SHA"
+          cat apps/homeroom-hub/release.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add apps/homeroom-hub/release.json
+          git commit -m "校務盤の release.json を更新（${GITHUB_SHA::7}）[skip ci]"
+          # 検査の間に、ほかの変更が main に入っていてもよいように、取り込んでから送る
+          for i in 1 2 3; do git pull --rebase --quiet origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1

@@ -1,0 +1,87 @@
+// 読み込み係（GAS に貼る Loader.gs）の試験：node --test apps/homeroom-hub/tests/loader.test.mjs（先に python3 scripts/build.py）
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+const at = p => fileURLToPath(new URL('../' + p, import.meta.url)), read = p => fs.readFileSync(at(p), 'utf8');
+const loader = read('dist/gas/Loader.gs'), NAMES = ['server.js', 'Index.html', 'Clock.html', 'Group.html'], REAL = Object.fromEntries(NAMES.map(n => [n, read('dist/auto/' + n)]));
+const sha = t => crypto.createHash('sha256').update(t).digest('hex'), A = 'a'.repeat(40), B = 'b'.repeat(40);
+const make = (ver, at, text) => ({ rel: { ver, at, files: Object.fromEntries(NAMES.map(n => [n, sha(text[n])])) }, text });
+const small = tag => ({ 'server.js': `function hubOpen_(){ return HtmlService.createHtmlOutput(hubFile_("Index")); } function apiWho(x){ return "${tag}" + (x || ""); } function secret_(){ return 1; }`, 'Index.html': '校務盤 ' + tag, 'Clock.html': 'c' + tag, 'Group.html': 'g' + tag });
+// 網・一時保存・プロパティは、何回開いても残る。GAS の中の変数は、開くたびに消える
+function world(...sets) {
+  const w = { main: sets.at(-1), sets: Object.fromEntries(sets.map(s => [s.rel.ver, s])), cache: {}, props: {}, got: [], down: {}, big: 0 };
+  const bytes = b => [...b].map(x => x > 127 ? x - 256 : x), blob = b => ({ getBytes: () => bytes(b), getDataAsString: () => b.toString('utf8'), b }), buf = a => typeof a === 'string' ? Buffer.from(a, 'utf8') : Buffer.from(a.map(x => x & 255));
+  const reply = (code, t = '') => ({ getResponseCode: () => code, getContentText: () => t });
+  const net = url => {
+    w.got.push(url);
+    if (url.startsWith('https://raw.githubusercontent.com/')) { if (w.down.raw) throw new Error('止まっている'); return w.main ? reply(200, typeof w.main === 'string' ? w.main : JSON.stringify(w.main.rel)) : reply(404); }
+    const m = /^https:\/\/cdn\.jsdelivr\.net\/gh\/sankisuguya-create\/homeroom-tools@([0-9a-f]{40})\/apps\/homeroom-hub\/dist\/auto\/([\w.]+)$/.exec(url); assert.ok(m, url);
+    return w.down.cdn ? reply(503) : w.sets[m[1]] ? reply(200, w.sets[m[1]].text[m[2]]) : reply(404);
+  };
+  const put = (o, k, v, max) => { assert.ok(Buffer.byteLength(String(v)) <= max, k + ' が大きすぎる'); o[k] = String(v); };
+  w.run = (f, ...a) => {
+    const ctx = vm.createContext({
+      console: { log: s => (w.log = (w.log || '') + s + '\n'), error: () => {} },
+      UrlFetchApp: { fetch: (u, o) => { assert.deepEqual(Object.keys(o), ['muteHttpExceptions']); return net(u); }, fetchAll: l => l.map(o => { assert.deepEqual(Object.keys(o).sort(), ['muteHttpExceptions', 'url']); return net(o.url); }) },
+      CacheService: { getScriptCache: () => ({ get: k => w.cache[k] ?? null, getAll: l => Object.fromEntries(l.filter(k => k in w.cache).map(k => [k, w.cache[k]])), put: (k, v) => put(w.cache, k, v, 1e5), putAll: o => Object.keys(o).forEach(k => put(w.cache, k, o[k], 1e5)), remove: k => delete w.cache[k] }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: k => w.props[k] ?? null, getProperties: () => ({ ...w.props }), setProperty: (k, v) => put(w.props, k, v, 9216), setProperties: o => Object.keys(o).forEach(k => put(w.props, k, o[k], 9216)), deleteProperty: k => delete w.props[k] }), getUserProperties: () => ({ getProperties: () => ({}) }) },
+      LockService: { getScriptLock: () => ({ tryLock: () => !w.busy, releaseLock: () => {} }) },
+      ScriptApp: { getService: () => ({ getUrl: () => 'http://hub.test/' }) },
+      HtmlService: { createHtmlOutput: s => ({ s, getContent: () => s, setTitle() { return this; }, addMetaTag() { return this; }, setFaviconUrl() { return this; } }) },
+      Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => bytes(crypto.createHash('sha256').update(t, 'utf8').digest()), newBlob: d => blob(buf(d)), gzip: b => blob(zlib.gzipSync(b.b)), ungzip: b => blob(zlib.gunzipSync(b.b)), base64Encode: b => buf(b).toString('base64'), base64Decode: s => bytes(Buffer.from(s, 'base64')) },
+    });
+    vm.runInContext(loader, ctx); const r = ctx[f](...a); return r && r.getContent ? r.getContent() : r;
+  };
+  w.later = () => { delete w.cache['hub:rel']; }; // 5分たった
+  return w;
+}
+const one = () => make(A, '2026-12-27T01:00:00Z', small('1')), two = () => make(B, '2026-12-27T02:00:00Z', small('2'));
+
+test('本物の配る物で開く。2回目は、どこからも取らない', () => {
+  const w = world(make(A, '2026-12-27T01:00:00Z', REAL)), s = w.run('doGet');
+  assert.match(s, /<title>校務盤/); assert.ok(s.includes(`"rel":"${A}"`)); assert.equal(w.got.length, 5); w.got.length = 0;
+  assert.equal(w.run('doGet'), s); assert.match(w.run('doGet', { parameter: { app: 'clock' } }), /<title>教室の時計/); assert.deepEqual(w.got, []);
+  assert.ok(Object.entries(w.props).reduce((n, [k, v]) => n + k.length + v.length, 0) < 450000); // スクリプト プロパティは全部で500KBまで
+});
+test('新しい版が出たら替わる。開いたままの画面は、その画面の版で動く', () => {
+  const w = world(one()); assert.equal(w.run('doGet'), '校務盤 1');
+  w.sets[B] = w.main = two(); assert.equal(w.run('doGet'), '校務盤 1'); w.later();
+  assert.equal(w.run('doGet'), '校務盤 2'); assert.equal(w.run('hubCall', A, 'apiWho', ['!']), '1!'); assert.equal(w.run('hubCall', '', 'apiWho'), '2');
+  assert.equal(w.run('hubCall', 'c'.repeat(40), 'apiWho'), '2'); // 知らない版は取りに行かない
+  assert.ok(!w.got.some(u => u.includes('cccc')));
+});
+test('指紋の合わない物は動かさず、最後に動いた版で開く', () => {
+  const w = world(one()); w.run('doGet'); const t = two(); t.text = { ...t.text, 'server.js': 'function hubOpen_(){ throw new Error("改変") }' };
+  w.sets[B] = w.main = t; w.later(); assert.equal(w.run('doGet'), '校務盤 1');
+  const n = world(t); assert.match(n.run('doGet'), /指紋が合わない/); assert.ok(!n.props.HUB_COPY);
+});
+test('GitHub・jsDelivr が止まっても、最後に動いた版で開く', () => {
+  const w = world(one()); w.run('doGet'); w.cache = {}; w.down = { raw: 1, cdn: 1 };
+  assert.equal(w.run('doGet'), '校務盤 1'); assert.equal(w.run('hubCall', A, 'apiWho'), '1');
+  w.props['copy:server.js:0'] = 'こわれた'; assert.match(w.run('doGet'), /開けません/);
+  const n = world(one()); n.down = { raw: 1 }; assert.match(n.run('doGet'), /GitHub に届きません/);
+});
+test('古い一覧・壊れた一覧が返っても、版は戻らない', () => {
+  const w = world(one(), two()); w.run('doGet'); w.main = w.sets[A]; w.later(); assert.equal(w.run('doGet'), '校務盤 2');
+  for (const bad of ['', '{}', '{"ver":"main"}', JSON.stringify({ ...one().rel, files: { 'server.js': 'x' } })]) { w.main = bad; w.later(); assert.equal(w.run('doGet'), '校務盤 2'); }
+});
+test('固定：HUB_PIN の版で止まり、消すと自動に戻る。戻せない版は断る', () => {
+  const w = world(one()); w.run('doGet'); w.sets[B] = w.main = two(); w.later(); w.run('doGet');
+  w.props.HUB_PIN = A; assert.equal(w.run('doGet'), '校務盤 1'); w.run('hubCheck'); assert.match(w.log, /固定中/); assert.ok(w.log.includes(B));
+  delete w.props.HUB_PIN; w.later(); assert.equal(w.run('doGet'), '校務盤 2');
+  w.props.HUB_PIN = 'main'; assert.match(w.run('doGet'), /HUB_PIN/);
+});
+test('画面から呼べるのは api で始まる関数だけ', () => {
+  const w = world(one()); for (const n of ['secret_', 'eval', 'hubCheck', 'apiNone', 'constructor', 'doGet']) assert.throws(() => w.run('hubCall', A, n, []), /ありません/, n);
+});
+test('ほかの人が写しを書いている間も開ける', () => { const w = world(one()); w.busy = true; assert.equal(w.run('doGet'), '校務盤 1'); assert.ok(!w.props.HUB_COPY); });
+test('release.json を書く道具：指紋は、配る物の中身と一致する', () => {
+  const out = path.join(os.tmpdir(), 'hub-release-' + process.pid + '.json'); try { execFileSync('node', [at('../../scripts/release-hub.mjs'), A, out]); const r = JSON.parse(fs.readFileSync(out, 'utf8')); assert.equal(r.ver, A); for (const n of NAMES) assert.equal(r.files[n], sha(REAL[n])); } finally { fs.rmSync(out, { force: true }); }
+});

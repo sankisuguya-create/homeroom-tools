@@ -13,6 +13,10 @@ test('書き込む命令は、名簿を配る1か所（HubRoster.write と put�
   for (const w of ['setValue', 'clearContent', 'insertRows']) assert.ok(!only.includes(w), w);
   for (const w of ['appendRow', 'insertSheet', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!body.includes(w), w);
 });
+test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
+  const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
+  assert.equal(boot(1).old, false); assert.equal(boot(0).old, true); assert.equal(boot(1).rel, 'f'.repeat(40));
+});
 test('画面から呼べる関数は function で宣言している', () => {
   const called = [...new Set([...distHtml().matchAll(/call\(\s*"(\w+)"/g)].map(m => m[1]))]; assert.ok(called.length >= 3, called.join());
   for (const f of called) assert.match(code, new RegExp('^function ' + f + '\\(', 'm'));
@@ -77,12 +81,11 @@ test('配置：広さと置き場を覚え、読めない物は書かない。nu
   assert.deepEqual(JSON.parse(g.props.board), b); assert.equal(plain(g.ctx.apiSaveBoard(null)).board, null); assert.equal(g.props.board, undefined);
 });
 
-test('中に入っているアプリ：?app= で開き、貼り忘れは伝え、知らない記号は校務盤を開く', () => {
+test('中に入っているアプリ：?app= で開き、知らない記号は校務盤を開く', () => {
   const g = makeGas(code, { html: distHtml(), now: NOW }), ask = app => g.ctx.doGet({ parameter: { app } });
   for (const [id, title] of [['clock', '教室の時計'], ['grp', 'グループ分け']]) { const o = ask(id); assert.equal(o.title, title); assert.match(o.getContent(), new RegExp('<title>' + title)); assert.match(o.icon, new RegExp('@[0-9a-f]{40}/shared/icons/favicon/' + id + '\\.png$')); }
   for (const x of ['', 'zzz', 'toString', '__proto__']) assert.equal(ask(x).title, '校務盤');
   assert.equal(g.ctx.doGet().title, '校務盤');
-  assert.match(makeGas(code, { html: distHtml(), pages: {} }).ctx.doGet({ parameter: { app: 'grp' } }).getContent(), /「Group」という名前の HTML がありません/);
   assert.match(g.ctx.doGet().getContent(), /"self":"http:\/\/hub\.test\/"/);
 });
 

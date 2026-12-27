@@ -7,14 +7,13 @@ var MODEL = null, STATUS = {}, readAt = 0, reading = false;
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 
-/* サーバーの関数を呼ぶ。名前の打ち間違い・貼り忘れは、黙って止まらず画面に出す */
+/* サーバーの関数を呼ぶ。名前の打ち間違いは、黙って止まらず画面に出す（読み込み係が、無い名前を断る） */
 function call(name, args, ok, ng) {
   var run = window.google && google.script && google.script.run;
   function bad(e) { var t = String((e && e.message) || e).replace(/^(Error|Exception):\s*/, ""); if (ng) ng(t); else toast(t); }
   if (!run) return bad("この画面は、Apps Scriptのウェブアプリとして開いてください");
   run = run.withSuccessHandler(ok).withFailureHandler(bad);
-  if (typeof run[name] !== "function") return bad("サーバーに " + name + " がありません（画面の版 " + HUB_WANT + "・サーバーの版 " + BOOT.ver + "）。Code.gs を貼り直してください");
-  run[name].apply(run, args);
+  run.hubCall(BOOT.rel || "", name, args); /* 画面と同じ版のサーバー側で動かす（src/server/Loader.gs） */
 }
 
 function measure(l) {
@@ -202,5 +201,5 @@ window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: funct
 
 $("brand").firstChild.src = REAL.hub;
 look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
-if (window.google && BOOT.ver !== HUB_WANT) { $("stop").hidden = false; $("stop").textContent = "貼ったファイルの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。Code.gs と Index.html を、同じ回の物に貼り直してください"; }
+if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
 refresh(true);

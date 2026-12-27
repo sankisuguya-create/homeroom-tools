@@ -49,7 +49,7 @@ node --test apps/group-maker/tests/core.test.mjs
 node apps/group-maker/tests/ui.test.mjs
 node --test apps/sociometry/tests/core.test.mjs
 node apps/sociometry/tests/ui.test.mjs
-node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs
+node --test apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs
 node apps/homeroom-hub/tests/ui.test.mjs
 node --test shared/icons/tab-icon.test.mjs
 ```

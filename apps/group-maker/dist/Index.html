@@ -625,7 +625,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   /* ---- 校務盤の名簿（校務盤の中で開いた時だけ） ----
      開くたびに読んで、同じにする。直すのは校務盤の側。手で貼った・直した時は切れて、手の名簿を守る */
   var hwState = ''; // ''＝校務盤の外、read＝読んでいる、ok、none＝まだ貼っていない、old＝昨年度の名簿、err
-  function hwRun() { var r = window.google && google.script && google.script.run; return r && typeof r.apiRoster === 'function' ? r : null; }
+  function hwRun() { var r = window.google && google.script && google.script.run; return r && typeof r.hubCall === 'function' ? r : null; }
   function hwUi(say) {
     var has = hwState && hwState !== 'none' && hwState !== 'old';
     $('fromHw').hidden = !has;
@@ -645,7 +645,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
       hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
     }).withFailureHandler(function (e) {
       hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
-    }).apiRoster();
+    }).hubCall('', 'apiRoster', []);
   }
   function hwTake(list) {
     var next = list.map(function (x) { return { key: '-' + x[0], no: x[0], name: x[1], disp: String(x[0]) }; });
