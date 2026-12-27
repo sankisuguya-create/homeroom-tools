@@ -48,13 +48,13 @@ test('提出物：ちがうファイルは知らせ、まだ使っていない�
   assert.equal(ask({ ...none, [name]: [rows[0], ...['ア', 'イ', '', 'エ'].map((n, i) => ['g' + i, n, '', '', '2026-05-01', '', '', '1', ''])] }).rest, '全員そろっていない提出物が4件（ア、イ、名前なし ほか）');
   assert.match(ask({ ...none, [name]: rows.map((x, i) => i ? [...x.slice(0, 7), Array.from({ length: 40 }, (_, k) => k + 1).join(','), ''] : x) }).say, /全員そろいました/);
 });
-test('ノート評価：学級の半数が終わりまで書いた単元だけを数え、評価した単元は残りに入れない', () => {
+test('ノート評価：1人でも終わりまで書いた単元だけを数え、評価した単元は残りに入れない', () => {
   const kids = Array.from({ length: 10 }, (_, i) => 'k' + (i + 1)), rec = (s, id, no) => [s, id, String(no), 'A', '', ''];
   const old = Array.from({ length: 500 }, () => rec('国語', 'k1', 1)); // 400行より前の記録も数える
   const b = {
     '設定': [['キー', '値'], ['年度', '2026']], '名簿': [['児童ID', '出席番号', '氏名', 'メール'], ...kids.map((k, i) => [k, String(i + 1), '児童' + i, k + '@example.com'])],
     '単元マスタ': [['教科', '単元名', '開始No', '終了No', '色', '学期', '評価公開'], ['算数', 'わり算', '1', '8', '', '1', 'FALSE'], ['算数', '円と球', '9', '15', '', '1', 'FALSE'], ['国語', '詩', '1', '3', '', '1', 'TRUE'], ['社会', '町', '1', '3', '', '1', '']],
-    '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], ...kids.slice(0, 5).map(k => rec('算数', k, 9)), ...kids.slice(0, 4).map(k => rec('算数', k, 15)), ...kids.map(k => rec('国語', k, 3)), ...old, ...kids.slice(0, 4).map(k => rec('社会', k, 3)), rec('社会', 'いない子', 3), ['社会', 'k9', '3', '', '', '']]
+    '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], rec('算数', 'k2', 8), ...kids.map(k => rec('算数', k, 7)), rec('算数', 'k3', 14), ...kids.map(k => rec('国語', k, 3)), ...old, ...kids.map(k => rec('社会', k, 2)), rec('社会', 'いない子', 3), ['社会', 'k9', '3', '', '', '']]
   };
   const g = makeGas(code, { books: { [ID]: b }, now: NOW }), ask = () => plain(g.ctx.apiStatus([{ id: 'n', read: 'notes', sheet: ID }])).apps.n, r = ask();
   assert.equal(r.left, 1); assert.equal(r.rest, '評価がまだの単元が1つ（算数「わり算」）'); assert.deepEqual(r.cells, { n: 2, cols: 2, on: [0] });

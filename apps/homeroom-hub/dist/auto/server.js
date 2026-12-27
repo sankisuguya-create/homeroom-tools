@@ -200,20 +200,19 @@ var HubRead = (function () {
   }
 
   /* ノート評価：終わったのに、まだ「単元の評価をする」を押していない単元。列の並びは note-assessment/gas/src/Setup.gs の SETUP_SHEETS が正本。
-     終わった＝その単元の終了No以降に、名簿の半数以上が書いている（半数は、根拠のない目安。書き忘れの児童がいても、学級が進めば終わりとみなす）。記号の中身・平均は返さない */
+     終わった＝名簿の児童が1人でも、その単元の終了No（かその後）まで書いている（利用者の決定 2026-12）。記号の中身・平均は返さない */
   function notes(sheet, today) {
     need(sheet("単元マスタ"), "単元マスタ"); need(sheet("名簿"), "名簿");
-    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, kids = 0, far = {}, wait = [], done = 0;
+    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, far = {}, wait = [], done = 0;
     (sheet("設定") || []).forEach(function (r) { if (str(r[0]) === "年度") y = num(r[1]) || 0; });
     if (y && y < fy) return { say: "ノート評価が" + y + "年度のままです" };
-    body(sheet("名簿")).forEach(function (r) { var id = str(r[0]); if (id && !kid[id]) { kid[id] = true; kids++; } });
+    body(sheet("名簿")).forEach(function (r) { var id = str(r[0]); if (id) kid[id] = true; });
     body(need(sheet("記録", 4), "記録")).forEach(function (r) {
       var s = str(r[0]), id = str(r[1]), n = num(r[2]); if (!s || !kid[id] || !n || !str(r[3])) return;
-      far[s] = far[s] || {}; if (!(far[s][id] >= n)) far[s][id] = n;
+      far[s] = Math.max(far[s] || 0, n);
     });
     body(sheet("単元マスタ")).forEach(function (r) {
-      var f = far[str(r[0])], to = num(r[3]); if (!f || !to || !str(r[1])) return;
-      if (Object.keys(f).filter(function (id) { return f[id] >= to; }).length * 2 < kids) return;
+      var to = num(r[3]); if (!to || !str(r[1]) || !(far[str(r[0])] >= to)) return;
       if (str(r[6]).toUpperCase() === "TRUE") done++; else wait.push((str(r[0]) + "「" + str(r[1]) + "」").replace(/\s+/g, " ").slice(0, 20));
     });
     var n = wait.length, all = Math.min(24, n + done), on = []; for (var i = 0; i < Math.min(n, 24); i++) on.push(i);
