@@ -115,10 +115,16 @@ function apiStatus(list) {
   return { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
 }
 
+/* シートを開けないわけ。Google の文も付ける（許可の不足・相手の権限・Excel のままを、同じ文にしない） */
+function hubWhy_(e, can) {
+  var m = String(e && e.message || e).replace(/\s+/g, " ").trim();
+  if (/auth\/spreadsheets|指定された権限|permissions are not sufficient/i.test(m)) return "校務盤に、スプレッドシートの許可が付いていません。許可し直してください。許可の画面にスプレッドシートが出ない時は、配った人が appsscript.json を貼り、新バージョンで公開し直します";
+  return "シートを開けません。" + can + "権限がないか、消したか、Excel のままのファイルです（" + m.slice(0, 90) + "）";
+}
 /* 1冊を開き、シートの中身を返す関数を作る。同じシートは1回しか読まない */
 function hubBook_(id) {
   var ss, memo = {};
-  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error("シートを開けません。消したか、見る権限がないようです"); }
+  try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error(hubWhy_(e, "見る")); }
   return function (name) {
     if (memo[name] !== undefined) return memo[name];
     var sh = ss.getSheetByName(name); if (!sh) return (memo[name] = null);
@@ -504,7 +510,7 @@ function hubGive_(all) {
      go    … null＝見せるだけ（1件も書かない）／{ アプリ: 見せた時の印 }＝書く。印が違う（見せた後に相手が変わった）アプリには書かず、いまの差を見せ直す */
 function apiRosterRun(draft, go) {
   var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), books = {}, bad = {}, apps = hubGive_(all), me;
-  apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = "シートを開けません。消したか、編集する権限がないようです"; } });
+  apps.forEach(function (a) { if (a.sheet) try { books[a.id] = SpreadsheetApp.openById(a.sheet); } catch (e) { bad[a.id] = hubWhy_(e, "編集する"); } });
   if (draft === "hw") {
     if (!books.hw) throw new Error(bad.hw || "宿題チェックの、記録のスプレッドシートのURLが未登録です。");
     var v = hubBook_(apps.filter(function (a) { return a.id === "hw"; })[0].sheet), r1 = (v("名簿") || []).slice(1).filter(function (r) { return String(r[0]).indexOf("@") >= 0 || r[0] === ""; })[0] || [];

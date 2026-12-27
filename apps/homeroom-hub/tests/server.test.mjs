@@ -221,3 +221,9 @@ test('年度替わり：ノート評価と人間関係分析は、前の年度�
 test('持ち上がり：氏名が同じでも、宿題チェックの学年と組を直す', () => {
   const w = world({ hw: hwBook(many(5).map(k => ['', '4', '2', k[0], k[1]])) }); w.push(D(many(5))); assert.ok(w.b.hw['名簿'].slice(1).every(r => r[1] === '5' && r[2] === '1'));
 });
+test('シートを開けないわけ：Google の文を付け、許可が付いていない時は、相手の権限と言い分ける', () => {
+  const g = makeGas(code, { books: {}, now: NOW });
+  assert.match(g.ctx.hubWhy_(new Error('You do not have permission to access the requested document.'), '見る'), /見る権限がないか.*requested document/);
+  for (const m of ['Specified permissions are not sufficient to call SpreadsheetApp.openById. Required permissions: https://www.googleapis.com/auth/spreadsheets', '指定された権限では SpreadsheetApp.openById を呼び出すことができません。']) assert.match(g.ctx.hubWhy_(new Error(m), '見る'), /許可し直して/);
+  assert.ok(g.ctx.hubWhy_(new Error('x'.repeat(500)), '編集する').length < 160);
+});

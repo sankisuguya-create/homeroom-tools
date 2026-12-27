@@ -25,7 +25,9 @@ h1{font-size:18px;margin:0;flex:1;white-space:nowrap}
 #when{width:104px;text-align:right;color:var(--sub);font-size:13px;line-height:1.3;white-space:pre-line}#when.old{color:var(--amber)}
 main{position:relative;overflow:hidden;background:var(--board)}
 svg{display:block;width:100%;height:100%}
-.key{cursor:pointer;outline:none;touch-action:manipulation}
+#s{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#home{position:absolute;right:8px;top:8px;padding:0 12px;background:var(--bg)}
+.key{cursor:pointer;outline:none}
 .name{font-weight:700;fill:var(--ink);text-anchor:middle}
 .num{font-weight:800;fill:var(--amber);text-anchor:middle}
 #list{position:absolute;inset:0;overflow:auto;background:var(--bg);margin:0;padding:0 16px;list-style:none}
@@ -42,12 +44,12 @@ footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;g
 #done{background:var(--ink);color:var(--bg);border-color:var(--ink);height:52px;font-size:16px}#done:active{background:var(--sub)}#done:disabled{background:none;color:var(--sub);border-color:var(--line)}
 #undo{height:52px}#undo:disabled{visibility:hidden}
 [hidden]{display:none!important}
-/* 横向きなど低い画面では、キーを縮めず、縦に送る */
-@media(max-height:520px){html,body{height:auto}body{overflow:auto}#app{height:auto;grid-template-rows:auto 360px auto}}
+/* 横向きは、盤を左いっぱいに置き、ほかを右に寄せる */
+@media(max-height:520px) and (min-aspect-ratio:1/1){#app{max-width:none;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 340px}main{grid-area:1/1/3/2}header{grid-area:1/2}footer{grid-area:2/2;align-content:end}#next{height:96px}}
 </style></head><body>
 <div id="app">
 <header><h1>更新盤</h1><div class="seg" role="group" aria-label="見せ方"><button id="v1" aria-pressed="true">盤</button><button id="v2" aria-pressed="false">一覧</button></div><div id="when" role="status"></div></header>
-<main><svg id="s" role="group" aria-label="アプリの盤"></svg><ul id="list" hidden></ul></main>
+<main><svg id="s" role="group" aria-label="アプリの盤"></svg><button id="home" hidden>もとの角度</button><ul id="list" hidden></ul></main>
 <footer><div id="next" aria-live="polite"><img alt=""><div><b>読み込んでいます</b><p class="warn"></p><p id="goods"></p></div></div><div class="act"><button id="done"></button><button id="undo" disabled>取り消す</button></div></footer>
 </div>
 <script>
@@ -102,11 +104,14 @@ const HUB = LEDGER.links[0][0], LINKS = LEDGER.links.map(l => l[1]), link = i =>
 const fresh = () => { APPS = Core.merge(LEDGER, data, rec); };
 const save = () => { past = past.slice(-20); if (!keep(KEEP, {rec, past})) said = 'この端末に記録を残せません（プライベートブラウズなど）'; };
 
-/* ── 盤（縦長。向きは固定し、3列が画面の幅に収まる大きさを画面から決める） ── */
+/* ── 盤（はじめの向きで、3列が画面の幅に収まる大きさを画面から決める。角度と大きさは、校務盤と同じ操作で変えられる） ── */
 const SYNC = 'M19 11a7 7 0 0 0-12.5-3.5M5 4v4h4M5 13a7 7 0 0 0 12.5 3.5M19 20v-4h-4';
-const NS = 'http://www.w3.org/2000/svg', YAW = 8 * Math.PI / 180, ST = .8, CT = .6, C = Math.cos(YAW), SN = Math.sin(YAW);
+const NS = 'http://www.w3.org/2000/svg', RAD = Math.PI / 180, HOME = {yaw: 8, tilt: Math.asin(.8) / RAD, z: 1}, TILT = [40, 90], ZOOM = [.6, 5];
+/* view.z＝全体が収まる大きさの何倍か、view.at＝(OX, OY) に来る盤の上の点。quarter＝字と絵を起こす向き（90度ごと） */
+let view = {...HOME, at: [0, 0]}, ST, CT, C, SN, quarter = 0, scale = 1, shift = [0, 0];
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (n, at, p) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, at[k]); p && p.append(e); return e; };
-let W = 390, H = 560, K, PX, ROW, STEP, OX, OY, KEYS = {}, floor, marks;
+let W = 390, H = 560, K, PX, ROW, STEP, OX, OY, KEYS = {}, scene, grid, floor, marks;
 const P = (x, y, h = 0) => [OX + x * C - y * SN, OY + (x * SN + y * C) * ST - h * CT];
 const d = (p, z = 1) => 'M' + p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + (z ? 'Z' : '');
 const at = c => [(c[0] - 1) * PX, ROW[c[1]]];
@@ -120,9 +125,37 @@ function hull(p) {
   const half = q => { const o = []; q.forEach(c => { while (o.length > 1 && (o.at(-1)[0] - o.at(-2)[0]) * (c[1] - o.at(-2)[1]) - (o.at(-1)[1] - o.at(-2)[1]) * (c[0] - o.at(-2)[0]) <= 0) o.pop(); o.push(c); }); o.pop(); return o; };
   return half(p).concat(half(p.reverse()));
 }
+function aim(v) {
+  ST = Math.sin(v.tilt * RAD); CT = v.tilt > 89.9 ? 0 : Math.cos(v.tilt * RAD); C = Math.cos(v.yaw * RAD); SN = Math.sin(v.yaw * RAD);
+  if (Math.abs(v.yaw - quarter) > 50) quarter = Math.round(v.yaw / 90) * 90; /* 45度ちょうどで、行き来させない */
+}
+/* いまの向きに、全部を置き直す */
+function pose() {
+  aim(view);
+  const hw = PX + K / 2, hh = ROW.at(-1) + K / 2, X = hw * Math.abs(C) + hh * Math.abs(SN), Y = (hw * Math.abs(SN) + hh * Math.abs(C)) * ST, z = view.z;
+  /* 回しても、全体が画面に収まる大きさにする */
+  const f = Math.min(1, (W / 2 - 4) / X, (H - OY - 4) / Y, (OY - 4) / (Y + STEP * MAXUP * CT)), room = Math.max(0, 1 - 1 / z);
+  view.at = [clamp(view.at[0], -hw * room, hw * room), clamp(view.at[1], -hh * room, hh * room)];
+  scale = f * z; const q = P(...view.at); shift = [OX - q[0] * scale, OY - q[1] * scale];
+  scene.setAttribute('transform', `translate(${shift[0].toFixed(2)} ${shift[1].toFixed(2)}) scale(${scale.toFixed(4)})`);
+  let g = ''; for (let i = -14; i <= 14; i++) { const u = i * PX / 2; g += d([P(u, -900), P(u, 900)], 0) + d([P(-900, u), P(900, u)], 0); }
+  grid.setAttribute('d', g);
+  const ks = Object.values(KEYS), far = k => k.x * SN + k.y * C, order = ks.slice().sort((a, b) => far(a) - far(b));
+  if (order.some((k, i) => k.n !== i)) order.forEach((k, i) => { k.n = i; scene.insertBefore(k.g, marks); });
+  ks.forEach(k => { face(k); put(k); }); wires();
+  $('home').hidden = ['yaw', 'tilt', 'z'].every(n => Math.abs(view[n] - HOME[n]) < .01);
+}
+/* 画面の (x, y) の下にある、盤の上の点 */
+const under = (x, y) => { const a = ((x - shift[0]) / scale - OX), b = ((y - shift[1]) / scale - OY) / ST; return [a * C + b * SN, -a * SN + b * C]; };
+/* (x, y) の下の点を、(x2, y2) へ持って行きながら、大きさを変える */
+function zoom(x, y, r, x2 = x, y2 = y) {
+  const p = under(x, y); view.z = clamp(view.z * r, ...ZOOM); if (r !== 1 && Math.abs(view.z - 1) < .02) view.z = 1;
+  pose(); const q = under(x2, y2); view.at = [view.at[0] + p[0] - q[0], view.at[1] + p[1] - q[1]]; pose();
+}
 function fit() {
   const b = $('s').getBoundingClientRect(); if (!b.width) return;
   W = b.width; H = b.height; $('s').setAttribute('viewBox', `0 0 ${W} ${H}`);
+  aim(HOME);
   /* 幅からキーの大きさ、残った高さから行の間を出す。いちばん高いキーの分は、はじめから上に空けておく */
   K = Math.min(116, W * .24, H / (ROWS * 1.48));
   let g = K * 1.5, up, mid;
@@ -137,24 +170,30 @@ function fit() {
   build();
 }
 function build() {
-  const s = $('s'); s.replaceChildren(); KEYS = {};
-  const grid = el('g', {stroke: '#24487a', 'stroke-width': 1}, s);
-  for (let i = -14; i <= 14; i++) { const u = i * PX / 2; el('path', {d: d([P(u, -900), P(u, 900)], 0)}, grid); el('path', {d: d([P(-900, u), P(900, u)], 0)}, grid); }
-  floor = el('g', {fill: 'none', 'stroke-linejoin': 'round'}, s);
-  APPS.slice().sort((a, b) => a.cell[1] - b.cell[1] || a.cell[0] - b.cell[0]).forEach(a => {
-    const [x, y] = at(a.cell), g = el('g', {class: 'key', role: 'button', tabindex: 0}, s), r = ring(x, y, K, K * .22);
-    const k = {x, y, r, g, h: k0(a), wall: el('path', {fill: a.auto ? '#259072' : '#4a4b53', stroke: '#07101f', 'stroke-width': 1}, g), up: el('g', {}, g)}, q = P(x, y);
-    el('path', {class: 'top', d: d(r.map(p => P(...p))), fill: '#1d1e24', stroke: a.auto ? 'var(--auto)' : '#8d95a5', 'stroke-width': a.auto ? 2.6 : 1.2}, k.up);
-    if (a.auto) { const o = P(x - K * .34, y - K * .32), z = K * .2 / 24; el('path', {d: SYNC, transform: `translate(${o[0] - 12 * z} ${o[1] - 12 * z}) scale(${z})`, fill: 'none', stroke: 'var(--auto)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, k.up); }
-    const z = K * .46, m = `matrix(${C} ${SN * ST} ${-SN} ${C * ST} ${q[0]} ${q[1]})`;
-    k.pic = el('image', {href: PIC[a.id], x: -z / 2, y: -z * .82, width: z, height: z, transform: m}, k.up);
-    const tilt = `rotate(${Math.atan2(SN * ST, C) * 57.3} `, n = P(x, y + K * .33), fs = Math.min(14, K * .84 / Math.max(5, a.name.length));
-    el('text', {class: 'name', x: n[0], y: n[1] + 4, 'font-size': fs, transform: tilt + n + ')'}, k.up).textContent = a.name;
-    const c = P(x + K * .36, y - K * .3); k.num = el('text', {class: 'num', x: c[0], y: c[1] + 6, 'font-size': 16}, k.up);
-    g.addEventListener('click', () => press(a.id)); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(a.id); } });
-    KEYS[a.id] = k; put(k);
+  const s = $('s'); s.replaceChildren(); KEYS = {}; scene = el('g', {}, s);
+  grid = el('path', {fill: 'none', stroke: '#24487a', 'stroke-width': 1}, scene);
+  floor = el('g', {fill: 'none', 'stroke-linejoin': 'round'}, scene);
+  APPS.forEach(a => {
+    const [x, y] = at(a.cell), g = el('g', {class: 'key', role: 'button', tabindex: 0}, scene), r = ring(x, y, K, K * .22), z = K * .46;
+    const k = {a, x, y, r, g, h: k0(a), wall: el('path', {fill: a.auto ? '#259072' : '#4a4b53', stroke: '#07101f', 'stroke-width': 1}, g), up: el('g', {}, g)};
+    k.top = el('path', {class: 'top', fill: '#1d1e24', stroke: a.auto ? 'var(--auto)' : '#8d95a5', 'stroke-width': a.auto ? 2.6 : 1.2}, k.up);
+    if (a.auto) k.sync = el('path', {d: SYNC, fill: 'none', stroke: 'var(--auto)', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'}, k.up);
+    k.pic = el('image', {href: PIC[a.id], x: -z / 2, y: -z * .82, width: z, height: z}, k.up);
+    k.name = el('text', {class: 'name', y: 4, 'font-size': Math.min(14, K * .84 / Math.max(5, a.name.length))}, k.up); k.name.textContent = a.name;
+    k.num = el('text', {class: 'num', 'font-size': 16}, k.up);
+    g.addEventListener('click', () => { if (!moved) press(a.id); }); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(a.id); } });
+    KEYS[a.id] = k;
   });
-  marks = el('g', {'pointer-events': 'none'}, s); paint();
+  marks = el('g', {'pointer-events': 'none'}, scene); paint(); pose();
+}
+/* キーの上の面：字と絵は、いま手前になっている辺に向けて起こす */
+function face(k) {
+  const t = (view.yaw - quarter) * RAD, c = Math.cos(t), s = Math.sin(t), qc = Math.cos(quarter * RAD), qs = Math.sin(quarter * RAD), on = (u, v) => P(k.x + u * qc + v * qs, k.y - u * qs + v * qc), q = on(0, 0), n = on(0, K * .33), m = on(K * .36, -K * .3);
+  k.top.setAttribute('d', d(k.r.map(p => P(...p))));
+  k.pic.setAttribute('transform', `matrix(${c} ${s * ST} ${-s} ${c * ST} ${q[0]} ${q[1]})`);
+  k.name.setAttribute('transform', `translate(${n}) rotate(${Math.atan2(s * ST, c) / RAD}) scale(1 ${Math.min(1, ST / .8)})`);
+  k.num.setAttribute('x', m[0]); k.num.setAttribute('y', m[1] + 6);
+  if (k.sync) { const o = on(-K * .34, -K * .32), z = K * .2 / 24; k.sync.setAttribute('transform', `translate(${o[0] - 12 * z} ${o[1] - 12 * z}) scale(${z})`); }
 }
 const k0 = a => !a.v.length ? 0 : a.at === null ? STEP : Math.min(MAXUP, left(a)) * STEP;
 function put(k) {
@@ -191,8 +230,8 @@ function wires() {
       run(p.slice(c + gap).map((q, j) => [...q, lift(j + c + gap)]), 'var(--cut)', 5);
     } else run(p, 'var(--wire)', l.st === 'none' ? 2.5 : 5, l.st === 'none');
     if (l.st === 'cut' || l.st === 'soon') {
-      const f = P(...p[c]), x = f[0] - (side ? 0 : 15), y = f[1] - (side ? 9 : 0);
-      el('ellipse', {cx: x, cy: f[1] + (side ? 0 : 4), rx: 6, ry: 4, fill: 'rgba(3,10,24,.5)'}, marks);
+      const f = P(...p[c]), u = P(...p[Math.max(0, c - 3)]), v = P(...p[Math.min(p.length - 1, c + 3)]), flat = Math.abs(v[0] - u[0]) > Math.abs(v[1] - u[1]), x = f[0] - (flat ? 0 : 15), y = f[1] - (flat ? 9 : 0);
+      el('ellipse', {cx: x, cy: f[1] + (flat ? 0 : 4), rx: 6, ry: 4, fill: 'rgba(3,10,24,.5)'}, marks);
       el('circle', {cx: x, cy: y, r: 2.7, fill: 'var(--amber)'}, marks);
       el('path', {d: `M${x - 2} ${y - 6}L${x - 3} ${y - 24}A3 3 0 0 1 ${x + 3} ${y - 24}L${x + 2} ${y - 6}Z`, fill: 'var(--amber)'}, marks);
     }
@@ -201,10 +240,42 @@ function wires() {
 let anim = 0;
 function sink() {
   cancelAnimationFrame(anim);
-  const go = APPS.map(a => ({k: KEYS[a.id], a: KEYS[a.id].h, b: k0(a)})).filter(m => Math.abs(m.a - m.b) > .1), t0 = performance.now(), T = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 280;
+  const go = APPS.map(a => ({k: KEYS[a.id], a: KEYS[a.id].h, b: k0(a)})).filter(m => Math.abs(m.a - m.b) > .1), t0 = performance.now(), T = calm() ? 1 : 280;
   const step = t => { const u = Math.min(1, Math.max(0, (t - t0) / T)), e = 1 - (1 - u) ** 3; go.forEach(m => { m.k.h = m.a + (m.b - m.a) * e; put(m.k); }); if (u < 1) anim = requestAnimationFrame(step); };
   if (go.length) anim = requestAnimationFrame(step);
 }
+
+/* ── 角度と大きさ：1本の指で回す・傾ける。2本の指で、大きさを変える・ずらす ── */
+let moved = false, spin = null, two = null, wait = 0, turn = 0; const down = new Map();
+const later = () => { wait = wait || requestAnimationFrame(() => { wait = 0; pose(); }); };
+const spot = e => { const b = $('s').getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const pair = () => { const [a, b] = [...down.values()]; return {x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, l: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1]))}; };
+/* 動かし始めたら、盤がつかむ（離した所のキーを、押したことにしない） */
+const hold = () => { moved = true; cancelAnimationFrame(turn); down.forEach((v, i) => { try { $('s').setPointerCapture(i); } catch (e) {} }); };
+const start = () => { const p = [...down.values()][0]; two = down.size > 1 ? pair() : null; spin = down.size === 1 ? {x: p[0], y: p[1], yaw: view.yaw, tilt: view.tilt} : null; };
+$('s').addEventListener('pointerdown', e => {
+  if (e.button || down.size > 1) return; if (!down.size) moved = false;
+  down.set(e.pointerId, spot(e)); start(); if (two) hold();
+});
+$('s').addEventListener('pointermove', e => {
+  if (!down.has(e.pointerId)) return; const p = spot(e); down.set(e.pointerId, p);
+  if (two) { const n = pair(); zoom(two.x, two.y, n.l / two.l, n.x, n.y); two = n; return; }
+  const x = p[0] - spin.x, y = p[1] - spin.y;
+  if (!moved) { if (Math.hypot(x, y) < 8) return; hold(); }
+  view.yaw = spin.yaw - x * 180 / W; view.tilt = clamp(spin.tilt + y * 90 / H, ...TILT); later();
+});
+const lift = e => { if (down.delete(e.pointerId) && down.size) start(); };
+/* 盤がつかむ前に、キーの外や盤の外で離した時も受け取る */
+['pointerup', 'pointercancel'].forEach(n => addEventListener(n, lift));
+/* 回した後の指を、ブラウザの送り・拡大の続きと取らせない（次の1回の押しが、効かないことがある） */
+['touchmove', 'touchend'].forEach(n => $('s').addEventListener(n, e => { if (moved && e.cancelable) e.preventDefault(); }, {passive: false}));
+$('s').addEventListener('wheel', e => { e.preventDefault(); const d = e.deltaY * (e.deltaMode ? 30 : 1); zoom(...spot(e), Math.exp(-clamp(d, -150, 150) * (e.ctrlKey ? .008 : .0018))); }, {passive: false});
+$('home').onclick = () => {
+  cancelAnimationFrame(turn); view.yaw = ((view.yaw - HOME.yaw + 180) % 360 + 360) % 360 - 180 + HOME.yaw;
+  const a = {...view}, t0 = performance.now(), T = calm() ? 1 : 280;
+  const step = t => { const u = clamp((t - t0) / T, 0, 1), e = 1 - (1 - u) ** 3; for (const n in HOME) view[n] = u < 1 ? a[n] + (HOME[n] - a[n]) * e : HOME[n]; view.at = u < 1 ? a.at.map(v => v * (1 - e)) : [0, 0]; pose(); if (u < 1) turn = requestAnimationFrame(step); };
+  turn = requestAnimationFrame(step);
+};
 
 /* ── 操作 ── */
 function press(i) {
@@ -227,7 +298,7 @@ function item(a) {
 }
 function paint() {
   APPS.forEach(a => { const k = KEYS[a.id]; if (!k) return; k.num.textContent = a.v.length ? count(a) : ''; k.pic.setAttribute('opacity', due(a) ? 1 : .55); k.g.setAttribute('aria-label', `${a.name}${a.auto ? '（自動更新）' : ''}、${what(a)}。押すと最新と記録`); });
-  if (floor) wires();
+  if (ST) wires();
   const n = next(), bar = $('next'), img = bar.querySelector('img');
   img.style.visibility = n ? '' : 'hidden'; if (n) img.src = PIC[n.a.id];
   bar.querySelector('b').textContent = n ? `次に貼る：${n.a.name}（${what(n.a)}）` : data ? '全部、最新' : net ? '更新を読めない' : '読み込んでいます';
@@ -259,8 +330,8 @@ async function load() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 $('done').onclick = () => { const n = next(); n ? press(n.a.id) : load(); }; $('undo').onclick = undo;
-const view = l => { $('list').hidden = !l; paint(); $('v1').setAttribute('aria-pressed', !l); $('v2').setAttribute('aria-pressed', l); };
-$('v1').onclick = () => view(false); $('v2').onclick = () => view(true);
+const show = l => { $('list').hidden = !l; paint(); $('v1').setAttribute('aria-pressed', !l); $('v2').setAttribute('aria-pressed', l); };
+$('v1').onclick = () => show(false); $('v2').onclick = () => show(true);
 fit(); paint(); new ResizeObserver(fit).observe($('s')); load();
 }
 </script></body></html>

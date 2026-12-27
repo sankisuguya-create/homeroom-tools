@@ -48,7 +48,21 @@ await Promise.all([
     o.data = { ...sample({}), at: new Date(Date.now() + 1000).toISOString() }; await o.ctx.close();
     const q = await open({ ...sample({}), at: new Date(Date.now() - 20 * hour).toISOString() }, all); ok('一覧が古いままの時は、知らせる', /停止中/.test(await q.p.textContent('#when'))); await q.ctx.close();
   },
-  ...[[390, 844], [390, 664], [360, 560], [430, 932], [844, 390]].map(([width, height]) => async () => {
+  async () => {
+    const o = await open(sample({ hw: 9, note: 3 }), all), { p } = o, c = await o.ctx.newCDPSession(p), touch = (type, ...t) => c.send('Input.dispatchTouchEvent', { type, touchPoints: t.map(([x, y], id) => ({ x, y, id })) });
+    const box = n => key(p, n).locator('.top').boundingBox(), home = await box('校務盤'), slide = async (...s) => { await touch('touchStart', ...s[0]); for (const q of s.slice(1)) await touch('touchMove', ...q); await touch('touchEnd'); await p.waitForTimeout(80); };
+    const note = await box('ノート評価'), mid = b => [b.x + b.width / 2, b.y + b.height / 2], [x, y] = mid(note), away = async () => { const n = mid(await box('ノート評価')); return Math.hypot(n[0] - x, n[1] - y); };
+    ok('はじめは「もとの角度」を出さない', !await p.isVisible('#home'));
+    await slide([[x, y]], [[x - 30, y + 10]], [[x - 120, y + 20]]); ok('1本の指でキーの上からなぞると回る。押したことにならない', await away() > 40 && await num(p, 'ノート評価') === '2' && await p.isVisible('#home'), await away());
+    const lost = []; for (let i = 0; i < 8; i++) { await slide([[300, 300]], [[260, 300]], [[210, 300 + (i % 2 ? 90 : -90)]]); lost.push(await p.evaluate(() => { const m = document.querySelector('main').getBoundingClientRect(); return [...document.querySelectorAll('.key .top')].map(e => e.getBoundingClientRect()).filter(b => b.left < 0 || b.right > innerWidth || b.top < m.top || b.bottom > m.bottom).length; })); } ok('どの向きでも、キーは画面からはみ出さない', !lost.some(Boolean), lost);
+    await p.tap('#home'); await p.waitForTimeout(400); ok('「もとの角度」で、元の所に戻る', await away() < 1 && !await p.isVisible('#home'), await away());
+    await slide([[150, 280], [240, 280]], [[120, 280], [270, 280]], [[60, 280], [330, 280]]); const big = await box('校務盤'); ok('2本の指で開くと大きくなる', big.width > home.width * 2 && await num(p, 'ノート評価') === '2', big.width / home.width);
+    await slide([[150, 280], [240, 280]], [[150, 330], [240, 330]], [[150, 360], [240, 360]]); const low = await box('校務盤'); ok('2本の指でずらせる', Math.abs(low.y - big.y - 80) < 3 && Math.abs(low.width - big.width) < 1, low.y - big.y);
+    await p.touchscreen.tap(...mid(low)); await p.waitForTimeout(100); ok('大きくした後も、キーを押せる', /校務盤は、もう最新/.test(await p.getAttribute('#s', 'aria-label')), await p.getAttribute('#s', 'aria-label'));
+    await slide([[60, 280], [330, 280]], [[180, 280], [210, 280]]); ok('小さくできる（0.6倍まで）', Math.abs((await box('校務盤')).width / home.width - .6) < .02, (await box('校務盤')).width / home.width);
+    ok('画面エラーなし（角度と大きさ）', !o.errors.length, o.errors); await o.ctx.close();
+  },
+  ...[[390, 844], [390, 664], [360, 560], [430, 932], [844, 390], [360, 520]].map(([width, height]) => async () => {
     const o = await open(sample(Object.fromEntries(L.apps.map(a => [a.id, 9]))), all, { width, height }), { p } = o;
     const r = await p.evaluate(() => { document.querySelector('main').scrollIntoView({ block: 'end' }); const W = innerWidth, m = document.querySelector('main').getBoundingClientRect(), k = [...document.querySelectorAll('.key')].map(g => { const b = g.querySelector('.top').getBoundingClientRect(); return { n: g.getAttribute('aria-label'), hit: g.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)), in: b.left >= 0 && b.right <= W && b.top >= m.top && b.bottom <= m.bottom, s: Math.min(b.width, b.height) }; }); return { n: k.length, bad: k.filter(x => !x.hit || !x.in || x.s < 44), btn: [...document.querySelectorAll('button')].filter(b => b.offsetParent && b.offsetHeight < 44).length, over: document.documentElement.scrollWidth > W }; });
     ok(`${width}×${height}：いちばん高くても、全部のキーが画面の中で押せる`, r.n === L.apps.length && !r.bad.length && !r.btn && !r.over, r); await o.ctx.close();
