@@ -134,7 +134,7 @@ var HubRead = (function () {
   function one(kind, sheet, today) {
     var own = sheet("ハブ連携"), o = own ? contract(own, today) : { send: [], take: [], stop: [] }, r = READERS[kind];
     if (r && o.left === undefined && !o.cells) { var got = r(sheet, today); for (var k in got) o[k] = got[k]; }
-    else if (!r && !own && kind !== "quiet") throw new Error("このアプリには、様子を読むための「ハブ連携」シートがまだありません");
+    else if (!r && !own && kind !== "quiet") return { err: "このアプリには、様子を読むための「ハブ連携」シートがまだありません", none: 1 }; /* none＝読む物がはじめから無い。止まったのではないので、図では上げない */
     return o;
   }
   /* 名簿にいる番号の全部（転出した児童も含む）。{ 番号: true } */

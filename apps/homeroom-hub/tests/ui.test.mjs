@@ -98,7 +98,9 @@ console.log('相手が多い時・画面の大きさ');
 if (part('rest')) {
 console.log('版ちがい・読めない時・負担');
 { const g = gas(); g.ctx.HUB_VER = 9; let o = await open(browser, g); ok('版がそろっていない時は、はっきり出す', /版がそろっていません/.test(await o.p.textContent('#stop')) && await o.p.isVisible('#stop')); await o.close();
-  const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid')); await o.close();
+  const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /残りがあるか分かりません.*読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid'));
+  { const r = await o.p.evaluate(() => [HUB_TEST.hgt('hw'), HUB_TEST.NODES.hw.left, HUB_TEST.hgt('base')]); ok('　「することなし」の床と見分けられるよう、高く上がる。数は出さない', r.join() === '40,0,0', r); }
+  { const q = urls(ALL); q.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x', sheet: ID2 }); const z = await open(browser, gas(q, { [ID2]: { 'シート1': [['a']] } })), h = await z.p.evaluate(() => [HUB_TEST.hgt('x1'), !!HUB_TEST.NODES.x1.err]); ok('　様子のシートがはじめから無いアプリは、上げない', h.join() === '0,true', h); await z.close(); } await o.close();
   o = await open(browser, gas()); const c = await o.p.context().newCDPSession(o.p); await c.send('Performance.enable'); await c.send('Emulation.setCPUThrottlingRate', { rate: 6 }); const m = async () => { const r = await c.send('Performance.getMetrics'); return r.metrics.find(x => x.name === 'TaskDuration').value; }; await wait(o.p, 500); const a = await m(); await wait(o.p, 4000); const load = (await m() - a) / 4; ok(`置いてある間の負担 ${(load * 100).toFixed(1)}%（6倍遅い条件）`, load < .08, load); await o.close(); }
 
 }
@@ -164,7 +166,7 @@ console.log('字の形・押せる大きさ');
 }
 if (part('roster')) {
 console.log('名簿：1回貼って、配る');
-{ const note = { '名簿': [['児童ID', '出席番号', '氏名', 'メール']], '記録': [['教科']] }, hw = sampleBook(), pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
+{ const note = { '名簿': [['児童ID', '出席番号', '氏名', 'メール']], '記録': [['教科']], '単元マスタ': [['教科', '単元名', '開始No', '終了No']] }, hw = sampleBook(), pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 });
   const g = gas(pr, { [ID]: hw, [ID2]: note }), { p, errors, close } = await open(browser, g), tap = () => p.evaluate(() => { const t = HUB_TEST.NODES.ros, r = document.querySelector('#stage').getBoundingClientRect(), q = HUB_TEST.P(t.x, t.y, 0); return { on: +(HUB_TEST.why('ros') !== '名簿はまだ貼っていません'), x: q[0] + r.left, y: q[1] + r.top }; });
   let q = await tap(); ok('貼る前は、名簿のノードが空いている', !q.on); await p.mouse.click(q.x, q.y); await wait(p, 300); ok('名簿のノードを押すと、名簿の画面が開く', await p.isVisible('#rospaste'));
   const paste = (n, edit = x => x) => ['CSS席替え\t3年1組\t2026年度', '番号\t名前\t性別\tk1:問題行動\tk2:学力しんどさ\tk3:賢い\tk7:長欠\t離す', ...Array.from({ length: n }, (_, i) => [i + 1, edit('児童' + String(i + 1).padStart(2, '0'), i + 1), i % 2 ? '女' : '男', 2, 1, 0, 0, '3'].join('\t'))].join('\n');

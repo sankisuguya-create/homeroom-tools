@@ -288,7 +288,7 @@ function missing(i) {
 function level(i) {
   var n = NODES[i];
   if (n.paste) return BOOT.roster && BOOT.roster.old ? 2 : 0;
-  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros ? 2 : n.left ? 1 : 0;
+  return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros || n.halt ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
   var n = NODES[i],
@@ -297,7 +297,7 @@ function why(i) {
     }).map(function (j) {
       return LINKS[j].what;
     }),
-    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : ""].filter(Boolean).join("。"),
+    a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : "", n.halt ? "残りがあるか分かりません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (n.paste) return rosSay();
