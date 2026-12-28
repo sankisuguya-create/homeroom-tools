@@ -11,7 +11,7 @@ var HUB_MAX_APPS = 60;
 /* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
 var HUB_PAGES = { clock: { file: "Clock", title: "教室の時計" }, grp: { file: "Group", title: "グループ分け" } };
 /* 校務盤のタブのアイコン（apps/homeroom-hub/icon.png。版を固定。絵を変えたら、そのコミット番号に直す） */
-var HUB_ICON = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1f68c3d99c0291504d1461259fdb0af690b184ee/apps/homeroom-hub/icon.png";
+var HUB_ICON = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@34398d16e316cafa9ae3961935f74e358ee36a9c/apps/homeroom-hub/icon.png";
 var HUB_ICONS = "https://cdn.jsdelivr.net/gh/sankisuguya-create/homeroom-tools@1eeb8483a623e39382c51de29987995696fc1e3a/shared/icons/favicon/";
 
 function hubPage_(id) {
