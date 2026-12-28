@@ -821,6 +821,26 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(cw.ten[2] === cw.ten[3] && cw.ten[0] / cw.ten[1] > 0.8 && !cw.freshBad, '初めての組：10回の席替えで、隣は重ならず、同じ班も8割以上が初めて。数も合う（同じ班の種類,延べ,隣の種類,延べ）：' + cw.ten + (cw.freshBad ? JSON.stringify(cw.freshBad) : ''));
   ok(cw.old >= 6, '初めての組：12回前の1回も「初めて」とは区別する：' + cw.old);
   ok(cw.pre.length === 2 && /20人.*16/.test(cw.pre[0]) && /固定/.test(cw.pre[1]), '作る前に無理を知らせる：' + cw.pre.join('／'));
+  // 選び合っていない2人を同じ班・隣に（試しに入れた条件）：架空の32人の学級10通りで、入れる前と比べる
+  const mx = await p.evaluate(() => {
+    const E = window.SeatEngine, t = E.preset('標準', 32), kids = Array.from({ length: 32 }, (_, i) => i + 1), o = { off: 0, on: 0, lone: 0, loneNaive: 0, all: 0, sep: 0 };
+    for (let s = 1; s <= 10; s++) {
+      let z = s * 7919; const rnd = () => (z = (z * 1103515245 + 12345) % 2147483648) / 2147483648, mutual = [];
+      kids.forEach(a => kids.forEach(b => { if (a < b && rnd() < (a % 6 === b % 6 ? 0.6 : 0.04)) mutual.push([a, b, 1]); }));   // 仲のよい輪が6つあり、ほかはまばら
+      const run = w => { const m = E.model({ tpl: t, kids, mutual, sep: [[1, 7, '犬猿']], w }), at = {}; E.solve(m, s).seats.forEach((n, i) => { at[n] = i; }); return (a, b) => m.nr.m[at[a] * m.nr.S + at[b]]; };
+      const near0 = run({}), near = run({ mix: 2 }), pal = n => mutual.filter(p => p.includes(n)).map(p => p[0] === n ? p[1] : p[0]).filter(b => !(n === 1 && b === 7) && !(n === 7 && b === 1));
+      o.off += mutual.filter(p => near0(p[0], p[1]) >= 1).length; o.on += mutual.filter(p => near(p[0], p[1]) >= 1).length; o.all += mutual.length; o.sep += near(1, 7) > 0;
+      kids.forEach(n => { if (pal(n).length && !pal(n).some(b => near(n, b) > 0)) o.lone++; if (pal(n).length && !pal(n).some(b => near0(n, b) > 0)) o.loneNaive++; });
+    }
+    const L = E.levels({}), base = E.model({ tpl: t, kids, mutual: [[1, 2, 1]] }), m = E.model({ tpl: t, kids, mutual: [[1, 2, 1], [3, 4, 0.5], [1, 5, 1]], sep: [[1, 5, '犬猿']], w: { mix: 2 } });
+    o.d = [L.mix, base.MX.some(v => v), base.mate.length]; o.m = [m.MX[1], m.MX[2 * 32 + 3], m.MX[4], m.mut.length, m.mate.map(q => q[0]).join()];
+    const st = Array(32).fill(0); [1, 2, 3, 4].forEach((n, i) => { st[i] = n; }); kids.slice(4).forEach((n, i) => { st[i + 4] = n; }); o.txt = E.check(m, st, n => 'なまえ' + n).list.filter(x => x.k === 'mix').map(x => x.text);
+    return o;
+  });
+  console.log('     選び合っている2人が同じ班：なし ' + mx.off + '組 → 中 ' + mx.on + '組（10学級の延べ' + mx.all + '組）。近くに相手のいない児童：なし ' + mx.loneNaive + '人 → 中 ' + mx.lone + '人（延べ320人）');
+  ok(mx.on < mx.off * 0.7 && mx.lone <= 3 && mx.loneNaive > 50 && mx.sep === 0, '選び合っていない2人：同じ班の選び合った組が減り、近くに相手のいない児童もほとんどいなくなる。離す組は守る：' + JSON.stringify(mx));
+  ok(String(mx.d) === '0,false,0' && mx.m[0] === 12 && mx.m[1] === 6 && mx.m[2] === 0 && mx.m[3] === 1 && mx.m[4] === '0,1', '　初めは「なし」で、前と同じ計算。片方が未回答の2人は半分。離す組は数えない：' + JSON.stringify([mx.d, mx.m]));
+  ok(/選び合っている2人が同じ班：1組/.test(mx.txt.join()) && !/なまえ/.test(mx.txt.join()), '　結果は数だけで、名前を出さない：' + mx.txt.join());
   // 画面
   await p.click('.ap-tabs [data-tab=seat]');
   const made = (n) => p.waitForFunction(n => SeatView._st.cands.length === n && !SeatView._st.making, n);
@@ -918,20 +938,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.click('#seStage [data-tn=cond]'); await p.click('#seTraits'); await cell(14, 'tall').click(); await cell(14, 'tall').click(); await cell(15, 'tall').click();
   await p.waitForFunction(() => /保存しました/.test(document.getElementById('seTraitMsg').textContent)); await p.click('#trBack');
   // 条件の強さを変える → シートに残る
-  ok(await p.locator('#seW select').count() === 6 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
+  ok(await p.locator('#seW select').count() === 7 && await p.locator('#seW [data-w=k3]').count() === 0, '強さ：CSS の項目は、取り込むまで出さない');
   await p.selectOption('#seW [data-w=hist]', '3');
   for (let i = 0; i < 40 && G.appData_().seats.weights.hist !== 3; i++) await p.waitForTimeout(50);
   ok(JSON.stringify(G.appData_().seats.weights.hist) === '3', '強さ：シートに残る（2台の端末で同じになる）');
   // CSS から取り込む
   const pasteCss = (t) => p.evaluate(t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.getElementById('seCssText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
   await pasteCss('1\t佐藤');
-  ok(/席替え用にコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 6, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
+  ok(/席替え用にコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 7, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
   const cssText = ['CSS席替え\t4年1組\t2026年度', '番号\t名前\t性別\tk1:学力しんどさ\tk2:長欠・不登校傾向\tk3:問題行動\tk7:賢い\t離す']
     .concat(Array.from({ length: 21 }, (_, i) => [i + 1, SEI[i] + '　' + MEI[i % MEI.length], i % 2 ? '女' : '男', i === 2 ? 1 : 0, 0, i < 3 ? 2 : 0, i === 5 ? 1 : 0, i === 0 ? '10' : i === 9 ? '1' : ''].join('\t')), ['30\t別組 花子\t女\t0\t0\t2\t0\t']).join('\n');
   await pasteCss(cssText);
   const cs = await p.textContent('#seCssState');
   ok(/21／22人/.test(cs) && /問題行動 3人/.test(cs) && /離す 1組/.test(cs) && /合わない：別組 花子/.test(cs) && /見つからない：22/.test(cs), 'CSS：番号と名前で照らし、合わない児童を知らせる：' + cs.replace(/\n/g, '／'));
-  ok(await p.inputValue('#seCssText') === '' && await p.locator('#seW select').count() === 11 && !(await p.isDisabled('#seW [data-w=sex]')), 'CSS：貼った文字は残さず、強さに5項目が増え、性別も使える');
+  ok(await p.inputValue('#seCssText') === '' && await p.locator('#seW select').count() === 12 && !(await p.isDisabled('#seW [data-w=sex]')), 'CSS：貼った文字は残さず、強さに5項目が増え、性別も使える');
   const nb = await p.evaluate(() => SeatView._st.cands.length); await p.click('#seMake'); await p.waitForFunction(n => SeatView._st.cands.length > n && !SeatView._st.making, nb);
   ok(!/⚠/.test(await p.textContent('#seIssues')) && !(await p.locator('#seIssues li.ng').count()), 'CSS：取り込んだ条件で席を作る：' + await p.textContent('#seIssues'));
   const seenLS = await p.evaluate(() => JSON.stringify(Object.assign({}, localStorage)) + JSON.stringify(Object.assign({}, sessionStorage)));
@@ -941,12 +961,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   await p.waitForFunction(() => /に取り込み）/.test(document.getElementById('seCssState').textContent));
   const c1 = G.readSeatCss_(); ok(c1.rows.length === 21 && c1.rows[0].far.join() === '10' && !JSON.stringify(c1).includes('佐藤'), 'CSS：担任のシートに、番号と程度だけが残る（氏名は書かない）');
   await p.click('text=読み直す'); await p.waitForTimeout(400); await p.click('#seStage [data-tn=cond]');
-  ok(/21／22人/.test(await p.textContent('#seCssState')) && /離す 1組/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 11, 'CSS：読み直しても取り込みが残る');
+  ok(/21／22人/.test(await p.textContent('#seCssState')) && /離す 1組/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 12, 'CSS：読み直しても取り込みが残る');
   await pasteCss('1\t佐藤'); ok(G.readSeatCss_().rows.length === 21 && /21／22人/.test(await p.textContent('#seCssState')), 'CSS：違う内容を貼っても、前の取り込みは消えない');
   await pasteCss(cssText.split('\n').filter((_, i) => i < 2 || i > 7).map(l => l.replace(/\t2\t/, '\t0\t')).join('\n')); await p.waitForTimeout(300);
   const c2 = G.readSeatCss_(); ok(c2.rows.length === 15 && c2.rows[0].n === 7 && c2.rows.every(r => r.k3 === 0), 'CSS：次の取り込みで、前の内容が残らず置き換わる：' + c2.rows.length);
   await p.click('#seStage [data-tn=cond]'); await p.click('#seCssDrop'); await p.waitForTimeout(200); ok(G.readSeatCss_() === null, 'CSS：消すとシートからも消える');
-  ok(await p.locator('#seW select').count() === 6 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
+  ok(await p.locator('#seW select').count() === 7 && await p.isVisible('#seCssText'), 'CSS：取り込みを消せる');
   // 型を作る
   await p.click('#seStage [data-tn=form]'); await p.click('#seEdit');
   ok(await p.isVisible('#seTopEdit') && await p.locator('#seSvg .grid line').count() > 10, '型を作る：線のグリッド');

@@ -72,3 +72,33 @@ test('名簿の貼り付け：いろいろな形の表を読む', () => {
   assert.match(C.parseRoster('No.\t氏名\n1\t佐藤 健太').cols, /番号＝A列、氏名＝B列/);
   assert.ok(C.parseRoster('1\n2\n3').errors.length > 0);
 });
+
+/* ---- 目的を選ぶ ---- */
+const N = n => Array.from({ length: n }, (_, i) => '-' + (i + 1));
+const inPair = (g, a, b) => g.some(x => x.includes(a) && x.includes(b));
+test('目的：離す2人は、どの目的でも守る。全員がちょうど1つの組に入る', () => {
+  const ids = N(32), apart = [['-1', '-2'], ['-3', '-4'], ['-1', '-5']], level = Object.fromEntries(ids.map((k, i) => [k, (i % 5) - 2])), weak = Object.fromEntries(ids.slice(0, 12).map((k, i) => [k, ['s' + i % 3]]));
+  for (const aim of [{ pairs: [] }, { level }, { weak }]) for (let s = 1; s < 6; s++) { const r = C.make(ids, 4, { apart, aim, rand: rng(s) }); assert.equal(r.apart, 0); assert.deepEqual(r.groups.flat().sort(), [...ids].sort()); }
+});
+test('初めての相手：避けたい2人がほとんど入らず、押すたびに違う案になる', () => {
+  const ids = N(32), old = [0, 1, 2, 3, 4, 5, 6, 7].map(g => ids.slice(g * 4, g * 4 + 4)), aim = { pairs: C.pairsOf(old).map(p => [...p, 3]) };
+  const a = C.make(ids, 4, { aim, rand: rng(1) }).groups, b = C.make(ids, 4, { aim, rand: rng(2) }).groups; assert.equal(C.check(a, aim).met, 0); assert.notDeepEqual(a, b); assert.equal(C.check(old, aim).met, 48);
+});
+test('近づける：選び合う相手のいない児童の組に、挙げた相手のだれか1人がいる', () => {
+  const ids = N(30), near = [['-1', '-2'], ['-1', '-3'], ['-9', '-20'], ['-15', '-1']]; let ok = 0;
+  for (let s = 1; s <= 10; s++) { const g = C.make(ids, 3, { aim: { pairs: [], near }, rand: rng(s) }).groups; if ((inPair(g, '-1', '-2') || inPair(g, '-1', '-3')) && inPair(g, '-9', '-20') && inPair(g, '-15', '-1')) ok++; } assert.equal(ok, 10);
+});
+test('教え合い：どの組にも正答の高い児童がいて、力の合計がそろう。教え合いを重ねても、相手が替わる', () => {
+  const ids = N(32), level = Object.fromEntries(ids.map((k, i) => [k, i < 9 ? 1.4 : i < 23 ? 0 : -1.4])), log = []; let met = 0, all = 0; const seen = new Set();
+  for (let r = 0; r < 5; r++) {
+    const aim = { level, pairs: log.flatMap((g, i) => C.pairsOf(g).map(p => [...p, 3 * 0.8 ** i])) }, g = C.make(ids, 4, { aim, rand: rng(r + 1) }).groups; assert.deepEqual(C.check(g, aim).low, []);
+    const sum = g.map(x => x.reduce((t, k) => t + level[k], 0)); assert.ok(Math.max(...sum) - Math.min(...sum) <= 3, sum.join());
+    for (const p of C.pairsOf(g)) { const k = C.key(...p); all++; if (seen.has(k)) met++; seen.add(k); } log.unshift(g);
+  }
+  assert.ok(met / all < 0.08, met + '／' + all);
+});
+test('同じつまずき：重なる相手が組にいる。見立てに、組ごとの技能が出る', () => {
+  const ids = N(28), weak = Object.fromEntries(ids.slice(0, 12).map((k, i) => [k, [['7の段', '8の段', '九九の逆'][i % 3]]])), aim = { weak }, g = C.make(ids, 4, { aim, rand: rng(3) }).groups, k = C.check(g, aim);
+  for (const x of ids.slice(0, 12)) assert.ok(g.find(q => q.includes(x)).some(y => y !== x && weak[y] && weak[y][0] === weak[x][0]), x); assert.ok(k.share.filter(s => s.length).length >= 3);
+});
+test('計算の時間：40人・4人組でも、押してすぐ出る', () => { const ids = N(40), aim = { level: Object.fromEntries(ids.map((k, i) => [k, i % 5 - 2])), pairs: C.pairsOf([ids]).map(p => [...p, 0.5]) }, t = Date.now(); C.make(ids, 4, { aim }); const ms = Date.now() - t; console.log('     ' + ms + 'ms'); assert.ok(ms < 400, ms + 'ms'); });

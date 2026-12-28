@@ -485,6 +485,23 @@ test('1日：欠席・宿題・提出物・休み明けを番号だけで返し�
   assert.match(plain(makeGas(code, { books: { [ID]: { 'シート1': [['a']] } }, props: { ...HW }, now: NOW }).ctx.apiDay()).err, /スプレッドシート/);
   assert.equal(plain(makeGas(code, { now: NOW }).ctx.apiDay()).sheet, false);
 });
+test('休み明け：受けていない授業を時間割から数える。時間割の無い週は、代えずに日数で伝える', () => {
+  const b = sampleBook(), wk = [['朝', '国', '算', '算', '体', '', ''], ['', '理', '国', '', '', '', ''], ['', '', '', '', '', '', ''], ['', '社', '', '', '', '', ''], ['', '図', '図', '', '', '', '']];
+  b['日の品目'].push(['2026-05-08', '1', '音読'], ['2026-05-11', '1', '音読']); b['欠席'].push(['2026-05-08', '5']);
+  const g = makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: NOW }), miss = () => plain(g.ctx.apiDay()).back[0].miss; assert.equal(miss(), undefined); // 時間割を使っていない時は、何も言わない
+  g.ctx.apiTtSave({ week: '2026-05-11', rows: wk }); assert.deepEqual(miss(), { ls: [['算', 2], ['国', 1], ['体', 1]], unk: 1 });
+  g.ctx.apiTtSave({ week: '2026-05-04', rows: wk }); assert.deepEqual(miss(), { ls: [['図', 2], ['算', 2], ['国', 1], ['体', 1]], unk: 0 });
+});
+test('時間割：過ぎた週は5週まで。入りきらない時は、古い週から消す', () => {
+  const g = makeGas(code, { now: NOW }), rows = c => [0, 1, 2, 3, 4].map(() => ['', c, c, c, c, c, c]), put = (w, c) => Object.keys(plain(g.ctx.apiTtSave({ week: w, rows: rows(c) })).weeks).sort(), add = n => new Date(Date.parse('2026-03-02') + n * 7 * 864e5).toISOString().slice(0, 10);
+  let k; for (let i = 0; i < 9; i++) k = put(add(i), '国'); assert.equal(k.length, 5);
+  for (let i = 9; i < 26; i++) k = put(add(i), '国語語語'); assert.ok(k.includes('2026-05-04') && k.includes(add(25)), k.join()); assert.ok(k.filter(w => w < '2026-05-04').length < 5);
+});
+test('欠席×席：2人以下になった班と、隣が休みの児童を出す', () => {
+  const T = plain(makeGas(code).ctx.HubSeat.rounds([['2026/05/11 08:00', '標準', '1', '0', '0', '0'], ['2026/05/11 08:00', '標準', '2', '0', '80', '0'], ['2026/05/11 08:00', '標準', '3', '0', '0', '72'], ['2026/05/11 08:00', '標準', '4', '0', '80', '72'], ['2026/05/11 08:00', '標準', '5', '1', '200', '0'], ['2026/05/11 08:00', '標準', '6', '1', '280', '0']]))[0], f = (abs, nos = [1, 2, 3, 4, 5, 6]) => plain(makeGas(code).ctx.HubSeat.thin(T, abs, nos));
+  assert.deepEqual(f([1]), { thin: [], lone: [2] }); assert.deepEqual(f([1, 2]), { thin: [[1, 2]], lone: [] }); assert.deepEqual(f([5]), { thin: [], lone: [6] }); // はじめから2人の班は、人数を言わない
+  assert.deepEqual(f([1], [1, 2, 3, 5, 6]), { thin: [[1, 2]], lone: [2] }); assert.equal(f([]), null); assert.equal(plain(makeGas(code).ctx.HubSeat.thin({ rows: T.rows }, [1], [1])), null);
+});
 test('チェックできなかった日は、残りを数えない', () => {
   const b = sampleBook(); b['未チェック'] = [['日付'], ['2026-05-12']]; const d = plain(makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: NOW }).ctx.apiDay());
   assert.deepEqual(d.hw, { left: [], say: 'きょうは、チェックできなかった日です' });
@@ -556,8 +573,8 @@ test('連絡帳の日は次の登校日：宿題を先の日まで決めてあ�
 test('時間割：先の週をまとめて覚え、過ぎた週だけを片付ける。1週だけ消せる', () => {
   const g = makeGas(code, { now: NOW }), rows = [0, 1, 2, 3, 4].map(() => ['', '国', '', '', '', '', '']), put = (week, r = rows) => plain(g.ctx.apiTtSave({ week, rows: r, row: 1 }));
   for (const w of ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-06-01', '2026-07-06']) put(w);
-  assert.deepEqual(Object.keys(put('2026-05-25').weeks).sort(), ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01', '2026-07-06']);
-  assert.throws(() => put('2027-05-10'), /先の週/); assert.equal(put('2026-06-01', null).weeks['2026-06-01'], undefined); let last; for (const w of ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-07-06']) last = put(w, null); assert.equal(last, null); assert.equal(g.props.tt, undefined);
+  assert.deepEqual(Object.keys(put('2026-05-25').weeks).sort(), ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01', '2026-07-06']);
+  assert.throws(() => put('2027-05-10'), /先の週/); assert.equal(put('2026-06-01', null).weeks['2026-06-01'], undefined); let last; for (const w of ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-07-06']) last = put(w, null); assert.equal(last, null); assert.equal(g.props.tt, undefined);
 });
 test('CSS の転出入の予約：名簿と一緒に見せ、反映すると4つのアプリに入る。もう一度貼っても増えない', () => {
   const w = app4(), mv = [{ kind: 'out', date: '2026-05-20', no: 3, name: many(5)[2][1], sex: '' }, { kind: 'in', date: '2026-05-25', no: 6, name: '新井 空', sex: '男' }, { kind: 'out', date: '2026-05-20', no: 4, name: '別 人', sex: '' }], run = go => plain(w.g.ctx.apiRosterRun({ ...D(many(5)), mv }, go));
@@ -574,4 +591,30 @@ test('連絡帳の日：土日・祝日・振替休日をとばす。送る・�
 test('祝日・長い休み・例外の決まりは、宿題チェックと同じ（10年分）', { skip: !existsSync(HWD) && '宿題チェックのコードが手元に無い' }, () => {
   const c = createContext({}); runInContext(readFileSync(HWD, 'utf8') + ';this.D = Domain;', c); const H = makeGas(code).ctx, off = ['2027-06-01'], on = ['2026-05-16', '2026-08-06', '2026-11-03'], cal = H.HubDay.calOf({ '臨時の休み': '20270601', '臨時の登校日': '20260516 20260806 20261103' }), rule = { breaks: c.D.OPEN.breaks, on, off }; let n = 0;
   for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2036, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay() % 6 === 0; assert.equal(w || H.HubDay.rest(d), w || c.D.isHoliday(d), d); assert.equal(H.HubDay.shut(d, cal), !!c.D.dayShut(d, rule), d); n++; } assert.ok(n > 3600);
+});
+
+/* ---- グループ分けの材料 ---- */
+const BASE_HEAD = ['week', 'lid', 'grade', 'cls', 'no', 'app', 'skill', 'n', 'ok', 'tn', 'sl', 'sl2', 'mis', 'sess'];
+test('グループ分けの材料：離す・避ける・近づけるを、わけを付けずに番号だけで返す', () => {
+  const soc = socBook(many(6).map(k => [k[0], k[1]]), [['1学期', '6', ''], ['2学期', '6', '']], [['1学期', '5', '6'], ['1学期', '6', '5'], ['2学期', '1', '2'], ['2学期', '2', '1'], ['2学期', '3', '1'], ['2学期', '3', '4'], ['2学期', '4', '']]);
+  const nk = t => { let h = 0x811C9DC5; for (const c of t.normalize('NFKC').replace(/\s+/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return 'k' + h.toString(36); };
+  soc['観察'] = [['学期', '児童A', '児童B', '種類', '確かさ', 'メモ', '記入日'], ['1学期', '1', '6', '犬猿', '', '', ''], ['2学期', '3', '4', '犬猿', '', 'ないしょ', ''], ['2学期', '2', '5', 'ついたり離れたり', '', '', ''], ['2学期', '1', '3', '思い', '確か', '', '']];
+  soc['席の取り込み'] = [['児童番号', '照合', '性別', '学力しんどさ', '長欠・不登校傾向', '問題行動', '賢い', '離す（番号）'], ['5', nk(many(6)[4][1]), '', '0', '0', '2', '0', '6'], ['2', 'k別人', '', '0', '0', '0', '0', '6']];
+  soc['席'] = [['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'], ...[1, 2, 3].map(n => ['2026/04/10 08:00', '標準', String(n), '0', '0', '0']), ['2026/05/10 08:00', '標準', '1', '0', '0', '0'], ['2026/05/10 08:00', '標準', '4', '0', '0', '0']];
+  const w = world({ soc }), r = plain(w.g.ctx.apiMates());
+  assert.deepEqual(r.far.map(String).sort(), ['3,4', '5,6']); assert.deepEqual(r.near, [[3, 1]]); // 3番は1番と4番を挙げ、4番は離す相手。番号の替わった2番の「離す」は当てない
+  assert.deepEqual(r.soft.map(String).sort(), ['1,2,1.45', '1,3,0.75', '1,4,1', '2,3,0.75']); assert.deepEqual(r.n, { far: 2, seat: 2, ask: true });
+  assert.ok(!/犬猿|相互|ないしょ|児童|組子|[ぁ-ん]/.test(JSON.stringify(r))); assert.deepEqual(w.g.wrote, []); assert.ok(!Object.values(w.g.props).some(v => /"far"|"near"/.test(v)));
+  assert.match(plain(makeGas(code).ctx.apiMates()).why, /未登録/); const v = world({ soc: socBook([]) }); v.b.soc.$name = '人間関係 2025年度'; assert.match(plain(v.g.ctx.apiMates()).why, /2025年度/);
+});
+test('学習BASEの材料：自分の学級の直近4週だけを見て、難しい技能に進んだ児童を低く見ない', () => {
+  const rows = [], add = (week, no, skill, n, ok, cls = '1') => rows.push([week, 'L' + no, '5', cls, String(no), 'tamath', skill, String(n), String(ok), '', '', '', '{}', '1']);
+  for (let n = 1; n <= 8; n++) add('2026-03-30', n, 'a', 20, 0); // 古い週
+  for (let n = 1; n <= 8; n++) add('2026-05-11', n, 'a', 20, n === 1 ? 20 : n === 8 ? 8 : 16);
+  for (let n = 1; n <= 5; n++) add('2026-05-11', n, 'b', 20, n === 1 ? 16 : 10); // 難しい技能。1番は学級の中では高い
+  add('2026-05-11', 9, 'a', 20, 0, '2');
+  const base = { facts_2026: [BASE_HEAD, ...rows], catalog: [['app', 'version', 'title', 'updated', 'json'], ['tamath', '1', '算数', '', JSON.stringify({ title: '算数タイムアタック', skills: [{ key: 'a', label: 'たし算' }, { key: 'b', label: '分数' }] })]] };
+  const at = (b, ros) => world({ base: b }, { roster: JSON.stringify({ v: 'a', fy: 2026, grade: 5, cls: 1, at: '', rows: many(8), sent: {}, ...ros }) }), r = plain(at(base).g.ctx.apiSkills()); assert.ok(r.list, r.why);
+  assert.deepEqual(r.list.map(x => x.t), ['算数タイムアタック', 'たし算', '分数']); const all = r.list[0]; assert.equal(Math.max(...Object.values(all.lv)), all.lv[1]); assert.equal(Math.min(...Object.values(all.lv)), all.lv[8]); assert.deepEqual(all.weak[8], ['たし算']); assert.deepEqual(all.weak[2], ['分数']); assert.ok(!all.weak[1] && !all.lv[9]);
+  assert.deepEqual(at(base).g.wrote, []); assert.match(plain(at({}).g.ctx.apiSkills()).why, /集計がまだ/); assert.match(plain(at(base, { cls: 3 }).g.ctx.apiSkills()).why, /足りません/); assert.match(plain(at({ facts_2026: [['week', 'lid']] }).g.ctx.apiSkills()).why, /形が変わって/);
 });

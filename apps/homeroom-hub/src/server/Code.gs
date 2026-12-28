@@ -36,10 +36,18 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
+  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, by: HUB_NOW.rel.by || "", day: HUB_NOW.rel.at || "", bad: !!HUB_NOW.rel.bad, fresh: !!HUB_NOW.fresh, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }
+
+/* 画面が描き終わって動き出した印。呼べたことが返事（Loader.gs の hubSure_ が「動く版」と覚える） */
+function apiAlive() { return true; }
+/* 「控え」の文。GitHub が無くても動かすために、先生が Apps Script に貼る（Loader.gs の hubPack_ が読む） */
+function apiPack() {
+  if (typeof hubPackText_ !== "function") throw new Error("読み込み係が古い版です。先に Loader.gs を貼り直してください");
+  return { text: hubPackText_(), day: HUB_NOW.rel.at };
+}
 
 /* 受け取った登録を、決まった項目だけに作り直す（知らない項目・長すぎる文字・https 以外のURLは入れない） */
 function hubClean_(id, r) {

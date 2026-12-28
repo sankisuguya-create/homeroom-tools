@@ -61,6 +61,14 @@ function save() {
   map[id] = draft; busy($("err"), "保存しています");
   call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, "保存しました"); list(); }, function (t) { if ($("err")) $("err").textContent = t; });
 }
+/* 控え：いま動いている版を1つの文にして、コピーする。サーバーから届く頃には「押した直後」ではなくなり、コピーを断られることがあるので、その時は、もう一度押してもらう */
+var PACK = null;
+function pack() {
+  var t = $("packt"), day = function (s) { return s ? new Date(s).toLocaleDateString("ja-JP", { month: "long", day: "numeric" }) + "の版" : "いまの版"; };
+  if (!PACK) { $("packgo").disabled = true; busy($("packsay"), "作っています"); return call("apiPack", [], function (r) { PACK = r; $("packgo").disabled = false; pack(); }, function (e) { $("packgo").disabled = false; $("packsay").textContent = e; }); }
+  t.hidden = false; t.value = PACK.text; t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+  $("packsay").textContent = ok ? "コピーしました（" + day(PACK.day) + "・" + Math.round(PACK.text.length / 10000) + "万字）" : "できました。もう一度「控えをコピーする」を押してください";
+}
 /* 「名前 URL」の行をまとめて読む。一覧に無い名前は入れずに知らせる */
 function bulk() {
   var map = {}, lost = [], n = 0, norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); };
@@ -81,6 +89,7 @@ $("apps").addEventListener("click", function (e) {
   if (b.id === "appsx") { manage(false); $("cfg").focus(); }
   else if (b.id === "add") { editing = "new"; draft = { kind: "send", links: [] }; list(); $("rows").querySelector("form").scrollIntoView({ block: "center" }); $("rows").querySelector("input").focus({ preventScroll: true }); }
   else if (b.id === "bulkgo") bulk();
+  else if (b.id === "packgo") pack();
   else if (b.id === "share") {
     $("paste").value = every().filter(function (a) { return (BOOT.apps[a.id] || {}).url; }).map(function (a) { return a.name + "　" + BOOT.apps[a.id].url; }).join("\n");
     $("paste").select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }

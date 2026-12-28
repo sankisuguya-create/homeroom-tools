@@ -50,6 +50,13 @@ button,select,input,textarea{font:inherit;color:inherit}
 .seg button{height:48px;min-width:0;padding:0 2px;border:0;border-radius:11px;background:transparent;color:var(--sub);cursor:pointer;font-weight:700}
 .seg button[aria-checked=true]{background:var(--surf);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
 .seg button[aria-checked=true]::before{content:"✓ "}
+.ldots{display:inline-block;width:1.6em;text-align:left}
+.ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
+@keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+@media (prefers-reduced-motion:reduce){.ldots::after{animation:none;content:'...'}}
+.seg.two{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg button:disabled{opacity:.45;cursor:default}
+.say{font-size:14px;color:var(--ink);min-height:20px}
 .sizes-note{font-size:13px;color:var(--sub);min-height:20px}
 /* スイッチ（入／切の文字つき） */
 .sw{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:48px;cursor:pointer;border:0;background:none;padding:0;width:100%;text-align:left}
@@ -95,10 +102,19 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   <section class="stage">
     <div class="stage-head" id="stageHead"><span class="dot"></span><span id="stageText">見本（モニターに出していません）</span><span class="kbd">スペースキーでも組み直せます</span></div>
     <div class="preview"><div class="pv-box" id="pv"></div></div>
+    <div class="say" id="aimSay" role="status"></div>
     <div class="warn" id="warn" role="status"></div>
   </section>
 
   <aside class="panel">
+    <div class="card">
+      <div class="lbl">組み方</div>
+      <div class="seg two" id="segAim" role="radiogroup" aria-label="組み方">
+        <button data-v="lot" role="radio">くじ</button><button data-v="new" role="radio">初めての相手</button><button data-v="teach" role="radio" hidden>教え合い</button><button data-v="weak" role="radio" hidden>同じつまずき</button>
+      </div>
+      <select id="aimOf" aria-label="どの学習の記録で組むか" hidden></select>
+      <div class="sizes-note" id="aimNote" role="status"></div>
+    </div>
     <div class="card">
       <div class="lbl">1組の人数<b id="headcount"></b></div>
       <div class="step">
@@ -182,9 +198,14 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   var USED_MS = 3 * 60 * 1000; // この時間より長く映した案を「使った（前回の）案」とみなす
 
   function today() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  var S = { roster: [], size: 4, mode: 'sei', head: true, prev: true, apart: [], absent: { day: today(), keys: [] }, hist: [], used: null, hw: true };
+  var S = { roster: [], size: 4, mode: 'sei', head: true, prev: true, apart: [], absent: { day: today(), keys: [] }, hist: [], used: null, hw: true, aim: 'lot', of: '', log: [] };
   try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved) Object.keys(S).forEach(function (k) { if (saved[k] !== undefined) S[k] = saved[k]; }); } catch (e) {}
   if (S.absent.day !== today()) S.absent = { day: today(), keys: [] }; // 欠席は今日だけ
+  // 使った案の控え（番号の並びだけ。新しい方から10回）。番号が別の児童になるので、前の年度の分は使わない
+  var FY = (function () { var d = new Date(); return new Date(d.getFullYear() - (d.getMonth() < 3 ? 1 : 0), 3, 1).getTime(); })();
+  if (S.used && S.used.at < FY) S.used = null;
+  if (!S.log.length && S.used) S.log = [{ at: S.used.at, aim: 'lot', groups: S.used.groups }];
+  S.log = S.log.filter(function (x) { return x.at >= FY; });
   var shownAt = Date.now(); // 今の案を映し始めた時刻
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -193,19 +214,75 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   function cur() { return S.hist[S.hist.length - 1] || null; }
 
   /* ---- 前回の案：3分より長く映した案を「使った」とみなす ---- */
-  function markUsed() { var c = cur(); if (c && Date.now() - shownAt >= USED_MS && (!S.used || S.used.at !== c.at)) { S.used = { at: c.at, size: c.size, groups: c.groups }; save(); renderPrevNote(); } }
+  function markUsed() { var c = cur(); if (c && Date.now() - shownAt >= USED_MS && (!S.used || S.used.at !== c.at)) { S.used = { at: c.at, size: c.size, groups: c.groups }; S.log = [{ at: c.at, aim: c.aim || 'lot', groups: c.groups }].concat(S.log).slice(0, 10); save(); renderPrevNote(); } }
   setInterval(markUsed, 10000);
 
   function shuffle() {
     markUsed();
     var ids = present().map(function (s) { return s.key; });
     if (!ids.length) { render(); return; }
-    var r = C.make(ids, S.size, { apart: S.apart, prev: S.prev && S.used ? C.pairsOf(S.used.groups) : [] });
-    S.hist.push({ at: Date.now(), size: S.size, groups: r.groups, apartMiss: r.apart, prevHit: r.prev });
+    var aim = aimOf(), far = S.apart.concat(S.hw && MATE ? MATE.far : []);
+    var r = C.make(ids, S.size, { apart: far, prev: S.prev && S.used ? C.pairsOf(S.used.groups) : [], aim: aim });
+    S.hist.push({ at: Date.now(), size: S.size, aim: aim ? S.aim : 'lot', groups: r.groups, apartMiss: r.apart, prevHit: r.prev });
     if (S.hist.length > 20) S.hist.shift();
     shownAt = Date.now();
     save(); render();
   }
+  /* ---- 組み方の目的 ----
+     MATE・SKILL は校務盤から受け取った材料。この画面のメモリにだけ持ち、save() には入れない（端末に残さない） */
+  var MATE = null, SKILL = null, mateWhy = '', skillWhy = '', skillBusy = false;
+  var FADE = 0.8; // 使った案は、1回古くなるごとに軽くする
+  function scope() { var l = (SKILL && SKILL.list) || []; return l.filter(function (x) { return x.id === S.of; })[0] || l[0] || null; }
+  function aimOf() {   // 今の目的の重み。くじ・材料が無い時は null（これまでの組み方）
+    if (S.aim === 'lot') return null;
+    var mate = S.hw ? MATE : null, o = { pairs: [], near: mate ? mate.near : [] }, sc = S.aim === 'new' ? null : scope(), w = { 'new': 3, teach: 1, weak: 0.2 }[S.aim];
+    if (S.aim !== 'new' && (!S.hw || !sc)) return null;
+    // 教え合いは、教える・教わるの組が固まらないよう、教え合いで一緒だった2人を特に避ける
+    S.log.forEach(function (x, i) { C.pairsOf(x.groups).forEach(function (p) { o.pairs.push([p[0], p[1], w * (S.aim === 'teach' && x.aim === 'teach' ? 3 : 1) * Math.pow(FADE, i)]); }); });
+    if (S.aim === 'new') { if (mate) o.pairs = o.pairs.concat(mate.soft); }
+    else { if (S.aim === 'teach') o.level = sc.lv; else { o.weak = sc.weak; o.wNear = 0.5; } }
+    return o;
+  }
+  function team(i) { return C.groupName(i); }
+  function aimUi() {
+    var sc = scope(), n = present(), say = '', c = cur(), note = '', skill = S.aim === 'teach' || S.aim === 'weak';
+    $('segAim').querySelectorAll('button').forEach(function (b) { var v = b.dataset.v, sk = v === 'teach' || v === 'weak'; b.hidden = sk && (!hwState || !S.hw); b.setAttribute('aria-checked', String(v === S.aim)); });
+    $('aimOf').hidden = !skill || !sc;
+    if (sc) { $('aimOf').innerHTML = SKILL.list.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.t) + '</option>'; }).join(''); $('aimOf').value = sc.id; }
+    if (S.aim === 'lot') note = S.hw && MATE && MATE.n.far ? '席替えの「離す」' + MATE.n.far + '組も、同じ組にしません' : '';
+    else if (S.aim === 'new') note = (S.hw && MATE ? '席替え' + MATE.n.seat + '回と、' : '') + '使った組' + S.log.length + '回で一緒だった相手を避けます' + (S.hw && mateWhy ? '。席替えは使えません：' + mateWhy : '');
+    else if (skillBusy) note = '<span>学習BASEの記録を読んでいます<span class="ldots" aria-hidden="true"></span></span>';
+    else if (!sc) note = '使えません：' + (skillWhy || '校務盤の名簿を使う時だけ選べます') + '。くじで組んでいます';
+    else {
+      var none = n.filter(function (s) { return sc.lv[s.key] == null; }).length;
+      note = (S.aim === 'teach' ? '直近4週の正答で、力の差のある組に' : '直近4週で、正答が8割より低い技能の重なりで') + (none ? '。記録の少ない児童' + none + '人は、空いた所へ' : '');
+    }
+    if (/^<span>/.test(note)) $('aimNote').innerHTML = note; else $('aimNote').textContent = note;
+    // 見立て：教師の画面だけ。児童の名前は出さない
+    var a = c && c.aim === S.aim && aimOf();
+    if (a) {
+      var k = C.check(c.groups, a);
+      if (S.aim === 'new') say = k.met ? '一緒になったことのある2人が、' + k.all + '組のうち' + k.met + '組' : '全員、初めての相手です';
+      else if (S.aim === 'teach') say = k.low.length ? '正答の高い児童がいない組：' + k.low.map(team).join('・') : 'どの組にも、正答の高い児童がいます';
+      else say = k.share.map(function (s, i) { return s.length ? team(i) + ' ' + s.join('・') : ''; }).filter(Boolean).join('／') || '重なるつまずきは、ありません';
+    }
+    $('aimSay').textContent = say;
+  }
+  function keyed(o) { var r = {}; Object.keys(o).forEach(function (n) { r['-' + n] = o[n]; }); return r; }
+  function mateRead() {   // 名簿の後に、裏で読む。読めるまでは、前と同じ組み方
+    hwRun().withSuccessHandler(function (r) {
+      mateWhy = r.why || ''; if (!r.why) { var k = function (p) { return ['-' + p[0], '-' + p[1]].concat(p.slice(2)); }; MATE = { far: r.far.map(k), soft: r.soft.map(k), near: r.near.map(k), n: r.n }; }
+      // 出ている案が「離す」に反していれば、映す前に組み直す
+      var c = cur(); if (MATE && S.hw && c && !(mon && !mon.win.closed) && C.pairsOf(c.groups).some(function (p) { return MATE.far.some(function (f) { return C.key(f[0], f[1]) === C.key(p[0], p[1]); }); })) shuffle(); else syncUi();
+    }).withFailureHandler(function (e) { mateWhy = String((e && e.message) || e).replace(/^(Error|Exception):\s*/, ''); syncUi(); }).hubCall('', 'apiMates', []);
+  }
+  function skillRead() {
+    if (SKILL || skillBusy || !hwRun()) return; skillBusy = true; syncUi();
+    var done = function (why) { skillBusy = false; skillWhy = why; if (S.aim === 'teach' || S.aim === 'weak') { if (SKILL) shuffle(); else syncUi(); } };
+    hwRun().withSuccessHandler(function (r) { if (r.list) SKILL = { list: r.list.map(function (x) { return { id: x.id, t: x.t, lv: keyed(x.lv), weak: keyed(x.weak) }; }) }; done(r.why || ''); })
+      .withFailureHandler(function (e) { done(String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '')); }).hubCall('', 'apiSkills', []);
+  }
+  function setAim(v) { if (v === S.aim) return; S.aim = v; save(); if ((v === 'teach' || v === 'weak') && !SKILL) { skillRead(); return; } shuffle(); }
   function back() { if (S.hist.length > 1) { S.hist.pop(); shownAt = Date.now(); save(); render(); } }
 
   /* ---- 描く ---- */
@@ -225,6 +302,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     syncUi();
   }
   function syncUi() {
+    aimUi();
     $('sizeOut').innerHTML = S.size + '<small>人組</small>';
     $('sizeDown').disabled = S.size <= C.MIN; $('sizeUp').disabled = S.size >= C.MAX;
     $('segSize').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-checked', String(+b.dataset.v === S.size)); });
@@ -283,6 +361,8 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   $('sizeUp').onclick = function () { setSize(S.size + 1); };
   $('segSize').onclick = function (e) { var b = e.target.closest('button'); if (b) setSize(+b.dataset.v); };
   $('segMode').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.mode = b.dataset.v; save(); render(); } };
+  $('segAim').onclick = function (e) { var b = e.target.closest('button'); if (b) setAim(b.dataset.v); };
+  $('aimOf').onchange = function () { S.of = this.value; save(); shuffle(); };
   $('swHead').onclick = function () { S.head = !S.head; save(); render(); };
   $('swPrev').onclick = function () { S.prev = !S.prev; save(); syncUi(); };
   $('shuffle').onclick = shuffle;
@@ -366,7 +446,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     S.hw = false; S.roster = parsed;
     var m = byKey();
     S.absent.keys = S.absent.keys.filter(function (k) { return m[k]; }); // 欠席・離す組合せは同じ鍵（組＋番号）の児童に引き継ぐ
-    S.hist = []; S.used = null;
+    S.hist = []; S.used = null; S.log = [];
     $('pasteBox').value = ''; $('pasteResult').textContent = ''; $('pasteOk').hidden = true; parsed = null;
     save(); renderEdit(); renderAbsent(); renderApart(); shuffle();
   };
@@ -389,7 +469,7 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     hwState = 'read'; hwUi('読んでいます'); render();
     run.withSuccessHandler(function (r) {
       hwState = r.st;
-      if (r.st === 'ok' && S.hw) { hwTake(r.list); hwAway(); }
+      if (r.st === 'ok' && S.hw) { hwTake(r.list); hwAway(); mateRead(); if (S.aim === 'teach' || S.aim === 'weak') skillRead(); }
       else if (S.hw && S.roster.length) hwTake([]); // 昨年度のまま・消した時：前に校務盤から入れた名簿では組まない（手で直した名簿は S.hw が切れているので残る）
       hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
     }).withFailureHandler(function (e) {

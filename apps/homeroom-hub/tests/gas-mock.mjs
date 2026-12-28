@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 const assertShape = (v, h, w) => { if (v.length !== h || v.some(a => a.length !== w)) throw new Error('行と列の数が違います'); };
-export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {}, loader = 1 } = {}) {
+export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {}, loader = 2, rel = {} } = {}) {
   const wrote = [];
   class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle(t) { this.title = t; return this; } addMetaTag() { return this; } setFaviconUrl(u) { this.icon = u; return this; } }
   const cellOf = v => String(v ?? '');
@@ -36,7 +36,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
     SpreadsheetApp: { flush: () => {}, create: n => { const id = 'made' + '0'.repeat(20) + Object.keys(books).filter(k => k.startsWith('made')).length; books[id] = { $name: n, 'シート1': [] }; wrote.push(id + '/new'); return ctx.SpreadsheetApp.openById(id); }, openById: id => { if (!books[id]) throw new Error('You do not have permission'); const bk = { getId: () => id, getSheets: () => Object.keys(books[id]).filter(n => n !== '$name').map(n => ({ setName: m => { books[id][m] = books[id][n]; delete books[id][n]; } })), insertSheet: n => { books[id][n] = []; wrote.push(id + "/+" + n); return bk.getSheetByName(n); }, getName: () => books[id].$name || '', getSheetByName: n => { if (!books[id][n]) return null; const s = sheet(id, n, books[id][n]); s.copyTo = () => ({ setName: m => { books[id][m] = books[id][n].map(r => [...r]); wrote.push(id + '/' + m); } }); return s; } }; return bk; } }
   });
   /* 読み込み係（Loader.gs）の代わり。本物の読み込み係は tests/loader.test.mjs で試す */
-  Object.assign(ctx, { HUB_NOW: { rel: { ver: 'f'.repeat(40) } }, HUB_LOADER: loader, hubFile_: n => n === 'Index' ? html : pages[n], hubCall: (ver, n, a) => ctx[n](...a) });
+  Object.assign(ctx, { HUB_NOW: { rel: { ver: 'f'.repeat(40), at: '2026-12-27T01:00:00Z', ...rel }, fresh: rel.fresh }, hubPackText_: () => '@hub{}控え@end', HUB_LOADER: loader, hubFile_: n => n === 'Index' ? html : pages[n], hubCall: (ver, n, a) => ctx[n](...a) });
   vm.runInContext(code, ctx);
   ctx.doGet = ctx.hubOpen_;
   return { ctx, props, wrote };

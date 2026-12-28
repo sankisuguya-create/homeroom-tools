@@ -1,4 +1,4 @@
-/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs・move.gs・seat.gs・day.gs をつないで scripts/build.py が作る。正本を直すこと。 */
+/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs・move.gs・seat.gs・day.gs・mate.gs をつないで scripts/build.py が作る。正本を直すこと。 */
 
 /* 校務盤（アプリのホームページ）のサーバー側。GAS には貼らない。貼るのは Loader.gs で、これは GitHub から取って動かす。
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
@@ -38,10 +38,18 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
+  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, by: HUB_NOW.rel.by || "", day: HUB_NOW.rel.at || "", bad: !!HUB_NOW.rel.bad, fresh: !!HUB_NOW.fresh, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }
+
+/* 画面が描き終わって動き出した印。呼べたことが返事（Loader.gs の hubSure_ が「動く版」と覚える） */
+function apiAlive() { return true; }
+/* 「控え」の文。GitHub が無くても動かすために、先生が Apps Script に貼る（Loader.gs の hubPack_ が読む） */
+function apiPack() {
+  if (typeof hubPackText_ !== "function") throw new Error("読み込み係が古い版です。先に Loader.gs を貼り直してください");
+  return { text: hubPackText_(), day: HUB_NOW.rel.at };
+}
 
 /* 受け取った登録を、決まった項目だけに作り直す（知らない項目・長すぎる文字・https 以外のURLは入れない） */
 function hubClean_(id, r) {
@@ -746,7 +754,7 @@ function hubLive_(r, soon) {
   return r.rows.filter(function (x) { return !off[x[0]]; });
 }
 function hubMoves_(r) { return (r.mv || []).map(function (m) { return { no: m.r[0], name: m.r[1], in: m.in, out: m.out }; }).sort(function (a, b) { return a.no - b.no; }); }
-function hubKeep_(props, r) {
+function hubRosKeep_(props, r) {
   var s = JSON.stringify(r); if (encodeURIComponent(s).replace(/%../g, "x").length > 8800) throw new Error("名簿の文字が多すぎて、覚えられません。"); props.setProperty("roster", s);
 }
 /* 登録してあるシートを開く。返す：{ apps, books:開けた物, bad:開けないわけ, move(人間関係分析の新しいファイル) } */
@@ -844,7 +852,7 @@ function apiRosterRun(draft, go) {
     var out = hubEach_(open, go, function (id, book) { return id === "base" && all6 ? all6 : HubRoster.plan(id, book, me, y.fy, y.month, when); });
     out.forEach(function (o) { if (o.none) return; if (!o.stop && !o.n) sent[o.id] = v2; else delete sent[o.id]; });
     if (go || !draft) {
-      hubKeep_(props, was = { v: v2, fy: y.fy, grade: me.grade, cls: me.cls, at: same || !draft ? was.at : today, rows: me.rows, sent: sent, mv: here ? was.mv || [] : [] });
+      hubRosKeep_(props, was = { v: v2, fy: y.fy, grade: me.grade, cls: me.cls, at: same || !draft ? was.at : today, rows: me.rows, sent: sent, mv: here ? was.mv || [] : [] });
     }
   } finally { if (go) lock.releaseLock(); }
   if (go && resv.length) { hubResvGo_(resv); was = hubRoster_(props.getProperties()); }
@@ -1026,7 +1034,7 @@ function apiRosterMove(x, go) {
       if (kind === "in" || kind === "out") next[kind] = date; else next[kind.slice(2)] = "";
       was.mv = next.in || next.out ? rest.concat([next]) : rest; was.sent = sent;
       was.rows = was.rows.filter(function (r) { return r[0] !== no; }).concat(kind === "unin" ? [] : [row]).sort(function (a, b) { return a[0] - b[0]; });
-      hubKeep_(props, was);
+      hubRosKeep_(props, was);
     }
   } finally { if (go) lock.releaseLock(); }
   return { x: c, apps: out, mv: hubMoves_(was), boot: hubBoot_() };
@@ -1046,7 +1054,7 @@ function apiYearCheck() {
 
 /* いまの席：席替えで決めた一番新しい席を校務盤が1つ持ち、席を使うアプリへ届ける。
    席替えの記録（「席」シート）の形を知っているのは、ここだけ。席を使うアプリが増えたら、HUB_SEAT_TO に1行足す。
-   持つのは、番号・机の位置・決めた日時だけ（ユーザーのプロパティ seat：{ v, at, rows:[[番号, 横, 縦]], sent:{ アプリ: { v, s:シート, kept } } }）。
+   持つのは、番号・机の位置・班・決めた日時だけ（ユーザーのプロパティ seat：{ v, at, rows:[[番号, 横, 縦]], han:[[番号, 班（1から）]], sent:{ アプリ: { v, s:シート, kept } } }）。
    横・縦は机の中心で、席替えで決めた間隔のまま渡す（詰めない・丸めて格子にしない）。机1つ＝横80・奥行き60、20＝約15cm。受け取る側は、横と縦を同じ縮尺で描く。
    氏名・席の条件・取り込んだ配慮の程度は読まない。
    名簿と違い、先に見せずに書く。席を入れ替えても、提出の記録は1件も変わらないため */
@@ -1063,13 +1071,25 @@ var HubSeat = (function () {
 
   /* 「席」シート：[回, テンプレート, 番号, 班, x, y] の行 → 古い順の [{ at, rows }]。列の並びは sociometry/src/Code.gs の apiSaveSeats が正本 */
   function rounds(v) {
-    var by = {};
+    var by = {}, han = {};
     (v || []).forEach(function (r) {
       var at = str(r[0]), no = parseInt(r[2], 10), x = str(r[4]), y = str(r[5]);
       if (!/^\d{4}\/\d{2}\/\d{2}/.test(at) || !(no > 0) || x === "" || y === "" || !isFinite(x) || !isFinite(y)) return;
-      (by[at] = by[at] || []).push([no, Math.round(Number(x)), Math.round(Number(y))]);
+      (han[at] = han[at] || []).push([no, (parseInt(r[3], 10) || 0) + 1]); (by[at] = by[at] || []).push([no, Math.round(Number(x)), Math.round(Number(y))]);
     });
-    return Object.keys(by).sort().map(function (at) { return { at: at, rows: by[at].sort(function (a, b) { return a[0] - b[0]; }) }; });
+    return Object.keys(by).sort().map(function (at) { return { at: at, rows: by[at].sort(function (a, b) { return a[0] - b[0]; }), han: han[at] }; });
+  }
+  /* 欠席で、いまの席の班と隣がどうなるか。thin＝欠席のせいで1人か2人になった班 [[班, 来ている人数]]、lone＝隣が休みで1人になる番号。
+     隣＝同じ班で、机の間が幅ちょうど（80。席替えの Seats.html の W と同じ）の相手。班が無い（han を覚える前の）席では何も出さない */
+  function thin(seat, abs, nos) {
+    if (!seat || !seat.han || !abs.length) return null;
+    var han = {}, n = {}, on = {}, off = {}, rows = seat.rows.filter(function (a) { return nos.indexOf(a[0]) >= 0; }); /* 席を決めた後に転出した児童は、数えない */
+    seat.han.forEach(function (x) { if (nos.indexOf(x[0]) < 0) return; han[x[0]] = x[1]; n[x[1]] = (n[x[1]] || 0) + 1; }); abs.forEach(function (a) { off[a] = 1; if (han[a]) on[han[a]] = (on[han[a]] || 0) + 1; });
+    var lone = rows.filter(function (a) {
+      var side = off[a[0]] ? [] : rows.filter(function (b) { return a !== b && han[a[0]] === han[b[0]] && Math.abs(Math.hypot(a[1] - b[1], a[2] - b[2]) - 80) <= 3; });
+      return side.length && side.every(function (b) { return off[b[0]]; });
+    }).map(function (a) { return a[0]; });
+    return { thin: Object.keys(on).map(function (h) { return [+h, n[h] - on[h]]; }).filter(function (x) { return x[1] <= 2 && n[x[0]] > 2; }), lone: lone };
   }
   /* 中身も版に入れる。同じ回を直して決め直した時も、届け直すため */
   function version(r) { var h = 0, t = r.rows.map(line).join(";"); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return r.at + "|" + (h >>> 0).toString(36); }
@@ -1125,7 +1145,7 @@ var HubSeat = (function () {
     at.setValues(all);
     if (was > all.length) s.getRange(all.length + 1, 1, was - all.length, w).clearContent();
   }
-  return { rounds: rounds, version: version, give: give };
+  return { rounds: rounds, thin: thin, version: version, give: give };
 })();
 
 function hubSeat_(all) { try { var s = JSON.parse(all.seat || "null"); return s && Array.isArray(s.rows) ? s : null; } catch (e) { return null; } }
@@ -1153,7 +1173,7 @@ function apiSeatSync() {
       from = HubSeat.rounds(s && s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, 6).getDisplayValues() : []);
     } catch (e) { return every("fail", /^人間関係分析の/.test(e.message) ? e.message : "人間関係分析（席替え）の" + hubWhy_(e, "見る")); }
     if (!from.length) return every("none", "席替えで、まだ席を決めていません"); /* 記録を全部消した時も、届けた席は消さない */
-    var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, sent: was && was.sent || {} };
+    var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, han: now.han, sent: was && was.sent || {} };
     Object.keys(HUB_SEAT_TO).forEach(function (id) {
       if (!apps[id]) { to[id] = { st: "none", why: HUB_SEAT_TO[id].name + "の、記録のスプレッドシートのURLが未登録です" }; return; }
       var b, r; try { b = SpreadsheetApp.openById(apps[id]); } catch (e) { to[id] = { st: "fail", why: hubWhy_(e, "編集する") }; return; }
@@ -1268,8 +1288,18 @@ var HubDay = (function () {
       var run = []; for (var i = 0; i < days.length && (off[days[i]] || {})[n]; i++) run.push(days[i]);
       var first = run[run.length - 1], work = [];
       Object.keys(it).sort().forEach(function (d) { if (d > first && d <= today) works(d, it, rg).forEach(function (w) { if (work.indexOf(w) < 0) work.push(w); }); });
-      return { no: n, from: first, to: run[0], work: work, forms: fs.filter(function (f) { return f.left.indexOf(n) >= 0; }).map(function (f) { return f.name; }) };
+      return { no: n, from: first, to: run[0], off: Object.keys(off).filter(function (d) { return off[d][n] && d >= first && d <= run[0]; }).sort(), work: work, forms: fs.filter(function (f) { return f.left.indexOf(n) >= 0; }).map(function (f) { return f.name; }) };
     });
+  }
+  /* 休んだ日 days の授業を、時間割から数える → { ls:[[教科, 回数]], unk:時間割を覚えていない日数 }。朝は数えない。
+     覚えていない週は、ほかの週で代えない（受けていない授業を、まちがって伝えないため） */
+  function missed(weeks, days, cl) {
+    var n = {}, unk = 0;
+    days.forEach(function (d) {
+      if (shut(d, cl)) return; var w = (weeks || {})[monday(d)], r = w && w[(dow(d) + 6) % 7]; if (!r || !r.some(Boolean)) { unk++; return; }
+      r.slice(1).forEach(function (c) { if (c) n[c] = (n[c] || 0) + 1; });
+    });
+    return { ls: Object.keys(n).map(function (k) { return [k, n[k]]; }).sort(function (a, b) { return b[1] - a[1]; }), unk: unk };
   }
   /* いまの様子。シートへの書き込みは無い */
   function see(sheet, today) {
@@ -1277,7 +1307,7 @@ var HubDay = (function () {
     var gone = nos.filter(function (n) { return (off[today] || {})[n]; });
     /* 予約：あすから後の欠席 { 番号: [日付] } */
     var later = {}; Object.keys(off).sort().forEach(function (d) { if (d > today) nos.forEach(function (n) { if (off[d][n]) (later[n] = later[n] || []).push(d); }); });
-    return { abs: gone, later: later, hw: { left: (hw.cells && hw.left !== undefined ? hw.cells.on : []).map(function (i) { return nos[i]; }), say: hw.say || "" }, forms: fs, back: back(today, nos, it, rg, off, fs) };
+    return { nos: nos, abs: gone, later: later, hw: { left: (hw.cells && hw.left !== undefined ? hw.cells.on : []).map(function (i) { return nos[i]; }), say: hw.say || "" }, forms: fs, back: back(today, nos, it, rg, off, fs) };
   }
   /* きょうの後の、最初の登校日。決まりの誤りで90日つづけて休みの時は、あす */
   function coming(today, cl) { for (var i = 1; i <= 90; i++) if (!shut(add(today, i), cl)) return add(today, i); return add(today, 1); }
@@ -1312,11 +1342,11 @@ var HubDay = (function () {
     if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 1);
     s.getRange(row, 1, 1, 2).setValues([pair]);
   }
-  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, shut: shut, rest: rest, coming: coming, cal: cal, calOf: calOf, calRows: calRows, calSave: calSave, see: see, note: note, grade: grade, absent: absent, away: away };
+  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, shut: shut, rest: rest, coming: coming, cal: cal, calOf: calOf, calRows: calRows, calSave: calSave, see: see, missed: missed, note: note, grade: grade, absent: absent, away: away };
 })();
 
 function hubToday_() { return Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd"); }
-function hubProp_(all, k, none) { try { return JSON.parse(all[k] || "null") || none; } catch (e) { return none; } }
+function hubSaved_(all, k, none) { try { return JSON.parse(all[k] || "null") || none; } catch (e) { return none; } }
 function hubHw_(all) { return (hubGive_(all).filter(function (a) { return a.id === "hw"; })[0] || {}).sheet || ""; }
 /* 大きすぎる時は、書く前に断る（プロパティは1つ9KBまで） */
 function hubPut_(k, o, what) { var t = JSON.stringify(o); if (unescape(encodeURIComponent(t)).length > 8800) throw new Error(what + "が多すぎて、覚えられません。済んだ物を消してください。"); PropertiesService.getUserProperties().setProperty(k, t); }
@@ -1324,7 +1354,7 @@ function hubLocked_(f) { var l = LockService.getUserLock(); if (!l.tryLock(10000
 
 /* 済んだ物は、その日のうちは残し、次の日に消す。毎週の物は、週が替わると、まだに戻る */
 function hubTodo_(all, today) {
-  var t = hubProp_(all, "todo", {}), mon = HubDay.monday(today), ret = {};
+  var t = hubSaved_(all, "todo", {}), mon = HubDay.monday(today), ret = {};
   var list = (Array.isArray(t.list) ? t.list : []).filter(function (x) { return !x.done || x.done >= today || /^w/.test(x.due); }).map(function (x) { if (x.done && x.done < mon) delete x.done; return x; });
   Object.keys(t.ret || {}).forEach(function (k) { if (k.slice(0, 10) === today) ret[k] = 1; });
   return { n: t.n || 1, list: list, ret: ret };
@@ -1334,7 +1364,10 @@ function apiDay() {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id, seen: all.seen === today };
   var sheet = null;
   if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
-  var cl = hubCal_(all, sheet, today); out.open = !HubDay.shut(today, cl); out.tt = hubTtLeft_(all, today, cl);
+  var cl = hubCal_(all, sheet, today); out.open = !HubDay.shut(today, cl);
+  if (out.back) { var tt = hubTt_(all); out.back.forEach(function (b) { if (tt) b.miss = HubDay.missed(tt.weeks, b.off, cl); delete b.off; }); }
+  if (out.abs) out.seat = HubSeat.thin(hubSeat_(all), out.abs, out.nos); delete out.nos;
+  out.tt = hubTtLeft_(all, today, cl);
   return out;
 }
 /* きょうの欠席を確かめた（番号の格子を開いた）日。盤の「欠席」が、朝に持ち上がり、確かめると下りるため */
@@ -1342,7 +1375,7 @@ function apiSeen() { PropertiesService.getUserProperties().setProperty("seen", h
 /* 登校日の決まり。宿題チェックが登録してあれば、そのシート。読めない時は、はじめの決まり */
 function hubCal_(all, sheet, today) {
   if (sheet) try { return HubDay.cal(sheet, today); } catch (e) { return HubDay.calOf({}); }
-  return HubDay.calOf(hubHw_(all) ? {} : hubProp_(all, "cal", {}), today);
+  return HubDay.calOf(hubHw_(all) ? {} : hubSaved_(all, "cal", {}), today);
 }
 function apiCalSave(x) {
   var rows = HubDay.calRows(x || {}), id = hubHw_(PropertiesService.getUserProperties().getProperties()), book;
@@ -1403,8 +1436,8 @@ function apiTodo(x) {
   });
 }
 
-/* 時間割：{ weeks:{ 月曜の日付: [[朝,1,…,6]×5日] } }。先週から後の週を残す（多くて20週）。先週が無ければ、過ぎた週のいちばん新しい1週も残す。row＝貼った表の中で、自分の組が上から何番目か */
-function hubTt_(all) { var t = hubProp_(all, "tt", null); return t && t.weeks ? t : null; }
+/* 時間割：{ weeks:{ 月曜の日付: [[朝,1,…,6]×5日] } }。先週から後の週を残す（多くて20週）。過ぎた週は、休み明けに「受けていない授業」を出すために5週まで残す（入りきらない時は、古い週から消す）。row＝貼った表の中で、自分の組が上から何番目か */
+function hubTt_(all) { var t = hubSaved_(all, "tt", null); return t && t.weeks ? t : null; }
 function apiTtSave(x) { /* x = { week, rows, row }。rows が無ければ、その週を消す（覚えた週が無くなれば null を返す） */
   var mon = HubDay.day(x && x.week), rows = x && x.rows;
   if (!mon || HubDay.dow(mon) !== 1) throw new Error("週の月曜日が読めません。");
@@ -1420,7 +1453,8 @@ function apiTtSave(x) { /* x = { week, rows, row }。rows が無ければ、そ�
     t.weeks[mon] = rows.map(function (r) { return r.map(function (c) { return HubDay.str(c).replace(/\s+/g, "").slice(0, 6); }); });
     t.row = Math.max(0, Math.min(29, HubDay.num(x.row)));
     var last = HubDay.add(HubDay.monday(hubToday_()), -7), ks = Object.keys(t.weeks).sort(), past = ks.filter(function (k) { return k < last; }), rest = ks.filter(function (k) { return k >= last; });
-    (rest[0] === last ? past : past.slice(0, -1)).concat(rest.slice(20)).forEach(function (k) { if (k !== mon) delete t.weeks[k]; });
+    past.slice(0, -5).concat(rest.slice(20)).forEach(function (k) { if (k !== mon) delete t.weeks[k]; });
+    past = past.slice(-5); while (past.length > (rest[0] === last ? 0 : 1) && unescape(encodeURIComponent(JSON.stringify(t))).length > 8800) { var old = past.shift(); if (old !== mon) delete t.weeks[old]; }
     hubPut_("tt", t, "時間割"); return t;
   });
 }
@@ -1439,7 +1473,7 @@ function apiNote(date, step) { /* step＝1か-1 の時は、休みの日をと�
   return hubNote_(all, sheet, today, want, err);
 }
 function hubNote_(all, sheet, today, want, err) {
-  var o = null, ren = hubProp_(all, "ren", {}), cl = hubCal_(all, sheet, today);
+  var o = null, ren = hubSaved_(all, "ren", {}), cl = hubCal_(all, sheet, today);
   if (sheet) try { o = HubDay.note(sheet, today, want, cl); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
   o = o || HubDay.note(null, today, want, cl); o.err = err || ""; o.today = today; o.grade = hubGrade_(all, sheet); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
   /* 暦の材料：決まりと、これから1年ちょっとの祝日（土日は画面で分かる） */
@@ -1451,9 +1485,112 @@ function apiNoteSave(date, more) {
   var d = HubDay.day(date); if (!d) throw new Error("日付が読めません。");
   function text(v) { return String(v || "").replace(/\r/g, "").slice(0, 300); }
   return hubLocked_(function () {
-    var ren = hubProp_(PropertiesService.getUserProperties().getProperties(), "ren", {}), today = hubToday_();
+    var ren = hubSaved_(PropertiesService.getUserProperties().getProperties(), "ren", {}), today = hubToday_();
     ren[d] = { hw: text(more && more.hw), it: text(more && more.it) }; if (more && more.gym === 0) ren[d].gym = 0; /* 体操服を出さない日 */
     Object.keys(ren).forEach(function (k) { if (k < today || (!ren[k].hw && !ren[k].it && ren[k].gym !== 0)) delete ren[k]; });
     hubPut_("ren", ren, "連絡帳の書き足し"); return true;
   });
+}
+
+/* グループ分けの材料。読むだけで、どこにも書かず、覚えない。
+   apiMates  … 離す2人・なるべく避ける2人・近づける2人を、番号の組と重みだけにして返す。わけ（犬猿・相互・孤立など）は画面へ渡さない
+   apiSkills … 学習BASEの、直近4週の正答から、児童ごとの「高い・低い」と、つまずいている技能を返す。正答の数そのものは渡さない
+   決まりは apps/group-maker/docs/design.md「目的を選ぶ」 */
+var HubMate = (function () {
+  function str(v) { return String(v == null ? "" : v).trim(); }
+  function int(v) { var n = parseInt(v, 10); return n > 0 ? n : 0; }
+  function key(a, b) { return a < b ? a + "|" + b : b + "|" + a; }
+  function body(v) { return (v || []).slice(1); }
+  /* 氏名の照合の印。sociometry/src/Seats.html の nameKey と同じ（番号が別の児童に替わった後に、前の児童の「離す」を当てないため） */
+  function nameKey(t) { var h = 0x811C9DC5, s = String(t == null ? "" : t).normalize("NFKC").replace(/[\s\u3000]+/g, ""); for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return "k" + h.toString(36); }
+
+  /* { far:[[a,b]] 同じ組にしない, soft:[[a,b,重み]] なるべく避ける, near:[[a,b]] aの近くにbのだれか1人, n:{ far, seat:席替えの回数, ask:調査があるか } } */
+  function mates(sheet) {
+    var far = {}, soft = {}, near = [], out = { far: [], soft: [], near: near, n: { far: 0, seat: 0, ask: false } };
+    /* 離す：いちばん新しい学期の観察（犬猿・べったり）と、CSS から取り込んだ「離す」。席替えの「離す」と同じ物 */
+    var terms = body(sheet("設定")).map(function (r) { return str(r[0]); }).filter(Boolean), obs = body(sheet("観察")).filter(function (r) { return (str(r[3]) === "犬猿" || str(r[3]) === "べったり") && int(r[1]) && int(r[2]) && int(r[1]) !== int(r[2]); });
+    var last = terms.filter(function (t) { return obs.some(function (r) { return str(r[0]) === t; }); }).pop(), name = {};
+    obs.forEach(function (r) { if (str(r[0]) === last) far[key(int(r[1]), int(r[2]))] = [int(r[1]), int(r[2])]; });
+    body(sheet("名簿")).forEach(function (r) { if (int(r[0])) name[int(r[0])] = str(r[1]); });
+    body(sheet("席の取り込み")).forEach(function (r) { var a = int(r[0]); if (a && name[a] && str(r[1]) === nameKey(name[a])) str(r[7]).split(/[^0-9]+/).map(Number).forEach(function (b) { if (b > 0 && b !== a) far[key(a, b)] = [a, b]; }); });
+    out.far = Object.keys(far).map(function (k) { return far[k]; }); out.n.far = out.far.length;
+    function add(a, b, w) { var k = key(a, b); if (!far[k]) soft[k] = [Math.min(a, b), Math.max(a, b), (soft[k] ? soft[k][2] : 0) + w]; }
+    /* 席替えで同じ班だった2人：新しい回ほど重い（席替えの「初めての組」と同じ式）。新しい方から10回 */
+    var by = {}; body(sheet("席")).forEach(function (r) { var n = int(r[2]); if (str(r[0]) && n && /^\d+$/.test(str(r[3]))) (by[str(r[0])] = by[str(r[0])] || []).push([n, str(r[3])]); });
+    var rounds = Object.keys(by).sort().reverse().slice(0, 10); out.n.seat = rounds.length;
+    rounds.forEach(function (at, i) { var c = by[at]; for (var x = 0; x < c.length; x++) for (var y = x + 1; y < c.length; y++) if (c[x][1] === c[y][1] && c[x][0] !== c[y][0]) add(c[x][0], c[y][0], 0.5 + 0.5 * Math.pow(0.5, i)); });
+    /* 選び合っている2人は、もう話せる相手なので「初めての相手」では少し避ける。選び合う相手のいない児童には、挙げた相手のだれか1人を近くに */
+    var ans = {}, edge = {}; body(sheet("指名", 3)).forEach(function (r) { var t = str(r[0]), a = int(r[1]), b = int(r[2]); if (!t || !a) return; (ans[t] = ans[t] || {})[a] = 1; if (b && b !== a) ((edge[t] = edge[t] || {})[a] = edge[t][a] || {})[b] = 1; });
+    var t = terms.filter(function (x) { return ans[x]; }).pop(), e = edge[t] || {}; out.n.ask = !!t;
+    Object.keys(e).forEach(function (a) {
+      var to = Object.keys(e[a]), both = to.filter(function (b) { return e[b] && e[b][a]; });
+      both.forEach(function (b) { if (+a < +b) add(+a, +b, 0.7); });
+      if (!both.length) to.forEach(function (b) { if (!far[key(+a, +b)]) near.push([+a, +b]); });
+    });
+    out.soft = Object.keys(soft).map(function (k) { var p = soft[k]; return [p[0], p[1], Math.round(p[2] * 100) / 100]; });
+    return out;
+  }
+
+  /* rows＝[番号, アプリ, 技能, 問題数, 正答数]。labs＝{ アプリ: { t:名前, s:{ 技能: 名前 } } }
+     → [{ id, t, lv:{ 番号: -2〜2 }, weak:{ 番号: [技能の名前] } }]。アプリ全体と、学級の6割以上がしている技能（多い順に10）
+     高い・低いは、同じ技能をした学級の平均との差で決める（難しい問題に進んだ児童が、低く出ないように） */
+  function levels(rows, labs, size) {
+    var by = {}, out = [];
+    rows.forEach(function (r) { var k = r[1] + "\t" + r[2], s = by[k] = by[k] || { app: r[1], skill: r[2], k: {}, n: 0 }, x = s.k[r[0]] = s.k[r[0]] || [0, 0]; x[0] += r[3]; x[1] += r[4]; s.n += r[3]; });
+    var all = Object.keys(by).map(function (k) {
+      var s = by[k], ks = Object.keys(s.k).filter(function (n) { return s.k[n][0] > 0; }); s.kids = ks.length; s.mean = ks.reduce(function (t, n) { return t + s.k[n][1] / s.k[n][0]; }, 0) / (ks.length || 1);
+      s.t = ((labs[s.app] || {}).s || {})[s.skill] || s.skill; return s;
+    });
+    function one(id, t, list) {
+      var sum = {}, w = {}, weak = {}, lv = {}, z = [], use = list.filter(function (s) { return s.kids >= 5; });
+      use.forEach(function (s) { Object.keys(s.k).forEach(function (n) { var c = Math.min(30, s.k[n][0]), d = (s.k[n][1] + 4 * s.mean) / (s.k[n][0] + 4) - s.mean; if (!c) return; sum[n] = (sum[n] || 0) + c * d; w[n] = (w[n] || 0) + c; }); });
+      list.forEach(function (s) { Object.keys(s.k).forEach(function (n) { var x = s.k[n], a = x[1] / x[0]; if (x[0] >= 5 && a < 0.8 && (s.kids < 5 || a < s.mean)) (weak[n] = weak[n] || []).push([a, s.t]); }); });
+      Object.keys(weak).forEach(function (n) { weak[n] = weak[n].sort(function (a, b) { return a[0] - b[0]; }).slice(0, 4).map(function (x) { return x[1]; }); });
+      Object.keys(w).forEach(function (n) { if (w[n] >= 5) { lv[n] = sum[n] / w[n]; z.push(lv[n]); } }); if (z.length < 5) return;
+      var m = z.reduce(function (a, b) { return a + b; }, 0) / z.length, sd = Math.sqrt(z.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / z.length);
+      Object.keys(lv).forEach(function (n) { lv[n] = sd < 0.005 ? 0 : Math.round(Math.max(-2, Math.min(2, (lv[n] - m) / sd)) * 10) / 10; });
+      out.push({ id: id, t: t, lv: lv, weak: weak });
+    }
+    var apps = {}; all.forEach(function (s) { (apps[s.app] = apps[s.app] || []).push(s); });
+    Object.keys(apps).sort(function (a, b) { var n = function (k) { return apps[k].reduce(function (t, s) { return t + s.n; }, 0); }; return n(b) - n(a); }).forEach(function (a) { one(a, (labs[a] || {}).t || a, apps[a]); });
+    all.filter(function (s) { return s.kids >= Math.max(5, size * 0.6) && apps[s.app].length > 1; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 10).forEach(function (s) { one(s.app + "/" + s.skill, s.t, [s]); });
+    return out;
+  }
+  /* 集計のシートから、自分の学級の直近4週を取り出す。行は週の古い順（Facts.gs の toRows）なので、週の列だけを全部読み、要る所から後ろだけを読む */
+  function recent(s, grade, cls) {
+    var n = s.getLastRow(), head = s.getRange(1, 1, 1, s.getLastColumn()).getDisplayValues()[0].map(str), at = {};
+    ["week", "grade", "cls", "no", "app", "skill", "n", "ok"].forEach(function (k) { at[k] = head.indexOf(k); if (at[k] < 0) throw new Error("学習BASEの集計の形が変わっています（" + k + " の列がありません）"); });
+    if (n < 2) return [];
+    var wk = s.getRange(2, at.week + 1, n - 1, 1).getDisplayValues().map(function (r) { return HubDay.day(r[0]); }), last = wk.reduce(function (a, b) { return a > b ? a : b; }, ""); if (!last) return [];
+    var from = HubDay.add(last, -21), i = 0; while (wk[i] < from) i++;
+    return s.getRange(2 + i, 1, n - 1 - i, head.length).getDisplayValues().filter(function (r, j) { return wk[i + j] >= from && int(r[at.grade]) === +grade && int(str(r[at.cls]).normalize("NFKC")) === +cls && int(r[at.no]); })
+      .map(function (r) { return [int(r[at.no]), str(r[at.app]), str(r[at.skill]), Number(r[at.n]) || 0, Number(r[at.ok]) || 0]; });
+  }
+  function labels(rows) {
+    var o = {}; body(rows).forEach(function (r) { try { var c = JSON.parse(r[4]), s = {}; (c.skills || []).forEach(function (x) { s[x.key] = str(x.label).slice(0, 24); }); o[str(r[0])] = { t: str(c.title || r[2]).slice(0, 24), s: s }; } catch (e) { /* 目録が読めなければ、記号のまま出す */ } });
+    return o;
+  }
+  return { mates: mates, levels: levels, recent: recent, labels: labels };
+})();
+
+/* 読めない時も、わけ（why）を付けて返す。グループ分けは、使える目的だけで続けられる */
+function apiMates() {
+  var id = (hubGive_(PropertiesService.getUserProperties().getProperties()).filter(function (a) { return a.id === "soc"; })[0] || {}).sheet;
+  if (!id) return { why: "人間関係分析のスプレッドシートのURLが未登録です" };
+  try {
+    var book = SpreadsheetApp.openById(id), late = HubRoster.late("soc", book, hubYear_(new Date()).fy); if (late) return { why: late };
+    if (!book.getSheetByName("名簿")) return { why: "人間関係分析の「名簿」シートがありません" };
+  } catch (e) { return { why: "人間関係分析の" + hubWhy_(e, "見る") }; }
+  return HubMate.mates(hubBook_(id));
+}
+function apiSkills() {
+  var all = PropertiesService.getUserProperties().getProperties(), r = hubRoster_(all), y = hubYear_(new Date()), id = (hubGive_(all).filter(function (a) { return a.id === "base"; })[0] || {}).sheet, book, s;
+  if (!id) return { why: "学習BASEのスプレッドシートのURLが未登録です" };
+  if (!r || r.fy !== y.fy || !r.grade || !r.cls) return { why: "校務盤に、今年度の名簿がありません" };
+  try { book = SpreadsheetApp.openById(id); } catch (e) { return { why: "学習BASEの" + hubWhy_(e, "見る") }; }
+  s = book.getSheetByName("facts_" + y.fy); if (!s) return { why: "学習BASEに、今年度の集計がまだありません" };
+  try {
+    var c = book.getSheetByName("catalog"), rows = HubMate.recent(s, r.grade, r.cls), list = HubMate.levels(rows, HubMate.labels(c && c.getLastRow() ? c.getRange(1, 1, c.getLastRow(), 5).getValues() : []), hubLive_(r, 1).length);
+    return list.length ? { list: list } : { why: "学習BASEに、この学級の記録がまだ足りません（5人から）" };
+  } catch (e) { return { why: String(e && e.message || e).slice(0, 160) }; }
 }

@@ -1,6 +1,6 @@
 /* いまの席：席替えで決めた一番新しい席を校務盤が1つ持ち、席を使うアプリへ届ける。
    席替えの記録（「席」シート）の形を知っているのは、ここだけ。席を使うアプリが増えたら、HUB_SEAT_TO に1行足す。
-   持つのは、番号・机の位置・決めた日時だけ（ユーザーのプロパティ seat：{ v, at, rows:[[番号, 横, 縦]], sent:{ アプリ: { v, s:シート, kept } } }）。
+   持つのは、番号・机の位置・班・決めた日時だけ（ユーザーのプロパティ seat：{ v, at, rows:[[番号, 横, 縦]], han:[[番号, 班（1から）]], sent:{ アプリ: { v, s:シート, kept } } }）。
    横・縦は机の中心で、席替えで決めた間隔のまま渡す（詰めない・丸めて格子にしない）。机1つ＝横80・奥行き60、20＝約15cm。受け取る側は、横と縦を同じ縮尺で描く。
    氏名・席の条件・取り込んだ配慮の程度は読まない。
    名簿と違い、先に見せずに書く。席を入れ替えても、提出の記録は1件も変わらないため */
@@ -17,13 +17,25 @@ var HubSeat = (function () {
 
   /* 「席」シート：[回, テンプレート, 番号, 班, x, y] の行 → 古い順の [{ at, rows }]。列の並びは sociometry/src/Code.gs の apiSaveSeats が正本 */
   function rounds(v) {
-    var by = {};
+    var by = {}, han = {};
     (v || []).forEach(function (r) {
       var at = str(r[0]), no = parseInt(r[2], 10), x = str(r[4]), y = str(r[5]);
       if (!/^\d{4}\/\d{2}\/\d{2}/.test(at) || !(no > 0) || x === "" || y === "" || !isFinite(x) || !isFinite(y)) return;
-      (by[at] = by[at] || []).push([no, Math.round(Number(x)), Math.round(Number(y))]);
+      (han[at] = han[at] || []).push([no, (parseInt(r[3], 10) || 0) + 1]); (by[at] = by[at] || []).push([no, Math.round(Number(x)), Math.round(Number(y))]);
     });
-    return Object.keys(by).sort().map(function (at) { return { at: at, rows: by[at].sort(function (a, b) { return a[0] - b[0]; }) }; });
+    return Object.keys(by).sort().map(function (at) { return { at: at, rows: by[at].sort(function (a, b) { return a[0] - b[0]; }), han: han[at] }; });
+  }
+  /* 欠席で、いまの席の班と隣がどうなるか。thin＝欠席のせいで1人か2人になった班 [[班, 来ている人数]]、lone＝隣が休みで1人になる番号。
+     隣＝同じ班で、机の間が幅ちょうど（80。席替えの Seats.html の W と同じ）の相手。班が無い（han を覚える前の）席では何も出さない */
+  function thin(seat, abs, nos) {
+    if (!seat || !seat.han || !abs.length) return null;
+    var han = {}, n = {}, on = {}, off = {}, rows = seat.rows.filter(function (a) { return nos.indexOf(a[0]) >= 0; }); /* 席を決めた後に転出した児童は、数えない */
+    seat.han.forEach(function (x) { if (nos.indexOf(x[0]) < 0) return; han[x[0]] = x[1]; n[x[1]] = (n[x[1]] || 0) + 1; }); abs.forEach(function (a) { off[a] = 1; if (han[a]) on[han[a]] = (on[han[a]] || 0) + 1; });
+    var lone = rows.filter(function (a) {
+      var side = off[a[0]] ? [] : rows.filter(function (b) { return a !== b && han[a[0]] === han[b[0]] && Math.abs(Math.hypot(a[1] - b[1], a[2] - b[2]) - 80) <= 3; });
+      return side.length && side.every(function (b) { return off[b[0]]; });
+    }).map(function (a) { return a[0]; });
+    return { thin: Object.keys(on).map(function (h) { return [+h, n[h] - on[h]]; }).filter(function (x) { return x[1] <= 2 && n[x[0]] > 2; }), lone: lone };
   }
   /* 中身も版に入れる。同じ回を直して決め直した時も、届け直すため */
   function version(r) { var h = 0, t = r.rows.map(line).join(";"); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return r.at + "|" + (h >>> 0).toString(36); }
@@ -79,7 +91,7 @@ var HubSeat = (function () {
     at.setValues(all);
     if (was > all.length) s.getRange(all.length + 1, 1, was - all.length, w).clearContent();
   }
-  return { rounds: rounds, version: version, give: give };
+  return { rounds: rounds, thin: thin, version: version, give: give };
 })();
 
 function hubSeat_(all) { try { var s = JSON.parse(all.seat || "null"); return s && Array.isArray(s.rows) ? s : null; } catch (e) { return null; } }
@@ -107,7 +119,7 @@ function apiSeatSync() {
       from = HubSeat.rounds(s && s.getLastRow() > 1 ? s.getRange(2, 1, s.getLastRow() - 1, 6).getDisplayValues() : []);
     } catch (e) { return every("fail", /^人間関係分析の/.test(e.message) ? e.message : "人間関係分析（席替え）の" + hubWhy_(e, "見る")); }
     if (!from.length) return every("none", "席替えで、まだ席を決めていません"); /* 記録を全部消した時も、届けた席は消さない */
-    var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, sent: was && was.sent || {} };
+    var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, han: now.han, sent: was && was.sent || {} };
     Object.keys(HUB_SEAT_TO).forEach(function (id) {
       if (!apps[id]) { to[id] = { st: "none", why: HUB_SEAT_TO[id].name + "の、記録のスプレッドシートのURLが未登録です" }; return; }
       var b, r; try { b = SpreadsheetApp.openById(apps[id]); } catch (e) { to[id] = { st: "fail", why: hubWhy_(e, "編集する") }; return; }
