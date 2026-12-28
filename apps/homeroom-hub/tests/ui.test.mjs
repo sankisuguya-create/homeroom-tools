@@ -6,8 +6,11 @@ import { sampleBook } from './gas-mock.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest・font・seat・move・roster を書くと、その部分だけ。書かなければ全部
-const part = n => !only || only === n;
+/* 引数：部分の名前（flow など）でその部分だけ、1〜3 でその組だけ（GitHub の検査は、3つの組を同時に流す）。無ければ全部。
+   新しい部分は、必ずどれかの組に入れる（入っていないと、ここで止まる） */
+const GROUPS = [['todo', 'font'], ['flow', 'size', 'rest'], ['zoom', 'feed', 'seat', 'roster', 'move']], only = process.argv[2] || '';
+if (only && !GROUPS[only - 1] && !GROUPS.flat().includes(only)) throw new Error('知らない部分：' + only);
+const part = n => { if (!GROUPS.flat().includes(n)) throw new Error('どの組にも入っていない部分：' + n); return !only || only === n || (GROUPS[only - 1] || []).includes(n); };
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
 const wait = (p, ms = 650) => p.waitForTimeout(ms);
@@ -185,7 +188,7 @@ console.log('名簿：1回貼って、配る');
     await p.click('[data-onego]'); await wait(p, 700); t = await p.textContent('#oneout'); ok('　入れると、一覧に出て、名簿からも外れる', note['名簿'][5][5] === '2026-04-30' && /今年度の転入・転出転出5番 児童05（4\/30まで）取り消す/.test(t) && /転出を入れました/.test(t) && /30人/.test(await p.textContent('#rosnow')), t);
     await p.click('[data-undo=unout]'); await wait(p, 400); await p.click('[data-onego]'); await wait(p, 700); ok('　取り消せる', note['名簿'][5][5] === '' && /31人/.test(await p.textContent('#rosnow')) && !(await p.$('[data-undo]')));
     await p.click('[data-one=in]'); ok('1人の転入：次の番号が入っている', (await p.inputValue('#onef [name=no]')) === '32'); await p.fill('#onef [name=name]', '転入 <b>花</b>'); await p.fill('#onef [name=date]', '2026-05-01'); await p.click('#onef button'); await wait(p, 400); ok('　名前の文字は命令として働かない', !(await p.$('#oneout h3 b')) && await p.isVisible('[data-onego]'));
-    await p.fill('#onef [name=name]', '直 子'); ok('　直したら、確かめ直すまで入れられない', await p.isDisabled('[data-onego]')); await p.click('#yeargo', { trial: true }).catch(() => {}); await p.click('#rosyear summary'); await p.click('#yeargo'); await wait(p, 400); t = await p.textContent('#rosyear'); ok('年度替わりの点検が出る', /年4月までに直す所が|準備ができています/.test(t) && /ここでは確かめられないこと/.test(t), t); await p.locator('#rosyear').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/hub-year.png' });
+    await p.fill('#onef [name=name]', '直 子'); ok('　直したら、確かめ直すまで入れられない', await p.isDisabled('[data-onego]')); await p.click('#rosyear summary'); await p.click('#yeargo'); await wait(p, 400); t = await p.textContent('#rosyear'); ok('年度替わりの点検が出る', /年4月までに直す所が|準備ができています/.test(t) && /ここでは確かめられないこと/.test(t), t); await p.locator('#rosyear').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/hub-year.png' });
     ok('　横にはみ出さず、押せる物は44px以上', await p.evaluate(() => { const r = document.querySelector('#ros .in'); return r.scrollWidth <= r.clientWidth + 1 && [...document.querySelectorAll('#ros button,#ros input,#ros select,#ros summary')].filter(e => e.checkVisibility()).every(e => e.getBoundingClientRect().height >= 43.5); })); }
   if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary');
   await p.fill('#rospaste', '学年\t組\t番号\t氏名\n3\t1\t1\t甲 一\n3\t2\t1\t乙 二'); await wait(p, 200); ok('学年の名簿なら、組を選べる', (await p.locator('[data-set]').count()) === 2); await p.click('[data-set="1"]'); await wait(p, 300); ok('　選んだ組だけになる', /3年2組　1人/.test(await p.textContent('#rosout')));

@@ -165,7 +165,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   const k1 = p.locator('td.cell[data-k="k1"]').nth(2);
   const box = async () => p.evaluate(() => { const t = document.querySelector('table.r'); return [t.getBoundingClientRect().width, t.querySelector('tbody tr:nth-child(3)').getBoundingClientRect().height]; });
   const b0 = await box(), seen = new Set();
-  for (let n = 0; n < 3; n++) { await p.locator('td.cell[data-k="k1"]').nth(2).click(); seen.add(await p.locator('td.cell[data-k="k1"]').nth(2).locator('.b').getAttribute('data-lv').catch(() => null)); const b = await box(); ok(Math.abs(b[0] - b0[0]) < .5 && Math.abs(b[1] - b0[1]) < .5, `${w}x${h} 程度${n + 1}回目でも表の幅・行の高さが同じ（${b} / ${b0}）`); }
+  for (let n = 0; n < 3; n++) { await p.locator('td.cell[data-k="k1"]').nth(2).click(); seen.add(await p.locator('td.cell[data-k="k1"]').nth(2).evaluate(c => { const b = c.querySelector('.b'); return b && b.getAttribute('data-lv'); })); const b = await box(); ok(Math.abs(b[0] - b0[0]) < .5 && Math.abs(b[1] - b0[1]) < .5, `${w}x${h} 程度${n + 1}回目でも表の幅・行の高さが同じ（${b} / ${b0}）`); }
   ok(seen.has('2'), `${w}x${h} ＋のアイコンを通った`);
   ok((await p.locator('th.spc').boundingBox()).width < 45, `${w}x${h} 特支の列は細い`);
 

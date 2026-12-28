@@ -52,6 +52,38 @@ jobs:
         run: node --test apps/child-support/tests/engine.test.mjs apps/child-support/tests/gas.test.mjs apps/child-support/tests/paste.test.mjs apps/classroom-clock/tests/core.test.mjs apps/group-maker/tests/core.test.mjs apps/sociometry/tests/core.test.mjs apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs apps/homeroom-hub/tests/sheets.test.mjs apps/update-board/tests/core.test.mjs shared/icons/tab-icon.test.mjs
       - name: 校務盤と、別のリポジトリのアプリ（宿題チェック・学習BASE）のシートの形が合っているか
         run: node scripts/check-sheets.mjs
+  # 画面のテストは時間がかかるので、組に分けて同時に流す（2026-12：1列で9分 → 分けて3分ほど）。どれか1つでも落ちれば、全体が不合格。
+  # アプリの試験を足す時は、どれかの組に入れる。校務盤の1〜3は、tests/ui.test.mjs の GROUPS
+  screen:
+    name: 画面（${{ matrix.name }}）
+    runs-on: ${{ inputs.os || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: CSS
+            run: |
+              node apps/child-support/tests/ui.test.mjs
+              node --test apps/child-support/tests/gas-ui.test.mjs
+          - name: ノート評価・時計・グループ分け・人間関係分析・更新の一覧
+            run: |
+              node apps/note-assessment/scripts/flowcheck.js
+              node apps/classroom-clock/tests/ui.test.mjs
+              node apps/group-maker/tests/ui.test.mjs
+              node apps/sociometry/tests/ui.test.mjs
+              node apps/update-board/tests/ui.test.mjs
+          - name: 校務盤1
+            run: node apps/homeroom-hub/tests/ui.test.mjs 1
+          - name: 校務盤2
+            run: node apps/homeroom-hub/tests/ui.test.mjs 2
+          - name: 校務盤3
+            run: node apps/homeroom-hub/tests/ui.test.mjs 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Playwright を入れる
         run: |
           # 実行環境に入っている Microsoft の配布元は、署名の切れで apt を止めることがある（2026-11 に 403）。使わないので外してから入れる
@@ -59,12 +91,4 @@ jobs:
           npm install -g playwright@1.56.1
           npx -y playwright@1.56.1 install --with-deps chromium
       - name: 画面のテスト
-        run: |
-          node apps/note-assessment/scripts/flowcheck.js
-          node apps/child-support/tests/ui.test.mjs
-          node --test apps/child-support/tests/gas-ui.test.mjs
-          node apps/classroom-clock/tests/ui.test.mjs
-          node apps/group-maker/tests/ui.test.mjs
-          node apps/sociometry/tests/ui.test.mjs
-          node apps/homeroom-hub/tests/ui.test.mjs
-          node apps/update-board/tests/ui.test.mjs
+        run: ${{ matrix.run }}
