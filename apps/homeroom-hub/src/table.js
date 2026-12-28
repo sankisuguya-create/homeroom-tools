@@ -30,7 +30,10 @@ var HubTable = (function () {
 /* 1文字コマの読み（週案 src/js/renraku.js の REN_CHAR と同じ。無い字にはふらない） */
 var YOMI = { 国: "こく", 社: "しゃ", 算: "さん", 理: "り", 生: "せい", 音: "おん", 図: "ず", 家: "か", 体: "たい", 道: "どう", 外: "がい", 英: "えい", 総: "そう", 学: "がっ", 特: "とく", 漢: "かん", 書: "しょ", 読: "どく", 行: "ぎょう", 委: "い" },
   WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 体操服: "たいそうふく", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
-  YOBI = { 月: "げつようび", 火: "かようび", 水: "すいようび", 木: "もくようび", 金: "きんようび", 土: "どようび", 日: "にちようび" };
+  YOBI = { 月: "げつ", 火: "か", 水: "すい", 木: "もく", 金: "きん", 土: "ど", 日: "にち" },
+  /* 読みをふる字が、何年で習う字か（学年別漢字配当表。7＝小学校では習わない）。ここに無い字は、いつもふる */
+  NEN = {}, NENS = ["", "生音学字日金月火水木土", "国社算理図家体外道書読行計語数科会記自番回時間", "漢委談集服宿題持物", "英特希望", "総", "割操", "懇"];
+NENS.forEach(function (s, n) { s.split("").forEach(function (c) { NEN[c] = n; }); });
 var NOTE = null, TT = { sets: null, row: 0, week: "", err: "" }, noteTurn = 0, moreT = 0;
 function monOf(d) { return plus(d, -((dayOf(d) + 6) % 7)); }
 /* その日の時間割。無い週は、いちばん新しい週の同じ曜日で代える */
@@ -38,13 +41,18 @@ function ttOn(d) {
   var t = NOTE && NOTE.tt, i = (dayOf(d) + 6) % 7, w = monOf(d); if (!t || i > 4) return null;
   var k = t.weeks[w] ? w : Object.keys(t.weeks).sort().pop(); return k ? { at: k, same: k === w, row: t.weeks[k][i] } : null;
 }
-function rb(t, y) { return y ? "<ruby>" + esc(t) + "<rt>" + esc(y) + "</rt></ruby>" : esc(t); }
+/* 読みがなは、担当の学年でまだ習い終えていない字（その学年で習う字から上）を含む語にだけ付ける。学年が分からない時は、全部に付ける */
+function hard(t) { var g = NOTE && NOTE.grade; return !g || t.split("").some(function (c) { return !(NEN[c] < g); }); }
+function rb(t, y) { return y && hard(t) ? "<ruby>" + esc(t) + "<rt>" + esc(y) + "</rt></ruby>" : esc(t); }
 /* 「下じき（したじき）」と書いた読みと、よく出る語の読みをふる。数字は縦に起こす */
 /* ページは語を書かず、数字を正方形で囲む：「24〜25ページ」→ 〔24〕〜〔25〕（ruby が四角にする） */
 function boxed(s) { return s.replace(/(\d+)(?:〜(\d+))?ページ/g, function (m, a, b) { return "〔" + a + "〕" + (b ? "〜〔" + b + "〕" : ""); }); }
+/* 宿題の問題番号は丸数字：「1〜10番」→ ①〜⑩。丸数字の無い51からは、そのまま */
+function circ(n) { return n < 1 || n > 50 ? "" : String.fromCharCode(n <= 20 ? 0x245f + +n : n <= 35 ? 0x3250 + n - 20 : 0x32b0 + n - 35); }
+function rounded(s) { return s.replace(/(\d+)(?:\s*[〜～~－-]\s*(\d+))?番/g, function (m, a, b) { a = circ(+a); b = b && circ(+b); return !a || b === "" ? m : a + (b ? "〜" + b : ""); }); }
 function ruby(s) {
   return String(s).split(/([一-龠々]+（[ぁ-んー]+）)/).map(function (p) {
-    var m = /^([一-龠々]+)（([ぁ-んー]+)）$/.exec(p); if (m) return rb(m[1], m[2]);
+    var m = /^([一-龠々]+)（([ぁ-んー]+)）$/.exec(p); if (m) return "<ruby>" + esc(m[1]) + "<rt>" + esc(m[2]) + "</rt></ruby>"; /* 先生が書いた読みは、学年によらず付ける */
     return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq"><span class="tcy">' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
@@ -52,7 +60,7 @@ function ruby(s) {
 function gymDay() { var t = ttOn(NOTE.date); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
 function noteLines() {
   var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = NOTE.more;
-  return { hw: NOTE.hw.concat(cut(m.hw)).map(boxed), it: NOTE.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay() && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
+  return { hw: NOTE.hw.concat(cut(m.hw)).map(boxed).map(rounded), it: NOTE.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay() && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
 }
 function noteHtml() {
   var d = NOTE.date, t = ttOn(d), l = noteLines(), w = DOW[dayOf(d)];
@@ -74,7 +82,8 @@ function noteWarn() {
   if (NOTE.err) a.push("宿題を読めません：" + NOTE.err);
   else if (!NOTE.set) a.push("この日の宿題は、宿題チェックでまだ決めていません。いつも出す物で作っています");
   if (!NOTE.tt) a.push("時間割がまだです。下の「時間割を貼る」に貼ってください");
-  else if (t && !t.same) a.push("この週の時間割はまだです。" + md(t.at) + "の週の時間割で作っています");
+  if (!NOTE.grade) a.push("担当の学年が分からないので、読みがなを全部に付けています。「名簿」を貼ると、学年に合わせます");
+  if (t && !t.same) a.push("この週の時間割はまだです。" + md(t.at) + "の週の時間割で作っています");
   return a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
 }
 function noteDraw(all) {

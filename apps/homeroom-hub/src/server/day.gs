@@ -66,6 +66,13 @@ var HubDay = (function () {
     return { date: d, set: set, hw: list, forms: fs };
   }
 
+  /* 宿題チェックの名簿の、いちばん多い学年 */
+  function grade(sheet) {
+    var v = sheet("名簿") || [], c = v[0] ? v[0].map(str).indexOf("学年") : -1, n = {}; if (c < 0) return 0;
+    body(v).forEach(function (r) { var g = num(r[c]); if (g >= 1 && g <= 6) n[g] = (n[g] || 0) + 1; });
+    return +Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0] || 0;
+  }
+
   /* 欠席を1人分だけ書く（dates＝その児童の日。先の日も書ける）。ほかの行には触らない（同じ時に宿題チェックが書いても、消し合わない） */
   function absent(book, dates, no, on) {
     var s = book.getSheetByName("欠席"), v = s ? s.getRange(1, 1, Math.max(1, s.getLastRow()), 2).getDisplayValues() : [];
@@ -82,7 +89,7 @@ var HubDay = (function () {
     if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 1);
     s.getRange(row, 1, 1, 2).setValues([pair]);
   }
-  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, see: see, note: note, absent: absent, away: away };
+  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, see: see, note: note, grade: grade, absent: absent, away: away };
 })();
 
 function hubToday_() { return Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd"); }
@@ -158,11 +165,17 @@ function apiTtSave(x) {
   });
 }
 /* 明日の連絡帳。date が空なら、次に宿題を集める日 */
+/* 担当の学年：校務盤の今年度の名簿。無ければ、宿題チェックの名簿。分からなければ 0 */
+function hubGrade_(all, id) {
+  var r = hubRoster_(all); if (r && r.grade && r.fy === hubYear_(new Date()).fy) return +r.grade;
+  if (id) try { return HubDay.grade(hubBook_(id)); } catch (e) { return 0; } /* 読めない時のわけは、apiNote が出す */
+  return 0;
+}
 function apiNote(date) {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), want = HubDay.day(date), err = "", o = null, ren = hubProp_(all, "ren", {});
   if (id) try { o = HubDay.note(hubBook_(id), today, want); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
   else err = "宿題チェックの、記録のスプレッドシートのURLが未登録です";
-  o = o || HubDay.note(null, today, want); o.err = err; o.today = today; o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
+  o = o || HubDay.note(null, today, want); o.err = err; o.today = today; o.grade = hubGrade_(all, id); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
   return o;
 }
 /* 連絡帳の書き足し。その日の分だけを替え、きょうより前の日の分は消す */
