@@ -27,6 +27,7 @@ var ICON = {
   apart: '<circle cx="7" cy="12" r="2.500"/><circle cx="17" cy="12" r="2.500"/><path d="M12 4v16M4 6 2 4M20 6l2-2"/>',
   mix: '<path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/>',
   seat: '<rect x="4" y="5" width="6" height="5" rx="1"/><rect x="14" y="5" width="6" height="5" rx="1"/><rect x="4" y="14" width="6" height="5" rx="1"/><rect x="14" y="14" width="6" height="5" rx="1"/>',
+  cal: '<rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15.500l2 2 4-4"/>',
   absent: '<circle cx="10" cy="8" r="3"/><path d="M4 19c0-3 2.500-5 6-5M15 14l6 6M21 14l-6 6"/>',
   paste: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/>',
   plug: '<path d="M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',

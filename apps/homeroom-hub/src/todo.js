@@ -66,7 +66,7 @@ function dayRead() {
   call("apiDay", [], function (d) { readingDay = false; dayTook(d); }, function (t) { readingDay = false; if (!$("todo").hidden) say(t); });
 }
 function dayState(l) {
-  var src = l.a === "abs" ? "hw" : l.a; /* 欠席は、宿題チェックのシートに置く */
+  var src = l.a === "abs" || l.a === "tt" ? "hw" : l.a; /* 欠席と登校日は、宿題チェックのシートに置く */
   if (!(BOOT.apps[src] || {}).sheet && !(NODES[src] || {}).sheet) return { how: "auto", st: "none", why: (NODES[src] ? name(src) : "宿題チェック") + "の、記録のスプレッドシートのURLが未登録です" };
   if (l.b === "tt") return { how: "auto", st: BOOT.tt ? "done" : "none", why: BOOT.tt ? "" : "時間割がまだです" };
   if (l.b === "hw") return { how: "auto", st: DAY && !DAY.err ? "done" : "none", why: "" };
@@ -165,7 +165,7 @@ function turn(w, quiet) {
   var was = PAGE; PAGE = w;
   ["k", "t"].forEach(function (x) { var on = x === w; $("pg" + x).classList.toggle("on", on); $("pg" + x).querySelector(".bd").inert = !on; $("sp" + x).setAttribute("aria-selected", on); $("sp" + x).tabIndex = on ? 0 : -1; });
   if (quiet || was === w || calm) return;
-  $("pg" + w).animate([{ transform: "translateX(" + (w === "k" ? -56 : 56) + "px)", opacity: 0.35 }, { transform: "none", opacity: 1 }], { duration: 190, easing: "cubic-bezier(.2,.8,.3,1)" });
+  $("pg" + w).animate([{ transform: w === "k" ? "translate(-56px,-24px)" : "translate(56px,24px)", opacity: 0.35 }, { transform: "none", opacity: 1 }], { duration: 190, easing: "cubic-bezier(.2,.8,.3,1)" });
   $("pg" + was).animate([{ transform: "none", opacity: 1 }, { transform: "scale(.985)", opacity: 0.75 }, { transform: "none", opacity: 1 }], { duration: 190 });
 }
 var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */

@@ -51,7 +51,7 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
-  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs'), '名簿と欠席の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
+  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt'), '名簿・欠席・時間割の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
   { const { edges, ...b } = JSON.parse(JSON.stringify(base.board)); assert.deepEqual(b, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -666, x1: 979, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
