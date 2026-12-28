@@ -119,7 +119,7 @@ function setCam() {
   CT = Math.cos(b);
   if (cam.tilt > 89.9) CT = 0;
   k = cam.k;
-  quarter = SPIN ? (cam.tilt < 0 ? SPIN.qb : SPIN.qf) : Math.round(cam.yaw / 90) * 90; /* 回っている間は、字の向きを盤に付けたまま */
+  quarter = Math.round(cam.yaw / 90) * 90;
   tc = Math.cos((cam.yaw - quarter) * RAD);
   ts = Math.sin((cam.yaw - quarter) * RAD);
 }
@@ -128,13 +128,22 @@ function P(x, y, h) {
   y -= cam.y;
   return [cam.sx + (x * C - y * SN) * k, cam.sy + ((x * SN + y * C) * ST - (h || 0) * CT) * k];
 }
+/* 盤・離れ島・ToDoの小島の角を全部集め、見えている形がちょうど収まる大きさと真ん中を決める（四角く囲うと、斜めの盤のまわりの空きが無駄になる） */
+function fitShown(v, a, b) {
+  var c = Math.cos(a), s = Math.sin(a), S = Math.sin(b), T = Math.cos(b), p = dockBox().concat([[BOARD.x0, BOARD.y0], [BOARD.x1, BOARD.y0], [BOARD.x0, BOARD.y1], [BOARD.x1, BOARD.y1]]), L = 1e9, M = -1e9, N = 1e9, O = -1e9;
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i], r = n.w / 2 + n.rim; if (n.isle) p.push([n.x - r, n.y - r], [n.x + r, n.y - r], [n.x - r, n.y + r], [n.x + r, n.y + r]); });
+  p.forEach(function (q) { var x = q[0] * c - q[1] * s, y = (q[0] * s + q[1] * c) * S; L = Math.min(L, x); M = Math.max(M, x); N = Math.min(N, y); O = Math.max(O, y + THICK * T); });
+  var z = Math.min((W - 24) / (M - L), (H - 36) / (O - N)), x = (L + M) / 2, y = (N + O) / 2 / S;
+  return { yaw: v.yaw, tilt: v.tilt, x: x * c + y * s, y: -x * s + y * c, sx: W / 2, sy: H / 2, k: z, f: 0 };
+}
 function fitAll(v) {
   var a = v.yaw * RAD,
     b = v.tilt * RAD,
     X = 0,
     Y = 0,
     m = arr ? inset() : [0, 0, 0, 0]; /* 上・右・下・左に空ける幅 */
-  var o = v.tilt < 0 ? BOARD : BOARD.o /* 島まで入れる。裏の盤に島は無い */,
+  if (!arr) return fitShown(v, a, b);
+  var o = BOARD.o,
     cx = (o.x0 + o.x1) / 2,
     cy = (o.y0 + o.y1) / 2,
     hw = (o.x1 - o.x0) / 2 + 4,
@@ -149,7 +158,7 @@ function fitAll(v) {
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
   var T = (THICK * Math.cos(b)) / 2; /* 板の厚みの半分。下へ出る分も画面に収め、その分だけ上へ寄せる */
-  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / (Y + T)) * (v.tilt < 0 ? 0.86 : 1); /* 裏は正面なので、角の名前・設定と重ならないように少し引く */
+  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - 4) / (Y + T));
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2 - T * z, k: z, f: 0 };
 }
 /* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
@@ -214,8 +223,6 @@ function homeYaw() {
 }
 function fly(now) {
   goal = target();
-  SPIN = null;
-  ROLL = 0;
   if (now || calm) {
     for (var i in goal) cam[i] = goal[i];
     tw = 1;
@@ -772,7 +779,6 @@ function plane(g, id, h, f) {
     z = (k * n.w) / 150;
   g.save();
   g.setTransform(Q, 0, 0, Q, 0, 0);
-  if (g === gb) rolled(g);
   g.transform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0], q[1]);
   f(tint(id));
   g.restore();
@@ -911,7 +917,6 @@ function topH(id) {
 /* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
-  if (BACK) return null;
   if (sel) {
     if (off[sel] || NODES[sel].out || tw < 1) return null;
     c = ctlAt(X, Y, sel, topH(sel), true);

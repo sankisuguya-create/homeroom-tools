@@ -45,7 +45,7 @@
 
 ### ToDo・欠席・明日の連絡帳
 
-- **ToDo**：盤の四隅の印か、盤の外を押すと、見ている側が盤の下へ回りこみ、児童（水色）と教師（橙）の2つのノードが出る。押すとリストが開き、もう一方の背を押す（←→・横に払う）と入れ替わる
+- **ToDo**：盤の手前の小島に、児童（水色）と教師（橙）の2つのノードがあり、残りの数と超過・本日の数が見える。押すとリストが開き、もう一方の背を押す（←→・横に払う）と入れ替わる
   - 児童の側には、休み明けの児童・宿題がまだの児童・そろっていない提出物が自動で並ぶ。自分で足す時、「12番 手紙を渡す」のように番号で始めると、その児童に付く。その児童が休みの間は待つ
 - **欠席**：名簿の隣の小さなノード→ 番号を押すとすぐ保存する。もう一度押すと出席に戻る。グループ分けにも届く
   - **先の欠席の予約**（インフルエンザ・家族旅行など）：番号を**長押し**（右クリック、キーボードは Shift＋F10）すると、先の日が並ぶ。休む日を押す。左の「○/○の週」で、その週をまとめて入れる。予約した日は番号の下に出る
@@ -139,7 +139,7 @@
 | 台帳と登録の合成／置き場と線の通り道 | `src/model.js`／`src/layout.js` |
 | 図・動き・配置を変える画面・管理画面・つなぎ役 | `src/draw.js`・`src/figure.js`・`src/arrange.js`・`src/manage.js`・`src/main.js` |
 | 名簿：画面と読み取り／アプリごとの差と書き込み | `src/roster.js`／`src/server/roster.gs` |
-| 離れ島／裏の盤／ToDoと欠席／時間割と連絡帳 | `src/isle.js`／`src/under.js`・`src/turn.js`／`src/todo.js`／`src/table.js` |
+| 離れ島／ToDoの小島と床／ToDoと欠席／時間割と連絡帳 | `src/isle.js`／`src/dock.js`／`src/todo.js`／`src/table.js` |
 | サーバー（読み取りは `read.gs`、1人の転入・転出と点検は `move.gs`、席は `seat.gs`、ToDo・欠席・時間割・連絡帳は `day.gs`） | `src/server/` |
 | 相手のシートの、当てにしている見出し | `sheets.json`（`tests/sheets.test.mjs` と `scripts/check-sheets.mjs` が見張る） |
 | 中に入っているアプリ（時計・グループ分け） | `apps/classroom-clock/src/`・`apps/group-maker/src/`（ビルドが `dist/auto/Clock.html`・`Group.html` を作る） |

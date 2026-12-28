@@ -196,7 +196,7 @@ function lineOn(g, l, time) {
     var bend = l.gap + l.curl * CURL[CURL.length - 1][0];
     cable(g, trace(l, 0, l.cut - bend).concat(torn(l, -1)), "bad", w, 3 * k);
     cable(g, torn(l, 1).reverse().concat(trace(l, l.cut + bend, l.L)), "bad", w, 3 * k);
-    if (l.lead && !SPIN) {
+    if (l.lead) {
       var r = stand(l);
       if (l.st === "fail") cross(g, r.mid);
       else bang(g, r, [r.x, P(l.mark[0], l.mark[1], 0)[1]]);
@@ -300,7 +300,6 @@ function drawBack(time) {
     c.clearRect(0, 0, W, H);
     c.globalAlpha = 1;
     c.lineJoin = c.lineCap = "round";
-    rolled(c);
   });
   var X0 = BOARD.x0,
     X1 = BOARD.x1,
@@ -322,14 +321,11 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
-  if (cam.tilt < 0) {
-    cellar(g);
-    drawUnder(g, bd);
-    return;
-  }
   /* 床の影 → 厚い側面（面の向きで明るさを変える） → 上の面 → 手前の角の光。厚みが見えないと、はまっている駒まで薄く見える */
   ground(g);
   if (!moving) { shape(g, bd.map(function (p) { return [p[0] + 14, p[1] + 14]; }), -THICK); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
+  var ahead = !arr && dockFront();
+  if (!arr && !ahead) drawDock(g);
   slabSide(g, bd);
   shape(g, bd, 0);
   g.fillStyle = pal.board;
@@ -356,7 +352,7 @@ function drawBack(time) {
   }
   g.stroke();
   g.restore();
-  drawCorners(g);
+  if (ahead) drawDock(g);
   drawIsles(g);
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -710,13 +706,10 @@ function tick(t) {
   last = t;
   raf = 0;
   if (tw < 1) {
-    tw = Math.min(1, tw + dt / (STOP ? 1e9 : SPIN ? SPIN.s : 0.42));
+    tw = Math.min(1, tw + dt / 0.42);
     var e = 1 - Math.pow(1 - tw, 3);
-    if (SPIN) spinAt(tw);
-    else for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
+    for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
     if (tw >= 1) {
-      SPIN = null;
-      ROLL = 0;
       for (i in goal) cam[i] = goal[i];
       setCam();
       if (sel && !leaving) lift();
@@ -873,9 +866,7 @@ function render() {
   s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : arr ? "arr" : "";
   $("keys").innerHTML = sel || arr
     ? ""
-    : BACK
-      ? '<button data-turn="">表へ返す</button>' + TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
-    : '<button data-turn="">裏返す。' + turnSay() + "</button>" + Object.keys(NODES)
+    : TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + (pressing(n.id) ? "。" + urgSay(n.id) : "") + "</button>"; }).join("") + Object.keys(NODES)
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
@@ -1360,13 +1351,8 @@ B.addEventListener("pointermove", function (e) {
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect();
-      if (SPIN) return;
-      if (!sel) pointCorner(e.clientX - r.left, e.clientY - r.top);
-      if (BACK) {
-        var u = underAt(e.clientX - r.left, e.clientY - r.top);
-        if (u !== lit) { lit = u; go(); }
-        return;
-      }
+      var u = dockHit(e.clientX - r.left, e.clientY - r.top);
+      if (u !== lit) { lit = u; B.style.cursor = u ? "pointer" : ""; go(); }
       var
         f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
@@ -1395,10 +1381,8 @@ B.addEventListener("pointermove", function (e) {
   if (!drag.on) {
     drag.on = true;
     hover = null;
-    corner = -1;
     B.setPointerCapture(e.pointerId);
   }
-  if (BACK) return; /* 裏は、見やすい向きに固定 */
   view.yaw = drag.yaw - (dx * 180) / W;
   view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
@@ -1412,18 +1396,13 @@ B.addEventListener("pointerup", function (e) {
   var r = B.getBoundingClientRect(),
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
-  if (SPIN) {
-    flip(!BACK); /* 回っている途中でも、押せばそこから返る */
-    return;
-  }
-  if (BACK) {
-    var u = underAt(X, Y);
-    if (u) todo(u);
-    else knock(X, Y);
+  var u = dockHit(X, Y);
+  if (u) {
+    todo(u);
     return;
   }
   var f = probe(X, Y);
-  if (!sel && (!f || (f.l && !f.cut)) && knock(X, Y)) return;
+  if (!sel && !f && !$("panel").hidden) return panel(false); /* 設定は、盤の外を押しても閉じる */
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
     return;
