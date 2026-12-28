@@ -122,7 +122,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
            cell … 図の中の置き場 [横, 縦]（中心が [0, 0]、横2は段の細かい道具の列）。書かなければ、つながる相手の近くの空きに自動で入る。
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=名簿のもと（黒いつやの板） / paste=名簿を貼る所 / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
-           beside … そのアプリから手で写す物の、置き場の小さなノード。盤の右端に並び、相手のアプリは盤の外のガラスの島に乗る。上下の順は、先生が「配置を変える」で選ぶ
+           beside … そのアプリから手で写す物の、置き場の小さなノード。盤の右端に並び、相手のアプリは盤の外の離れ島に乗る。上下の順は、先生が「配置を変える」で選ぶ
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
@@ -425,7 +425,7 @@ var HubLayout = (function () {
     ROW = 150 /* 段の細かい列の、段の間 */,
     MID = 2 /* その列の、まん中の段 */,
     LANE = 2 * G /* 右端の小さなノードと、その左の列との間。線が1本は通れる幅 */,
-    GAP = 58 /* 盤と、横に並ぶガラスの島との間。橋が渡り、ほかの線も2本は通れる */,
+    GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
     RIM = 10 /* 島の、ノードのまわりの縁 */,
     BAND = 124 /* 盤の手前の長い辺に置く、きょうの帯の奥行き */;
   function size(n, cell) {
@@ -3988,15 +3988,14 @@ function bandList() {
 }
 /* ▲ src/band.js ここまで ▲ */
 /* ▼ src/isle.js から。直すのは src のほう ▼ */
-/* ガラスの島：手で写すアプリは、盤とつながっていないので、盤の外の、盤と同じ高さの台に1つずつ乗せる。
+/* 離れ島：手で写すアプリは、盤とつながっていないので、盤の外の、盤と同じ高さの台に1つずつ乗せる。
    島から右端の小さなノードへ渡す橋が、手で写す仕事1つ。写してあれば矢印の入った橋、まだなら点線の空の橋 */
 function bridge(l) { return NODES[l.a].isle && NODES[l.b].beside === l.a; }
 function drawIsles(g) {
   var pp = pal.paper, edge = pp ? "#6f8fbb" : "rgba(225,238,255,.8)";
   Object.keys(NODES).filter(function (i) { return NODES[i].isle; }).sort(byDepth).forEach(function (i) {
     var m = NODES[i], a = AIR[i] || { dx: 0, dy: 0 }, r = m.w / 2 + m.rim, x = m.x + a.dx, y = m.y + a.dy, p = slab({ x0: x - r, x1: x + r, y0: y - r, y1: y + r }, 32, 0);
-    wall(g, p, arr ? -20 : -14, 0, 1, function (q) { return pp ? "rgba(110,145,195," + (0.35 + 0.3 * q) + ")" : "rgba(150,190,235," + (0.16 + 0.3 * q) + ")"; });
-    shape(g, p, 0); g.fillStyle = pp ? "rgba(150,180,220,.3)" : "rgba(140,185,240,.18)"; g.fill(); g.strokeStyle = edge; g.lineWidth = 1.4; g.stroke();
+    wall(g, p, arr ? -20 : -14, 0, 1, function () { return pal.edge; }); shape(g, p, 0); g.fillStyle = pal.board; g.fill(); /* 台は透かさず、盤と同じ板。ガラスは、上のアプリの封と橋だけ */
     Object.keys(NODES).forEach(function (j) {
       var n = NODES[j]; if (n.beside !== i) return;
       var on = has(j), x0 = n.x + n.w / 2 + 5, x1 = x - r, s = [[x0, y - 19], [x1, y - 19], [x1, y + 19], [x0, y + 19]].map(function (q) { return P(q[0], q[1], 1); });

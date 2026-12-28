@@ -138,7 +138,7 @@
 | 台帳と登録の合成／置き場と線の通り道 | `src/model.js`／`src/layout.js` |
 | 図・動き・配置を変える画面・管理画面・つなぎ役 | `src/draw.js`・`src/figure.js`・`src/arrange.js`・`src/manage.js`・`src/main.js` |
 | 名簿：画面と読み取り／アプリごとの差と書き込み | `src/roster.js`／`src/server/roster.gs` |
-| きょうの帯／ガラスの島／裏の盤／ToDoと欠席／時間割と連絡帳 | `src/band.js`／`src/isle.js`／`src/under.js`／`src/todo.js`／`src/table.js` |
+| きょうの帯／離れ島／裏の盤／ToDoと欠席／時間割と連絡帳 | `src/band.js`／`src/isle.js`／`src/under.js`／`src/todo.js`／`src/table.js` |
 | サーバー（読み取りは `read.gs`、1人の転入・転出と点検は `move.gs`、席は `seat.gs`、ToDo・欠席・時間割・連絡帳は `day.gs`） | `src/server/` |
 | 相手のシートの、当てにしている見出し | `sheets.json`（`tests/sheets.test.mjs` と `scripts/check-sheets.mjs` が見張る） |
 | 中に入っているアプリ（時計・グループ分け） | `apps/classroom-clock/src/`・`apps/group-maker/src/`（ビルドが `dist/auto/Clock.html`・`Group.html` を作る） |
