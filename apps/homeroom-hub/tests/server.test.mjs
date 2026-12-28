@@ -485,6 +485,23 @@ test('1日：欠席・宿題・提出物・休み明けを番号だけで返し�
   assert.match(plain(makeGas(code, { books: { [ID]: { 'シート1': [['a']] } }, props: { ...HW }, now: NOW }).ctx.apiDay()).err, /スプレッドシート/);
   assert.equal(plain(makeGas(code, { now: NOW }).ctx.apiDay()).sheet, false);
 });
+test('休み明け：受けていない授業を時間割から数える。時間割の無い週は、代えずに日数で伝える', () => {
+  const b = sampleBook(), wk = [['朝', '国', '算', '算', '体', '', ''], ['', '理', '国', '', '', '', ''], ['', '', '', '', '', '', ''], ['', '社', '', '', '', '', ''], ['', '図', '図', '', '', '', '']];
+  b['日の品目'].push(['2026-05-08', '1', '音読'], ['2026-05-11', '1', '音読']); b['欠席'].push(['2026-05-08', '5']);
+  const g = makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: NOW }), miss = () => plain(g.ctx.apiDay()).back[0].miss; assert.equal(miss(), undefined); // 時間割を使っていない時は、何も言わない
+  g.ctx.apiTtSave({ week: '2026-05-11', rows: wk }); assert.deepEqual(miss(), { ls: [['算', 2], ['国', 1], ['体', 1]], unk: 1 });
+  g.ctx.apiTtSave({ week: '2026-05-04', rows: wk }); assert.deepEqual(miss(), { ls: [['図', 2], ['算', 2], ['国', 1], ['体', 1]], unk: 0 });
+});
+test('時間割：過ぎた週は5週まで。入りきらない時は、古い週から消す', () => {
+  const g = makeGas(code, { now: NOW }), rows = c => [0, 1, 2, 3, 4].map(() => ['', c, c, c, c, c, c]), put = (w, c) => Object.keys(plain(g.ctx.apiTtSave({ week: w, rows: rows(c) })).weeks).sort(), add = n => new Date(Date.parse('2026-03-02') + n * 7 * 864e5).toISOString().slice(0, 10);
+  let k; for (let i = 0; i < 9; i++) k = put(add(i), '国'); assert.equal(k.length, 5);
+  for (let i = 9; i < 26; i++) k = put(add(i), '国語語語'); assert.ok(k.includes('2026-05-04') && k.includes(add(25)), k.join()); assert.ok(k.filter(w => w < '2026-05-04').length < 5);
+});
+test('欠席×席：2人以下になった班と、隣が休みの児童を出す', () => {
+  const T = plain(makeGas(code).ctx.HubSeat.rounds([['2026/05/11 08:00', '標準', '1', '0', '0', '0'], ['2026/05/11 08:00', '標準', '2', '0', '80', '0'], ['2026/05/11 08:00', '標準', '3', '0', '0', '72'], ['2026/05/11 08:00', '標準', '4', '0', '80', '72'], ['2026/05/11 08:00', '標準', '5', '1', '200', '0'], ['2026/05/11 08:00', '標準', '6', '1', '280', '0']]))[0], f = (abs, nos = [1, 2, 3, 4, 5, 6]) => plain(makeGas(code).ctx.HubSeat.thin(T, abs, nos));
+  assert.deepEqual(f([1]), { thin: [], lone: [2] }); assert.deepEqual(f([1, 2]), { thin: [[1, 2]], lone: [] }); assert.deepEqual(f([5]), { thin: [], lone: [6] }); // はじめから2人の班は、人数を言わない
+  assert.deepEqual(f([1], [1, 2, 3, 5, 6]), { thin: [[1, 2]], lone: [2] }); assert.equal(f([]), null); assert.equal(plain(makeGas(code).ctx.HubSeat.thin({ rows: T.rows }, [1], [1])), null);
+});
 test('チェックできなかった日は、残りを数えない', () => {
   const b = sampleBook(); b['未チェック'] = [['日付'], ['2026-05-12']]; const d = plain(makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: NOW }).ctx.apiDay());
   assert.deepEqual(d.hw, { left: [], say: 'きょうは、チェックできなかった日です' });
@@ -556,8 +573,8 @@ test('連絡帳の日は次の登校日：宿題を先の日まで決めてあ�
 test('時間割：先の週をまとめて覚え、過ぎた週だけを片付ける。1週だけ消せる', () => {
   const g = makeGas(code, { now: NOW }), rows = [0, 1, 2, 3, 4].map(() => ['', '国', '', '', '', '', '']), put = (week, r = rows) => plain(g.ctx.apiTtSave({ week, rows: r, row: 1 }));
   for (const w of ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-06-01', '2026-07-06']) put(w);
-  assert.deepEqual(Object.keys(put('2026-05-25').weeks).sort(), ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01', '2026-07-06']);
-  assert.throws(() => put('2027-05-10'), /先の週/); assert.equal(put('2026-06-01', null).weeks['2026-06-01'], undefined); let last; for (const w of ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-07-06']) last = put(w, null); assert.equal(last, null); assert.equal(g.props.tt, undefined);
+  assert.deepEqual(Object.keys(put('2026-05-25').weeks).sort(), ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01', '2026-07-06']);
+  assert.throws(() => put('2027-05-10'), /先の週/); assert.equal(put('2026-06-01', null).weeks['2026-06-01'], undefined); let last; for (const w of ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-07-06']) last = put(w, null); assert.equal(last, null); assert.equal(g.props.tt, undefined);
 });
 test('CSS の転出入の予約：名簿と一緒に見せ、反映すると4つのアプリに入る。もう一度貼っても増えない', () => {
   const w = app4(), mv = [{ kind: 'out', date: '2026-05-20', no: 3, name: many(5)[2][1], sex: '' }, { kind: 'in', date: '2026-05-25', no: 6, name: '新井 空', sex: '男' }, { kind: 'out', date: '2026-05-20', no: 4, name: '別 人', sex: '' }], run = go => plain(w.g.ctx.apiRosterRun({ ...D(many(5)), mv }, go));

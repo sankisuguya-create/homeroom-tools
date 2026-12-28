@@ -6,7 +6,7 @@ export const ALL = ['css', 'hw', 'note', 'base', 'soc', 'grp', 'plan', 'clock', 
 const row = (...r) => r;
 // 「ハブ連携」を書くようになった先のアプリの見本（CSS→学年だより が届いていない）
 export const linked = { [ID2]: { 'ハブ連携': [row('種類', '項目', '値'), row('送る', 'x1', '7')] }, [ID3]: { 'ハブ連携': [row('種類', '項目', '値'), row('更新', '', '2026-05-12 08:00'), row('残り', '件', '2'), row('マス', '4', '8:1,5'), row('受ける', 'css', '6'), row('取り込み画面', '', '1'), row('自動', '切', '')] } };
-export function gas(props = urls(ALL), books = {}) { return makeGas(distCode(), { props: { ...props }, books: { [ID]: sampleBook(), ...books }, html: distHtml(), now: NOW }); }
+export function gas(props = urls(ALL), books = {}, more = {}) { return makeGas(distCode(), { ...more, props: { ...props }, books: { [ID]: sampleBook(), ...books }, html: distHtml(), now: NOW }); }
 export async function open(browser, g, size = { width: 1366, height: 768 }, opts = {}) {
   const ctx = await browser.newContext({ viewport: size, ...opts }), p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });

@@ -117,6 +117,20 @@ console.log('相手が多い時・画面の大きさ');
 
 }
 if (part('rest')) {
+console.log('欠席と、席・時間割');
+{ const b = sampleBook(), wk = [['朝', '国', '算', '算', '体', '', ''], ...[1, 2, 3, 4].map(() => ['', '国', '', '', '', '', ''])], seat = { v: 'x', at: '2026/05/01 08:00', rows: [[18, 0, 0], [5, 80, 0], [7, 0, 72], [9, 200, 0]], han: [[18, 3], [5, 3], [7, 3], [9, 4]], sent: {} }; b['日の品目'].push(['2026-05-11', '1', '音読']);
+  const { p, errors, close } = await open(browser, gas({ ...urls(ALL), seat: JSON.stringify(seat), tt: JSON.stringify({ weeks: { '2026-05-11': wk }, row: 0 }) }, { [ID]: b })); await p.evaluate(() => document.querySelector('#keys [data-page=k]').click()); await wait(p, 400);
+  ok('欠席で人数の減った班と、隣が休みの児童が出る', await p.textContent('#absH') === '3班は2人／隣が休み　5番', await p.textContent('#absH')); ok('休み明けの児童に、受けていない授業が出る', /受けていない授業：算2・国・体/.test(await p.textContent('#bdk ul')), await p.textContent('#bdk ul'));
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/abs.png' }); ok('　エラーなし', !errors.length, errors); await close(); }
+console.log('GitHubが止まった時・新しい版が動かない時');
+{ let o = await open(browser, gas()); ok('いつもは、何も出さない', await o.p.isHidden('#spare')); await o.close();
+  let live = 0, g = gas(undefined, undefined, { rel: { by: '写し', fresh: 1 } }); const was = g.ctx.apiAlive; g.ctx.apiAlive = () => { live++; return was(); };
+  o = await open(browser, g); let p = o.p; ok('写しで動いている間は、上に1行', /GitHubにつながらないので、12月27日の版で動いています/.test(await p.textContent('#spare')) && await p.isVisible('#spare'), await p.textContent('#spare')); ok('　描き終わったら、動き出した印を送る', live === 1, live);
+  ok('　歯車・見出しと重ならない', await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#spare'); return a.left > r('#brand').right - 1 && a.right <= innerWidth - 104; }), await p.evaluate(() => JSON.stringify([document.querySelector('#spare').getBoundingClientRect(), document.querySelector('#brand').getBoundingClientRect()])));
+  if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/spare.png' });
+  await menu(p, '#reg'); await p.click('#packs summary'); await p.click('#packgo'); await wait(p, 300); ok('控えの文ができる', await p.inputValue('#packt') === '@hub{}控え@end' && /コピーしました|もう一度/.test(await p.textContent('#packsay')), await p.textContent('#packsay')); if (process.env.SHOT) { await p.locator('#packs').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.SHOT + '/pack.png' }); }
+  ok('エラーなし', !o.errors.length, o.errors); await o.close();
+  o = await open(browser, gas(undefined, undefined, { rel: { by: '写し', bad: 1 } }), { width: 390, height: 844 }); ok('狭い画面でも、わけが読める', /新しい版が動かないので/.test(await o.p.textContent('#spare')) && await o.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (process.env.SHOT) await o.p.screenshot({ path: process.env.SHOT + '/spare-n.png' }); await o.close(); }
 console.log('版ちがい・読めない時・負担');
 { const g = gas(); g.ctx.HUB_VER = 9; let o = await open(browser, g); ok('版がそろっていない時は、はっきり出す', /版がそろっていません/.test(await o.p.textContent('#stop')) && await o.p.isVisible('#stop')); await o.close();
   const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /残りがあるか分かりません.*読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid'));

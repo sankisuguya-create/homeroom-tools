@@ -22,6 +22,7 @@ function lines(w) {
   if (w === "k") {
     (DAY.back || []).forEach(function (b) {
       var key = DAY.today + "/" + b.no, say = [];
+      if (b.miss && b.miss.ls.length) say.push("受けていない授業：" + b.miss.ls.map(function (x) { return x[0] + (x[1] > 1 ? x[1] : ""); }).join("・") + (b.miss.unk ? "（ほか" + b.miss.unk + "日は時間割なし）" : ""));
       if (b.work.length) say.push("休んだ間の宿題：" + b.work.join("・"));
       if (b.forms.length) say.push("受け取る：" + b.forms.join("・"));
       out.push({ at: 'data-ret="' + b.no + '"', box: 1, done: t.ret[key], t: b.no + "番　" + (b.from === b.to ? md(b.from) + "に欠席" : md(b.from) + "〜" + md(b.to) + "に欠席"), s: say.join("／"), c: 1 });
@@ -96,6 +97,8 @@ function absDraw() {
   var a = DAY && DAY.abs;
   $("absT").textContent = a ? (a.length ? "欠席　" + bans(a) : "欠席なし") : "欠席"; $("absgo").disabled = !a;
   var l = DAY && DAY.later || {}; $("absL").textContent = Object.keys(l).length ? "先の欠席　" + Object.keys(l).map(function (n) { return n + "番 " + spans(l[n]); }).join("／") : "";
+  var s = DAY && DAY.seat, h = !s ? [] : [s.thin.length ? s.thin.map(function (x) { return x[0] + "班は" + (x[1] ? x[1] + "人" : "全員休み"); }).join("・") : "", s.lone.length ? "隣が休み　" + bans(s.lone) : ""].filter(Boolean);
+  $("absH").textContent = h.join("／");
   if (LATER) { laterDraw(); return; }
   if (KIDS && !$("pick").hidden) [].forEach.call($("kids").children, function (b) { var on = away(+b.dataset.kid); b.setAttribute("aria-pressed", on); b.querySelector("i").textContent = on ? "休" : ""; b.querySelector("small").textContent = l[b.dataset.kid] ? spans(l[b.dataset.kid]).replace(/・.*/, " ほか") : ""; });
 }

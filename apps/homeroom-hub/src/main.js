@@ -245,4 +245,7 @@ window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
+/* 手元の版で動いている間だけ、上に1行。直すのは配る人なので、押す物は出さない */
+if (BOOT.by || BOOT.bad) { $("spare").hidden = false; $("spare").textContent = (BOOT.bad ? "新しい版が動かないので、" : "GitHubにつながらないので、") + (BOOT.day ? new Date(BOOT.day).toLocaleDateString("ja-JP", { month: "long", day: "numeric" }) + "の版で動いています" : "手元の版で動いています"); }
+if (BOOT.fresh) call("apiAlive", [], function () {}, function () {}); /* 描き終わって動き出した印。これが来ない版は、前の版に戻る（Loader.gs の hubFresh_） */
 refresh(true);

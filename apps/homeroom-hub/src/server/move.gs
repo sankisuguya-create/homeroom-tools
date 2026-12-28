@@ -164,7 +164,7 @@ function apiRosterMove(x, go) {
       if (kind === "in" || kind === "out") next[kind] = date; else next[kind.slice(2)] = "";
       was.mv = next.in || next.out ? rest.concat([next]) : rest; was.sent = sent;
       was.rows = was.rows.filter(function (r) { return r[0] !== no; }).concat(kind === "unin" ? [] : [row]).sort(function (a, b) { return a[0] - b[0]; });
-      hubKeep_(props, was);
+      hubRosKeep_(props, was);
     }
   } finally { if (go) lock.releaseLock(); }
   return { x: c, apps: out, mv: hubMoves_(was), boot: hubBoot_() };

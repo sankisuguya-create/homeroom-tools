@@ -187,7 +187,7 @@ function ttNext() {
 function ttDraw() {
   if (!NOTE) return;
   var t = NOTE.tt, h = "", ws = ttWeeks(), has = function (w) { return !!(t && t.weeks[w]); };
-  if (!TT.sets && t) ws = ws.concat(Object.keys(t.weeks).filter(function (w) { return ws.indexOf(w) < 0; })).sort();
+  if (!TT.sets && t) ws = ws.concat(Object.keys(t.weeks).filter(function (w) { var last = plus(monOf(NOTE.today), -7); return ws.indexOf(w) < 0 && (w >= last || w === nearWeek(t, last)); /* それより前は、休み明けの計算のために覚えているだけ */ })).sort();
   if (ws.indexOf(TT.week) < 0) TT.week = ttNext();
   var w = TT.week, sat = TT.saved === w && !TT.sets;
   $("ttwk").innerHTML = '<span class="wt">貼る週</span>' + stepper(ws, w, function (m) { return TT.sets && has(m) ? "貼り替える" : has(m) ? "貼ってある" : "まだ貼っていない"; });
