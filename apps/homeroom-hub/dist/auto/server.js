@@ -5,7 +5,7 @@
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリへ書き込むのは、名簿を配る時（roster.gs の HubRoster.write）と、席を届ける時（seat.gs の HubSeat の write）と、欠席を入れる時（day.gs の HubDay の mark）の3か所だけ（tests/server.test.mjs が見張る） */
 var HUB_VER = 6;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
-var HUB_NEED = 1;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
+var HUB_NEED = 2;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
 var HUB_MAX_APPS = 60;
 
 /* 中に入っているアプリ：記号 → HTML ファイルの名前と、タブの名前。絵は shared/icons/favicon/ */
@@ -38,7 +38,13 @@ function hubBoot_() {
     try { if (k.indexOf("app_") === 0) apps[k.slice(4)] = JSON.parse(all[k]); else if (k === "look") look = JSON.parse(all[k]); else if (k === "board") board = JSON.parse(all[k]); } catch (e) { /* 壊れた1件は飛ばす。ほかの登録まで見えなくしない */ }
   });
   var self = ""; try { self = ScriptApp.getService().getUrl() || ""; } catch (e) { /* 分からない時は、中のアプリが「未接続」になる */ }
-  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
+  return { ver: HUB_VER, rel: HUB_NOW.rel.ver, old: HUB_LOADER < HUB_NEED, run: hubRun_(), self: self, apps: apps, look: look, board: board, roster: hubRosterMeta_(all), seat: hubSeatMeta_(all), tt: !!hubTt_(all) };
+}
+
+/* 読み込み係の様子のうち、画面に出す物：写しで開いている時と、写しを残せていない時だけ。古い読み込み係（hubHealth_ が無い）では出さない */
+function hubRun_() {
+  if (typeof hubHealth_ !== "function") return null;
+  try { var h = hubHealth_(); return h.by === "写し" || h.err ? { by: h.by, at: h.at, copyAt: h.copyAt, err: !!h.err } : null; } catch (e) { return null; }
 }
 
 function hubCell_(c) { return Array.isArray(c) && c.length === 2 && c.every(function (n) { return typeof n === "number" && n % 1 === 0 && Math.abs(n) < 20; }); }

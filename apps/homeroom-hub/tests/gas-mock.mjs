@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 const assertShape = (v, h, w) => { if (v.length !== h || v.some(a => a.length !== w)) throw new Error('行と列の数が違います'); };
-export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {}, loader = 1 } = {}) {
+export function makeGas(code, { books = {}, props = {}, html = '', pages = distPages(), self = 'http://hub.test/', now = null, script = {}, loader = 2 } = {}) {
   const wrote = [];
   class Out { constructor(s) { this.s = s; } getContent() { return this.s; } setTitle(t) { this.title = t; return this; } addMetaTag() { return this; } setFaviconUrl(u) { this.icon = u; return this; } }
   const cellOf = v => String(v ?? '');

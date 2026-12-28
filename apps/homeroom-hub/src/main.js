@@ -245,4 +245,10 @@ window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
+else if (window.google && BOOT.run) { /* 読み込み係の様子（src/server/Loader.gs の hubHealth_）。写しで開いている時と、写しを残せていない時だけ、静かに出す */
+  var runAt = function (s) { var d = new Date(s); return isNaN(d) ? "前" : (d.getMonth() + 1) + "/" + d.getDate() + " " + d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2); };
+  $("stop").hidden = false; $("stop").classList.add("calm"); $("stop").setAttribute("role", "status");
+  $("stop").textContent = BOOT.run.by === "写し" ? "GitHub に届かないので、" + runAt(BOOT.run.at) + " の版で開いています。記録はふだんどおり残ります"
+    : "GitHub が止まった時に使う写しを残せていません（" + (BOOT.run.copyAt ? "いま止まると " + runAt(BOOT.run.copyAt) + " の版で開きます" : "いま止まると開けません") + "）。配る人は、エディタで hubCheck を実行して、わけを見てください";
+}
 refresh(true);

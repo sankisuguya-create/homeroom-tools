@@ -19,7 +19,14 @@ test('書き込む命令は、名簿を配る所（HubRoster.write と put、人
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
-  assert.equal(boot(1).old, false); assert.equal(boot(0).old, true); assert.equal(boot(1).rel, 'f'.repeat(40));
+  assert.equal(boot(2).old, false); assert.equal(boot(1).old, true); assert.equal(boot(2).rel, 'f'.repeat(40));
+});
+test('写しで開いた時・写しを残せていない時だけ、画面にその様子を渡す（古い読み込み係では渡さない）', () => {
+  const boot = h => { const g = makeGas(code, { html: 'var a="__HUB_BOOT__";' }); if (h) g.ctx.hubHealth_ = () => h; return JSON.parse(g.ctx.doGet().getContent().match(/a=(.*);/)[1]).run; };
+  const base = { by: 'GitHub', at: '2026-12-28T04:00:00Z', copy: 'a'.repeat(40), copyAt: '2026-12-28T04:00:00Z', size: 360000, err: '' };
+  assert.equal(boot(null), null); assert.equal(boot(base), null);
+  assert.deepEqual(boot({ ...base, by: '写し' }), { by: '写し', at: base.at, copyAt: base.copyAt, err: false });
+  assert.deepEqual(boot({ ...base, err: '容量を超えました' }), { by: 'GitHub', at: base.at, copyAt: base.copyAt, err: true });
 });
 test('画面から呼べる関数は function で宣言している', () => {
   const called = [...new Set([...distHtml().matchAll(/call\(\s*"(\w+)"/g)].map(m => m[1]))]; assert.ok(called.length >= 3, called.join());

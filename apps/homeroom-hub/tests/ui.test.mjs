@@ -119,6 +119,9 @@ console.log('相手が多い時・画面の大きさ');
 if (part('rest')) {
 console.log('版ちがい・読めない時・負担');
 { const g = gas(); g.ctx.HUB_VER = 9; let o = await open(browser, g); ok('版がそろっていない時は、はっきり出す', /版がそろっていません/.test(await o.p.textContent('#stop')) && await o.p.isVisible('#stop')); await o.close();
+  for (const [run, re, name] of [[{ by: '写し', at: '2026-12-28T04:05:00Z', copyAt: '2026-12-28T04:05:00Z', err: '' }, /GitHub に届かないので、12\/28 13:05 の版で開いています/, 'GitHub が止まって写しで開いた時は、静かに版の日時を出す'], [{ by: 'GitHub', at: '', copyAt: '2026-12-27T01:00:00Z', err: '容量' }, /写しを残せていません（いま止まると 12\/27 10:00 の版で開きます）/, '写しを残せていない時は、止まった時にどうなるかを出す'], [{ by: 'GitHub', at: '', copyAt: '', err: '' }, null, 'ふだんは何も出さない']]) {
+    const g = gas(); g.ctx.hubHealth_ = () => run; o = await open(browser, g); const t = await o.p.textContent('#stop'), v = await o.p.isVisible('#stop'), calm = await o.p.evaluate(() => document.querySelector('#stop').classList.contains('calm'));
+    ok(name, re ? re.test(t) && v && calm : !v, [t, v, calm]); await o.close(); }
   const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); o = await open(browser, gas(pr)); await focus(o.p, 'hw'); ok('シートを見られない時は、理由を出す', /残りがあるか分かりません.*読めません.*権限/.test(await o.p.textContent('#mid')), await o.p.textContent('#mid'));
   { const r = await o.p.evaluate(() => [HUB_TEST.hgt('hw'), HUB_TEST.NODES.hw.left, HUB_TEST.hgt('base')]); ok('　「することなし」の床と見分けられるよう、高く上がる。数は出さない', r.join() === '40,0,0', r); }
   { const q = urls(ALL); q.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x', sheet: ID2 }); const z = await open(browser, gas(q, { [ID2]: { 'シート1': [['a']] } })), h = await z.p.evaluate(() => [HUB_TEST.hgt('x1'), !!HUB_TEST.NODES.x1.err]); ok('　様子のシートがはじめから無いアプリは、上げない', h.join() === '0,true', h); await z.close(); } await o.close();
