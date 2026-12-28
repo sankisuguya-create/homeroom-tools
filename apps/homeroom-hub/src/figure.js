@@ -492,6 +492,7 @@ function hubNow() {
     if (ok) drawSide(gu, false);
     block(gu, sel, (hubLift() || 0) * cam.f);
     if (ok) drawSide(gu, true);
+    if (ok) drawAims(gu);
     if (ok && spread(sel)) sheets(gu, sel, topH(sel) - (2 * gapL(sel) * rise * NODES[sel].w) / 150);
   }
   if (sel && hot && hot.n === sel && hot.c !== "face" && tw >= 1 && !leaving) hint(gu, SAY[hot.c](sel));
@@ -693,6 +694,47 @@ function bundle(g, q) {
       g.setLineDash([]);
     } else cable(g, part(top, 0, top.fork + 2 / top.len[top.len.length - 1]), v === 3 ? "hot" : "cool", 7, 4);
   }
+}
+/* 主役の側の付け根に、向きの矢印を1つずつ：受け取る線は主役へ、送る線は外へ。幹は1本なので、束ねても1つ */
+function aims() {
+  var q = [false, true].map(function (o) {
+      return wires.filter(function (w) {
+        return w.out === o;
+      })[0];
+    }).filter(Boolean),
+    at = function (w, d) {
+      return wirePt(w, true)(Math.min(1, d / w.len[w.len.length - 1]));
+    },
+    near = q.length > 1 && Math.hypot(at(q[0], 0)[0] - at(q[1], 0)[0], at(q[0], 0)[1] - at(q[1], 0)[1]) < 26,
+    r = near ? 6.5 : 9;
+  return q.map(function (w) {
+    var T = w.len[w.len.length - 1],
+      a = 9,
+      b = Math.min(a + (near ? 24 : 30), T * 0.8),
+      p = part(w, a / T, b / T);
+    if (!w.out) p.reverse();
+    var e = p[p.length - 1],
+      s = p[Math.max(0, p.length - 3)],
+      n = Math.hypot(e[0] - s[0], e[1] - s[1]) || 1,
+      x = (e[0] - s[0]) / n,
+      y = (e[1] - s[1]) / n,
+      c = function (h) {
+        return [e[0] - x * r - y * h, e[1] - y * r + x * h];
+      };
+    return { out: w.out, body: p, tip: [c(r), e, c(-r)], dir: [x, y], w: near ? 3 : 4 };
+  });
+}
+function drawAims(g) {
+  aims().forEach(function (a) {
+    [[pal.board, 5], [pal.ink, 0]].forEach(function (s) {
+      g.strokeStyle = s[0];
+      g.lineWidth = a.w + s[1];
+      poly(g, a.body);
+      g.stroke();
+      poly(g, a.tip);
+      g.stroke();
+    });
+  });
 }
 /* 奥を向いた面につながる線は先に、手前を向いた面の線は後に描く */
 function drawSide(g, front) {
