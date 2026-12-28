@@ -3878,12 +3878,11 @@ function thin(l) {
 /* ▲ src/feed.js ここまで ▲ */
 /* ▼ src/dock.js から。直すのは src のほう ▼ */
 /* ToDo の離れ小島：本島の、画面の手前の側に、盤とは別の台を1つ置き、児童（水色）と教師（橙）の2つのノードを載せる。押すと ToDo の画面（todo.js）が開く。
-   児童の分は自動で届くので、本島の側面から小島の側面へ、盤の線と同じコードを渡す。手で写す島（isle.js）の緑の平たいコードとは、意味も形も別。
-   教師の分は手で足す物だけなので、コードは無い。2つのノードは、仲間の印の二重線で結ぶ */
+   本島とは自動でつながるので、本島の側面から小島の側面へ、盤の線と同じコードを1つの束で渡す。手で写す島（isle.js）の緑の平たいコードとは、意味も形も別 */
 var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
   lit = null /* 指しているノード */,
-  DOCK = { w: 452, d: 250, far: 96, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
+  DOCK = { w: 452, d: 232, far: 96, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
   TWO = [
     { id: "k", name: "児童", c: "#3fe0ff", side: -1 },
     { id: "t", name: "教師", c: "#ff9f43", side: 1 },
@@ -3920,7 +3919,7 @@ function dock() {
 }
 function two() {
   var o = dock();
-  TWO.forEach(function (n) { var p = o.at(n.side * (DOCK.node / 2 + 22), -12); n.w = DOCK.node; n.x = p[0]; n.y = p[1]; });
+  TWO.forEach(function (n) { var p = o.at(n.side * (DOCK.node / 2 + 22), 0); n.w = DOCK.node; n.x = p[0]; n.y = p[1]; });
   return TWO;
 }
 /* 小島の四隅（画面に収める時に使う） */
@@ -3942,35 +3941,46 @@ function neon(g, p, h, c, on) {
 }
 /* 台からの出っ張り：残り0は平ら。今日までの物があると、ひときわ高い */
 function rise2(id) { return LEFT && LEFT[id] === 0 ? 0 : pressing(id) ? 48 : URG[id].n1 ? 32 : 22; }
-/* 児童の分を届けるコード（宿題・提出物・休み明けの児童）。本島の側面から出て、床の上へたるみ、小島の側面へ入る。宿題チェックが未登録の間は、ほかの線と同じ点線 */
+/* 小島へのコード：本島に載っているアプリ1つに1本を、束ねて並べる（並びは盤の左から）。本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。未登録のアプリの分は、薄い点線 */
 function cords(g) {
-  var o = dock(), on = !!(DAY && DAY.sheet && !DAY.err), u0 = -(DOCK.node / 2 + 22), z0 = -DOCK.d / 2, w = thick() * 1.3;
-  [-46, 0, 46].forEach(function (u) {
-    var a = [], n = moving ? 6 : 16;
-    for (var j = 0; j <= n; j++) { var t = j / n, q = o.at(u0 + u, z0 - DOCK.far * (1 - t)); a.push(P(q[0], q[1], -THICK * (0.42 + 0.46 * Math.sin(Math.PI * t)))); }
-    if (on) cable(g, a, "cool", w, 3 * k);
-    else { g.setLineDash([6, 7]); poly(g, a); g.strokeStyle = pal.line; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); }
-    /* 差し込み口：本島の側面に付いた金具 */
-    if (!moving) { poly(g, [a[0], a[1]]); g.lineCap = "butt"; g.strokeStyle = pal.band; g.lineWidth = w * 1.7; g.stroke(); g.lineCap = "round"; }
+  var o = dock(), z0 = -DOCK.d / 2, w = Math.max(1.6, thick() * 0.62), n = moving ? 6 : 16, gap = STRAND,
+    ids = Object.keys(NODES).filter(function (i) { return !NODES[i].paste && !NODES[i].isle && !NODES[i].out; }).sort(function (a, b) { return NODES[a].x - NODES[b].x || NODES[a].y - NODES[b].y; }), half = ((ids.length - 1) / 2) * gap;
+  function on(u, t) { var q = o.at(u, z0 - DOCK.far * (1 - t)); return P(q[0], q[1], -THICK * (0.42 + 0.4 * Math.sin(Math.PI * t))); }
+  if (!ids.length) return;
+  ids.forEach(function (i, m) {
+    var a = [], u = m * gap - half;
+    for (var j = 0; j <= n; j++) a.push(on(u, j / n));
+    if (!off[i]) { cable(g, a, "cool", w / 0.72, 3 * k); return; }
+    g.setLineDash([5, 5]); g.globalAlpha = 0.55; poly(g, a); g.strokeStyle = pal.line; g.lineWidth = 1.4; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
   });
+  if (moving) return;
+  /* 本島の側面の差し込み口と、束ねる帯 */
+  g.lineCap = "butt"; g.strokeStyle = pal.band;
+  [[0.02, 9], [0.5, 4]].forEach(function (b) { poly(g, [on(-half - 6, b[0]), on(half + 6, b[0])]); g.lineWidth = Math.max(2, b[1] * k); g.stroke(); });
+  g.lineCap = "round";
+}
+/* 本島と反対側の側面に、白いネオンの字。児童も教師も残りが無い時は、消えて管だけがうすく残る */
+function sign(g) {
+  var o = dock(), a = o.at(0, DOCK.d / 2), b = o.at(1, DOCK.d / 2), c = o.at(0, DOCK.d / 2 + 1), out = LEFT && !(LEFT.k + LEFT.t), q, e;
+  if ((c[0] - a[0]) * SN + (c[1] - a[1]) * C < 0.15) return; /* その面が、見る人の方を向いていない */
+  q = P(a[0], a[1], -THICK / 2); e = P(b[0], b[1], -THICK / 2);
+  g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); g.transform(e[0] - q[0], e[1] - q[1], 0, CT * k, q[0], q[1]);
+  g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.font = "700 46px " + FONT; g.strokeStyle = g.fillStyle = pal.paper ? pal.ink : "#fff";
+  if (out) { g.globalAlpha = 0.3; g.lineWidth = 1.2; g.strokeText("To Do", 0, 2); }
+  else {
+    if (!moving && !pal.paper) [[13, 0.08], [8, 0.13], [4, 0.22]].forEach(function (x) { g.globalAlpha = x[1]; g.lineWidth = x[0]; g.strokeText("To Do", 0, 2); });
+    g.globalAlpha = 1; g.fillText("To Do", 0, 2);
+  }
+  g.restore();
 }
 function drawDock(g) {
-  var o = dock(), box = dockBox(), xs = box.map(function (p) { return p[0]; }), ys = box.map(function (p) { return p[1]; }), out = LEFT && !(LEFT.k + LEFT.t),
-    p = slab({ x0: Math.min.apply(0, xs), x1: Math.max.apply(0, xs), y0: Math.min.apply(0, ys), y1: Math.max.apply(0, ys) }, 40, 0), s, front = dockFront();
+  var o = dock(), box = dockBox(), xs = box.map(function (p) { return p[0]; }), ys = box.map(function (p) { return p[1]; }),
+    p = slab({ x0: Math.min.apply(0, xs), x1: Math.max.apply(0, xs), y0: Math.min.apply(0, ys), y1: Math.max.apply(0, ys) }, 40, 0), front = dockFront();
   if (front) cords(g);
   if (!moving) { shape(g, p.map(function (q) { return [q[0] + 14, q[1] + 14]; }), -THICK); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
   slabSide(g, p); shape(g, p, 0); g.fillStyle = pal.board; g.fill(); rim(g, p);
   if (!front) cords(g);
-  /* 仲間の印：盤の同じアプリの2画面と同じ、二重線 */
-  [-7, 7].forEach(function (v) { var a = o.at(-26, v - 12), b = o.at(26, v - 12); cable(g, [P(a[0], a[1], 2), P(b[0], b[1], 2)], "cool", thick() * 0.8, 3 * k); });
-  /* 白いネオンの字。児童も教師も残りが無い時は、消えて管だけがうすく残る */
-  s = o.at(0, 103); /* 手前の縁に書く。奥だと、持ち上がったノードに隠れる */
-  onto(g, s[0], s[1], 0, k * 1.1, function () {
-    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.font = "700 30px " + FONT; g.strokeStyle = g.fillStyle = pal.paper ? pal.ink : "#fff";
-    if (out) { g.globalAlpha = 0.25; g.lineWidth = 1; g.strokeText("To Do", 0, 0); return; }
-    if (!moving && !pal.paper) [[11, 0.07], [7, 0.12], [3, 0.22]].forEach(function (x) { g.globalAlpha = x[1]; g.lineWidth = x[0]; g.strokeText("To Do", 0, 0); });
-    g.globalAlpha = 1; g.fillText("To Do", 0, 0);
-  });
+  sign(g);
   two().slice().sort(function (a, b) { return (a.x - b.x) * SN + (a.y - b.y) * C; }).forEach(function (n) { drawTwo(g, n); });
 }
 function drawTwo(g, n) {

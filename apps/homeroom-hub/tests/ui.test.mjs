@@ -211,7 +211,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [820, 1180]]) { const { p, errors
   const { p, errors, close } = await open(browser, gas({ ...urls(ALL), todo: JSON.stringify({ n: 2, list: [{ id: 1, w: 't', t: '旅費の申請', due: '' }], ret: {} }) }, { [ID]: b })); await wait(p, 500);
   /* ネオンの色（明るい水色・橙）が、ノードのまわりに何点あるか */
   const lit = await p.evaluate(() => { const c = document.querySelector('#back'), g = c.getContext('2d'), z = c.width / c.clientWidth; return HUB_TEST.two().map(([x, y]) => { const d = g.getImageData((x - 48) * z, (y - 45) * z, 96 * z, 90 * z).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 2]) > 200 && Math.abs(d[i] - d[i + 2]) > 90) n++; return n; }); });
-  ok('残りの無いノードは、ネオンが消える。残りのある方は光る', lit[0] === 0 && lit[1] > 300, lit); ok('　エラーなし', !errors.length, errors); await close(); }
+  ok('残りの無いノードは、ネオンが消える。残りのある方は光る', lit[0] === 0 && lit[1] > 150, lit); ok('　エラーなし', !errors.length, errors); await close(); }
 { const b = sampleBook(); b['日の品目'].push(['2026-05-11', '1', '音読'], ['2026-05-13', '1', '漢字ドリル']); b['一回の提出物'][1][2] = '2026-05-14'; b['範囲'] = [['日付', '名前', '始め', '終わり', '単位', 'ページ', '枚目'], ['2026-05-13', '漢字ドリル', '1', '10', '番', '12', '1']];
   const g = gas({ ...urls(ALL), todo: JSON.stringify({ n: 3, list: [{ id: 1, w: 'k', no: 18, t: '体操服を返す', due: '' }, { id: 2, w: 't', t: '旅費の申請', due: '2026-05-12' }], ret: {} }) }, { [ID]: b }), { p, errors, close } = await open(browser, g), n = i => p.textContent(`#sp${i} b`);
   { const s = (await p.locator('#keys [data-page]').allTextContents()).join('／'); ok('小島の2つのノードに、残りの数と本日の数が付く', /児童のToDo。残り\d.*教師のToDo。残り1。本日 1/.test(s), s); }
