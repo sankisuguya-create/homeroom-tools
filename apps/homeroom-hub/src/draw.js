@@ -149,7 +149,7 @@ function fitAll(v) {
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
   var T = (THICK * Math.cos(b)) / 2; /* 板の厚みの半分。下へ出る分も画面に収め、その分だけ上へ寄せる */
-  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / (Y + T));
+  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / (Y + T)) * (v.tilt < 0 ? 0.86 : 1); /* 裏は正面なので、角の名前・設定と重ならないように少し引く */
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2 - T * z, k: z, f: 0 };
 }
 /* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */

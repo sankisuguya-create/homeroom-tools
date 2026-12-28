@@ -15,7 +15,7 @@ function two() {
   var w = Math.min(330, (BOARD.x1 - BOARD.x0) * 0.3);
   TWO.forEach(function (n) {
     n.w = w;
-    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * (MIR ? -1 : 1) * w * 0.72;
+    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * w * 0.72;
     n.y = (BOARD.y0 + BOARD.y1) / 2;
   });
   return TWO;
@@ -87,18 +87,18 @@ function drawUnder(g, bd) {
       for (var i = 0; i < Math.min(LEDS, left || 0); i++) {
         g.beginPath();
         g.arc((i - (Math.min(LEDS, left) - 1) / 2) * 9, 55, 2.6, 0, 7);
-        g.fillStyle = i < hot ? "#ffd166" : n.c; /* 急ぎの分だけ黄色 */
+        g.fillStyle = i < (URG[n.id].n3 || 0) ? "#ff5a52" : i < hot ? "#ffd166" : n.c; /* 超過の分は赤、本日の分は黄 */
         g.fill();
       }
-      var u = urgSay(n.id);
-      if (u) {
-        /* 〆切の札：今日まで・過ぎた物は塗り、3日以内は枠だけ */
-        g.font = "700 14px " + FONT;
-        var w = Math.min(136, g.measureText(u).width + 22);
-        box(g, -w / 2, -70, w, 24, 8);
-        if (hot) { g.fillStyle = "#ffd166"; g.fill(); } else { g.strokeStyle = "#ffd166"; g.lineWidth = 1.6; g.stroke(); }
-        g.fillStyle = hot ? "#241a00" : "#ffd166"; g.fillText(u, 0, -57, 126);
-      }
+      /* 〆切の札：超過は赤、本日は黄の塗り、3日以内は枠だけ。2つある時は横に並べる */
+      g.font = "700 14px " + FONT;
+      var tags = urgs(n.id), ws = tags.map(function (u) { return Math.min(tags.length > 1 ? 66 : 136, g.measureText(u[0]).width + 16); }), x = -(ws.reduce(function (a, b) { return a + b; }, 0) + 6 * (tags.length - 1)) / 2;
+      tags.forEach(function (u, i) {
+        box(g, x, -70, ws[i], 24, 8);
+        if (u[1] > 1) { g.fillStyle = u[1] === 3 ? "#d42a2a" : "#ffd166"; g.fill(); } else { g.strokeStyle = "#ffd166"; g.lineWidth = 1.6; g.stroke(); }
+        g.fillStyle = u[1] === 3 ? "#fff" : u[1] === 2 ? "#241a00" : "#ffd166"; g.fillText(u[0], x + ws[i] / 2, -57, ws[i] - 8);
+        x += ws[i] + 6;
+      });
     });
   });
 }

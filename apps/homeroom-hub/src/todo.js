@@ -13,7 +13,7 @@ function due(v) {
   if (!v) return ["", 0, "9"];
   var t = DAY.today, d = v[0] === "w" ? plus(t, +v[1] - (dayOf(t) || 7)) : v, n = Math.round((Date.parse(d) - Date.parse(t)) / 864e5);
   if (v[0] === "w") return ["毎週" + DOW[+v[1]], n <= 0 ? 2 : n <= 1 ? 1 : 0, d];
-  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
+  return [n < 0 ? md(v) + " 超過" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
 }
 function away(n) { return (DAY.abs || []).indexOf(n) >= 0; }
 /* 1ページ分の行。c＝残りに数えるか */
@@ -53,10 +53,12 @@ function counts() {
   });
 }
 function pressing(w) { return (URG[w].n3 || 0) + (URG[w].n2 || 0); } /* 今日までに要る物 */
-function urgSay(w) { var u = URG[w]; return pressing(w) ? [u.n3 ? "過ぎた " + u.n3 : "", u.n2 ? "今日 " + u.n2 : ""].filter(Boolean).join("・") : u.n1 ? "3日以内 " + u.n1 : ""; }
+/* 急ぎの札 [文, 急ぎ方]。超過と本日は別々の札にする */
+function urgs(w) { var u = URG[w]; return pressing(w) ? [u.n3 ? ["超過 " + u.n3, 3] : 0, u.n2 ? ["本日 " + u.n2, 2] : 0].filter(Boolean) : u.n1 ? [["3日以内 " + u.n1, 1]] : []; }
+function urgSay(w) { return urgs(w).map(function (x) { return x[0]; }).join("・"); }
 /* 様子を取り込んで、描き直す */
 function dayTook(d) {
-  DAY = d; counts();
+  DAY = d; counts(); lifts();
   Object.keys(LINKS).forEach(function (i) { if (LINKS[i].day) LINKS[i].st = dayState(LINKS[i]).st; });
   if (!$("todo").hidden) { pageDraw("k"); pageDraw("t"); absDraw(); }
   go();
@@ -104,7 +106,7 @@ function spans(a) {
   return out.map(function (s) { return md(s[0]) + (s[0] === s[1] ? "" : "〜" + md(s[1])); }).join("・");
 }
 /* 先の欠席：番号を長押しすると、その児童の先の日が週ごとに並ぶ。押した日が休みになる */
-function later(n) { LATER = n; WEEKS = 4; $("pickT").textContent = n + "番 " + (KIDS.filter(function (x) { return x[0] === n; })[0] || ["", ""])[1] + "　先の欠席"; $("pickx").textContent = "番号へ戻る"; $("pickS").textContent = "押した日が欠席。左の「週」で、その週をまとめて"; laterDraw(); $("pickx").focus({ preventScroll: true }); }
+function later(n) { LATER = n; mark($("pick"), $("pickT"), ""); WEEKS = 4; $("pickT").textContent = n + "番 " + (KIDS.filter(function (x) { return x[0] === n; })[0] || ["", ""])[1] + "　先の欠席"; $("pickx").textContent = "番号へ戻る"; $("pickS").textContent = "押した日が欠席。左の「週」で、その週をまとめて"; laterDraw(); $("pickx").focus({ preventScroll: true }); }
 function laterDraw() {
   var t = DAY.today, m = plus(t, -((dayOf(t) + 6) % 7)), h = "", has = DAY.later[LATER] || [], a = document.activeElement, key = a && a.dataset.plan;
   if (dayOf(t) % 6 === 0) m = plus(m, 7);
@@ -117,7 +119,18 @@ function laterDraw() {
   if (key) { var b = $("kids").querySelector('[data-plan="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
 }
 function laterEnd() { LATER = 0; pickHead(); $("kids").className = ""; kidsDraw(); }
-function pickHead() { $("pickT").textContent = (DAY ? mdw(DAY.today) : "きょう") + "の欠席"; $("pickx").textContent = "閉じる"; $("pickS").textContent = "押すと欠席。長押しで、先の日の欠席"; }
+function pickHead() { $("pickT").textContent = (DAY ? mdw(DAY.today) : "きょう") + "の欠席"; $("pickx").textContent = "閉じる"; $("pickS").textContent = "押すと欠席。長押しで、先の日の欠席"; mark($("pick"), $("pickT"), ABSUP ? "きょうの分を確かめる" : ""); }
+/* 小さなノードが持ち上がった原因の操作を、開いた画面でも目立たせる。box＝色を付ける所、at＝わけの文を足す所、say＝わけ（無ければ消す） */
+var ABSUP = false; /* 欠席の格子を、持ち上がっている時に開いた */
+function mark(box, at, say) {
+  box.classList.toggle("lifts", !!say); var b = at.querySelector(".why");
+  if (!say) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("span"); b.className = "why"; at.appendChild(b); } b.textContent = say;
+}
+function lifts() {
+  mark($("ttin"), $("ttin").firstChild, ttShort() ? (DAY.tt ? "あと" + DAY.tt + "日分" : "次の時間割がまだ") : "");
+  mark($("rosin"), $("rosin").firstChild, BOOT.roster && BOOT.roster.old ? "昨年度のまま" : "");
+}
 function kidsDraw() { $("kids").innerHTML = KIDS.map(function (x) { return '<button type="button" data-kid="' + x[0] + '"><b>' + x[0] + "</b><span>" + esc(x[1]) + "<small></small></span><i></i></button>"; }).join(""); absDraw(); }
 /* 入力欄。児童のページでは、番号で始めるとその児童に付く */
 function typed(w) {
@@ -184,7 +197,7 @@ var SEEN = ""; /* 番号の格子を開いた日 */
 function pick(v) {
   $("pick").hidden = !v; $("todo").classList.toggle("picking", v);
   LATER = 0; $("kids").className = "";
-  if (!v) { KIDS = null; $("kids").textContent = ""; if (QUICK) todo(""); return; }
+  ABSUP = !!v && unseen(); if (!v) { mark($("pick"), $("pickT"), ""); KIDS = null; $("kids").textContent = ""; if (QUICK) todo(""); return; }
   pickHead(); $("pickx").focus({ preventScroll: true });
   $("kids").innerHTML = '<p>読み込み中<span class="ldots" aria-hidden="true"></span></p>';
   call("apiKids", [], function (r) {

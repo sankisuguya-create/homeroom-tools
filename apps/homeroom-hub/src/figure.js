@@ -180,7 +180,7 @@ function lineOn(g, l, time) {
   var d = dead(l),
     al = g.globalAlpha,
     hot = l.amp > 0.02,
-    w = thick() * (hot && l.base && l.feed ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
+    w = thick() * (hot && l.pack ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
   if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
@@ -300,6 +300,7 @@ function drawBack(time) {
     c.clearRect(0, 0, W, H);
     c.globalAlpha = 1;
     c.lineJoin = c.lineCap = "round";
+    room(c);
     rolled(c);
   });
   var X0 = BOARD.x0,
@@ -1396,8 +1397,9 @@ B.addEventListener("pointermove", function (e) {
     corner = -1;
     B.setPointerCapture(e.pointerId);
   }
+  if (BACK) return; /* 裏は、見やすい向きに固定 */
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = BACK ? Math.max(-90, Math.min(-28, drag.tilt - (dy * 90) / H)) : Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
@@ -1410,7 +1412,7 @@ B.addEventListener("pointerup", function (e) {
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
   if (SPIN) {
-    flip(!BACK, toward(X, Y)); /* 回っている途中でも、押せばそこから返る */
+    flip(!BACK); /* 回っている途中でも、押せばそこから返る */
     return;
   }
   if (BACK) {

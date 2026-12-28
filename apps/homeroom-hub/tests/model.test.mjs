@@ -38,7 +38,7 @@ function sound(m, name, most = 28) {
   /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
   for (const i of ids) { const n = m.nodes[i]; assert.ok(in4(n.isle ? m.board.o : m.board, n.x, n.y, n.w / 2) && !!n.isle === !in4(m.board, n.x, n.y), `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(c.isle && (n.x === c.x || n.y === c.y) && Math.hypot(n.x - c.x, n.y - c.y) < 200, `${name}: ${n.beside} の島が ${i} の真横にない`); } }
   let over = 0;
-  for (const s of seg) for (const t of seg) if (s.k < t.k && !(m.links[s.k] && m.links[s.k].feed && m.links[t.k] && m.links[t.k].feed)) { /* 名簿の線どうしは、幹を一緒に通る */
+  for (const s of seg) for (const t of seg) if (s.k < t.k && !(m.links[s.k] && m.links[s.k].pack && m.links[t.k] && m.links[t.k].pack === m.links[s.k].pack)) { /* 束の線どうしは、幹を一緒に通る */
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
     const c = v ? 0 : 1, r = 1 - c; if (Math.abs(s.p[c] - t.p[c]) > 10) continue;
     over = Math.max(over, Math.min(Math.max(s.p[r], s.q[r]), Math.max(t.p[r], t.q[r])) - Math.max(Math.min(s.p[r], s.q[r]), Math.min(t.p[r], t.q[r])));
@@ -52,7 +52,7 @@ test('はじめの一覧：決めた置き場と通り道をそのまま使う',
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt'), '名簿・欠席・時間割の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
-  { const { edges, ...b } = JSON.parse(JSON.stringify(base.board)); assert.deepEqual(b, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -666, x1: 979, y0: -391, y1: 391 } }); }
+  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 2 && mess.bends <= 16, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -666, x1: 979, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {

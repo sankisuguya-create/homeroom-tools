@@ -332,12 +332,12 @@ var HubLayout = (function () {
       return (
         hits(next) ||
         lines.some(function (o) {
-          return o !== l && !(o.feed && l.feed) && lap(next, o.raw) > Math.max(6, lap(l.raw, o.raw) + 0.5);
+          return o !== l && !(o.pack && o.pack === l.pack) && lap(next, o.raw) > Math.max(6, lap(l.raw, o.raw) + 0.5);
         })
       );
     }
     Object.keys(sides).forEach(function (k) {
-      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l); })) return; /* 橋の着く辺は動かさない */
+      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l) || (e.l.raw.length === 2 && Math.abs(e.v - (sides[k].c ? sides[k].n.y : sides[k].n.x)) < 1); })) return; /* 橋の着く辺と、真ん中で真っすぐ結べている線のある辺は動かさない */
       var s = sides[k],
         at = Object.keys(s.at)
           .map(Number)
@@ -466,16 +466,23 @@ var HubLayout = (function () {
       return true;
     }
     var rest = [],
-      feeds = [];
+      packs = {} /* 束：同じ口を持つ線の集まり。名簿から出る線と、同じアプリへ向かう毎日の線（欠席・登校日） */;
+    Object.keys(links).forEach(function (j) {
+      var l = links[j],
+        k = l.quiet ? "" : l.feed ? "<" + l.a : l.day ? ">" + l.b : "";
+      l.pack = "";
+      if (k) (packs[k] = packs[k] || []).push(j);
+    });
+    Object.keys(packs).forEach(function (k) {
+      if (k[0] === ">" && packs[k].length < 2) delete packs[k];
+      else packs[k].forEach(function (j) { links[j].pack = k; });
+    });
     Object.keys(links).forEach(function (j) {
       var l = links[j],
         a = nodes[l.a],
         b = nodes[l.b];
       if (l.quiet) return;
-      if (l.feed) {
-        feeds.push(j);
-        return;
-      }
+      if (l.pack) return;
       var side = bridged(nodes, l) && [-b.outward[0], -b.outward[1]]; /* 島から、真横の小さなノードへ */
       if (side || clear(l.path, a, b)) {
         l.raw = side
@@ -511,68 +518,113 @@ var HubLayout = (function () {
     function near(p, q) {
       return gapOf(links[p]) - gapOf(links[q]) || (p < q ? -1 : 1);
     }
-    /* 名簿の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
-    tree = { edge: {}, spot: {}, port: "" };
-    feeds.sort(near).forEach(function (j) {
-      var l = links[j],
-        z;
-      l.raw = search(nodes[l.a], nodes[l.b]);
-      l.auto = true;
-      z = l.raw.length - 1;
-      if (tree.port !== l.raw[0] + "") plug(nodes[l.a], l.raw[0]);
-      tree.port = l.raw[0] + "";
-      walk(l.raw, function (s, e) {
-        tree.spot[s] = 1;
-        if (e) tree.edge[e] = 1;
-      });
-      lay(l.raw);
-      plug(nodes[l.b], l.raw[z]);
-    });
-    tree = null;
-    rest.sort(near);
-    /* 1本ずつ引く。先に引いた線と重なったら、重なった線を先頭にして引き直し、重なりの一番少ない引き方を使う */
     function same(o) {
       return Object.assign({}, o);
     }
-    function doors() {
+    function doors(m) {
       var o = {};
-      Object.keys(mouth).forEach(function (i) {
-        o[i] = mouth[i].slice();
+      Object.keys(m).forEach(function (i) {
+        o[i] = m[i].slice();
       });
       return o;
     }
-    var base = [edge, spot, mouth],
-      least = null;
-    for (var turn = 0; turn < 5 && (!least || least.n); turn++) {
-      edge = same(base[0]);
-      spot = same(base[1]);
-      mouth = base[2];
-      mouth = doors();
-      var got = { n: 0, raw: {} },
-        hit = [];
-      rest.forEach(function (j) {
-        var a = nodes[links[j].a],
-          b = nodes[links[j].b],
-          raw = search(a, b),
-          n = shared(raw);
-        if (n) hit.push(j);
-        got.n += n;
-        got.raw[j] = raw;
+    /* 束の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる。行き先が同じ束は、行き先の側から引いて裏返す */
+    function trunk(k, got) {
+      var back = k[0] === ">";
+      tree = { edge: {}, spot: {}, laid: {}, port: "" };
+      packs[k].sort(near).forEach(function (j) {
+        var l = links[j],
+          root = nodes[back ? l.b : l.a],
+          leaf = nodes[back ? l.a : l.b],
+          raw = search(root, leaf);
+        if (tree.port !== raw[0] + "") plug(root, raw[0]);
+        tree.port = raw[0] + "";
+        walk(raw, function (s, e) {
+          tree.spot[s] = 1;
+          if (e) tree.edge[e] = 1;
+        });
+        walk(raw, function (s, e) { if (e && edge[e] && !tree.laid[e]) got.n++; });
+        walk(raw, function (s, e) { if (e) tree.laid[e] = 1; });
         lay(raw);
-        plug(a, raw[0]);
-        plug(b, raw[raw.length - 1]);
+        plug(leaf, raw[raw.length - 1]);
+        got.raw[j] = back ? raw.slice().reverse() : raw;
       });
-      if (!least || got.n < least.n) least = got;
-      rest = hit.concat(
-        rest.filter(function (j) {
-          return hit.indexOf(j) < 0;
-        }),
-      );
+      tree = null;
     }
-    rest.forEach(function (j) {
+    /* 引き方の点数：重なり ＞ 交差 ＞ 曲がり角 ＞ 長さ。束の中は1本と数える */
+    function mess(got) {
+      var all = Object.keys(links).filter(function (j) { return !links[j].quiet; }).map(function (j) { return { k: links[j].pack || j, p: got.raw[j] || links[j].raw }; })
+          .concat(ties.map(function (t, i) { return { k: "=" + i, p: t.raw }; })),
+        cross = {},
+        bend = {},
+        used = {},
+        len = 0;
+      all.forEach(function (u, i) {
+        for (var a = 1; a < u.p.length; a++) {
+          if (a > 1) bend[u.k + Math.round(u.p[a - 1][0]) + "," + Math.round(u.p[a - 1][1])] = 1;
+          var c = Math.abs(u.p[a][0] - u.p[a - 1][0]) < 1 ? 0 : 1;
+          all.forEach(function (v, m) {
+            if (m <= i || v.k === u.k) return;
+            for (var b = 1; b < v.p.length; b++) {
+              var d = Math.abs(v.p[b][0] - v.p[b - 1][0]) < 1 ? 0 : 1;
+              if (c === d) continue;
+              var x = c ? v.p[b][0] : u.p[a][0],
+                y = c ? u.p[a][1] : v.p[b][1],
+                on = function (p, q, r, z) { return z >= Math.min(p[r], q[r]) - 1 && z <= Math.max(p[r], q[r]) + 1; };
+              if (on(u.p[a - 1], u.p[a], 1 - c, c ? x : y) && on(v.p[b - 1], v.p[b], 1 - d, d ? x : y)) cross[[u.k, v.k].sort().join("|") + Math.round(x) + "," + Math.round(y)] = 1;
+            }
+          });
+        }
+        walk(u.p, function (s, e) {
+          if (e && !used[u.k + e]) { used[u.k + e] = 1; len++; }
+        });
+      });
+      got.cross = Object.keys(cross).length;
+      got.bends = Object.keys(bend).length;
+      return got.n * 60 + got.cross * 16 + got.bends * 5 + len;
+    }
+    rest.sort(near);
+    /* 引く順を変えた案を作り、いちばんすっきりした引き方を使う。重なった線は、次の案で先に引く */
+    var base = [edge, spot, mouth],
+      names = Object.keys(packs).sort(),
+      least = null;
+    [1, 0].forEach(function (first) {
+      [0, 1].forEach(function (turned) {
+        if (turned && (!first || names.length < 2 || !least.cross)) return; /* 交差が無ければ、ほかの案は要らない */
+        var line = rest.slice();
+        for (var turn = 0; turn < 2; turn++) {
+          edge = same(base[0]);
+          spot = same(base[1]);
+          mouth = doors(base[2]);
+          var got = { n: 0, raw: {} },
+            hit = [],
+            lead = turned ? names.slice().reverse() : names;
+          if (first) lead.forEach(function (k) { trunk(k, got); });
+          line.forEach(function (j) {
+            var a = nodes[links[j].a],
+              b = nodes[links[j].b],
+              raw = search(a, b),
+              n = shared(raw);
+            if (n) hit.push(j);
+            got.n += n;
+            got.raw[j] = raw;
+            lay(raw);
+            plug(a, raw[0]);
+            plug(b, raw[raw.length - 1]);
+          });
+          if (!first) lead.forEach(function (k) { trunk(k, got); });
+          got.score = mess(got);
+          if (!least || got.score < least.score) least = got;
+          if (!hit.length) break;
+          line = hit.concat(line.filter(function (j) { return hit.indexOf(j) < 0; }));
+        }
+      });
+    });
+    Object.keys(least.raw).forEach(function (j) {
       links[j].raw = least.raw[j];
       links[j].auto = true;
     });
+    board.mess = { cross: least.cross, bends: least.bends };
     center(nodes, links, board, ties);
 
     function search(a, b) {
@@ -662,7 +714,7 @@ var HubLayout = (function () {
           if (wall[q] !== undefined) continue;
           var e2 = Math.min(g, q) + "_" + Math.max(g, q),
             mine = tree && tree.edge[e2],
-            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 3) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 4 : 0),
+            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 5) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 14 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;

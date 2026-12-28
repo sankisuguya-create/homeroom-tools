@@ -113,11 +113,16 @@ summary::-webkit-details-marker{display:none}
 .calw{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;margin:8px 0 16px}#calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}#calg div{font-size:14px;color:var(--sub)}#calg button{padding:0;height:48px;min-width:0;display:grid;align-content:center;justify-items:center;line-height:1.2;background:var(--card);border:1px solid var(--line)}#calg button b{font-size:17px}#calg small{font-size:12px;min-height:14px;white-space:nowrap}#calg .shut{background:transparent;border-color:transparent;color:var(--sub)}#calg .shut b{font-weight:400}#calg .ex{border:3px solid var(--hot)}#calg button:disabled{opacity:.45}
 .calb{display:grid;gap:8px;align-content:start}.brk{display:flex;align-items:center;gap:8px;margin-bottom:8px}.brk b{flex:none;width:4em}.brk input{font:inherit;font-size:16px;min-height:44px;min-width:0;flex:0 1 160px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:0 8px;color-scheme:dark}.paper .brk input{color-scheme:light}#calsay{margin:0;min-height:24px;font-weight:700;color:var(--hot)}
 @media(max-width:900px){.calw{grid-template-columns:minmax(0,1fr);gap:16px}}@media(max-width:480px){.brk{flex-wrap:wrap}.brk b{width:100%}.brk input{flex:1 1 0}}
+/* 小さなノードが持ち上がった原因の操作：枠・地の色・わけの文の3つで示す（色だけに頼らない） */
+.why{display:inline-block;padding:4px 12px;border-radius:8px;background:#ffd166;color:#241a00;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap}#pickT .why{margin-left:12px;vertical-align:middle}
+:is(#ros,#tt) .in>details.lifts{border:2px solid var(--hot);border-radius:12px;padding:0 12px;margin:12px 0;background:color-mix(in srgb,var(--hot) 14%,transparent)}
+#pick.lifts #kids{outline:2px solid #ffd166;outline-offset:6px;border-radius:12px;margin:8px}
+@media(max-width:760px){#pickT .why{display:table;margin:4px 0 0}#pick.lifts #kids{margin:6px 0;outline-offset:4px}#todo #kids button{padding:0 4px;gap:3px}#kids b{width:22px}}
 /* ▲ src/style.css ここまで ▲ */
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><button id="cfg" aria-label="設定" title="設定" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6.600"/></svg></button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="now" data-tier="std" hidden title="もう一度読む"></button><button id="cfgx" data-tier="small" aria-label="閉じる">✕</button></div><div class="menu"><button id="reg" aria-expanded="false" aria-controls="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M16.500 4v7M13 7.500h7"/></svg>アプリ</button><button id="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500"/></svg>配置</button><button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8 8 0 1 1 4 13"/></svg>もとの角度</button></div><details id="looks"><summary>見た目</summary><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-spin">盤の裏返し</span><div class="seg" role="group" aria-labelledby="c-spin"><button data-spin="1">1回転</button><button data-spin="2">2回転</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></details></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="now" data-tier="std" hidden title="もう一度読む"></button><button id="cfgx" data-tier="small" aria-label="閉じる">✕</button></div><div class="menu"><button id="reg" aria-expanded="false" aria-controls="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M16.500 4v7M13 7.500h7"/></svg>アプリ</button><button id="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500"/></svg>配置</button><button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8 8 0 1 1 4 13"/></svg>もとの角度</button></div><details id="looks"><summary>見た目</summary><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-spin">裏への回り方</span><div class="seg" role="group" aria-labelledby="c-spin"><button data-spin="1">半周</button><button data-spin="2">1周半</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></details></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/></svg>名簿を貼る</summary><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」。使うのは番号・氏名・よみ・性別・メールだけです。4月は、校務システムの全校の名簿をそのまま貼ると、学習BASEの全学級も入れ替わります。住所・電話などの列は、読まずに捨てます</p></details></div></details>
 <details id="rosone" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6 1.500 0 2.800.4 3.800 1.200M14.500 18h6.500M18.500 15.500 21 18l-2.500 2.500"/></svg>転入・転出</summary><div id="oneout"></div></details>
@@ -772,12 +777,12 @@ var HubLayout = (function () {
       return (
         hits(next) ||
         lines.some(function (o) {
-          return o !== l && !(o.feed && l.feed) && lap(next, o.raw) > Math.max(6, lap(l.raw, o.raw) + 0.5);
+          return o !== l && !(o.pack && o.pack === l.pack) && lap(next, o.raw) > Math.max(6, lap(l.raw, o.raw) + 0.5);
         })
       );
     }
     Object.keys(sides).forEach(function (k) {
-      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l); })) return; /* 橋の着く辺は動かさない */
+      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l) || (e.l.raw.length === 2 && Math.abs(e.v - (sides[k].c ? sides[k].n.y : sides[k].n.x)) < 1); })) return; /* 橋の着く辺と、真ん中で真っすぐ結べている線のある辺は動かさない */
       var s = sides[k],
         at = Object.keys(s.at)
           .map(Number)
@@ -906,16 +911,23 @@ var HubLayout = (function () {
       return true;
     }
     var rest = [],
-      feeds = [];
+      packs = {} /* 束：同じ口を持つ線の集まり。名簿から出る線と、同じアプリへ向かう毎日の線（欠席・登校日） */;
+    Object.keys(links).forEach(function (j) {
+      var l = links[j],
+        k = l.quiet ? "" : l.feed ? "<" + l.a : l.day ? ">" + l.b : "";
+      l.pack = "";
+      if (k) (packs[k] = packs[k] || []).push(j);
+    });
+    Object.keys(packs).forEach(function (k) {
+      if (k[0] === ">" && packs[k].length < 2) delete packs[k];
+      else packs[k].forEach(function (j) { links[j].pack = k; });
+    });
     Object.keys(links).forEach(function (j) {
       var l = links[j],
         a = nodes[l.a],
         b = nodes[l.b];
       if (l.quiet) return;
-      if (l.feed) {
-        feeds.push(j);
-        return;
-      }
+      if (l.pack) return;
       var side = bridged(nodes, l) && [-b.outward[0], -b.outward[1]]; /* 島から、真横の小さなノードへ */
       if (side || clear(l.path, a, b)) {
         l.raw = side
@@ -951,68 +963,113 @@ var HubLayout = (function () {
     function near(p, q) {
       return gapOf(links[p]) - gapOf(links[q]) || (p < q ? -1 : 1);
     }
-    /* 名簿の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる */
-    tree = { edge: {}, spot: {}, port: "" };
-    feeds.sort(near).forEach(function (j) {
-      var l = links[j],
-        z;
-      l.raw = search(nodes[l.a], nodes[l.b]);
-      l.auto = true;
-      z = l.raw.length - 1;
-      if (tree.port !== l.raw[0] + "") plug(nodes[l.a], l.raw[0]);
-      tree.port = l.raw[0] + "";
-      walk(l.raw, function (s, e) {
-        tree.spot[s] = 1;
-        if (e) tree.edge[e] = 1;
-      });
-      lay(l.raw);
-      plug(nodes[l.b], l.raw[z]);
-    });
-    tree = null;
-    rest.sort(near);
-    /* 1本ずつ引く。先に引いた線と重なったら、重なった線を先頭にして引き直し、重なりの一番少ない引き方を使う */
     function same(o) {
       return Object.assign({}, o);
     }
-    function doors() {
+    function doors(m) {
       var o = {};
-      Object.keys(mouth).forEach(function (i) {
-        o[i] = mouth[i].slice();
+      Object.keys(m).forEach(function (i) {
+        o[i] = m[i].slice();
       });
       return o;
     }
-    var base = [edge, spot, mouth],
-      least = null;
-    for (var turn = 0; turn < 5 && (!least || least.n); turn++) {
-      edge = same(base[0]);
-      spot = same(base[1]);
-      mouth = base[2];
-      mouth = doors();
-      var got = { n: 0, raw: {} },
-        hit = [];
-      rest.forEach(function (j) {
-        var a = nodes[links[j].a],
-          b = nodes[links[j].b],
-          raw = search(a, b),
-          n = shared(raw);
-        if (n) hit.push(j);
-        got.n += n;
-        got.raw[j] = raw;
+    /* 束の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる。行き先が同じ束は、行き先の側から引いて裏返す */
+    function trunk(k, got) {
+      var back = k[0] === ">";
+      tree = { edge: {}, spot: {}, laid: {}, port: "" };
+      packs[k].sort(near).forEach(function (j) {
+        var l = links[j],
+          root = nodes[back ? l.b : l.a],
+          leaf = nodes[back ? l.a : l.b],
+          raw = search(root, leaf);
+        if (tree.port !== raw[0] + "") plug(root, raw[0]);
+        tree.port = raw[0] + "";
+        walk(raw, function (s, e) {
+          tree.spot[s] = 1;
+          if (e) tree.edge[e] = 1;
+        });
+        walk(raw, function (s, e) { if (e && edge[e] && !tree.laid[e]) got.n++; });
+        walk(raw, function (s, e) { if (e) tree.laid[e] = 1; });
         lay(raw);
-        plug(a, raw[0]);
-        plug(b, raw[raw.length - 1]);
+        plug(leaf, raw[raw.length - 1]);
+        got.raw[j] = back ? raw.slice().reverse() : raw;
       });
-      if (!least || got.n < least.n) least = got;
-      rest = hit.concat(
-        rest.filter(function (j) {
-          return hit.indexOf(j) < 0;
-        }),
-      );
+      tree = null;
     }
-    rest.forEach(function (j) {
+    /* 引き方の点数：重なり ＞ 交差 ＞ 曲がり角 ＞ 長さ。束の中は1本と数える */
+    function mess(got) {
+      var all = Object.keys(links).filter(function (j) { return !links[j].quiet; }).map(function (j) { return { k: links[j].pack || j, p: got.raw[j] || links[j].raw }; })
+          .concat(ties.map(function (t, i) { return { k: "=" + i, p: t.raw }; })),
+        cross = {},
+        bend = {},
+        used = {},
+        len = 0;
+      all.forEach(function (u, i) {
+        for (var a = 1; a < u.p.length; a++) {
+          if (a > 1) bend[u.k + Math.round(u.p[a - 1][0]) + "," + Math.round(u.p[a - 1][1])] = 1;
+          var c = Math.abs(u.p[a][0] - u.p[a - 1][0]) < 1 ? 0 : 1;
+          all.forEach(function (v, m) {
+            if (m <= i || v.k === u.k) return;
+            for (var b = 1; b < v.p.length; b++) {
+              var d = Math.abs(v.p[b][0] - v.p[b - 1][0]) < 1 ? 0 : 1;
+              if (c === d) continue;
+              var x = c ? v.p[b][0] : u.p[a][0],
+                y = c ? u.p[a][1] : v.p[b][1],
+                on = function (p, q, r, z) { return z >= Math.min(p[r], q[r]) - 1 && z <= Math.max(p[r], q[r]) + 1; };
+              if (on(u.p[a - 1], u.p[a], 1 - c, c ? x : y) && on(v.p[b - 1], v.p[b], 1 - d, d ? x : y)) cross[[u.k, v.k].sort().join("|") + Math.round(x) + "," + Math.round(y)] = 1;
+            }
+          });
+        }
+        walk(u.p, function (s, e) {
+          if (e && !used[u.k + e]) { used[u.k + e] = 1; len++; }
+        });
+      });
+      got.cross = Object.keys(cross).length;
+      got.bends = Object.keys(bend).length;
+      return got.n * 60 + got.cross * 16 + got.bends * 5 + len;
+    }
+    rest.sort(near);
+    /* 引く順を変えた案を作り、いちばんすっきりした引き方を使う。重なった線は、次の案で先に引く */
+    var base = [edge, spot, mouth],
+      names = Object.keys(packs).sort(),
+      least = null;
+    [1, 0].forEach(function (first) {
+      [0, 1].forEach(function (turned) {
+        if (turned && (!first || names.length < 2 || !least.cross)) return; /* 交差が無ければ、ほかの案は要らない */
+        var line = rest.slice();
+        for (var turn = 0; turn < 2; turn++) {
+          edge = same(base[0]);
+          spot = same(base[1]);
+          mouth = doors(base[2]);
+          var got = { n: 0, raw: {} },
+            hit = [],
+            lead = turned ? names.slice().reverse() : names;
+          if (first) lead.forEach(function (k) { trunk(k, got); });
+          line.forEach(function (j) {
+            var a = nodes[links[j].a],
+              b = nodes[links[j].b],
+              raw = search(a, b),
+              n = shared(raw);
+            if (n) hit.push(j);
+            got.n += n;
+            got.raw[j] = raw;
+            lay(raw);
+            plug(a, raw[0]);
+            plug(b, raw[raw.length - 1]);
+          });
+          if (!first) lead.forEach(function (k) { trunk(k, got); });
+          got.score = mess(got);
+          if (!least || got.score < least.score) least = got;
+          if (!hit.length) break;
+          line = hit.concat(line.filter(function (j) { return hit.indexOf(j) < 0; }));
+        }
+      });
+    });
+    Object.keys(least.raw).forEach(function (j) {
       links[j].raw = least.raw[j];
       links[j].auto = true;
     });
+    board.mess = { cross: least.cross, bends: least.bends };
     center(nodes, links, board, ties);
 
     function search(a, b) {
@@ -1102,7 +1159,7 @@ var HubLayout = (function () {
           if (wall[q] !== undefined) continue;
           var e2 = Math.min(g, q) + "_" + Math.max(g, q),
             mine = tree && tree.edge[e2],
-            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 3) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 4 : 0),
+            c = cost[s] + (mine ? 0.1 : 1) + (t === d ? 0 : 5) + (mine ? 0 : edge[e2] ? 40 : spot[q] && !(tree && tree.spot[q]) ? 14 : 0),
             v = q * 4 + t;
           if (cost[v] === undefined || c < cost[v] - 1e-9) {
             cost[v] = c;
@@ -1333,7 +1390,7 @@ function fitAll(v) {
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
   var T = (THICK * Math.cos(b)) / 2; /* 板の厚みの半分。下へ出る分も画面に収め、その分だけ上へ寄せる */
-  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / (Y + T));
+  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / (Y + T)) * (v.tilt < 0 ? 0.86 : 1); /* 裏は正面なので、角の名前・設定と重ならないように少し引く */
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2 - T * z, k: z, f: 0 };
 }
 /* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
@@ -2527,7 +2584,7 @@ function lineOn(g, l, time) {
   var d = dead(l),
     al = g.globalAlpha,
     hot = l.amp > 0.02,
-    w = thick() * (hot && l.base && l.feed ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
+    w = thick() * (hot && l.pack ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
   if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
@@ -2647,6 +2704,7 @@ function drawBack(time) {
     c.clearRect(0, 0, W, H);
     c.globalAlpha = 1;
     c.lineJoin = c.lineCap = "round";
+    room(c);
     rolled(c);
   });
   var X0 = BOARD.x0,
@@ -3743,8 +3801,9 @@ B.addEventListener("pointermove", function (e) {
     corner = -1;
     B.setPointerCapture(e.pointerId);
   }
+  if (BACK) return; /* 裏は、見やすい向きに固定 */
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = BACK ? Math.max(-90, Math.min(-28, drag.tilt - (dy * 90) / H)) : Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
@@ -3757,7 +3816,7 @@ B.addEventListener("pointerup", function (e) {
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
   if (SPIN) {
-    flip(!BACK, toward(X, Y)); /* 回っている途中でも、押せばそこから返る */
+    flip(!BACK); /* 回っている途中でも、押せばそこから返る */
     return;
   }
   if (BACK) {
@@ -3854,7 +3913,7 @@ function two() {
   var w = Math.min(330, (BOARD.x1 - BOARD.x0) * 0.3);
   TWO.forEach(function (n) {
     n.w = w;
-    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * (MIR ? -1 : 1) * w * 0.72;
+    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * w * 0.72;
     n.y = (BOARD.y0 + BOARD.y1) / 2;
   });
   return TWO;
@@ -3926,18 +3985,18 @@ function drawUnder(g, bd) {
       for (var i = 0; i < Math.min(LEDS, left || 0); i++) {
         g.beginPath();
         g.arc((i - (Math.min(LEDS, left) - 1) / 2) * 9, 55, 2.6, 0, 7);
-        g.fillStyle = i < hot ? "#ffd166" : n.c; /* 急ぎの分だけ黄色 */
+        g.fillStyle = i < (URG[n.id].n3 || 0) ? "#ff5a52" : i < hot ? "#ffd166" : n.c; /* 超過の分は赤、本日の分は黄 */
         g.fill();
       }
-      var u = urgSay(n.id);
-      if (u) {
-        /* 〆切の札：今日まで・過ぎた物は塗り、3日以内は枠だけ */
-        g.font = "700 14px " + FONT;
-        var w = Math.min(136, g.measureText(u).width + 22);
-        box(g, -w / 2, -70, w, 24, 8);
-        if (hot) { g.fillStyle = "#ffd166"; g.fill(); } else { g.strokeStyle = "#ffd166"; g.lineWidth = 1.6; g.stroke(); }
-        g.fillStyle = hot ? "#241a00" : "#ffd166"; g.fillText(u, 0, -57, 126);
-      }
+      /* 〆切の札：超過は赤、本日は黄の塗り、3日以内は枠だけ。2つある時は横に並べる */
+      g.font = "700 14px " + FONT;
+      var tags = urgs(n.id), ws = tags.map(function (u) { return Math.min(tags.length > 1 ? 66 : 136, g.measureText(u[0]).width + 16); }), x = -(ws.reduce(function (a, b) { return a + b; }, 0) + 6 * (tags.length - 1)) / 2;
+      tags.forEach(function (u, i) {
+        box(g, x, -70, ws[i], 24, 8);
+        if (u[1] > 1) { g.fillStyle = u[1] === 3 ? "#d42a2a" : "#ffd166"; g.fill(); } else { g.strokeStyle = "#ffd166"; g.lineWidth = 1.6; g.stroke(); }
+        g.fillStyle = u[1] === 3 ? "#fff" : u[1] === 2 ? "#241a00" : "#ffd166"; g.fillText(u[0], x + ws[i] / 2, -57, ws[i] - 8);
+        x += ws[i] + 6;
+      });
     });
   });
 }
@@ -3950,68 +4009,64 @@ function underAt(X, Y) {
 }
 /* ▲ src/under.js ここまで ▲ */
 /* ▼ src/turn.js から。直すのは src のほう ▼ */
-/* 盤を裏返す：四隅の印か、盤の外を押すと、そこを叩いたように、その向きへ回る。
-   押した所が奥へ沈み、反対側が起き上がる。仕上がりは、いつもの見下ろす向きにそろえる。
-   途中の姿勢は「向き yaw・傾き tilt・画面の中の回転 roll」に分け、roll は画板ごと回して描く（面や壁の描き方は変えなくてよい） */
-var SPIN = null /* 回っている間だけ { a 始めの姿勢, u 叩いた向き, d 仕上げの回転, qf・qb 表と裏の字の向き } */,
+/* 裏を見る：四隅の印か、盤の外を押すと、盤は動かさず、見ている人の方が、手前からぐるっと下へ回りこむ。
+   視点の高さ t（度）だけを 52 → 0（真横）→ -76（裏をほぼ正面から見る）と動かす。盤が回って見えないように、
+   押した所で回る向きを変えず、床と地平線の筋を、盤と別の動き（遠い物の動き）で流す。
+   2周の時は t が ±90 をこえるので、描く時に「向き yaw・傾き tilt・画面の中の回転 roll」に分け直す */
+var SPIN = null /* 回りこんでいる間だけ { t0・t1 視点の高さ, y0・y1 向き, t・y いまの値, s 秒, qf・qb 表と裏の字の向き } */,
   ROLL = 0,
-  MIR = false /* 裏の盤を、左右でなく上下を入れ替えて見ている（字と左右の並びは、いつも同じに見せる） */,
-  TURNS = 1 /* 1＝そのまま裏へ、2＝もう1周してから裏へ（設定で選ぶ） */,
-  SPINS = [0, 0.95, 1.5] /* 回る長さ（秒） */,
+  TURNS = 1 /* 1＝半周で裏へ、2＝もう1周してから裏へ（設定で選ぶ） */,
+  SPINS = [0, 1.05, 1.6] /* 回りこむ長さ（秒） */,
   STOP = false /* 試験で、途中の1こまを見る時だけ */,
   corner = -1 /* 指している四隅の印 */;
 GLYPH.turn = new Path2D("M4 9.500C5.500 6.500 8.500 5 12 5c3.200 0 6 1.300 7.600 3.600M20 4.500v4.300h-4.300M20 14.500C18.500 17.500 15.500 19 12 19c-3.200 0-6-1.300-7.600-3.600M4 19.500v-4.300h4.300M3 12h18");
 function mul(a, b) { return a.map(function (r) { return [0, 1, 2].map(function (j) { return r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]; }); }); }
-function flipOver(a) { return [0, 1, 2].map(function (i) { return [a[0][i], a[1][i], a[2][i]]; }); }
 /* 姿勢の行列。行は、画面の右・画面の下・手前 */
 function pose(yaw, tilt, roll) {
   var c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD), S = Math.sin(tilt * RAD), T = Math.cos(tilt * RAD), p = Math.cos(roll), q = Math.sin(roll);
   return mul([[p, -q, 0], [q, p, 0], [0, 0, 1]], [[c, -s, 0], [s * S, c * S, -T], [s * T, c * T, S]]);
 }
-/* 画面の中の向き u の側を、奥へ t だけ回す */
-function push(u, t) {
-  var c = Math.cos(t), s = Math.sin(t), x = u[0], y = u[1];
-  return [[1 + (c - 1) * x * x, (c - 1) * x * y, s * x], [(c - 1) * x * y, 1 + (c - 1) * y * y, s * y], [-s * x, -s * y, c]];
-}
-/* 回転 m の、軸と角 */
-function axis(m) {
-  var v = [m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]], n = Math.hypot(v[0], v[1], v[2]);
-  return { t: Math.atan2(n, m[0][0] + m[1][1] + m[2][2] - 1), v: n < 1e-9 ? [0, 0, 1] : v.map(function (x) { return x / n; }) };
-}
-function about(v, t) {
-  var c = Math.cos(t), s = Math.sin(t), d = 1 - c, x = v[0], y = v[1], z = v[2];
-  return [[c + x * x * d, x * y * d - z * s, x * z * d + y * s], [y * x * d + z * s, c + y * y * d, y * z * d - x * s], [z * x * d - y * s, z * y * d + x * s, c + z * z * d]];
-}
 function near90(yaw) { return Math.round(yaw / 90) * 90; }
-/* v＝裏へ回すか、u＝叩いた向き（画面の中の、長さ1）。無ければ手前の縁 */
-function flip(v, u) {
+/* 裏を見る向き。読みやすいよう、ほぼ正面で動かさない（引きずっても回らない） */
+function underView() { return { yaw: near90(homeYaw()), tilt: -76 }; }
+/* v＝下へ回りこむか（裏を見るか） */
+function flip(v) {
   if (v === BACK) return;
-  u = u || [0, 1];
-  var was = SPIN, roll = ROLL, qf = was ? was.qf : near90(cam.yaw), qb = was ? was.qb : near90(cam.yaw), yaw = cam.yaw, best = null;
+  var was = SPIN, y0 = was ? was.y : cam.yaw, t0 = was ? was.t : cam.tilt, to = v ? underView() : { yaw: homeYaw(), tilt: HOME.tilt }, y1 = to.yaw, tilt = to.tilt;
+  y1 = y0 + ((((y1 - y0) % 360) + 540) % 360) - 180; /* 近い方から、いつもの向きへ */
   BACK = v;
   lit = hover = hot = seam = null; corner = -1;
   sel = open = null;
   leaving = false;
-  /* 裏の盤は点対称なので、半回転ちがう2通りの見え方がある。叩いた向きから素直に着く方を選ぶ */
-  [0, 1].forEach(function (h) {
-    var a = pose(yaw + (v ? 0 : h * 180), cam.tilt, roll), e = homeYaw() + (v ? h * 180 : 0), d = axis(mul(pose(e, v ? -58 : HOME.tilt, 0), flipOver(mul(push(u, Math.PI), a))));
-    if (!best || d.t < best.d.t) best = { a: a, d: d, h: h, e: e };
-  });
-  if (v) { MIR = !!best.h; qb = near90(best.e); }
-  else { if (best.h) { MIR = !MIR; qb += 180; cam.yaw += 180; } qf = near90(best.e); }
-  view = { yaw: best.e, tilt: v ? -58 : HOME.tilt };
+  view = to;
   render();
   fly();
-  if (!calm) SPIN = { n: TURNS * 2 - 1, s: SPINS[TURNS], a: best.a, u: u, d: best.d, qf: qf, qb: qb };
+  if (!calm) SPIN = { t0: t0, t1: tilt + (was ? 0 : (v ? -360 : 360) * (TURNS - 1)), y0: y0, y1: y1, t: t0, y: y0, s: SPINS[was ? 1 : TURNS], n: was ? 1 : TURNS, qf: near90(y1), qb: near90(y1) };
   counts();
 }
-/* 回っている途中の姿勢を cam に入れる。q＝進み（0〜1）。はじめは叩いた向きだけに回り、後から仕上げの向きへ寄る */
+/* 回りこんでいる途中の姿勢を cam に入れる。q＝進み（0〜1）。ゆっくり出て、ゆっくり着く */
 function spinAt(q) {
-  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * SPIN.n * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
+  var e = q * q * (3 - 2 * q), m, T;
+  SPIN.q = q; SPIN.t = SPIN.t0 + (SPIN.t1 - SPIN.t0) * e; SPIN.y = SPIN.y0 + (SPIN.y1 - SPIN.y0) * e;
+  m = pose(SPIN.y, SPIN.t, 0); T = Math.hypot(m[2][0], m[2][1]);
   ["x", "y", "sx", "sy", "k", "f"].forEach(function (i) { cam[i] = from[i] + (goal[i] - from[i]) * e; });
-  cam.k *= 1 - (SPIN.n > 1 ? 0.22 : 0.12) * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
+  if (SPIN.n > 1) cam.k *= 1 - 0.2 * Math.sin(Math.PI * e); /* 真上・真下を通る時に、画面からはみ出さないように少し引く */
   cam.tilt = Math.atan2(m[2][2], T) / RAD;
   if (T > 1e-6) { cam.yaw = Math.atan2(m[2][0], m[2][1]) / RAD; ROLL = Math.atan2(m[0][2], -m[1][2]); }
+}
+/* 動かない部屋：地平線と、床・天井の筋。視点が下がると、上から下へ流れる。着いたら消える */
+function room(g) {
+  if (!SPIN) return;
+  var a = Math.sin(Math.PI * SPIN.q), F = H * 0.8;
+  if (!(a > 0.01)) return;
+  g.save(); g.strokeStyle = g.fillStyle = pal.line;
+  [0, 7, -7, 15, -15, 25, -25, 38, -38, 55, -55].forEach(function (d, i) {
+    var r = (d - SPIN.t) * RAD; if (Math.cos(r) < 0.15 && Math.cos(r) > -0.15) return;
+    var y = H / 2 + F * Math.tan(r); if (y < -H * 0.4 || y > H * 1.4) return;
+    if (!i) { var b = g.createLinearGradient(0, y - H * 0.38, 0, y + H * 0.38); b.addColorStop(0, "rgba(120,170,230,0)"); b.addColorStop(0.5, "rgba(120,170,230,.3)"); b.addColorStop(1, "rgba(120,170,230,0)"); g.globalAlpha = a; g.fillStyle = b; g.fillRect(0, y - H * 0.38, W, H * 0.76); }
+    g.globalAlpha = a * (i ? 0.34 - Math.abs(d) * 0.003 : 0.8); g.lineWidth = i ? 1.5 : 2; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke();
+  });
+  g.restore();
 }
 /* 画板を、盤の真ん中のまわりに回す。以後の描画は全部その中 */
 function rolled(g) {
@@ -4054,12 +4109,11 @@ function outside(X, Y) {
   if (x > BOARD.x0 - m && x < BOARD.x1 + m && y > BOARD.y0 - m && y < BOARD.y1 + m) return false;
   return cam.tilt < 0 || !Object.keys(NODES).some(function (i) { var n = NODES[i], r = n.w / 2 + 30; return n.isle && Math.abs(x - n.x) < r && Math.abs(y - n.y) < r; });
 }
-function toward(X, Y) { var x = X - cam.sx, y = Y - cam.sy, n = Math.hypot(x, y); return n < 1 ? [0, 1] : [x / n, y / n]; }
-/* 印か、盤の外を押した時。押した向きへ裏返す */
+/* 印か、盤の外を押した時。裏へ・表へ回りこむ */
 function knock(X, Y) {
   if (cornerAt(X, Y) < 0 && !outside(X, Y)) return false;
   if (!$("panel").hidden) { panel(false); return true; } /* 設定を開いている時は、閉じるだけ */
-  flip(!BACK, toward(X, Y));
+  flip(!BACK);
   return true;
 }
 function pointCorner(X, Y) {
@@ -4535,7 +4589,7 @@ function told(apps) {
 function show(wait, done) {
   var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
-  if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
+  lifts(); if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
   if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
   if (b && b.old && r && !ROS.draft && !ROS.sets) h += '<h3>今年度の名簿に替える</h3><ul class="ros"><li class="todo"><b>校務盤</b><span>校務システムの全校の名簿を、下の枠に貼る<small>これ1回で、前の年度の控えを作ってから、全部のアプリが今年度に替わります。何をするかは、反映する前に出ます</small></span></li></ul>';
   if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";
@@ -4645,7 +4699,7 @@ function due(v) {
   if (!v) return ["", 0, "9"];
   var t = DAY.today, d = v[0] === "w" ? plus(t, +v[1] - (dayOf(t) || 7)) : v, n = Math.round((Date.parse(d) - Date.parse(t)) / 864e5);
   if (v[0] === "w") return ["毎週" + DOW[+v[1]], n <= 0 ? 2 : n <= 1 ? 1 : 0, d];
-  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
+  return [n < 0 ? md(v) + " 超過" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
 }
 function away(n) { return (DAY.abs || []).indexOf(n) >= 0; }
 /* 1ページ分の行。c＝残りに数えるか */
@@ -4685,10 +4739,12 @@ function counts() {
   });
 }
 function pressing(w) { return (URG[w].n3 || 0) + (URG[w].n2 || 0); } /* 今日までに要る物 */
-function urgSay(w) { var u = URG[w]; return pressing(w) ? [u.n3 ? "過ぎた " + u.n3 : "", u.n2 ? "今日 " + u.n2 : ""].filter(Boolean).join("・") : u.n1 ? "3日以内 " + u.n1 : ""; }
+/* 急ぎの札 [文, 急ぎ方]。超過と本日は別々の札にする */
+function urgs(w) { var u = URG[w]; return pressing(w) ? [u.n3 ? ["超過 " + u.n3, 3] : 0, u.n2 ? ["本日 " + u.n2, 2] : 0].filter(Boolean) : u.n1 ? [["3日以内 " + u.n1, 1]] : []; }
+function urgSay(w) { return urgs(w).map(function (x) { return x[0]; }).join("・"); }
 /* 様子を取り込んで、描き直す */
 function dayTook(d) {
-  DAY = d; counts();
+  DAY = d; counts(); lifts();
   Object.keys(LINKS).forEach(function (i) { if (LINKS[i].day) LINKS[i].st = dayState(LINKS[i]).st; });
   if (!$("todo").hidden) { pageDraw("k"); pageDraw("t"); absDraw(); }
   go();
@@ -4736,7 +4792,7 @@ function spans(a) {
   return out.map(function (s) { return md(s[0]) + (s[0] === s[1] ? "" : "〜" + md(s[1])); }).join("・");
 }
 /* 先の欠席：番号を長押しすると、その児童の先の日が週ごとに並ぶ。押した日が休みになる */
-function later(n) { LATER = n; WEEKS = 4; $("pickT").textContent = n + "番 " + (KIDS.filter(function (x) { return x[0] === n; })[0] || ["", ""])[1] + "　先の欠席"; $("pickx").textContent = "番号へ戻る"; $("pickS").textContent = "押した日が欠席。左の「週」で、その週をまとめて"; laterDraw(); $("pickx").focus({ preventScroll: true }); }
+function later(n) { LATER = n; mark($("pick"), $("pickT"), ""); WEEKS = 4; $("pickT").textContent = n + "番 " + (KIDS.filter(function (x) { return x[0] === n; })[0] || ["", ""])[1] + "　先の欠席"; $("pickx").textContent = "番号へ戻る"; $("pickS").textContent = "押した日が欠席。左の「週」で、その週をまとめて"; laterDraw(); $("pickx").focus({ preventScroll: true }); }
 function laterDraw() {
   var t = DAY.today, m = plus(t, -((dayOf(t) + 6) % 7)), h = "", has = DAY.later[LATER] || [], a = document.activeElement, key = a && a.dataset.plan;
   if (dayOf(t) % 6 === 0) m = plus(m, 7);
@@ -4749,7 +4805,18 @@ function laterDraw() {
   if (key) { var b = $("kids").querySelector('[data-plan="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
 }
 function laterEnd() { LATER = 0; pickHead(); $("kids").className = ""; kidsDraw(); }
-function pickHead() { $("pickT").textContent = (DAY ? mdw(DAY.today) : "きょう") + "の欠席"; $("pickx").textContent = "閉じる"; $("pickS").textContent = "押すと欠席。長押しで、先の日の欠席"; }
+function pickHead() { $("pickT").textContent = (DAY ? mdw(DAY.today) : "きょう") + "の欠席"; $("pickx").textContent = "閉じる"; $("pickS").textContent = "押すと欠席。長押しで、先の日の欠席"; mark($("pick"), $("pickT"), ABSUP ? "きょうの分を確かめる" : ""); }
+/* 小さなノードが持ち上がった原因の操作を、開いた画面でも目立たせる。box＝色を付ける所、at＝わけの文を足す所、say＝わけ（無ければ消す） */
+var ABSUP = false; /* 欠席の格子を、持ち上がっている時に開いた */
+function mark(box, at, say) {
+  box.classList.toggle("lifts", !!say); var b = at.querySelector(".why");
+  if (!say) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement("span"); b.className = "why"; at.appendChild(b); } b.textContent = say;
+}
+function lifts() {
+  mark($("ttin"), $("ttin").firstChild, ttShort() ? (DAY.tt ? "あと" + DAY.tt + "日分" : "次の時間割がまだ") : "");
+  mark($("rosin"), $("rosin").firstChild, BOOT.roster && BOOT.roster.old ? "昨年度のまま" : "");
+}
 function kidsDraw() { $("kids").innerHTML = KIDS.map(function (x) { return '<button type="button" data-kid="' + x[0] + '"><b>' + x[0] + "</b><span>" + esc(x[1]) + "<small></small></span><i></i></button>"; }).join(""); absDraw(); }
 /* 入力欄。児童のページでは、番号で始めるとその児童に付く */
 function typed(w) {
@@ -4816,7 +4883,7 @@ var SEEN = ""; /* 番号の格子を開いた日 */
 function pick(v) {
   $("pick").hidden = !v; $("todo").classList.toggle("picking", v);
   LATER = 0; $("kids").className = "";
-  if (!v) { KIDS = null; $("kids").textContent = ""; if (QUICK) todo(""); return; }
+  ABSUP = !!v && unseen(); if (!v) { mark($("pick"), $("pickT"), ""); KIDS = null; $("kids").textContent = ""; if (QUICK) todo(""); return; }
   pickHead(); $("pickx").focus({ preventScroll: true });
   $("kids").innerHTML = '<p>読み込み中<span class="ldots" aria-hidden="true"></span></p>';
   call("apiKids", [], function (r) {
@@ -5075,7 +5142,7 @@ function ttDraw() {
       grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button></p>';
   } else if (t) { var k = Object.keys(t.weeks).sort().pop(); h = "<p>" + md(k) + "の週</p>" + grid5(t.weeks[k], k); }
   if (TT.err || TT.sets || !t) $("ttin").open = true;
-  $("ttpre").innerHTML = h;
+  $("ttpre").innerHTML = h; lifts();
 }
 $("ttpaste").addEventListener("input", function () {
   var text = this.value; this.value = ""; if (!text.trim() || !NOTE) return; var r = HubTable.read(text), t = NOTE.tt, c = BOOT.roster ? BOOT.roster.cls - 1 : 0;
@@ -5132,10 +5199,16 @@ var STRAND = 5.4, BANDS = [];
 function snap() {
   var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), set;
   all.forEach(function (l) { l.lane = l.cut = l.gap = l.curl = 0; l.mark = null; l.lead = false; measure(l); });
-  set = all.filter(function (l) { return l.feed && l.st !== "none"; }); set.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; });
-  set.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b < b.b ? -1 : 1); });
-  set.forEach(function (l, i) { l.lane = (i - (set.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, set); measure(l); } });
-  bands(set);
+  BANDS = []; var packs = {}; all.forEach(function (l) { if (l.pack && l.st !== "none") (packs[l.pack] = packs[l.pack] || []).push(l); });
+  Object.keys(packs).forEach(function (k) {
+    var g = packs[k], back = k[0] === ">"; /* 行き先が同じ束は、行き先の側から見て並べ、最後に向きを戻す */
+    g.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; if (back) { l.raw = l.raw.slice().reverse(); measure(l); l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; } });
+    g.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b + a.a < b.b + b.a ? -1 : 1); });
+    g.forEach(function (l, i) { l.lane = (i - (g.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, g); measure(l); } });
+    bands(g);
+    if (back) g.forEach(function (l) { l.raw = l.raw.slice().reverse(); l.lane = -l.lane; measure(l); });
+  });
+  set = all.filter(function (l) { return l.feed && l.st !== "none"; });
   var late = set.filter(broken), one = late.reduce(function (s, l) { return Math.min(s, together(late[0].base, l.base)); }, late.length ? late[0].base.L : 0);
   late.concat(all.filter(function (l) { return !l.feed && broken(l); })).forEach(function (l) {
     var b = l.feed ? l.base : l, from = 0, to = b.L, o = late[0];
@@ -5181,7 +5254,7 @@ function strand(l, set) {
 }
 /* 束を留める帯：分かれ目から次の分かれ目までの、真っすぐな所に置く */
 function bands(set) {
-  BANDS = []; var seen = {};
+  var seen = {};
   set.forEach(function (l) {
     var cuts = set.filter(function (x) { return x !== l; }).map(function (x) { return together(l.base, x.base); }).sort(function (a, b) { return a - b; }), s0 = 0;
     cuts.forEach(function (s1) {
@@ -5296,7 +5369,7 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); flip(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { panel(false); view = { yaw: homeYaw() + (BACK && MIR ? 180 : 0), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if (b.id === "home") { panel(false); view = BACK ? underView() : { yaw: homeYaw(), tilt: HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
   else if ("turn" in d) flip(!BACK);
   else if (d.page) todo(d.page);
   else if ("abs" in d) absent();

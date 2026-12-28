@@ -167,7 +167,7 @@ function ttDraw() {
       grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button></p>';
   } else if (t) { var k = Object.keys(t.weeks).sort().pop(); h = "<p>" + md(k) + "の週</p>" + grid5(t.weeks[k], k); }
   if (TT.err || TT.sets || !t) $("ttin").open = true;
-  $("ttpre").innerHTML = h;
+  $("ttpre").innerHTML = h; lifts();
 }
 $("ttpaste").addEventListener("input", function () {
   var text = this.value; this.value = ""; if (!text.trim() || !NOTE) return; var r = HubTable.read(text), t = NOTE.tt, c = BOOT.roster ? BOOT.roster.cls - 1 : 0;

@@ -83,7 +83,7 @@ function told(apps) {
 function show(wait, done) {
   var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
-  if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
+  lifts(); if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
   if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
   if (b && b.old && r && !ROS.draft && !ROS.sets) h += '<h3>今年度の名簿に替える</h3><ul class="ros"><li class="todo"><b>校務盤</b><span>校務システムの全校の名簿を、下の枠に貼る<small>これ1回で、前の年度の控えを作ってから、全部のアプリが今年度に替わります。何をするかは、反映する前に出ます</small></span></li></ul>';
   if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";

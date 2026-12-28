@@ -26,10 +26,16 @@ var STRAND = 5.4, BANDS = [];
 function snap() {
   var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), set;
   all.forEach(function (l) { l.lane = l.cut = l.gap = l.curl = 0; l.mark = null; l.lead = false; measure(l); });
-  set = all.filter(function (l) { return l.feed && l.st !== "none"; }); set.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; });
-  set.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b < b.b ? -1 : 1); });
-  set.forEach(function (l, i) { l.lane = (i - (set.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, set); measure(l); } });
-  bands(set);
+  BANDS = []; var packs = {}; all.forEach(function (l) { if (l.pack && l.st !== "none") (packs[l.pack] = packs[l.pack] || []).push(l); });
+  Object.keys(packs).forEach(function (k) {
+    var g = packs[k], back = k[0] === ">"; /* 行き先が同じ束は、行き先の側から見て並べ、最後に向きを戻す */
+    g.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; if (back) { l.raw = l.raw.slice().reverse(); measure(l); l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; } });
+    g.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b + a.a < b.b + b.a ? -1 : 1); });
+    g.forEach(function (l, i) { l.lane = (i - (g.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, g); measure(l); } });
+    bands(g);
+    if (back) g.forEach(function (l) { l.raw = l.raw.slice().reverse(); l.lane = -l.lane; measure(l); });
+  });
+  set = all.filter(function (l) { return l.feed && l.st !== "none"; });
   var late = set.filter(broken), one = late.reduce(function (s, l) { return Math.min(s, together(late[0].base, l.base)); }, late.length ? late[0].base.L : 0);
   late.concat(all.filter(function (l) { return !l.feed && broken(l); })).forEach(function (l) {
     var b = l.feed ? l.base : l, from = 0, to = b.L, o = late[0];
@@ -75,7 +81,7 @@ function strand(l, set) {
 }
 /* 束を留める帯：分かれ目から次の分かれ目までの、真っすぐな所に置く */
 function bands(set) {
-  BANDS = []; var seen = {};
+  var seen = {};
   set.forEach(function (l) {
     var cuts = set.filter(function (x) { return x !== l; }).map(function (x) { return together(l.base, x.base); }).sort(function (a, b) { return a - b; }), s0 = 0;
     cuts.forEach(function (s1) {
@@ -190,7 +196,7 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); flip(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { panel(false); view = { yaw: homeYaw() + (BACK && MIR ? 180 : 0), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if (b.id === "home") { panel(false); view = BACK ? underView() : { yaw: homeYaw(), tilt: HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
   else if ("turn" in d) flip(!BACK);
   else if (d.page) todo(d.page);
   else if ("abs" in d) absent();
