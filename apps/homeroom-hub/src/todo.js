@@ -76,10 +76,10 @@ function dayState(l) {
 var CAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg>';
 function row(o) {
   var u = o.done ? 0 : o.now || 0;
-  return '<li class="u' + u + '"><button type="button" class="it' + (o.off || o.done ? " off" : "") + (o.done ? " done" : "") + '" ' + o.at + (o.box ? ' role="checkbox" aria-checked="' + !!o.done + '"' : "") + ">" +
+  return '<li class="u' + u + '"><button type="button" data-tier="main" class="it' + (o.off || o.done ? " off" : "") + (o.done ? " done" : "") + '" ' + o.at + (o.box ? ' role="checkbox" aria-checked="' + !!o.done + '"' : "") + ">" +
     (o.box ? '<span class="bx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>' : '<span class="ln" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>') +
     '<span class="t"><span class="tx">' + esc(o.t) + "</span>" + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.e && !o.id ? "<em>" + CAL + esc(o.e) + "</em>" : "") + "</button>" +
-    (o.id ? '<button type="button" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える" title="〆切を変える" aria-expanded="' + editing2(o.id) + '"><em' + (o.e ? "" : ' class="no"') + ">" + CAL + (o.e ? esc(o.e) : "〆切") + '</em></button><button type="button" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + (editing2(o.id) ? '<div class="when ed">' + whenHtml("e", item(o.id).due || "") + "</div>" : "") + "</li>";
+    (o.id ? '<button type="button" data-tier="std" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える" title="〆切を変える" aria-expanded="' + editing2(o.id) + '"><em' + (o.e ? "" : ' class="no"') + ">" + CAL + (o.e ? esc(o.e) : "〆切") + '</em></button><button type="button" data-tier="small" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + (editing2(o.id) ? '<div class="when ed">' + whenHtml("e", item(o.id).due || "") + "</div>" : "") + "</li>";
 }
 function pageDraw(w) {
   var ul = $("pg" + w).querySelector("ul"), top = ul.scrollTop, a = document.activeElement, key = a && ul.contains(a) && ["ret", "todo", "jump", "due"].map(function (x) { return a.dataset[x] ? "[data-" + x + '="' + a.dataset[x] + '"]' : ""; }).join("");
