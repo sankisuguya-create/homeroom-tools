@@ -65,6 +65,13 @@ function drawUnder(g, bd) {
     if (off[i] || NODES[i].out || hgt(i) <= 0) return;
     wall(g, round(NODES[i], NODES[i].w, NODES[i].w * 0.2), 0, hgt(i), 1, function (v) { return shade(hue(NODES[i]), 0.4 + 0.3 * v); });
   });
+  /* 離れ島も同じ床に載っているので、底が見える */
+  Object.keys(NODES).forEach(function (i) {
+    var m = NODES[i], q = m.w / 2 + m.rim, p; if (!m.isle) return;
+    p = slab({ x0: m.x - q, x1: m.x + q, y0: m.y - q, y1: m.y + q }, 32, 0);
+    wall(g, p, -THICK, 0, 1, function (v) { return shade("#26365a", 0.5 + 0.36 * v); });
+    shape(g, p, -THICK); g.fillStyle = "#0e1626"; g.fill(); g.strokeStyle = "#5b8fc9"; g.lineWidth = Math.max(1, 1.4 * k); g.stroke();
+  });
   wall(g, bd, -THICK, 0, 1, function (v) { return shade("#26365a", 0.5 + 0.36 * v); });
   shape(g, bd, -THICK);
   g.fillStyle = "#0e1626";
@@ -78,6 +85,9 @@ function drawUnder(g, bd) {
   for (var y = BOARD.y0 + 74; y < BOARD.y1; y += 74) { a = P(BOARD.x0, y, -THICK); b = P(BOARD.x1, y, -THICK); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
   g.stroke();
   g.restore();
+  /* 床に触れている輪郭 → 手前の床。2つのノードは、床を抜けて下へ出ている */
+  shape(g, bd, -THICK); g.strokeStyle = "#5b8fc9"; g.lineWidth = Math.max(1, 1.6 * k); g.stroke();
+  ground(g);
   drawCorners(g);
   sign(g);
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {

@@ -6,7 +6,7 @@ var HubLayout = (function () {
     G = D / 10,
     ROW = 150 /* 段の細かい列の、段の間 */,
     MID = 2 /* その列の、まん中の段 */,
-    LANE = 2 * G /* 縁の小さなノードと、内側のアプリとの間。線が1本は通れる幅 */,
+    LANE = 2.8 * G /* 縁の小さなノードと、内側のアプリとの間。線が2本は通れる幅 */,
     GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
     RIM = 10 /* 島の、ノードのまわりの縁 */;
   /* 縁の4つの側と、盤の外への向き */
@@ -592,7 +592,7 @@ var HubLayout = (function () {
       [0, 1].forEach(function (turned) {
         if (turned && (!first || names.length < 2 || !least.cross)) return; /* 交差が無ければ、ほかの案は要らない */
         var line = rest.slice();
-        for (var turn = 0; turn < 2; turn++) {
+        for (var turn = 0; turn < 2 || (turn < 5 && least.n); turn++) {
           edge = same(base[0]);
           spot = same(base[1]);
           mouth = doors(base[2]);
@@ -624,7 +624,7 @@ var HubLayout = (function () {
       links[j].raw = least.raw[j];
       links[j].auto = true;
     });
-    board.mess = { cross: least.cross, bends: least.bends };
+    board.mess = { cross: least.cross, bends: least.bends, score: least.score };
     center(nodes, links, board, ties);
 
     function search(a, b) {
