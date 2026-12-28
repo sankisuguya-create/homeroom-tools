@@ -1,7 +1,7 @@
 /* 盤の裏：ToDo。児童（水色）と教師（オレンジ）の2つのノードだけを置く。押すと寄らずに、ToDo の画面（todo.js）を開く。
    傾き cam.tilt が負の時、盤を裏から見ている。上下に返すので、左右は表と同じ。色のほかに、名前・絵・左右の位置でも分かれる */
 var BACK = false,
-  THICK = 14 /* 板の厚み */,
+  THICK = 64 /* 板の厚み。盤・裏の盤・離れ島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
   lit = null /* 指しているノード */,
   TWO = [
@@ -51,7 +51,7 @@ function drawUnder(g, bd) {
     if (off[i] || NODES[i].out || hgt(i) <= 0) return;
     wall(g, round(NODES[i], NODES[i].w, NODES[i].w * 0.2), 0, hgt(i), 1, function (v) { return shade(hue(NODES[i]), 0.4 + 0.3 * v); });
   });
-  wall(g, bd, -THICK, 0, 1, function () { return "#060b16"; });
+  wall(g, bd, -THICK, 0, 1, function (v) { return shade("#26365a", 0.5 + 0.36 * v); });
   shape(g, bd, -THICK);
   g.fillStyle = "#0e1626";
   g.fill();

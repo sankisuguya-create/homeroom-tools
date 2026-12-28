@@ -326,12 +326,13 @@ function drawBack(time) {
     drawUnder(g, bd);
     return;
   }
-  wall(g, bd, arr ? -40 : -14, 0, 1, function () {
-    return pal.edge;
-  });
+  /* 床の影 → 厚い側面（面の向きで明るさを変える） → 上の面 → 手前の角の光。厚みが見えないと、はまっている駒まで薄く見える */
+  if (!moving) { shape(g, bd.map(function (p) { return [p[0] + 14, p[1] + 14]; }), -THICK); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
+  slabSide(g, bd);
   shape(g, bd, 0);
   g.fillStyle = pal.board;
   g.fill();
+  rim(g, bd);
   g.save();
   g.globalAlpha = 0.16;
   g.strokeStyle = pal.line;

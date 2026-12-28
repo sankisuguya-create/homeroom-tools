@@ -11,11 +11,19 @@ function slab(b, r, o) {
   });
   return a;
 }
+/* 板の側面。背景に溶けない明るさにし（溶けると、厚みが見えない）、向きによって明るさを変える */
+function slabSide(g, p) { wall(g, p, -THICK, 0, 1, function (v) { return pal.paper ? shade(pal.board, 0.6 + 0.22 * v) : shade("#2a5688", 0.5 + 0.36 * v); }); }
+/* 上の面の、手前を向く縁にだけ入る細い光 */
+function rim(g, p) {
+  g.strokeStyle = pal.paper ? "#ffffff" : "#5b8fc9"; g.lineWidth = Math.max(1, 1.6 * k); g.beginPath();
+  p.forEach(function (q, j) { var w = p[(j + 1) % p.length]; if ((w[1] - q[1]) * SN + (q[0] - w[0]) * C <= 0) return; var a = P(q[0], q[1]), b = P(w[0], w[1]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); });
+  g.stroke();
+}
 function drawIsles(g) {
   var pp = pal.paper;
   Object.keys(NODES).filter(function (i) { return NODES[i].isle; }).sort(byDepth).forEach(function (i) {
     var m = NODES[i], a = AIR[i] && !AIR[i].fly ? AIR[i] : { dx: 0, dy: 0 }, r = m.w / 2 + m.rim, x = m.x + a.dx, y = m.y + a.dy, p = slab({ x0: x - r, x1: x + r, y0: y - r, y1: y + r }, 32, 0);
-    wall(g, p, arr ? -20 : -14, 0, 1, function () { return pal.edge; }); shape(g, p, 0); g.fillStyle = pal.board; g.fill();
+    slabSide(g, p); shape(g, p, 0); g.fillStyle = pal.board; g.fill(); rim(g, p);
     Object.keys(NODES).forEach(function (j) {
       var n = NODES[j]; if (n.beside !== i) return;
       /* コードの上の点：t＝縁の小さなノードから島への割合、v＝横のずれ */
