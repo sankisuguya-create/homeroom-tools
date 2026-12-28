@@ -3945,32 +3945,21 @@ function neon(g, p, h, c, on) {
 }
 /* 台からの出っ張り：残り0は平ら。今日までの物があると、ひときわ高い */
 function rise2(id) { return LEFT && LEFT[id] === 0 ? 0 : pressing(id) ? 48 : URG[id].n1 ? 32 : 22; }
-/* 小島へのコード：本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。盤の線と同じ青だけで描き、端子は付け根の帯だけにする
-   [種類（round 丸い線・flat 平たい帯・braid 編み線）, 太さ, 占める幅, たるみ] */
-var CORD = "three", CORDS = {
-  one: [["round", 30, 34, 0.42]],
-  three: [["round", 13, 19, 0.38], ["round", 13, 19, 0.44], ["round", 13, 19, 0.38]],
-  mix: [["round", 5, 9, 0.36], ["flat", 15, 19, 0.4], ["round", 9, 13, 0.46], ["round", 3.4, 7, 0.34], ["round", 3.4, 7, 0.4], ["braid", 7, 11, 0.42]],
-};
+/* 小島へのコード：太い3本が本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。盤の線と同じ青だけで描き、端子は付け根の帯だけにする */
+var CORD = { w: 13, gap: 19, sag: [0.38, 0.44, 0.38] };
 function cords(g) {
-  var o = dock(), z0 = -DOCK.d / 2, apps = Object.keys(NODES).filter(function (i) { return !NODES[i].paste && !NODES[i].isle && !NODES[i].out; }),
-    set = CORDS[CORD] || apps.map(function () { return ["round", 4, STRAND + 0.6, 0.4]; }), all = set.reduce(function (a, c) { return a + c[2]; }, 0), at = -all / 2,
-    dark = pal.band, lite = pal.paper ? "#a9bbd6" : "#86a5d8", n = moving ? 6 : 18;
+  var o = dock(), z0 = -DOCK.d / 2, w = CORD.w, n = moving ? 6 : 18;
   function on(u, t, sag) { var q = o.at(u, z0 - DOCK.far * (1 - t)); return P(q[0], q[1], -THICK * (0.42 + sag * Math.sin(Math.PI * t))); }
-  function run(u, sag, w, col, dash) {
-    var a = []; for (var j = 0; j <= n; j++) a.push(on(u, j / n, sag));
-    if (dash) g.setLineDash(dash); poly(g, a); g.strokeStyle = col; g.lineWidth = Math.max(0.9, w * k); g.stroke(); g.setLineDash([]);
-  }
   g.save(); g.lineCap = "butt"; g.lineJoin = "round";
-  set.forEach(function (c) {
-    var u = at + c[2] / 2, w = c[1], r, a = on(u - w / 2 - 1.5, 0, c[3]), b = on(u + w / 2 + 1.5, 0, c[3]), a1 = on(u - w / 2 - 1.5, 0.09, c[3]), b1 = on(u + w / 2 + 1.5, 0.09, c[3]);
-    at += c[2];
-    run(u, c[3], w, moving ? pal.wire : dark); if (moving) return;
-    run(u, c[3], w - 1.4, pal.wire);
-    if (c[0] === "round") run(u - w * 0.2, c[3], w * 0.2, lite);
-    if (c[0] === "flat") for (r = -1; r <= 1; r++) run(u + r * w * 0.25, c[3], 0.9, dark);
-    if (c[0] === "braid") run(u, c[3], w - 1.4, dark, [1.4 * k, 4 * k]);
-    poly(g, [a, b, b1, a1]); g.closePath(); g.fillStyle = dark; g.fill(); /* 付け根の帯 */
+  CORD.sag.forEach(function (sag, i) {
+    var u = (i - 1) * CORD.gap, e = w / 2 + 1.5;
+    function run(x, wd, col) {
+      var a = []; for (var j = 0; j <= n; j++) a.push(on(x, j / n, sag));
+      poly(g, a); g.strokeStyle = col; g.lineWidth = Math.max(0.9, wd * k); g.stroke();
+    }
+    if (moving) { run(u, w, pal.wire); return; }
+    run(u, w, pal.band); run(u, w - 1.4, pal.wire); run(u - w * 0.2, w * 0.2, pal.paper ? "#a9bbd6" : "#86a5d8");
+    poly(g, [on(u - e, 0, sag), on(u + e, 0, sag), on(u + e, 0.09, sag), on(u - e, 0.09, sag)]); g.closePath(); g.fillStyle = pal.band; g.fill();
   });
   g.restore();
 }
@@ -5315,7 +5304,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { cord: function (v) { CORD = v; go(); }, gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, two: function () { return two().map(function (n) { return P(n.x, n.y, rise2(n.id)); }); }, dock: function () { return dockBox().map(function (p) { return P(p[0], p[1], 0); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, two: function () { return two().map(function (n) { return P(n.x, n.y, rise2(n.id)); }); }, dock: function () { return dockBox().map(function (p) { return P(p[0], p[1], 0); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
