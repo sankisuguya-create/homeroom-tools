@@ -291,6 +291,17 @@ function byDepth(a, b) {
   return a.x * SN + a.y * C - b.x * SN - b.y * C;
 }
 var moving = false;
+/* 床にじかに置く道具 */
+function floorTools(g, ids) {
+  ids.forEach(function (i) {
+    var n = NODES[i]; if (!n.floor || AIR[i] || (i === sel && cam.f > 0.01 && !off[i])) return;
+    onLow(i, function () {
+      if (off[i]) hole(g, i);
+      else if (!moving) { shape(g, round(n, n.w, n.w * 0.2).map(function (q) { return [q[0] + 8, q[1] + 8]; }), 0); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
+      block(g, i, 0);
+    });
+  });
+}
 function drawBack(time) {
   setCam();
   var ids = Object.keys(NODES).sort(byDepth),
@@ -326,6 +337,7 @@ function drawBack(time) {
   if (!moving) { shape(g, bd.map(function (p) { return [p[0] + 14, p[1] + 14]; }), -THICK); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
   var ahead = !arr && dockFront();
   if (!arr && !ahead) drawDock(g);
+  if (SN <= 0) floorTools(g, ids); /* 盤の右の外。盤の右の側面が見えない向きでは、盤の向こう */
   slabSide(g, bd);
   shape(g, bd, 0);
   g.fillStyle = pal.board;
@@ -352,6 +364,7 @@ function drawBack(time) {
   }
   g.stroke();
   g.restore();
+  if (SN > 0) floorTools(g, ids);
   if (ahead) drawDock(g);
   drawIsles(g);
   bonds().forEach(function (b) {
@@ -398,10 +411,10 @@ function drawBack(time) {
     pit(g, s);
   });
   ids.forEach(function (i) {
-    if (!NODES[i].isle || off[i]) hole(g, i); /* 島では、台の上にじかに乗る */
+    if (!NODES[i].floor && (!NODES[i].isle || off[i])) hole(g, i); /* 島では、台の上にじかに乗る */
   });
   ids.forEach(function (i) {
-    if ((i === sel && cam.f > 0.01 && !off[i]) || AIR[i]) return;
+    if (NODES[i].floor || (i === sel && cam.f > 0.01 && !off[i]) || AIR[i]) return;
     if (!off[i]) plug(g, i, false);
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
@@ -410,7 +423,7 @@ function drawBack(time) {
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
-      if (!NODES[i].paste) tag(g, i); /* 小さなノードは、面に名前がある */
+      if (!NODES[i].paste && !NODES[i].floor) tag(g, i); /* 小さなノードは、面に名前がある */
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
@@ -464,7 +477,8 @@ function mini(g, i, x, y, m) {
   cam = o;
   setCam();
 }
-function drawHub() {
+function drawHub() { onLow(sel || hover, hubNow); }
+function hubNow() {
   clean(gu);
   if (sel && cam.f > 0.01) {
     if (off[sel] || NODES[sel].out) {
@@ -513,7 +527,7 @@ function drawHub() {
       gu.lineWidth = 3;
       gu.stroke();
     }
-    tag(gu, hover, c ? SAY[c](hover) : off[hover] ? "未接続" : why(hover).replace(/（.*）/, ""));
+    if (!n.floor || off[hover]) tag(gu, hover, c ? SAY[c](hover) : off[hover] ? "未接続" : why(hover).replace(/（.*）/, ""));
   }
 }
 function label(g, t, x, y) {
@@ -1244,7 +1258,7 @@ function find(X, Y) {
       h = off[ids[j]] ? 0 : hgt(ids[j]);
     for (; ; h = Math.max(0, h - 3)) {
       var a = (X - cam.sx) / k,
-        b = ((Y - cam.sy) / k + h * CT) / ST,
+        b = ((Y - cam.sy) / k + (h + lowOf(ids[j])) * CT) / ST,
         x = a * C + b * SN + cam.x,
         y = -a * SN + b * C + cam.y;
       if (Math.abs(x - n.x) <= n.w / 2 + GAPH && Math.abs(y - n.y) <= n.w / 2 + GAPH) return { n: ids[j] };

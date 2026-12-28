@@ -2,9 +2,9 @@
    アプリを増やす・まとめる・やめる時は、この1つのファイルだけを直す（図・設定・状態の読み取りは、ここから作る）。
      app   id は一度決めたら変えない（先生ごとの設定が id で残っているため）。やめる時は行を消さずに gone を書く
              gone:true … 使わなくなった（図から消える） / gone:"css" … css にまとめた（つながりは css へ付け替わる）
-           cell … 図の中の置き場 [横, 縦]（中心が [0, 0]、横2は段の細かい道具の列）。書かなければ、つながる相手の近くの空きに自動で入る。
+           cell … 図の中の置き場 [横, 縦]（中心が [0, 0]）。書かなければ、つながる相手の近くの空きに自動で入る。
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
-           kind … core=名簿のもと（黒いつやの板） / paste=縁に付く小さなノード（名簿・時間割を貼る所と、欠席を入れる所） / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
+           kind … core=名簿のもと（黒いつやの板） / paste=縁に付く小さなノード（名簿・時間割を貼る所と、欠席を入れる所） / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具（つながりが無ければ、盤の外の床に小さく置く。置き場は決めない） / out=外のしくみ
            beside … そのアプリから手で写す物の、置き場の小さなノード。盤の縁（edge＝e右 w左 n上 s下 と番号）に付き、相手のアプリは盤の外の離れ島に乗る。縁のどこに付くかは、先生が「配置を変える」で選ぶ
            shine … 見た目だけ、名簿のもとと同じ黒いつやの板にする（手で写すアプリの島をそろえる）
            short … 小さなノードの面に書く短い名前 / hue … その色。児童にあたる名簿と欠席は、似た暖かい色にする / mate … 2本の細い線で結ぶ、仲間のノード
@@ -32,9 +32,9 @@ var HUB_CATALOG = {
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool", shine: true },
     { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "w1", hue: "#bdb6f2", memo: "明日の連絡帳を作ります" },
-    { id: "clock", name: "時計", kind: "tool", cell: [2, 2], screen: "clock", page: "clock" },
-    { id: "map", name: "配置図", kind: "tool", cell: [2, 3] },
-    { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 4] },
+    { id: "clock", name: "時計", kind: "tool", screen: "clock", page: "clock" },
+    { id: "map", name: "配置図", kind: "tool" },
+    { id: "print", name: "スライド印刷", kind: "tool", short: "印刷" },
   ],
   links: [
     {

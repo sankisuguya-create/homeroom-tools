@@ -3,7 +3,7 @@
 var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
   lit = null /* 指しているノード */,
-  DOCK = { w: 452, d: 232, far: 124, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
+  DOCK = { w: 452, d: 232, far: 78, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
   TWO = [
     { id: "k", name: "児童", c: "#3fe0ff", side: -1 },
     { id: "t", name: "教師", c: "#ff9f43", side: 1 },
@@ -31,11 +31,12 @@ function ground(g) {
   });
 }
 /* 小島の場所。at(右へ, 手前へ)＝小島の中の座標を、盤の座標に直す。横長の画面では盤の下の辺、縦長の画面では道具の側の辺（どちらも画面の手前）。
-   画面の角の空いている方へ寄せ、手で写すアプリの島がいれば、よける */
+   画面の角の空いている方へ寄せ、手で写すアプリの島・床の道具がいれば、よける。よける所が無ければ、その外に置く */
 function dock() {
   var up = homeYaw() > 45, B0 = BOARD, r = DOCK.w / 2, a = up ? B0.y0 : B0.x0, b = up ? B0.y1 : B0.x1, line = (up ? B0.x1 : B0.y1) + DOCK.far + DOCK.d / 2, m = a + r + 12,
-    busy = Object.keys(NODES).filter(function (i) { var n = NODES[i]; return n.isle && (up ? n.x > B0.x1 : n.y > B0.y1); }).map(function (i) { return up ? NODES[i].y : NODES[i].x; });
-  for (var v = m; v <= b - r; v += 20) if (busy.every(function (u) { return Math.abs(u - v) > r + 92; })) { m = v; break; }
+    busy = Object.keys(NODES).map(function (i) { return NODES[i]; }).filter(function (n) { return (n.isle || n.floor) && (up ? n.x > B0.x1 : n.y > B0.y1); }), ok = !busy.length;
+  for (var v = m; !ok && v <= b - r; v += 20) if (busy.every(function (n) { return Math.abs((up ? n.y : n.x) - v) > r + n.w / 2 + 12; })) { m = v; ok = true; }
+  if (!ok) line = Math.max.apply(0, busy.map(function (n) { return (up ? n.x : n.y) + n.w / 2; })) + 40 + DOCK.d / 2;
   return { at: function (u, w) { return up ? [line + w, m - u] : [m + u, line + w]; } };
 }
 function two() {
@@ -80,9 +81,13 @@ function cords(g) {
   });
   g.restore();
 }
-/* 本島と反対側の側面に、白いネオンの字。児童も教師も残りが無い時は、消えて管だけがうすく残る */
+/* 4つの側面のそれぞれに、白いネオンの字。見る人の方を向いている面だけを描く。児童も教師も残りが無い時は、消えて管だけがうすく残る */
 function sign(g) {
-  var o = dock(), a = o.at(0, DOCK.d / 2), b = o.at(1, DOCK.d / 2), c = o.at(0, DOCK.d / 2 + 1), out = LEFT && !(LEFT.k + LEFT.t), q, e;
+  [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(function (d) { signOn(g, d[0], d[1]); });
+}
+/* (u, v)＝面の外向き。字は、外から見て左から右へ */
+function signOn(g, u, v) {
+  var o = dock(), x = (u * DOCK.w) / 2 + (v < 0 ? 125 : 0) /* コードの刺さる面では、字をコードの横へ */, y = (v * DOCK.d) / 2, a = o.at(x, y), b = o.at(x + v, y - u), c = o.at(x + u, y + v), out = LEFT && !(LEFT.k + LEFT.t), q, e;
   if ((c[0] - a[0]) * SN + (c[1] - a[1]) * C < 0.15) return; /* その面が、見る人の方を向いていない */
   q = P(a[0], a[1], -THICK / 2); e = P(b[0], b[1], -THICK / 2);
   g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); g.transform(e[0] - q[0], e[1] - q[1], 0, CT * k, q[0], q[1]);

@@ -4,8 +4,8 @@
 var HubLayout = (function () {
   var D = 285,
     G = D / 10,
-    ROW = 150 /* 段の細かい列の、段の間 */,
-    MID = 2 /* その列の、まん中の段 */,
+    ROW = 150 /* 縁の置き場の間 */,
+    MID = 2 /* 縁の、まん中の番号 */,
     LANE = 2.8 * G /* 縁の小さなノードと、内側のアプリとの間。線が2本は通れる幅 */,
     GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
     RIM = 10 /* 島の、ノードのまわりの縁 */;
@@ -15,17 +15,18 @@ var HubLayout = (function () {
   function bridged(nodes, l) {
     return nodes[l.b].beside === l.a;
   }
-  function size(n, cell) {
-    return n.paste ? 84 : n.tool || (cell && cell[0] === FINE) ? 116 : 150;
-  }
-  /* 盤の範囲 [左の列, 右の列, 上の段, 下の段]。横2の列だけは、道具を多く並べられるように段が細かい */
-  var AREA = [-1, 2, -1, 1],
-    FINE = 2,
+  /* 大きさは2つだけ：盤のアプリと離れ島のアプリ（150）、縁の小さなノードと床の道具（84） */
+  var BIG = 150,
+    SMALL = 84,
+    STEP = 106 /* 床の道具の間 */,
+    PILE = 3 /* 床の道具の、1列の数 */;
+  /* 盤の範囲 [左の列, 右の列, 上の段, 下の段] */
+  var AREA = [-1, 1, -1, 1],
     LIMIT = [-8, 8, -4, 4];
   function pos(c) {
-    return [c[0] * D, c[0] === FINE ? (c[1] - MID) * ROW : c[1] * D];
+    return [c[0] * D, c[1] * D];
   }
-  /* 横2の列で、盤の縦の範囲に収まる段の番号 */
+  /* 左右の縁で、盤の縦の範囲に収まる番号 */
   function fine(a) {
     var out = [];
     for (var j = -12; j <= 15; j++) if ((j - MID) * ROW - 75 >= a[2] * D - 96 && (j - MID) * ROW + 75 <= a[3] * D + 96) out.push(j);
@@ -33,20 +34,13 @@ var HubLayout = (function () {
   }
   function slots(a) {
     var out = [];
-    for (var x = a[0]; x <= a[1]; x++) {
-      if (x === FINE)
-        fine(a).forEach(function (y) {
-          out.push([x, y]);
-        });
-      else for (var y = a[2]; y <= a[3]; y++) out.push([x, y]);
-    }
+    for (var x = a[0]; x <= a[1]; x++) for (var y = a[2]; y <= a[3]; y++) out.push([x, y]);
     return out;
   }
   /* そこが、置ける場所か */
   function fits(c, a) {
     if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger)) return false;
-    if (c[0] < a[0] || c[0] > a[1]) return false;
-    return c[0] === FINE ? fine(a).indexOf(c[1]) >= 0 : c[1] >= a[2] && c[1] <= a[3];
+    return c[0] >= a[0] && c[0] <= a[1] && c[1] >= a[2] && c[1] <= a[3];
   }
   function goodArea(a) {
     return (
@@ -59,10 +53,22 @@ var HubLayout = (function () {
       a[2] <= a[3]
     );
   }
+  /* 前の版で覚えた配置：右の列（横2）だけ段が細かく、道具が並んでいた。道具は床へ出たので、列を閉じ、残りのアプリはいちばん近い段へ移す */
+  function fresh(b) {
+    if (!b || b.flat) return b;
+    var o = { flat: 1, at: {} };
+    for (var i in b) if (i !== "at") o[i] = b[i];
+    if (goodArea(b.area) && b.area[1] === 2 && b.area[0] < 2) o.area = [b.area[0], 1, b.area[2], b.area[3]];
+    Object.keys(b.at || {}).forEach(function (i) {
+      var c = b.at[i];
+      o.at[i] = c[0] === 2 ? [2, Math.max(-4, Math.min(4, Math.round(((c[1] - MID) * ROW) / D)))] : c;
+    });
+    return o;
+  }
   function put(n, cell) {
     var p = pos(cell);
     n.cell = cell;
-    n.w = size(n, cell);
+    n.w = BIG;
     n.x = p[0];
     n.y = p[1];
   }
@@ -86,6 +92,21 @@ var HubLayout = (function () {
         away.push(m.id);
       }
     });
+    /* つながりの無い道具は、盤の外の床に置く。線のある道具は、線を引けるように盤に置く */
+    var floor = Object.keys(nodes).filter(function (id) {
+      return (
+        nodes[id].tool &&
+        away.indexOf(id) < 0 &&
+        !Object.keys(links).some(function (j) {
+          return links[j].a === id || links[j].b === id;
+        })
+      );
+    });
+    floor.forEach(function (id) {
+      nodes[id].floor = true;
+      nodes[id].cell = null;
+      away.push(id);
+    });
     /* 先生が決めた置き場を先に取る。同じ場所を2つが使う時は、後のアプリを近い空きへ */
     [true, false].forEach(function (set) {
       Object.keys(nodes).forEach(function (id) {
@@ -101,16 +122,6 @@ var HubLayout = (function () {
       var n = nodes[id],
         best = null,
         low = 1e9;
-      if (n.tool) {
-        /* 道具：道具の列の空き → その右の列 */
-        var rows = fine([0, 0, Math.min(-1, a[2]), Math.max(1, a[3])]).map(function (y) {
-          return [FINE, y];
-        });
-        for (var u = 3; u <= LIMIT[1]; u++) for (var v = a[2]; v <= a[3]; v++) rows.push([u, v]);
-        best = rows.filter(function (c) {
-          return !used[key(c)];
-        })[0];
-      }
       var mates = [];
       Object.keys(links).forEach(function (j) {
         var l = links[j],
@@ -120,7 +131,7 @@ var HubLayout = (function () {
       if (!best)
         for (var x = Math.max(1, a[1]); x >= LIMIT[0]; x--)
           for (var y = Math.min(-2, a[2]); y <= Math.max(2, a[3]); y++) {
-            if (x === FINE || used[x + "," + y]) continue;
+            if (used[x + "," + y]) continue;
             var c = mates.length ? 0 : (Math.abs(x) + Math.abs(y)) * 0.4;
             mates.forEach(function (m) {
               c += Math.abs(m.x / D - x) + Math.abs(m.y / D - y);
@@ -141,19 +152,13 @@ var HubLayout = (function () {
       if (away.indexOf(id) >= 0) return;
       a[0] = Math.min(a[0], c[0]);
       a[1] = Math.max(a[1], c[0]);
-      if (c[0] !== FINE) {
-        a[2] = Math.min(a[2], c[1]);
-        a[3] = Math.max(a[3], c[1]);
-      } else
-        while (fine(a).indexOf(c[1]) < 0 && a[3] - a[2] < 12) {
-          if (c[1] < MID) a[2]--;
-          else a[3]++;
-        }
+      a[2] = Math.min(a[2], c[1]);
+      a[3] = Math.max(a[3], c[1]);
     });
     var b = { x0: a[0] * D - 96, x1: a[1] * D + 96, y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
     /* 縁の置き場：四方の縁に、段と同じ間隔で並ぶ。名前は「側＋番号」（e0 など）。*/
     var line = {
-        e: a[1] * D + size({ tool: a[1] === FINE }) / 2 + LANE + 42,
+        e: a[1] * D + 75 + LANE + 42,
         w: a[0] * D - 75 - LANE - 42,
         n: a[2] * D - 75 - LANE - 42,
         s: a[3] * D + 75 + LANE + 42,
@@ -188,7 +193,7 @@ var HubLayout = (function () {
         n.outward = OUT[to.s];
         taken[to.k] = true;
         n.cell = null;
-        n.w = size(n);
+        n.w = SMALL;
         n.x = to.x;
         n.y = to.y;
         b.rim(to.s);
@@ -200,18 +205,55 @@ var HubLayout = (function () {
       var n = nodes[id],
         m = nodes[n.beside],
         d = n.outward,
-        far = GAP + RIM + 58;
+        far = GAP + RIM + BIG / 2;
       if (!m) return;
       m.cell = null;
-      m.w = 116;
+      m.w = BIG;
       m.rim = RIM;
       m.x = d[0] ? (d[0] > 0 ? b.x1 : b.x0) + d[0] * far : n.x;
       m.y = d[1] ? (d[1] > 0 ? b.y1 : b.y0) + d[1] * far : n.y;
-      b.o.x0 = Math.min(b.o.x0, m.x - 74);
-      b.o.x1 = Math.max(b.o.x1, m.x + 74);
-      b.o.y0 = Math.min(b.o.y0, m.y - 74);
-      b.o.y1 = Math.max(b.o.y1, m.y + 74);
     });
+    /* 隣り合う置き場に付いた島どうしは、台がぶつかるので、縁にそって同じだけ離す（コードは、小さなノードの幅の中に収まる） */
+    var isles = pets
+      .map(function (id) {
+        return nodes[nodes[id].beside] && { m: nodes[nodes[id].beside], d: nodes[id].outward };
+      })
+      .filter(Boolean);
+    isles.forEach(function (p, i) {
+      isles.slice(i + 1).forEach(function (q) {
+        if (p.d !== q.d) return;
+        var v = p.d[0] ? "y" : "x",
+          s = p.m[v] < q.m[v] ? -1 : 1,
+          lack = (BIG + 2 * RIM + 12 - Math.abs(p.m[v] - q.m[v])) / 2;
+        if (lack > 0) {
+          p.m[v] += s * lack;
+          q.m[v] -= s * lack;
+        }
+      });
+    });
+    isles.forEach(function (p) {
+      var r = BIG / 2 + RIM + 6;
+      b.o.x0 = Math.min(b.o.x0, p.m.x - r);
+      b.o.x1 = Math.max(b.o.x1, p.m.x + r);
+      b.o.y0 = Math.min(b.o.y0, p.m.y - r);
+      b.o.y1 = Math.max(b.o.y1, p.m.y + r);
+    });
+    /* 床の道具：盤の右の外に、下の角から上へ3つずつ。足りなければ、その右へ列を足す。右の縁に島がいれば、その外 */
+    b.pile = function () {
+      var side = isles.some(function (p) {
+          return p.d === OUT.e;
+        }),
+        x = (side ? Math.max(b.x1, b.o.x1) : b.x1) + 30 + SMALL / 2;
+      floor.forEach(function (id, i) {
+        var n = nodes[id],
+          c = Math.floor(i / PILE),
+          rows = Math.min(PILE, floor.length - c * PILE);
+        n.w = SMALL;
+        n.x = x + c * STEP;
+        n.y = b.y1 - SMALL / 2 - 8 - (rows - 1 - (i % PILE)) * STEP;
+        b.o.x1 = Math.max(b.o.x1, n.x + SMALL / 2 + 6);
+      });
+    };
     return b;
   }
 
@@ -487,7 +529,7 @@ var HubLayout = (function () {
       if (side || clear(l.path, a, b)) {
         l.raw = side
           ? [
-              [a.x + side[0] * (a.w / 2 + 9), a.y + side[1] * (a.w / 2 + 9)],
+              [side[0] ? a.x + side[0] * (a.w / 2 + 9) : b.x, side[1] ? a.y + side[1] * (a.w / 2 + 9) : b.y], /* 島がずれていても、コードは真っすぐ */
               [b.x - side[0] * (b.w / 2 + 9), b.y - side[1] * (b.w / 2 + 9)],
             ]
           : l.path;
@@ -758,6 +800,7 @@ var HubLayout = (function () {
   }
   /* wide … 配置を変える間。四方の縁の孔を全部見せるので、盤をその分まで広げる（線は、使っている縁までで引く） */
   function arrange(model, board, wide) {
+    board = fresh(board);
     var nodes = model.nodes,
       b = place(nodes, model.links, board && board.area);
     model.ties = Object.keys(nodes)
@@ -769,9 +812,11 @@ var HubLayout = (function () {
       });
     route(nodes, model.links, b, model.ties);
     if (wide) ["e", "w", "n", "s"].forEach(b.rim);
+    b.pile();
     b.o = { x0: Math.min(b.o.x0, b.x0), x1: Math.max(b.o.x1, b.x1), y0: Math.min(b.o.y0, b.y0), y1: Math.max(b.o.y1, b.y1) };
     delete b.rim;
+    delete b.pile;
     return b;
   }
-  return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea, OUT: OUT };
+  return { D: D, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea, fresh: fresh, OUT: OUT };
 })();

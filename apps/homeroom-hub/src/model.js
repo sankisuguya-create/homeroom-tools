@@ -7,10 +7,9 @@ var HubModel = (function () {
     return Object.prototype.hasOwnProperty.call(o, k);
   }
 
-  /* 右の列の段を細かくする前の、はじめの場所 */
-  var OLD = { clock: "2,1", map: "2,2", print: "2,3" };
   function build(catalog, saved, board) {
     saved = saved || {};
+    board = HubLayout.fresh(board);
     var seats = (board && board.at) || {};
     var all = {},
       order = [],
@@ -60,9 +59,8 @@ var HubModel = (function () {
       })
       .forEach(function (id) {
         var s = saved[id];
-        /* cell は前の版の形。道具の列だけ、番号の付け方が違う */
-        var old = !s.cell ? null : s.kind !== "tool" ? s.cell : s.cell[0] === 0 ? [2, s.cell[1]] : null;
-        add({ id: id, name: s.name, kind: s.kind, cell: s.at || old }, true);
+        /* cell は前の版の形。道具は床に置くので、置き場を持たない */
+        add({ id: id, name: s.name, kind: s.kind, cell: s.kind === "tool" ? null : s.at || s.cell }, true);
       });
 
     /* まとめた先をたどる。輪になっている・先が無い時は、図から消すだけにして止まらない */
@@ -99,8 +97,7 @@ var HubModel = (function () {
         n.sheet = n.sheet || all[s].sheet;
       }
       n.want = board && board.edge && own(board.edge, id) ? board.edge[id] : n.edge0; /* 盤の縁の、どこか */
-      /* 前の版で覚えた配置（edge が無い）で、はじめの場所のままだった物は、新しいはじめの場所へ移す。先生が動かした物は、そのまま */
-      if (own(seats, n.spot) && !(!board.edge && own(OLD, n.spot) && seats[n.spot] + "" === OLD[n.spot])) {
+      if (own(seats, n.spot)) {
         n.cell = seats[n.spot];
         n.set = true;
       }

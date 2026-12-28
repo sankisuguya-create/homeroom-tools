@@ -5,7 +5,7 @@ function inset() { /* 端の＋－と、下の帯のために空ける幅。[上
   return [56, 56, ($("bar") ? $("bar").offsetHeight : 64) + 76, 56];
 }
 function seats() { /* いま図にある全部の置き場。しまってあるアプリの分も、覚えたまま残す */
-  var at = {}, old = (arr.board && arr.board.at) || {};
+  var at = {}, old = (HubLayout.fresh(arr.board) || {}).at || {};
   Object.keys(old).forEach(function (i) { at[i] = old[i]; });
   Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 縁の小さなノードと島のアプリは、置き場を持たない */
   return at;
@@ -34,7 +34,7 @@ function airStep(now) {
 }
 function drawAir(g) {
   Object.keys(AIR).sort(byDepth).forEach(function (i) {
-    var n = NODES[i], a = AIR[i]; if (!n) return; n.x += a.dx; n.y += a.dy; block(g, i, Math.max(0.01, a.h)); n.x -= a.dx; n.y -= a.dy;
+    var n = NODES[i], a = AIR[i]; if (!n) return; n.x += a.dx; n.y += a.dy; onLow(i, function () { block(g, i, n.floor ? 0 : Math.max(0.01, a.h)); }); n.x -= a.dx; n.y -= a.dy;
   });
 }
 /* 作り直す前と後で場所の変わったノードを、前の場所から抜いて、運んで、はめる */
@@ -44,7 +44,7 @@ function carry(was) {
     var n = NODES[i], w = was[i]; if (!w || (n.x === w[3] && n.y === w[4])) return;
     AIR[i] = { dx: w[0] - n.x, dy: w[1] - n.y, h: w[2] };
     /* 島は、同じ縁の中なら抜かずに台ごとすべる。ほかの縁へは、アプリだけを抜いて、移った先の台へ運ぶ（台が盤の上を横切らないように） */
-    if (n.isle && (n.x === w[3] || n.y === w[4])) { air(i, [{ dx: 0, dy: 0, ms: CARRY + DROP }]); return; }
+    if (n.floor || (n.isle && (n.x === w[3] || n.y === w[4]))) { air(i, [{ dx: 0, dy: 0, ms: CARRY + DROP }]); return; }
     if (n.isle) AIR[i].fly = 1;
     air(i, (w[2] < high(i) - 1 ? [{ h: high(i), ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
   });
@@ -69,7 +69,7 @@ function heads(v) { document.querySelector("header").hidden = v; } /* 配置を�
 function arrangeOn() {
   sel = open = hover = hot = null; leaving = false;
   arr = { board: BOOT.board, pick: null, say: "" };
-  arr.board = { area: BOARD.area.slice(), at: seats(), edge: edges() };
+  arr.board = { area: BOARD.area.slice(), at: seats(), edge: edges(), flat: 1 };
   arr.was = {}; Object.keys(NODES).forEach(function (i) { arr.was[i] = NODES[i].edge; });
   arr.first = JSON.parse(JSON.stringify(arr.board));
   $("lay").hidden = false; heads(true); bar();
@@ -86,7 +86,7 @@ function arrangeEsc() { if (arr.busy) return; if (arr.pick) { arr.pick = null; g
 function relay(board) {
   var was = spots();
   arr.board = board; arr.say = ""; rebuild();
-  arr.board = { area: BOARD.area.slice(), at: seats(), edge: edges() }; carry(was); fly(true); grid();
+  arr.board = { area: BOARD.area.slice(), at: seats(), edge: edges(), flat: 1 }; carry(was); fly(true); grid();
 }
 function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
 function sitting(c) { return Object.keys(NODES).filter(function (i) { return NODES[i].cell && same(NODES[i].cell, c); })[0] || ""; }
@@ -101,7 +101,7 @@ function moveTo(id, c) {
   if (same(was, c)) { grid(); return; }
   if (!canGo(id, c)) { grid(); return; }
   at[NODES[id].spot] = c; if (o) at[NODES[o].spot] = was;
-  relay({ area: arr.board.area, at: at, edge: edges() });
+  relay({ area: arr.board.area, at: at, edge: edges(), flat: 1 });
   var b = $("lay").querySelector('[data-app="' + id + '"]'); if (b) b.focus({ preventScroll: true });
 }
 /* 縁の置き場 r の、画面で見た呼び名（盤は回るので、見えている向きで言う） */
@@ -112,7 +112,7 @@ function edgeSay(e) {
 /* 小さなノードを、縁の置き場 r へ移す。先にほかがいれば入れ替わる */
 function rowTo(id, r) {
   var s = edges(), o = Object.keys(s).filter(function (i) { return s[i] === r; })[0]; arr.pick = null; if (o === id) { grid(); return; }
-  if (o) s[o] = s[id]; s[id] = r; relay({ area: arr.board.area, at: seats(), edge: s }); var b = $("lay").querySelector('[data-pet="' + id + '"]'); if (b) b.focus({ preventScroll: true });
+  if (o) s[o] = s[id]; s[id] = r; relay({ area: arr.board.area, at: seats(), edge: s, flat: 1 }); var b = $("lay").querySelector('[data-pet="' + id + '"]'); if (b) b.focus({ preventScroll: true });
 }
 /* 端 e（0左 1右 2上 3下）を、by だけ外へ動かした広さ。できない時は null */
 function widened(e, by) {
@@ -145,9 +145,9 @@ function grid() {
   function spot(p, n, html, off) { var s = onScreen(n, n), q = P(p[0], p[1], 0); all.push({ q: q, w: Math.max(44, s[0]), h: Math.max(44, s[1]), html: html, off: off }); }
   HubLayout.slots(a).forEach(function (c) {
     if (small && !sitting(c)) return; /* 小さなノードを持っている間は、アプリの空きの孔を閉じ、縁の孔だけを見せる */
-    var i = sitting(c), p = HubLayout.pos(c), fine = c[0] === HubLayout.FINE, n = (i ? NODES[i].w : fine ? 116 : 150) + 14, on = arr.pick === i && i,
+    var i = sitting(c), p = HubLayout.pos(c), n = 164, on = arr.pick === i && i,
       no = arr.pick && !on && !canGo(arr.pick, c), where = "左から" + (c[0] - a[0] + 1) + "列目、上から" + (HubLayout.slots(a).filter(function (z) { return z[0] === c[0] && z[1] < c[1]; }).length + 1) + "段目";
-    if (!i || on) arr.pits.push({ x: p[0], y: p[1], w: i ? NODES[i].w : fine || (arr.pick && NODES[arr.pick].tool) ? 116 : 150, hot: arr.pick && !on && !no });
+    if (!i || on) arr.pits.push({ x: p[0], y: p[1], w: 150, hot: arr.pick && !on && !no });
     spot(p, n, function (st, w) { return '<button type="button" class="cell' + (i ? " has" : "") + (w < 62 ? " tight" : "") + '" data-cell="' + c + '"' + (i ? ' data-app="' + i + '" aria-pressed="' + !!on + '"' : "") + (no ? " disabled" : "") + ' aria-label="' + (i ? esc(name(i)) + "（" + where + "）" : where + "の空きの孔") + '"' + st + (i ? "<span>" + esc(name(i)) + "</span>" : "") + "</button>"; }, no);
   });
   /* 縁の小さなノードと、それを持っている時の、四方の縁の空いた孔。島のアプリは名前だけ */
@@ -159,7 +159,8 @@ function grid() {
     if (!i || on) arr.pits.push({ x: e.x, y: e.y, w: 84, hot: !on });
     spot([e.x, e.y], 92, function (st) { return '<button type="button" class="cell pet' + (i ? " has" : "") + '" data-row="' + e.k + '"' + (i ? ' data-pet="' + i + '" aria-pressed="' + !!on + '" title="' + esc(name(i)) + '"' : "") + ' aria-label="' + (i ? esc(name(i)) + "（" + say + "）" : say + "の空きの孔") + '"' + (arr.pick && !small ? " disabled" : "") + st + "</button>"; }, arr.pick && !small);
   });
-  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.isle) spot([n.x, n.y], n.w, function (st, w) { return '<div class="cell isl' + (w < 62 ? " tight" : "") + (P(n.x, n.y, 0)[1] < P(n.x, BOARD.y0, 0)[1] && Math.abs(C) > 0.5 || (Math.abs(C) <= 0.5 && P(n.x, n.y, 0)[1] < Math.min(P(BOARD.x0, n.y, 0)[1], P(BOARD.x1, n.y, 0)[1])) ? " up" : "") + '"' + st + "<span>" + esc(name(i)) + "</span></div>"; }, true); });
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.isle) spot([n.x, n.y], n.w, function (st, w) { return '<div class="cell isl' + (w < 62 ? " tight" : "") + (P(n.x, n.y, 0)[1] < P(n.x, BOARD.y0, 0)[1] && Math.abs(C) > 0.5 || (Math.abs(C) <= 0.5 && P(n.x, n.y, 0)[1] < Math.min(P(BOARD.x0, n.y, 0)[1], P(BOARD.x1, n.y, 0)[1])) ? " up" : "") + '"' + st + "<span>" + esc(name(i)) + "</span></div>"; }, true);
+    if (n.floor) onLow(i, function () { spot([n.x, n.y], n.w, function (st) { return '<div class="cell isl tight"' + st + "<span>" + esc(n.short || name(i)) + "</span></div>"; }, true); }); });
   /* 狭い窓では44pxが取れない。重なる分だけ、間の広い向きに両方を縮める */
   all.forEach(function (u, x) {
     if (!u.off) all.slice(x + 1).forEach(function (v) { /* 押せない物とは、重なってよい（小さなノードが上に来る） */
@@ -219,7 +220,7 @@ $("lay").addEventListener("click", function (e) {
     else if (d.app) { arr.pick = d.app; grid(); }
     else { arr.say = "先に、動かす物を押してください"; bar(); }
   }
-  else if (d.edge) { var x = d.edge.split(",").map(Number), a = widened(x[0], x[1]); if (a) relay({ area: a, at: arr.board.at, edge: edges() }); }
+  else if (d.edge) { var x = d.edge.split(",").map(Number), a = widened(x[0], x[1]); if (a) relay({ area: a, at: arr.board.at, edge: edges(), flat: 1 }); }
   else if (d.do === "quit") arrangeOff();
   else if (d.do === "first") { arr.pick = null; relay(null); arr.reset = sum(arr.board); }
   else if (d.do === "save") {

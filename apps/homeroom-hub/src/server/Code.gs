@@ -95,7 +95,7 @@ function apiSaveBoard(board) {
     if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nesw]-?\d{1,2}$/.test(r) || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
     edge[id] = r;
   });
-  props.setProperty("board", JSON.stringify({ area: a, at: at, edge: edge }));
+  props.setProperty("board", JSON.stringify(board.flat ? { area: a, at: at, edge: edge, flat: 1 } : { area: a, at: at, edge: edge }));
   return hubBoot_();
 }
 

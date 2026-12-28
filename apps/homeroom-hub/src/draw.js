@@ -123,15 +123,19 @@ function setCam() {
   tc = Math.cos((cam.yaw - quarter) * RAD);
   ts = Math.sin((cam.yaw - quarter) * RAD);
 }
+/* 床に置いた道具は、盤の面より板の厚みだけ低い。描く・触れる間だけ、高さの原点を床へ下ろす。主役になって近寄る時は、盤の高さまで上がる */
+var LOW = 0;
+function lowOf(i) { return NODES[i] && NODES[i].floor ? -THICK * (i === sel ? 1 - cam.f : 1) : 0; }
+function onLow(i, f) { var o = LOW; LOW = lowOf(i); f(); LOW = o; }
 function P(x, y, h) {
   x -= cam.x;
   y -= cam.y;
-  return [cam.sx + (x * C - y * SN) * k, cam.sy + ((x * SN + y * C) * ST - (h || 0) * CT) * k];
+  return [cam.sx + (x * C - y * SN) * k, cam.sy + ((x * SN + y * C) * ST - ((h || 0) + LOW) * CT) * k];
 }
 /* 盤・離れ島・ToDoの小島の角を全部集め、見えている形がちょうど収まる大きさと真ん中を決める（四角く囲うと、斜めの盤のまわりの空きが無駄になる） */
 function fitShown(v, a, b) {
   var c = Math.cos(a), s = Math.sin(a), S = Math.sin(b), T = Math.cos(b), p = dockBox().concat([[BOARD.x0, BOARD.y0], [BOARD.x1, BOARD.y0], [BOARD.x0, BOARD.y1], [BOARD.x1, BOARD.y1]]), L = 1e9, M = -1e9, N = 1e9, O = -1e9;
-  Object.keys(NODES).forEach(function (i) { var n = NODES[i], r = n.w / 2 + n.rim; if (n.isle) p.push([n.x - r, n.y - r], [n.x + r, n.y - r], [n.x - r, n.y + r], [n.x + r, n.y + r]); });
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i], r = n.w / 2 + (n.rim || 4); if (n.isle || n.floor) p.push([n.x - r, n.y - r], [n.x + r, n.y - r], [n.x - r, n.y + r], [n.x + r, n.y + r]); });
   p.forEach(function (q) { var x = q[0] * c - q[1] * s, y = (q[0] * s + q[1] * c) * S; L = Math.min(L, x); M = Math.max(M, x); N = Math.min(N, y); O = Math.max(O, y + THICK * T); });
   var z = Math.min((W - 24) / (M - L), (H - 36) / (O - N)), x = (L + M) / 2, y = (N + O) / 2 / S;
   return { yaw: v.yaw, tilt: v.tilt, x: x * c + y * s, y: -x * s + y * c, sx: W / 2, sy: H / 2, k: z, f: 0 };
@@ -326,6 +330,7 @@ function why(i) {
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
+  if (NODES[i].floor) return 20; /* 床に置いた塊。孔が無いので、いつも同じ高さ */
   if (i === "tt") return 8 * ttShort();
   return [0, 15, 40][level(i)];
 }
@@ -830,6 +835,14 @@ function faceOn(g, id, h, small) {
       glyph(g, id, 0, 0, 84, t.ink, 1.3);
       return;
     }
+    if (n.floor && id !== sel) { /* 床の道具：小さなノードと同じく、絵の下に名前。名前の帯を押すと、そのまま開く */
+      if (n.screen === "clock") screen(g, id, t); else glyph(g, id, 0, -20, 80, t.acc, 1.6);
+      if (hot && hot.n === id && hot.c === "open") { box(g, -68, 25, 136, 43, 14); g.fillStyle = t.dim; g.fill(); }
+      var nm = n.short || n.name, fw;
+      g.fillStyle = t.ink; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 28px " + FONT; fw = Math.min(98, g.measureText(nm).width);
+      g.fillText(nm, -13, 47, 98); glyph(g, "open", fw / 2 + 5, 47, 30, t.ink, 2.4);
+      return;
+    }
     var fc = shown(id);
     if (fc === "screen" || (face === "layer" && mode === "plan" && id === sel)) {
       screen(g, id, t);
@@ -897,7 +910,7 @@ function sheets(g, id, h) {
 function ctlAt(X, Y, id, h, big) {
   var n = NODES[id],
     a = (X - cam.sx) / k,
-    b = ((Y - cam.sy) / k + h * CT) / ST,
+    b = ((Y - cam.sy) / k + (h + lowOf(id)) * CT) / ST,
     x = a * C + b * SN + cam.x - n.x,
     y = -a * SN + b * C + cam.y - n.y,
     q = -quarter * RAD,
