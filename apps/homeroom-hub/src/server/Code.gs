@@ -92,7 +92,7 @@ function apiSaveBoard(board) {
   });
   var edge = {}; Object.keys(board.edge || {}).forEach(function (id) {
     var r = board.edge[id];
-    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || typeof r !== "number" || r % 1 || Math.abs(r) > 16 || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nesw]-?\d{1,2}$/.test(r) || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
     edge[id] = r;
   });
   props.setProperty("board", JSON.stringify({ area: a, at: at, edge: edge }));

@@ -8,7 +8,7 @@ function rosSay() {
 }
 /* 貼るノードに中身があるか */
 function has(id) {
-  return id === "tt" ? !!BOOT.tt : !!BOOT.roster;
+  return id === "abs" ? !!(NODES.hw && NODES.hw.sheet) : id === "tt" ? !!BOOT.tt : !!BOOT.roster;
 }
 /* 名簿の線の状態。登録していないアプリへは、ほかの線と同じく「未接続」 */
 function feedState(l) {

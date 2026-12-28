@@ -26,7 +26,7 @@ var HubModel = (function () {
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
         beside: a.beside || "",
-        row0: a.row,
+        edge0: a.edge,
         read: a.read || "",
         give: !!a.give,
         feed: !!(a.give || a.feed),
@@ -94,7 +94,7 @@ var HubModel = (function () {
         n.url = n.url || all[s].url;
         n.sheet = n.sheet || all[s].sheet;
       }
-      n.want = n.beside && board && board.edge && own(board.edge, id) ? board.edge[id] : n.row0; /* 右端の、どの段か */
+      n.want = board && board.edge && own(board.edge, id) ? board.edge[id] : n.edge0; /* 盤の縁の、どこか */
       /* 前の版で覚えた配置（edge が無い）で、はじめの場所のままだった物は、新しいはじめの場所へ移す。先生が動かした物は、そのまま */
       if (own(seats, n.spot) && !(!board.edge && own(OLD, n.spot) && seats[n.spot] + "" === OLD[n.spot])) {
         n.cell = seats[n.spot];

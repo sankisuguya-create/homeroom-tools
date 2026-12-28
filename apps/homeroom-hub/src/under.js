@@ -51,6 +51,16 @@ function neon(g, p, h, c, on) {
   });
   g.globalAlpha = 1;
 }
+/* 残りが無い時：孔にぴったり収まって盤と平らになり、ネオンは消える。管の色だけが、ごくうすく残る */
+function unlit(g, n, p, on) {
+  shape(g, round(n, n.w + 7, n.w * 0.17), -THICK); g.fillStyle = "#070c17"; g.fill();
+  shape(g, p, -THICK); g.fillStyle = on ? "#1a2438" : "#101828"; g.fill();
+  g.strokeStyle = on ? "#7f8da8" : shade(n.c, 0.3); g.lineWidth = on ? 2 : 1.3; g.stroke();
+  flat(g, n, -THICK, function () {
+    g.globalAlpha = 0.75; glyph(g, n.id, 0, -14, 52, shade(n.c, 0.42), 1.5); g.globalAlpha = 1;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#8391ab"; g.font = "700 17px " + FONT; g.fillText(n.name, 0, 30); g.font = "400 13px " + FONT; g.fillText("残りなし", 0, 52);
+  });
+}
 function drawUnder(g, bd) {
   Object.keys(NODES).forEach(function (i) {
     /* 板の向こうに立っているアプリは、縁からのぞく側面だけ */
@@ -71,7 +81,8 @@ function drawUnder(g, bd) {
   g.stroke();
   g.restore();
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
-    var on = lit === n.id, h = THICK + (on ? 34 : 24), p = round(n, n.w, n.w * 0.16), left = LEFT ? LEFT[n.id] : null;
+    var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, h = THICK + (left === 0 ? 0 : on ? 34 : 24), p = round(n, n.w, n.w * 0.16);
+    if (left === 0) { unlit(g, n, p, on); return; }
     if (!moving) neon(g, round(n, n.w + 26, n.w * 0.2), -THICK, n.c, on);
     wall(g, p, -h, -THICK, 1, function (v) { return shade(n.c, 0.16 + 0.3 * v); });
     shape(g, p, -h);

@@ -37,19 +37,20 @@ function lines(w) {
   });
   return out;
 }
+function few(a) { return a.length > 5 ? a.length + "人" : a.join("・") + "番"; }
+/* 欠席を入れる画面。宿題チェックが未登録の時は、わけの書いてある児童のページ */
+function absent() { todo("k", !!(DAY && DAY.sheet)); }
 function counts() {
   if (DAY) LEFT = { k: 0, t: 0 }, ["k", "t"].forEach(function (w) { LEFT[w] = lines(w).filter(function (x) { return x.c && !x.done && !x.off; }).length; });
-  $("flip").textContent = BACK ? "表へ戻る" : "裏のToDo";
+  $("flip").textContent = BACK ? "表へ戻る" : "ToDo" + (LEFT ? "　" + (LEFT.k + LEFT.t) : "");
   $("flip").setAttribute("aria-pressed", BACK);
-  var a = DAY && DAY.abs; $("absb").textContent = "欠席を入れる"; $("absb").title = a ? "きょうの欠席 " + a.length + "人" : "";
+  var a = DAY && DAY.abs; $("absb").textContent = "欠席" + (a ? "　" + a.length + "人" : "");
 }
 /* 様子を取り込んで、描き直す */
 function dayTook(d) {
   DAY = d; counts();
   Object.keys(LINKS).forEach(function (i) { if (LINKS[i].day) LINKS[i].st = dayState(LINKS[i]).st; });
   if (!$("todo").hidden) { pageDraw("k"); pageDraw("t"); absDraw(); }
-  [].forEach.call(document.querySelectorAll("#keys [data-band]"), function (b) { b.textContent = bandSay(+b.dataset.band); });
-  bandList();
   go();
 }
 function dayRead() {

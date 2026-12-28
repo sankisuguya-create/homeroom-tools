@@ -94,7 +94,7 @@ function apiSaveBoard(board) {
   });
   var edge = {}; Object.keys(board.edge || {}).forEach(function (id) {
     var r = board.edge[id];
-    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || typeof r !== "number" || r % 1 || Math.abs(r) > 16 || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nesw]-?\d{1,2}$/.test(r) || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
     edge[id] = r;
   });
   props.setProperty("board", JSON.stringify({ area: a, at: at, edge: edge }));
@@ -1241,7 +1241,6 @@ function apiDay() {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id };
   var sheet = null;
   if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
-  out.note = hubNote_(all, sheet, today, "", ""); /* 盤の帯に出す、次に集める日の連絡帳 */
   return out;
 }
 /* 欠席を入れる格子。番号と名字だけ */

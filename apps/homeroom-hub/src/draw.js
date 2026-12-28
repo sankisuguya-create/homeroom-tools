@@ -132,12 +132,12 @@ function fitAll(v) {
     b = v.tilt * RAD,
     X = 0,
     Y = 0,
-    m = arr ? inset() : [0, 0, listed() ? DAYBAR.length * 48 + 8 : 0, 0]; /* 上・右・下・左に空ける幅 */
-  var xr = v.tilt < 0 ? BOARD.x1 : BOARD.x2 /* 島まで入れる。裏の盤に島は無い */,
-    cx = (BOARD.x0 + xr) / 2,
-    cy = (BOARD.y0 + BOARD.y1) / 2,
-    hw = (xr - BOARD.x0) / 2 + 4,
-    hh = (BOARD.y1 - BOARD.y0) / 2 + 6;
+    m = arr ? inset() : [0, 0, 0, 0]; /* 上・右・下・左に空ける幅 */
+  var o = v.tilt < 0 ? BOARD : BOARD.o /* 島まで入れる。裏の盤に島は無い */,
+    cx = (o.x0 + o.x1) / 2,
+    cy = (o.y0 + o.y1) / 2,
+    hw = (o.x1 - o.x0) / 2 + 4,
+    hh = (o.y1 - o.y0) / 2 + 6;
   [
     [1, 1],
     [1, -1],
@@ -160,7 +160,7 @@ function zoomed(f) {
       c = (a + b) / 2;
     return Math.max(c - r, Math.min(c + r, v));
   };
-  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x2), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
+  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.o.x0, BOARD.o.x1), lim(view.at ? view.at[1] : f.y, BOARD.o.y0, BOARD.o.y1)];
   f.x = view.at[0];
   f.y = view.at[1];
   f.k *= z;
@@ -302,6 +302,7 @@ function why(i) {
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : "", n.halt ? "残りがあるか分かりません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
+  if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) : "きょうはなし";
   if (n.paste) return i === "tt" ? (BOOT.tt ? "明日の連絡帳を作る" : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
@@ -568,6 +569,7 @@ var GLYPH = {
   clock: c0(12, 12, 8.5) + "M12 7v5l3.500 2",
   map: "M4 4h16v16H4zM4 11h7V4M11 15v5M15 11h5",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  abs: "M9.500 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 20.500c0-4 2.500-6.500 6.500-6.500 1.300 0 2.400.3 3.300.8M15.500 15l5.500 5.500M21 15l-5.500 5.500",
   tt: "M5 4h14v16H5zM5 8.500h14M9.700 8.500V20M14.300 8.500V20M5 14.200h14",
   ros: "M6 5h12v16H6zM9.500 5V3h5v2M9 11h6M9 14.500h6",
   off: "M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",

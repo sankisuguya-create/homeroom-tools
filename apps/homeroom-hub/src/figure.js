@@ -393,7 +393,6 @@ function drawBack(time) {
       m = NODES[i].w * k;
     return q[0] > -m && q[0] < W + m && q[1] > -m && q[1] < H + m;
   });
-  if (C <= 0 || arr) drawBand(g);
   if (arr) (arr.pits || []).forEach(function (s) {
     pit(g, s);
   });
@@ -406,7 +405,6 @@ function drawBack(time) {
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
   });
-  if (C > 0 && !arr) drawBand(g);
   drawAir(g);
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
@@ -492,7 +490,6 @@ function drawHub() {
     gu.stroke();
     label(gu, LINKS[seam].what + "：" + stat(LINKS[seam]) + (say ? "。押すと、" + say : ""), s[0], s[1] > 64 ? s[1] - 58 : s[1] + 32);
   }
-  if (bandOn !== null && !sel) bandHover(gu);
   if (hover && hover !== sel && !sel) {
     var n = NODES[hover],
       c = hot && hot.n === hover && hot.c !== "face" ? hot.c : null;
@@ -729,7 +726,7 @@ function tick(t) {
   moving = tw < 1 || !!(drag && drag.on) || !!pinch || zoomT !== 0;
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover || !!seam || bandOn !== null;
+  var need = !!sel || !!hover || !!seam;
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
@@ -749,7 +746,7 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover || !!seam || bandOn !== null;
+  var need = !!sel || !!hover || !!seam;
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
@@ -859,7 +856,6 @@ function note(j) {
 function render() {
   var u = $("ui"),
     s = $("stage");
-  bandList();
   s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : arr ? "arr" : "";
   $("keys").innerHTML = sel || arr
     ? ""
@@ -869,7 +865,7 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("") + (listed() ? [] : DAYBAR).map(function (x, i) { return '<button data-band="' + i + '">' + esc(bandSay(i)) + "</button>"; }).join("");
+        .join("");
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -1167,6 +1163,7 @@ function place() {
 function focusOn(i, o) {
   if (NODES[i].paste) {
     if (i === "tt") table(true);
+    else if (i === "abs") absent();
     else roster(true);
     return;
   }
@@ -1354,16 +1351,8 @@ B.addEventListener("pointermove", function (e) {
         if (u !== lit) { lit = u; go(); }
         return;
       }
-      var bo = bandAt(e.clientX - r.left, e.clientY - r.top);
-      if (bo !== bandOn) {
-        bandOn = bo;
-        kb = false;
-        B.style.cursor = bo === null ? "" : "pointer";
-        hubOnly();
-      }
-      if (bo !== null && !hover) return;
       var
-        f = bo !== null ? null : probe(e.clientX - r.left, e.clientY - r.top),
+        f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
@@ -1389,7 +1378,7 @@ B.addEventListener("pointermove", function (e) {
   if (sel) return;
   if (!drag.on) {
     drag.on = true;
-    hover = bandOn = null;
+    hover = null;
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
@@ -1406,11 +1395,6 @@ B.addEventListener("pointerup", function (e) {
   if (BACK) {
     var u = underAt(e.clientX - r.left, e.clientY - r.top);
     if (u) todo(u);
-    return;
-  }
-  var bo = bandAt(e.clientX - r.left, e.clientY - r.top);
-  if (bo !== null) {
-    bandGo(bo);
     return;
   }
   var f = probe(e.clientX - r.left, e.clientY - r.top);

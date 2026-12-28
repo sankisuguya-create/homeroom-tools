@@ -1,5 +1,5 @@
 /* 配置を変える：アプリを押すと孔から抜け、移す先の孔を押すと、そこへ運ばれてはまる（引きずってもよい）。盤の端の＋と－で広さを変える。
-   盤の右端の小さなノード（名簿・時間割）は、右端の段の間で動かす。相手の島は、真横に付いて来る。
+   盤の縁の小さなノード（名簿・時間割）は、四方の縁のどこへでも動かせる。相手の島は、真横に付いて来る。
    線は、動かすたびに layout.js が引き直す。保存するまでは、この画面の中だけの変更 */
 function inset() { /* 端の＋－と、下の帯のために空ける幅。[上, 右, 下, 左] */
   return [56, 56, ($("bar") ? $("bar").offsetHeight : 64) + 76, 56];
@@ -7,7 +7,7 @@ function inset() { /* 端の＋－と、下の帯のために空ける幅。[上
 function seats() { /* いま図にある全部の置き場。しまってあるアプリの分も、覚えたまま残す */
   var at = {}, old = (arr.board && arr.board.at) || {};
   Object.keys(old).forEach(function (i) { at[i] = old[i]; });
-  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 右端の小さなノードと島のアプリは、置き場を持たない */
+  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 縁の小さなノードと島のアプリは、置き場を持たない */
   return at;
 }
 /* 宙に浮いているノード { id: { dx, dy, h いまの置き場からのずれと高さ, q 残りの動き, t0 } } */
@@ -43,7 +43,9 @@ function carry(was) {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], w = was[i]; if (!w || (n.x === w[3] && n.y === w[4])) return;
     AIR[i] = { dx: w[0] - n.x, dy: w[1] - n.y, h: w[2] };
-    if (n.isle) { air(i, [{ dx: 0, dy: 0, ms: CARRY + DROP }]); return; } /* 島は抜かず、台ごと横にすべる */
+    /* 島は、同じ縁の中なら抜かずに台ごとすべる。ほかの縁へは、アプリだけを抜いて、移った先の台へ運ぶ（台が盤の上を横切らないように） */
+    if (n.isle && (n.x === w[3] || n.y === w[4])) { air(i, [{ dx: 0, dy: 0, ms: CARRY + DROP }]); return; }
+    if (n.isle) AIR[i].fly = 1;
     air(i, (w[2] < high(i) - 1 ? [{ h: high(i), ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
   });
 }
@@ -54,12 +56,12 @@ function hand() {
   if (arr.pick) air(arr.pick, [{ h: high(arr.pick), ms: RISE }]);
   arr.up = arr.pick;
 }
-function edges() { var o = {}; Object.keys(NODES).forEach(function (i) { if (NODES[i].row !== undefined) o[i] = NODES[i].row; }); return o; }
+function edges() { var o = {}; Object.keys(NODES).forEach(function (i) { if (NODES[i].edge) o[i] = NODES[i].edge; }); return o; }
 function sum(b) { return JSON.stringify([b.area, Object.keys(b.edge || {}).sort().map(function (i) { return [i, b.edge[i]]; }), Object.keys(b.at).sort().map(function (i) { return [i, b.at[i]]; })]); }
 function changes() {
   var n = 0, w = arr.first;
   Object.keys(arr.board.at).forEach(function (i) { if (String(arr.board.at[i]) !== String(w.at[i])) n++; });
-  Object.keys(NODES).forEach(function (i) { if (NODES[i].row !== arr.was[i]) n++; });
+  Object.keys(NODES).forEach(function (i) { if (NODES[i].edge !== arr.was[i]) n++; });
   return n + (String(arr.board.area) !== String(w.area) ? 1 : 0);
 }
 function heads(v) { ["home", "reg", "cfg", "now"].forEach(function (i) { $(i).disabled = v; }); }
@@ -68,7 +70,7 @@ function arrangeOn() {
   sel = open = hover = hot = null; leaving = false;
   arr = { board: BOOT.board, pick: null, say: "" };
   arr.board = { area: BOARD.area.slice(), at: seats(), edge: edges() };
-  arr.was = {}; Object.keys(NODES).forEach(function (i) { arr.was[i] = NODES[i].row; });
+  arr.was = {}; Object.keys(NODES).forEach(function (i) { arr.was[i] = NODES[i].edge; });
   arr.first = JSON.parse(JSON.stringify(arr.board));
   $("lay").hidden = false; heads(true); bar();
   rebuild(); fly(); if (tw >= 1) grid();
@@ -102,7 +104,12 @@ function moveTo(id, c) {
   relay({ area: arr.board.area, at: at, edge: edges() });
   var b = $("lay").querySelector('[data-app="' + id + '"]'); if (b) b.focus({ preventScroll: true });
 }
-/* 小さなノードを、右端の段 r へ移す。先にほかがいれば入れ替わる */
+/* 縁の置き場 r の、画面で見た呼び名（盤は回るので、見えている向きで言う） */
+function edgeSay(e) {
+  var d = HubLayout.OUT[e.s], x = d[0] * C - d[1] * SN, y = d[0] * SN + d[1] * C, side = Math.abs(x) > Math.abs(y), p = function (z) { return P(z.x, z.y, 0)[side ? 1 : 0]; };
+  return (side ? (x < 0 ? "左" : "右") : y < 0 ? "上" : "下") + "の縁の、" + (side ? "上" : "左") + "から" + (BOARD.edges.filter(function (z) { return z.s === e.s && p(z) < p(e) - 1; }).length + 1) + "番目";
+}
+/* 小さなノードを、縁の置き場 r へ移す。先にほかがいれば入れ替わる */
 function rowTo(id, r) {
   var s = edges(), o = Object.keys(s).filter(function (i) { return s[i] === r; })[0]; arr.pick = null; if (o === id) { grid(); return; }
   if (o) s[o] = s[id]; s[id] = r; relay({ area: arr.board.area, at: seats(), edge: s }); var b = $("lay").querySelector('[data-pet="' + id + '"]'); if (b) b.focus({ preventScroll: true });
@@ -137,19 +144,22 @@ function grid() {
   var all = []; /* 押す所 { q 画面の点, w, h, html(style) } */
   function spot(p, n, html, off) { var s = onScreen(n, n), q = P(p[0], p[1], 0); all.push({ q: q, w: Math.max(44, s[0]), h: Math.max(44, s[1]), html: html, off: off }); }
   HubLayout.slots(a).forEach(function (c) {
-    if (small && !sitting(c)) return; /* 小さなノードを持っている間は、アプリの空きの孔を閉じ、右端の孔だけを見せる */
+    if (small && !sitting(c)) return; /* 小さなノードを持っている間は、アプリの空きの孔を閉じ、縁の孔だけを見せる */
     var i = sitting(c), p = HubLayout.pos(c), fine = c[0] === HubLayout.FINE, n = (i ? NODES[i].w : fine ? 116 : 150) + 14, on = arr.pick === i && i,
       no = arr.pick && !on && !canGo(arr.pick, c), where = "左から" + (c[0] - a[0] + 1) + "列目、上から" + (HubLayout.slots(a).filter(function (z) { return z[0] === c[0] && z[1] < c[1]; }).length + 1) + "段目";
     if (!i || on) arr.pits.push({ x: p[0], y: p[1], w: i ? NODES[i].w : fine || (arr.pick && NODES[arr.pick].tool) ? 116 : 150, hot: arr.pick && !on && !no });
     spot(p, n, function (st, w) { return '<button type="button" class="cell' + (i ? " has" : "") + (w < 62 ? " tight" : "") + '" data-cell="' + c + '"' + (i ? ' data-app="' + i + '" aria-pressed="' + !!on + '"' : "") + (no ? " disabled" : "") + ' aria-label="' + (i ? esc(name(i)) + "（" + where + "）" : where + "の空きの孔") + '"' + st + (i ? "<span>" + esc(name(i)) + "</span>" : "") + "</button>"; }, no);
   });
-  /* 右端の小さなノードと、それを持っている時の、空いた段の孔。島のアプリは名前だけ */
-  (BOARD.rows || []).forEach(function (r, x) {
-    var i = Object.keys(NODES).filter(function (j) { return NODES[j].row === r; })[0], y = HubLayout.pos([HubLayout.FINE, r])[1], on = i && arr.pick === i; if (!i && !small) return;
-    if (!i || on) arr.pits.push({ x: BOARD.edge, y: y, w: 84, hot: !on });
-    spot([BOARD.edge, y], 92, function (st) { return '<button type="button" class="cell pet' + (i ? " has" : "") + '" data-row="' + r + '"' + (i ? ' data-pet="' + i + '" aria-pressed="' + !!on + '" title="' + esc(name(i)) + '"' : "") + ' aria-label="' + (i ? esc(name(i)) + "（右端の" + (x + 1) + "段目）" : "右端の" + (x + 1) + "段目の空きの孔") + '"' + (arr.pick && !small ? " disabled" : "") + st + "</button>"; }, arr.pick && !small);
+  /* 縁の小さなノードと、それを持っている時の、四方の縁の空いた孔。島のアプリは名前だけ */
+  var kept = [], who = function (e) { return Object.keys(NODES).filter(function (j) { return NODES[j].edge === e.k; })[0]; };
+  BOARD.edges.slice().sort(function (x, y) { return (who(x) ? 0 : 1) - (who(y) ? 0 : 1); }).forEach(function (e) {
+    var q = P(e.x, e.y, 0), i = who(e); /* 狭い窓で孔どうしが25pxより近い時は、空きの孔を間引いて、押せる大きさを残す */
+    if (!i && kept.some(function (z) { return Math.hypot(z[0] - q[0], z[1] - q[1]) < 25; })) return; kept.push(q);
+    var on = i && arr.pick === i, say = edgeSay(e); if (!i && !small) return;
+    if (!i || on) arr.pits.push({ x: e.x, y: e.y, w: 84, hot: !on });
+    spot([e.x, e.y], 92, function (st) { return '<button type="button" class="cell pet' + (i ? " has" : "") + '" data-row="' + e.k + '"' + (i ? ' data-pet="' + i + '" aria-pressed="' + !!on + '" title="' + esc(name(i)) + '"' : "") + ' aria-label="' + (i ? esc(name(i)) + "（" + say + "）" : say + "の空きの孔") + '"' + (arr.pick && !small ? " disabled" : "") + st + "</button>"; }, arr.pick && !small);
   });
-  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.isle) spot([n.x, n.y], n.w, function (st, w) { return '<div class="cell isl' + (w < 62 ? " tight" : "") + '"' + st + "<span>" + esc(name(i)) + "</span></div>"; }, true); });
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.isle) spot([n.x, n.y], n.w, function (st, w) { return '<div class="cell isl' + (w < 62 ? " tight" : "") + (P(n.x, n.y, 0)[1] < P(n.x, BOARD.y0, 0)[1] && Math.abs(C) > 0.5 || (Math.abs(C) <= 0.5 && P(n.x, n.y, 0)[1] < Math.min(P(BOARD.x0, n.y, 0)[1], P(BOARD.x1, n.y, 0)[1])) ? " up" : "") + '"' + st + "<span>" + esc(name(i)) + "</span></div>"; }, true); });
   /* 狭い窓では44pxが取れない。重なる分だけ、間の広い向きに両方を縮める */
   all.forEach(function (u, x) {
     if (!u.off) all.slice(x + 1).forEach(function (v) { /* 押せない物とは、重なってよい（小さなノードが上に来る） */
@@ -161,7 +171,7 @@ function grid() {
   });
   h += all.map(function (o) { return o.html(' style="left:' + (o.q[0] - o.w / 2).toFixed(1) + "px;top:" + (o.q[1] - o.h / 2).toFixed(1) + "px;width:" + o.w.toFixed(1) + "px;height:" + o.h.toFixed(1) + 'px">', o.w); }).join("");
   var mx = (BOARD.x0 + BOARD.x1) / 2, my = (BOARD.y0 + BOARD.y1) / 2, o = P(mx, my, 0);
-  [[BOARD.x0, my], [BOARD.x2, my], [mx, BOARD.y0], [mx, BOARD.y1]].forEach(function (m, e) {
+  [[BOARD.o.x0, my], [BOARD.o.x1, my], [mx, BOARD.o.y0], [mx, BOARD.o.y1]].forEach(function (m, e) {
     var q = P(m[0], m[1], 0), dx = q[0] - o[0], dy = q[1] - o[1], side = Math.abs(dx) > Math.abs(dy), t = side ? (dx < 0 ? "左" : "右") : dy < 0 ? "上" : "下", u = side ? "列" : "段";
     h += '<div class="edge' + (side ? " v" : "") + '" style="left:' + (q[0] + (side ? Math.sign(dx) * 30 : 0)).toFixed(1) + "px;top:" + (q[1] + (side ? 0 : Math.sign(dy) * (dy > 0 ? 38 : 30))).toFixed(1) + 'px">' +
       [["＋", 1, "に1" + u + "広げる"], ["－", -1, "を1" + u + "縮める"]].map(function (x) { var ok = widened(e, x[1]); return '<button type="button" data-edge="' + e + "," + x[1] + '" aria-label="' + t + x[2] + '" title="' + t + x[2] + (ok || x[1] > 0 ? "" : "（端にアプリがある間は縮められません）") + '"' + (ok ? "" : " disabled") + ">" + x[0] + "</button>"; }).join("") + "</div>";
@@ -193,14 +203,14 @@ addEventListener("pointerup", function (e) {
   var g = grab1; if (!g || e.pointerId !== g.p) return; grab1 = null;
   if (!g.on || !arr) return;
   dropped = true; var t = under(e); arr.pick = null;
-  if (t && t.dataset.row && NODES[g.id].paste) rowTo(g.id, +t.dataset.row); else if (t && t.dataset.cell) moveTo(g.id, t.dataset.cell.split(",").map(Number)); else grid();
+  if (t && t.dataset.row && NODES[g.id].paste) rowTo(g.id, t.dataset.row); else if (t && t.dataset.cell) moveTo(g.id, t.dataset.cell.split(",").map(Number)); else grid();
 });
 addEventListener("pointercancel", function () { if (grab1 && grab1.on && arr) { arr.pick = null; grid(); } grab1 = null; });
 $("lay").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || !arr || arr.busy) return; if (dropped) { dropped = false; return; } var d = b.dataset;
   if (d.row) {
     arr.say = "";
-    if (arr.pick && arr.pick !== d.pet) rowTo(arr.pick, +d.row); else { arr.pick = arr.pick ? null : d.pet; grid(); }
+    if (arr.pick && arr.pick !== d.pet) rowTo(arr.pick, d.row); else { arr.pick = arr.pick ? null : d.pet; grid(); }
   }
   else if (d.cell) {
     var c = d.cell.split(",").map(Number); arr.say = "";

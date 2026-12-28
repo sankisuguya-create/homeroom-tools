@@ -9,7 +9,7 @@ const src = f => fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'
 const ctx = vm.createContext({ Math, Number, Object, Array });
 for (const f of ['catalog.js', 'model.js', 'layout.js']) vm.runInContext(src(f), ctx);
 const { HUB_CATALOG: CAT, HubModel, HubLayout } = ctx;
-const make = (saved, cat = CAT, board = null) => { const m = HubModel.build(cat, saved, board); m.board = HubLayout.arrange(m, board); return m; };
+const make = (saved, cat = CAT, board = null, wide = false) => { const m = HubModel.build(cat, saved, board); m.board = HubLayout.arrange(m, board, wide); return m; };
 const base = make({});
 
 /* 線がアプリの上を通らない・ほかの線と1目盛り（28.5）以上は重ならない・板からはみ出さない・箱どうしが重ならない */
@@ -19,6 +19,7 @@ function sound(m, name, most = 28) {
     const a = m.nodes[i], b = m.nodes[j];
     assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= (a.w + b.w) / 2 + 10, `${name}: ${i} と ${j} が重なる`);
   }
+  const in4 = (b, x, y, r = 0) => x - r > b.x0 && x + r < b.x1 && y - r > b.y0 && y + r < b.y1;
   const walk = (k, l, seg) => {
     assert.ok(l.raw && l.raw.length >= 2, `${name}: ${k} に線がない`);
     for (let i = 1; i < l.raw.length; i++) {
@@ -26,7 +27,7 @@ function sound(m, name, most = 28) {
       assert.ok(Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6, `${name}: ${k} が斜め`);
       for (let t = 0; t <= 60; t++) {
         const x = p[0] + (q[0] - p[0]) * t / 60, y = p[1] + (q[1] - p[1]) * t / 60;
-        assert.ok(x > m.board.x0 && x < ((m.links[k] && (m.nodes[l.a].isle || m.nodes[l.b].isle)) ? m.board.x2 : m.board.x1) && y > m.board.y0 && y < m.board.y1, `${name}: ${k} が板の外`);
+        assert.ok(in4((m.links[k] && (m.nodes[l.a].isle || m.nodes[l.b].isle)) ? m.board.o : m.board, x, y), `${name}: ${k} が板の外`);
         for (const i2 of ids) { const n = m.nodes[i2]; assert.ok(Math.max(Math.abs(x - n.x), Math.abs(y - n.y)) > n.w / 2 + 4, `${name}: ${k} が ${i2} の上を通る`); }
       }
       seg.push({ k, p, q });
@@ -35,7 +36,7 @@ function sound(m, name, most = 28) {
   for (const [k, l] of Object.entries(m.links)) if (l.quiet) assert.ok(!l.raw, `${name}: ${k} が表に引かれている`); else walk(k, l, seg);
   for (const t of m.ties) walk(t.a + '=' + t.b, t, seg);
   /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
-  for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < (n.isle ? m.board.x2 : m.board.x1) && !!n.isle === n.x > m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(n.y === c.y && c.isle && c.x > n.x, `${name}: ${n.beside} の島が ${i} の真横にない`); } }
+  for (const i of ids) { const n = m.nodes[i]; assert.ok(in4(n.isle ? m.board.o : m.board, n.x, n.y, n.w / 2) && !!n.isle === !in4(m.board, n.x, n.y), `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(c.isle && (n.x === c.x || n.y === c.y) && Math.hypot(n.x - c.x, n.y - c.y) < 200, `${name}: ${n.beside} の島が ${i} の真横にない`); } }
   let over = 0;
   for (const s of seg) for (const t of seg) if (s.k < t.k && !(m.links[s.k] && m.links[s.k].feed && m.links[t.k] && m.links[t.k].feed)) { /* 名簿の線どうしは、幹を一緒に通る */
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
@@ -49,9 +50,9 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
-  assert.equal(Object.keys(base.nodes).length, 14);
+  assert.equal(Object.keys(base.nodes).length, 15);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed), '名簿の線のほかに、自動の線は無い');
-  assert.deepEqual(JSON.parse(JSON.stringify(base.board)), { x0: -666, x1: 779, x2: 979, y0: -391, y1: 547, area: [-2, 2, -1, 1], edge: 727, rows: [0, 1, 2, 3, 4], band: { x0: -640, x1: 753, y0: 397, y1: 521 } });
+  { const { edges, ...b } = JSON.parse(JSON.stringify(base.board)); assert.deepEqual(b, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -666, x1: 979, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
@@ -118,16 +119,18 @@ test('つながりの状態：両方に記録がある時だけ自動として�
 const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function shuffled(area, r) {
   const free = [...HubLayout.slots(area)].map(c => [...c]), at = {};
-  for (const a of CAT.apps.filter(a => !a.beside && !CAT.apps.some(b => b.beside === a.id)).sort(() => r() - .5)) {
+  for (const a of CAT.apps.filter(a => a.kind !== 'paste' && !CAT.apps.some(b => b.beside === a.id)).sort(() => r() - .5)) {
     const ok = free.filter(c => HubLayout.fits(c, area)); if (!ok.length) continue;
     const c = ok[Math.floor(r() * ok.length)]; free.splice(free.indexOf(c), 1); at[a.id] = c;
   }
-  return { area, at, edge: { ros: Math.floor(r() * 5), tt: Math.floor(r() * 5) } };
+  return { area, at, edge: { ros: 'nesw'[Math.floor(r() * 4)] + Math.floor(r() * 5 - 1), tt: 'nesw'[Math.floor(r() * 4)] + Math.floor(r() * 5 - 1) } };
 }
-test('小さなノード：右端の選んだ段に付き、相手の島が真横に来る。ふさがっている・無い段なら、空いている段へ', () => {
-  const put = edge => make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge }), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); return [m.nodes.ros.row, m.nodes.tt.row]; };
-  assert.deepEqual(rows({}), [0, 1]); assert.deepEqual(rows({ ros: 3, tt: 0 }), [3, 0]); assert.deepEqual(rows({ ros: 2, tt: 2 }), [2, 0]); assert.deepEqual(rows({ ros: 9 }), [0, 1]);
-  const m = put({}); assert.ok(m.board.band.y0 >= Math.max(...Object.values(m.nodes).map(n => n.y + n.w / 2)), '帯がアプリにかからない');
+test('小さなノード：四方の縁のどこにでも付き、相手の島が盤の外の真横に来る。ふさがっている・無い所なら、右の縁の空きへ', () => {
+  const put = (edge, wide) => make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge }, wide), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); assert.equal(new Set(['ros', 'abs', 'tt'].map(i => m.nodes[i].edge)).size, 3); return m.nodes.ros.edge + m.nodes.tt.edge; };
+  const all = base.board.edges.map(e => e.k); assert.equal(all.length, 24);
+  for (const k of all) for (const t of ['e2', 'w2', 'n0', 's0']) if (k !== t) assert.equal(rows({ ros: k, tt: t }), k + t);
+  assert.equal(rows({}), 'e0e2'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0e2');
+  { const m = put({}, true); assert.ok(m.board.edges.every(e => e.x - 42 > m.board.x0 && e.x + 42 < m.board.x1 && e.y - 42 > m.board.y0 && e.y + 42 < m.board.y1), '配置を変える間は、四方の縁が盤に載る'); assert.deepEqual([m.nodes.hw.x, m.nodes.ros.x], [base.nodes.hw.x, base.nodes.ros.x]); }
   for (const area of [[-2, 1, -1, 1], [-3, 4, -2, 2], [-2, 2, 0, 0]]) sound(make({}, CAT, { area, at: {}, edge: {} }), String(area), 60);
 });
 test('前の版で覚えた配置：道具が、はじめの場所のままなら新しい場所へ移る。動かした物は動かない', () => {

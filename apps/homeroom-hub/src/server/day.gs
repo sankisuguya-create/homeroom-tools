@@ -124,7 +124,6 @@ function apiDay() {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id };
   var sheet = null;
   if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
-  out.note = hubNote_(all, sheet, today, "", ""); /* 盤の帯に出す、次に集める日の連絡帳 */
   return out;
 }
 /* 欠席を入れる格子。番号と名字だけ */

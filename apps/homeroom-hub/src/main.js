@@ -39,8 +39,8 @@ function snap() {
     } else if (l.feed) late.forEach(function (x) { if (x !== l) from = Math.max(from, together(b, x.base)); });
     /* 曲がり角を避けて、いちばん長い真っすぐな所の真ん中で切る */
     var run = [from, from]; for (var j = 1; j < b.p.length; j++) { var u = Math.max(from, b.len[j - 1]), v = Math.min(to, b.len[j]); if (v - u > run[1] - run[0]) run = [u, v]; }
-    /* 小さなノードのすぐ脇では、印が隠れて押しにくい。離れた所があれば、そこで切る */
-    var far = function (s) { var q = at(b, s); return Object.keys(NODES).every(function (i) { var n = NODES[i]; return !n.paste || Math.max(Math.abs(q[0] - n.x), Math.abs(q[1] - n.y)) >= n.w / 2 + 42; }); };
+    /* ノードのすぐ脇では、印が隠れて押しにくい。離れた所があれば、そこで切る */
+    var far = function (s) { var q = at(b, s); return Object.keys(NODES).every(function (i) { var n = NODES[i]; return Math.max(Math.abs(q[0] - n.x), Math.abs(q[1] - n.y)) >= n.w / 2 + 42; }); };
     if (!far((run[0] + run[1]) / 2)) {
       var most = 15; for (j = 1; j < b.p.length; j++) { u = Math.max(from, b.len[j - 1]); v = Math.min(to, b.len[j]); for (var s = u + 16; s <= v - 16; s += 4) { var m = Math.min(s - u, v - s); if (m > most && far(s)) { most = m; run = [s - m, s + m]; } } }
     }
@@ -106,7 +106,7 @@ function rebuild() {
   Object.keys(LINKS).forEach(function (i) { was[i] = LINKS[i].st; });
   var seat = arr ? arr.board : BOOT.board;
   MODEL = HubModel.build(HUB_CATALOG, BOOT.apps, seat);
-  BOARD = HubLayout.arrange(MODEL, seat);
+  BOARD = HubLayout.arrange(MODEL, seat, !!arr);
   NODES = MODEL.nodes; LINKS = MODEL.links; off = {};
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], s = STATUS[i] || {};
@@ -206,7 +206,6 @@ document.addEventListener("click", function (e) {
   else if (d.act) act(sel, d.act);
   else if (d.go) visit(d.go, "");
   else if (d.pull) visit(LINKS[d.pull].b, "import", LINKS[d.pull].a);
-  else if (d.band) bandGo(+d.band);
   else if (d.n) focusOn(d.n);
   else if (d.l) { open = d.l; note(open); }
   else if ("back" in d) home();
@@ -217,8 +216,8 @@ document.addEventListener("keydown", function (e) {
   if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
   else if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
-$("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; bandOn = e.target.dataset.band ? +e.target.dataset.band : null; hot = null; kb = true; lift(); go(); });
-$("keys").addEventListener("focusout", function () { hover = bandOn = null; go(); });
+$("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });
+$("keys").addEventListener("focusout", function () { hover = null; go(); });
 document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
 setInterval(function () { if (!document.hidden) refresh(); }, 300000);
 /* 時計：分が変わった時だけ描き直す */
@@ -226,7 +225,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, band: bandParts, bandPt: function (i) { var c = bandCells()[i]; return P(c.x, c.y, bandH()); }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
