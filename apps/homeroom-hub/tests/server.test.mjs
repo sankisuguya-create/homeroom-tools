@@ -489,6 +489,27 @@ test('欠席：1人分の行だけを書き、外した行は空ける。ほか�
   assert.equal(makeGas(code, { now: NOW }).ctx.apiAway(), null);
   assert.deepEqual(plain(makeGas(code, { books: { [ID]: sampleBook() }, props: { ...HW }, now: NOW }).ctx.apiKids())[0], [1, '児童01']);
 });
+test('欠席を確かめた日と、時間割の残り日数（登校日だけ）', () => {
+  const wk = n => [0, 1, 2, 3, 4].map(i => ['', i < n ? '国' : '', '', '', '', '', '']), day = (now, tt, more = {}) => plain(makeGas(code, { props: { ...(tt ? { tt: JSON.stringify({ weeks: tt }) } : {}), ...more }, now }).ctx.apiDay());
+  assert.equal(day(NOW).tt, null); assert.equal(day(NOW, { '2026-05-11': wk(5) }).tt, 3); /* 火曜：水・木・金 */
+  assert.equal(day(NOW, { '2026-05-11': wk(4), '2026-05-18': wk(5) }).tt, 7); assert.equal(day('2026-04-27T00:30:00Z', { '2026-04-27': wk(5), '2026-05-04': wk(5) }).tt, 5); /* 祝日 4/29・5/4・5・6 は数えない */
+  assert.equal(day(NOW).open, true); assert.equal(day('2026-05-16T00:30:00Z').open, false); assert.equal(day(NOW, null, { seen: '2026-05-11' }).seen, false);
+  const props = {}, g = makeGas(code, { props, now: NOW }).ctx; g.apiSeen(); assert.equal(plain(g.apiDay()).seen, true);
+});
+test('登校日：例外・長い休みを宿題チェックの「設定」に書き、ほかの行には触らない', () => {
+  const b = { [ID]: sampleBook() }, props = { ...HW }, g = makeGas(code, { books: b, props, now: NOW }).ctx, D = g.HubDay, S = () => Object.fromEntries(b[ID]['設定'].map(r => [r[0], r[1] || '']));
+  const c0 = plain(g.apiNote('')).cal; assert.deepEqual(c0, { on: [], off: [], breaks: [['冬休み', '12-26', '01-07'], ['夏休み', '07-28', '08-31'], ['春休み', '', '']] });
+  b[ID]['設定'].push(['係の画面を閉じる日', '5/15, 2/10〜2/12']); assert.deepEqual(plain(g.apiNote('')).cal.off, ['2026-05-15', '2027-02-10', '2027-02-11', '2027-02-12']);
+  const r = plain(g.apiCalSave({ breaks: [['冬休み', '12-24', '01-06'], ['夏休み', '', ''], ['春休み', '03-25', '04-07']], on: ['2026-05-16'], off: ['2026-05-13', '2026-05-12'] }));
+  assert.equal(r.open, false); const s = S(); assert.equal(s['係の画面を閉じる：冬休み'], '12/24〜1/6'); assert.equal(s['係の画面を閉じる：夏休み'], ''); assert.equal(s['臨時の登校日'], '20260516'); assert.equal(s['臨時の休み'], '20260512 20260513'); assert.equal(s['係の画面を閉じる日'], ''); assert.equal(s['校内のIP'], '203.0.113.5');
+  const n = b[ID]['設定'].length, c = plain(g.apiNote('')).cal; g.apiCalSave(c); assert.equal(b[ID]['設定'].length, n, '同じ行を書き直す'); assert.deepEqual(plain(g.apiNote('')).cal, c);
+  assert.equal(D.shut('2026-05-16', c), false); assert.equal(D.shut('2026-05-13', c), true); assert.equal(D.shut('2027-01-06', c), true); assert.equal(D.shut('2027-01-07', c), false); assert.equal(D.shut('2026-08-03', c), false);
+  assert.equal(plain(g.apiNote('2026-05-13', 1)).date, '2026-05-14'); assert.equal(plain(g.apiNote('2026-05-16', 1)).date, '2026-05-16');
+  assert.throws(() => g.apiCalSave({ breaks: [['冬休み', '12-24', '']] }), /冬休み.*両方/); assert.throws(() => g.apiCalSave({ on: ['x'] }), /日付/);
+  b[ID]['設定'][0] = ['キー', '値']; assert.throws(() => g.apiCalSave(c), /形が違います/);
+  const p2 = {}, h = makeGas(code, { props: p2, now: NOW }).ctx; h.apiCalSave({ breaks: [], on: [], off: ['2026-05-12'] }); assert.equal(plain(h.apiDay()).open, false); assert.match(p2.cal, /20260512/);
+  const wk = [0, 1, 2, 3, 4].map(() => ['', '国', '', '', '', '', '']), v = plain(makeGas(code, { props: { tt: JSON.stringify({ weeks: { '2026-07-20': wk } }) }, now: '2026-08-03T00:30:00Z' }).ctx.apiDay()); assert.equal(v.open, false); assert.equal(v.tt, 5, '夏休みの間は急がない');
+});
 test('ToDo：足す・済み・消す。済みは次の日に消え、毎週の物は次の週に戻る', () => {
   const at = (now, props) => makeGas(code, { props, now }).ctx, props = {}, a = at(NOW, props), txt = t => plain(t).list.map(x => (x.no || '') + x.t + (x.done ? '済' : '')).join();
   a.apiTodo({ add: { w: 'k', no: 12, t: ' 手紙を　渡す ', due: '' } }); a.apiTodo({ add: { w: 't', no: 12, t: '週案を出す', due: 'w5' } });
@@ -496,6 +517,7 @@ test('ToDo：足す・済み・消す。済みは次の日に消え、毎週の�
   const t = plain(at('2026-05-13T00:30:00Z', { ...a.PropertiesService.getUserProperties().getProperties() }).apiDay().todo);
   assert.equal(txt(t), '週案を出す済'); assert.deepEqual(t.ret, {});
   const p = a.PropertiesService.getUserProperties().getProperties(); assert.equal(txt(at('2026-05-18T00:30:00Z', { ...p }).apiDay().todo), '週案を出す');
+  { const due = r => plain(r).list.find(x => x.id === 1).due; assert.equal(due(a.apiTodo({ id: 1, due: '2026-05-20' })), '2026-05-20'); assert.equal(due(a.apiTodo({ id: 1, due: '' })), ''); assert.throws(() => a.apiTodo({ id: 1, due: 'x' }), /日付/); }
   assert.equal(txt(a.apiTodo({ id: 1, drop: 1 })), '週案を出す済'); assert.throws(() => a.apiTodo({ add: { t: ' ' } }), /中身/); assert.throws(() => a.apiTodo({ add: { t: 'a', due: 'x' } }), /日付/);
   assert.throws(() => { for (let i = 0; i < 200; i++) a.apiTodo({ add: { w: 't', t: 'あ'.repeat(60) } }); }, /多すぎて/);
 });
@@ -518,7 +540,7 @@ test('連絡帳の日：土日・祝日・振替休日をとばす。送る・�
   for (const [a, b] of [['2026-04-28', '2026-04-30'], ['2026-05-01', '2026-05-07'], ['2026-09-18', '2026-09-24'], ['2026-10-09', '2026-10-13'], ['2026-11-02', '2026-11-04'], ['2027-03-19', '2027-03-23'], ['2026-05-12', '2026-05-13']]) assert.equal(next(a), b, a);
   const g = makeGas(code, { now: '2026-04-28T00:30:00Z' }).ctx; assert.equal(plain(g.apiNote('2026-05-02', 1)).date, '2026-05-07'); assert.equal(plain(g.apiNote('2026-05-06', -1)).date, '2026-05-01'); assert.equal(plain(g.apiNote('2026-04-29', -1)).date, '2026-04-28');
 });
-test('祝日の決まりは、宿題チェックと同じ（10年分）', { skip: !existsSync(HWD) && '宿題チェックのコードが手元に無い' }, () => {
-  const c = createContext({}); runInContext(readFileSync(HWD, 'utf8') + ';this.D = Domain;', c); const H = makeGas(code).ctx; let n = 0;
-  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2036, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay() % 6 === 0; assert.equal(H.HubDay.shut(d), w || c.D.isHoliday(d), d); n++; } assert.ok(n > 3600);
+test('祝日・長い休み・例外の決まりは、宿題チェックと同じ（10年分）', { skip: !existsSync(HWD) && '宿題チェックのコードが手元に無い' }, () => {
+  const c = createContext({}); runInContext(readFileSync(HWD, 'utf8') + ';this.D = Domain;', c); const H = makeGas(code).ctx, off = ['2027-06-01'], on = ['2026-05-16', '2026-08-06', '2026-11-03'], cal = H.HubDay.calOf({ '臨時の休み': '20270601', '臨時の登校日': '20260516 20260806 20261103' }), rule = { breaks: c.D.OPEN.breaks, on, off }; let n = 0;
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2036, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay() % 6 === 0; assert.equal(w || H.HubDay.rest(d), w || c.D.isHoliday(d), d); assert.equal(H.HubDay.shut(d, cal), !!c.D.dayShut(d, rule), d); n++; } assert.ok(n > 3600);
 });

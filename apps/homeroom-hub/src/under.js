@@ -43,6 +43,8 @@ function unlit(g, n, p, on) {
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#8391ab"; g.font = "700 17px " + FONT; g.fillText(n.name, 0, 30); g.font = "400 13px " + FONT; g.fillText("残りなし", 0, 52);
   });
 }
+/* 盤からの出っ張り：残り0は平ら。今日までの物があると、ひときわ高い */
+function rise2(id) { return LEFT && LEFT[id] === 0 ? 0 : pressing(id) ? 52 : URG[id].n1 ? 34 : 24; }
 function drawUnder(g, bd) {
   Object.keys(NODES).forEach(function (i) {
     /* 板の向こうに立っているアプリは、縁からのぞく側面だけ */
@@ -64,7 +66,7 @@ function drawUnder(g, bd) {
   g.restore();
   drawCorners(g);
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
-    var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, h = THICK + (left === 0 ? 0 : on ? 34 : 24), p = round(n, n.w, n.w * 0.16);
+    var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, hot = pressing(n.id), h = THICK + rise2(n.id) + (on && left !== 0 ? 10 : 0), p = round(n, n.w, n.w * 0.16);
     if (left === 0) { unlit(g, n, p, on); return; }
     if (!moving) neon(g, round(n, n.w + 26, n.w * 0.2), -THICK, n.c, on);
     wall(g, p, -h, -THICK, 1, function (v) { return shade(n.c, 0.16 + 0.3 * v); });
@@ -73,29 +75,37 @@ function drawUnder(g, bd) {
     g.fill();
     neon(g, p, -h, n.c, on);
     flat(g, n, -h, function () {
-      glyph(g, n.id, -34, -16, 56, n.c, 1.6);
+      glyph(g, n.id, -34, -10, 52, n.c, 1.6);
       g.fillStyle = "#f2f6ff";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = "700 " + (left > 99 ? 34 : 46) + "px " + FONT;
-      g.fillText(left === null ? "－" : left, 32, -14);
+      g.fillText(left === null ? "－" : left, 32, -8);
       g.font = "700 17px " + FONT;
       g.fillText(n.name, 0, 34);
       /* 残りの数だけ光る粒 */
       for (var i = 0; i < Math.min(LEDS, left || 0); i++) {
         g.beginPath();
         g.arc((i - (Math.min(LEDS, left) - 1) / 2) * 9, 55, 2.6, 0, 7);
-        g.fillStyle = n.c;
+        g.fillStyle = i < hot ? "#ffd166" : n.c; /* 急ぎの分だけ黄色 */
         g.fill();
+      }
+      var u = urgSay(n.id);
+      if (u) {
+        /* 〆切の札：今日まで・過ぎた物は塗り、3日以内は枠だけ */
+        g.font = "700 14px " + FONT;
+        var w = Math.min(136, g.measureText(u).width + 22);
+        box(g, -w / 2, -70, w, 24, 8);
+        if (hot) { g.fillStyle = "#ffd166"; g.fill(); } else { g.strokeStyle = "#ffd166"; g.lineWidth = 1.6; g.stroke(); }
+        g.fillStyle = hot ? "#241a00" : "#ffd166"; g.fillText(u, 0, -57, 126);
       }
     });
   });
 }
 function underAt(X, Y) {
   if (tw < 1) return null;
-  var a = (X - cam.sx) / k,
-    b = ((Y - cam.sy) / k - (THICK + 24) * CT) / ST,
-    x = a * C + b * SN + cam.x,
-    y = -a * SN + b * C + cam.y;
-  return (TWO.filter(function (n) { return Math.abs(x - n.x) <= n.w / 2 + 12 && Math.abs(y - n.y) <= n.w / 2 + 12; })[0] || { id: null }).id;
+  return (TWO.filter(function (n) {
+    var a = (X - cam.sx) / k, b = ((Y - cam.sy) / k - (THICK + rise2(n.id)) * CT) / ST, x = a * C + b * SN + cam.x, y = -a * SN + b * C + cam.y;
+    return Math.abs(x - n.x) <= n.w / 2 + 12 && Math.abs(y - n.y) <= n.w / 2 + 12;
+  })[0] || { id: null }).id;
 }

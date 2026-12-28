@@ -12,7 +12,7 @@ let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
 const wait = (p, ms = 650) => p.waitForTimeout(ms);
 /* 設定の中のボタンを押す */
-const menu = async (p, s) => { if (await p.isHidden('#panel')) await p.click('#cfg'); await p.click(s); };
+const menu = async (p, s) => { const on = { '#flip': '[data-turn]', '#absb': '[data-n=abs]', '#rosb': '[data-n=ros]' }[s]; if (on) { await p.evaluate(q => document.querySelector('#keys ' + q).click(), on); return; } if (await p.isHidden('#panel')) await p.click('#cfg'); if (/data-/.test(s) && !(await p.isVisible(s))) await p.click('#looks summary'); await p.click(s); };
 const focus = async (p, id) => { await p.evaluate(i => document.querySelector(`#keys [data-n="${i}"]`).click(), id); await wait(p); };
 /* 部品の真ん中・四すみ寄りを指して、狙ったアプリの部品に当たるか */
 const aim = p => p.evaluate(() => { const T = window.HUB_TEST, bad = []; let n = 0;
@@ -48,9 +48,9 @@ console.log('いまの様子と、押した時');
   const q = await p.evaluate(() => HUB_TEST.at('note', 0, 46)), s = await p.evaluate(() => document.querySelector('#stage').getBoundingClientRect().top);
   await p.mouse.click(q[0], q[1] + s); ok('「開く」で、登録したURLが開く', (await p.evaluate(() => opened[0])) === 'https://example.com/note');
   for (const [y, t] of [[17, 52], [73, 52], [130, 40], [200, 60], [290, 35], [0, 90]]) { await p.evaluate(v => HUB_TEST.setView(...v), [y, t]); await wait(p, 80); a = await aim(p); ok(`角度 ${y}・${t} でも押し違いなし`, a.bad.length === 0, a.bad.slice(0, 3)); }
-  await p.evaluate(() => document.querySelector('#home').click()); await wait(p); await focus(p, 'css');
-  await p.click('.mini[data-l="css>seat"]'); ok('手で貼る線は、やり方を伝える', /席替え用にコピー/.test(await p.textContent('#note')));
-  await p.click('#note [data-go]'); ok('そこから相手のアプリも開ける', (await p.evaluate(() => opened[1])) === 'https://example.com/seat' || (await p.evaluate(() => opened[1])) === 'https://example.com/soc');
+  await p.evaluate(() => document.querySelector('#home').click()); await wait(p); await focus(p, 'seat');
+  await p.click('.mini[data-l="ros>seat"]'); ok('手で貼る線は、やり方を伝える', /席替え用にコピー/.test(await p.textContent('#note')));
+  await p.click('#note [data-go]'); ok('そこから、写すもと（CSS）を開ける', (await p.evaluate(() => opened[opened.length - 1])) === 'https://example.com/css', await p.evaluate(() => opened));
   ok('エラーなし', !errors.length, errors); await close(); }
 
 console.log('自動でつながった時（「ハブ連携」シート）');
@@ -73,7 +73,7 @@ console.log('足す・まとめる・しまう・消す');
   const key = Object.keys(g.props).find(k => /^app_x/.test(k)), id = key.slice(4); ok('足すと、置き場を覚える', Array.isArray(JSON.parse(g.props[key]).at), g.props[key]);
   const now = await at(); ok('前からあるアプリは動かない', Object.keys(was).every(i => String(was[i]) === String(now[i]))); ok('名前の文字は命令として働かない', !(await p.$('#rows img[src="x"]')));
   await p.click('[data-row=grp]'); await p.click('[data-st=into]'); await p.click('form [type=submit]'); await wait(p, 200); ok('まとめる先を選ばないと保存しない', /選んで/.test(await p.textContent('#err')));
-  await p.selectOption('[name=into]', 'seat'); await p.click('form [type=submit]'); await wait(p, 300); ok('まとめると、線が付け替わる', await p.evaluate(() => !HUB_TEST.NODES.grp && !!HUB_TEST.LINKS['hw>seat'])); ok('一覧に、まとめた先が出る', /席替えにまとめた/.test(await p.textContent('[data-row=grp]')));
+  await p.selectOption('[name=into]', 'seat'); await p.click('form [type=submit]'); await wait(p, 300); ok('まとめると、線が付け替わる', await p.evaluate(() => !HUB_TEST.NODES.grp && !!HUB_TEST.LINKS['abs>seat'])); ok('一覧に、まとめた先が出る', /席替えにまとめた/.test(await p.textContent('[data-row=grp]')));
   await p.click('[data-row=print]'); await p.click('[data-st=rest]'); await p.click('form [type=submit]'); await wait(p, 300); ok('しまう', await p.evaluate(() => !HUB_TEST.NODES.print) && JSON.parse(g.props.app_print).url);
   await p.click(`[data-row=${id}]`); await p.click('[data-del]'); ok('1回押しただけでは消えない', !!g.props[key]); await p.click('[data-del]'); await wait(p, 300); ok('2回目で消える', !g.props[key]);
   await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#apps'))); ok('エラーなし', !errors.length, errors); await close(); }
@@ -81,7 +81,7 @@ console.log('足す・まとめる・しまう・消す');
 }
 if (part('rest')) {
 console.log('見た目の設定');
-{ const g = gas(); let o = await open(browser, g), p = o.p; await p.click('#cfg'); for (const s of ['[data-skin=clay]', '[data-flow=pump]', '[data-paper="1"]', '[data-tags="1"]', '[data-btn=layer]', '[data-mode=plan]']) await p.click('#panel ' + s); await p.click('#panel [data-face=icon]'); await wait(p, 900);
+{ const g = gas(); let o = await open(browser, g), p = o.p; await p.click('#cfg'); ok('見た目の設定は、畳んである', !(await p.isVisible('#panel [data-skin=clay]'))); await p.click('#looks summary'); for (const s of ['[data-skin=clay]', '[data-flow=pump]', '[data-paper="1"]', '[data-tags="1"]', '[data-btn=layer]', '[data-mode=plan]']) await p.click('#panel ' + s); await p.click('#panel [data-face=icon]'); await wait(p, 900);
   ok('先生ごとに覚える', g.props.look === JSON.stringify({ face: 'icon', btn: 'layer', tags: '1', mode: 'plan', skin: 'clay', flow: 'pump', paper: '1', spin: '1' }), g.props.look); await o.close();
   o = await open(browser, g); p = o.p; ok('開き直しても残る', await p.evaluate(() => document.body.classList.contains('paper') && document.querySelector('#panel [data-face=icon]').getAttribute('aria-pressed') === 'true')); await focus(p, 'css'); ok('真上の画面も崩れない', !(await near(p)).bad.length, await near(p)); ok('エラーなし', !o.errors.length, o.errors); await o.close(); }
 
@@ -218,9 +218,9 @@ for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = a
   ok('残りの無いノードは、ネオンが消える。残りのある方は光る', lit[0] === 0 && lit[1] > 300, lit); ok('　エラーなし', !errors.length, errors); await close(); }
 { const b = sampleBook(); b['日の品目'].push(['2026-05-11', '1', '音読'], ['2026-05-13', '1', '漢字ドリル']); b['一回の提出物'][1][2] = '2026-05-14'; b['範囲'] = [['日付', '名前', '始め', '終わり', '単位', 'ページ', '枚目'], ['2026-05-13', '漢字ドリル', '1', '10', '番', '12', '1']];
   const g = gas({ ...urls(ALL), todo: JSON.stringify({ n: 3, list: [{ id: 1, w: 'k', no: 18, t: '体操服を返す', due: '' }, { id: 2, w: 't', t: '旅費の申請', due: '2026-05-12' }], ret: {} }) }, { [ID]: b }), { p, errors, close } = await open(browser, g), n = i => p.textContent(`#sp${i} b`);
-  ok('設定のボタンに、残りの数と欠席の人数が出る', /ToDo　4/.test(await p.textContent('#flip')) && /1人/.test(await p.textContent('#absb')), await p.textContent('#flip'));
-  { const v = await p.evaluate(() => { const T = HUB_TEST, a = T.NODES.abs, r = T.NODES.ros; return [Math.hypot(a.x - r.x, a.y - r.y), a.paste, T.why('abs')]; }); ok('欠席を入れる小さなノードが、名簿の隣にある', v[0] <= 151 && v[1] && v[2] === 'きょう 18番', v);
-    const q = await p.evaluate(() => { const n = HUB_TEST.NODES.abs; return HUB_TEST.P(n.x, n.y, 0); }), r = await p.locator('#back').boundingBox(); await p.mouse.click(q[0] + r.x, q[1] + r.y); await wait(p, 300); ok('　押すと、番号の格子が開く', await p.isVisible('#pick')); await p.evaluate(() => document.querySelector('#pickx').click()); await p.keyboard.press('Escape'); await wait(p, 200); }
+  { const s = await p.textContent('#keys [data-turn]'); ok('裏返す印に、残りの数と今日までの数が付く', /ToDo 4。今日まで [1-9]/.test(s), s); }
+  { const v = await p.evaluate(() => { const T = HUB_TEST, a = T.NODES.abs, r = T.NODES.ros; return [Math.hypot(a.x - r.x, a.y - r.y), a.paste, T.why('abs'), T.hgt('abs'), T.hgt('tt')]; }); ok('欠席を入れる小さなノードが、名簿の隣にある', v[0] <= 151 && v[1] && /^きょう 18番/.test(v[2]), v); ok('　朝は持ち上がっている。時間割は、貼る前は上がらない', v[3] === 40 && v[4] === 0 && /まだ確かめて/.test(v[2]), v);
+    const q = await p.evaluate(() => { const n = HUB_TEST.NODES.abs; return HUB_TEST.P(n.x, n.y, 0); }), r = await p.locator('#back').boundingBox(); await p.mouse.click(q[0] + r.x, q[1] + r.y); await wait(p, 300); ok('　押すと、番号の格子が開く', await p.isVisible('#pick')); await p.evaluate(() => document.querySelector('#pickx').click()); await p.keyboard.press('Escape'); await wait(p, 200); ok('　開いて確かめると、その日は下りる', await p.evaluate(() => HUB_TEST.hgt('abs') === 0 && HUB_TEST.why('abs') === 'きょう 18番') && g.props.seen === '2026-05-12', g.props.seen); }
   await menu(p, '#flip'); await wait(p, 1250); ok('押すと、盤が裏へ回る', await p.evaluate(() => HUB_TEST.back)); const at = async i => { const [q, r] = [await p.evaluate(i => HUB_TEST.two()[i], i), await p.locator('#back').boundingBox()]; return [q[0] + r.x, q[1] + r.y]; };
   const a = await at(0), c = await at(1); ok('　児童は左、教師は右', a[0] < c[0]); await p.mouse.click(...c); await wait(p, 300); ok('　教師のノードを押すと、教師のページが開く', await p.isVisible('#pgt.on') && !(await p.evaluate(() => !!document.querySelector('#mid')))); ok('　奥のページは、押せない', await p.evaluate(() => document.querySelector('#bdk').inert && !document.querySelector('#bdt').inert));
   await p.click('#spk'); await wait(p, 300); ok('背を押すと入れ替わる', await p.isVisible('#pgk.on') && !(await p.isVisible('#pgt.on'))); await p.keyboard.press('ArrowRight'); ok('　矢印のキーでも', await p.isVisible('#pgt.on')); await p.click('#spk');
@@ -228,6 +228,11 @@ for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = a
   await p.click('[data-ret="5"]'); await wait(p, 300); ok('済みにすると、残りがへり、覚える', await n('k') === '2' && /2026-05-12\/5/.test(g.props.todo), g.props.todo);
   await p.fill('#txk', '１２番 手紙を渡す'); await p.click('[data-when="1"][data-p=k]'); await p.click('#addk'); await wait(p, 300); ok('番号で始めると、その児童に付く', /12番　手紙を渡す/.test(await p.textContent('#bdk')) && /"no":12,.*|"due":"2026-05-13"/.test(g.props.todo), g.props.todo);
   { const real = g.ctx.apiTodo; g.ctx.apiTodo = () => { throw new Error('混み合っています'); }; await p.click('[data-todo="1"]'); await wait(p, 300); ok('保存できない時は、元に戻して、わけを出す', /混み合っています/.test(await p.textContent('#tsay')) && await p.getAttribute('[data-todo="1"]', 'aria-checked') === 'false'); g.ctx.apiTodo = real; }
+  { const T = () => JSON.parse(g.props.todo).list; ok('〆切の欄は、文字を打つ前から見えている', await p.isVisible('#whenk') && await p.isDisabled('#addk'));
+    await p.click('[data-due="1"]'); await p.click('#whenk [data-when="0"]'); await wait(p, 300); ok('　足した後でも、行から〆切を変えられる', T().find(x => x.id === 1).due === '2026-05-12' && /今日まで/.test(await p.textContent('[data-due="1"]')), g.props.todo);
+    await p.click('[data-due="1"]'); await p.click('#whenk [data-when="w"]'); await p.click('#whenk [data-dow="5"]'); await wait(p, 300); ok('　毎週の曜日にもできる', T().find(x => x.id === 1).due === 'w5', g.props.todo);
+    await p.click('[data-due="1"]'); await p.click('#whenk [data-when=""]'); await wait(p, 300); ok('　なしに戻せる', T().find(x => x.id === 1).due === '');
+    ok('　今日までの物は、教師の行に帯と札が付く', await p.locator('#bdt li.u2').count() === 1); }
   await p.click('#absgo'); await wait(p, 300); ok('名字は、欠席を入れる間だけ', /児童07/.test(await p.textContent('#kids'))); await p.click('[data-kid="7"]'); await p.click('[data-kid="18"]'); await wait(p, 500); ok('　押すとすぐ、宿題チェックの「欠席」に入る', b['欠席'].some(r => r.join() === '2026-05-12,7') && !b['欠席'].some(r => r.join() === '2026-05-12,18'), b['欠席']);
   const k = await p.locator('[data-kid="9"]').boundingBox(); await p.mouse.move(k.x + 20, k.y + 20); await p.mouse.down(); await wait(p, 700); await p.mouse.up(); await wait(p, 100); ok('長押しすると、先の日が並ぶ。きょうの欠席にはならない', /9番.*先の欠席/.test(await p.textContent('#pickT')) && !b['欠席'].some(r => r.join() === '2026-05-12,9'));
   await p.click('[data-plan="2026-05-14"]'); await wait(p, 300); ok('　押した日が予約になる', b['欠席'].some(r => r.join() === '2026-05-14,9')); await p.click('.wk >> nth=1'); await wait(p, 400); ok('　週をまとめて入れられる', b['欠席'].filter(r => r[1] === '9').length === 6, b['欠席']); await p.click('.wk >> nth=1'); await wait(p, 400); ok('　もう一度押すと、まとめて消える', b['欠席'].filter(r => r[1] === '9').length === 1);
@@ -237,7 +242,7 @@ for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = a
   const days = ['国算理体図学', '算国社音道', '国国算外体理', '算国図図総', '体算国社学総'], text = days.map(l => Array.from({ length: 10 }, (_, r) => { const a = Array(16).fill(''); if (r < 3) [2, 4, 7, 9, 12, 14].forEach((c, i) => { a[c] = [...l][(i + r) % 6] || ''; }); return a.join('\t'); }).join('\n')).join('\n');
   const paste = v => p.evaluate(v => { const e = document.querySelector('#ttpaste'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
   await paste('あいう'); ok('　読めない時は、わけを出す', /読めません/.test(await p.textContent('#ttpre'))); await paste(text); ok('　貼ると、週の表で確かめられる。自分の組を選べる', await p.locator('[data-ttr]').count() === 3 && (await p.locator('#ttpre td').allTextContents()).slice(5, 10).join('') === '国算国算体'); await p.click('#ttok'); await wait(p, 400);
-  t = (await p.locator('#ntpaper .tt span').evaluateAll(e => e.map(x => x.textContent))).join(''); ok('　覚えると、連絡帳に入る', t === '国国算外体理', t);
+  t = (await p.locator('#ntpaper .tt span').evaluateAll(e => e.map(x => x.textContent))).join(''); ok('　覚えると、連絡帳に入る', t === '国国算外体理', t); { const h = await p.evaluate(() => [HUB_TEST.hgt('tt'), HUB_TEST.why('tt')]); ok('　時間割の残りが5日分を切ると、持ち上がる', h[0] === 16 && /あと3日分/.test(h[1]), h); }
   await p.evaluate(v => { document.querySelector('#ttpaste').value = v; document.querySelector('#ttpaste').dispatchEvent(new Event('input', { bubbles: true })); }, '\t月\t火\t水\t木\t金\n1\t国\t算\t理\t社\t体\n2\t音\t図\t国\t算\t道'); ok('　曜日の見出しがある表も読める', (await p.locator('#ttpre td').allTextContents()).slice(5, 15).join('') === '国算理社体音図国算道');
   { const rts = g => p.evaluate(g => { HUB_TEST.gradeOf(g); return [...document.querySelectorAll('#ntpaper rt')].map(e => e.textContent).join(' '); }, g), r1 = await rts(1), r3 = await rts(3), r6 = await rts(6), r0 = await rts(0);
     ok('　読みがなは、担当の学年で決まる', /すい/.test(r1) && /こく/.test(r1) && !/こく|すい|たい /.test(r3) && /しゅくだい/.test(r3) && /かんじ/.test(r3) && !/しゅくだい|かんじ/.test(r6) && /じかんわり/.test(r6), [r1, r3, r6]); ok('　　曜日に「ようび」は付かない。学年が分からない時は全部に付け、わけを出す', !/ようび/.test(r0) && /すい/.test(r0) && /学年が分からない/.test(await p.textContent('#ntwarn')), r0); await rts(3);
@@ -247,10 +252,16 @@ for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = a
     await p.click('#ntnext'); await wait(p, 400); ok('　　体育が無い日は出ず、切り替えも出ない', !/体操服/.test(await paper()) && !(await p.isVisible('#ntgym')), await paper()); await p.click('#ntprev'); await wait(p, 400); ok('　　戻っても、消したまま', !/体操服/.test(await paper())); await p.click('#ntgym'); await wait(p, 100); ok('　　もう一度押すと、また出る', /体操服/.test(await paper()));
     await p.fill('#ntit', '体操服と赤白ぼうし'); ok('　　自分で書いた時は、二重に出さない', (await paper()).match(/体操服/g).length === 1); }
   await p.fill('#ntit', '下（した）じき'); await wait(p, 1000); ok('　書き足しを覚え、読みがなになる', /下（した）じき/.test(g.props.ren) && await p.locator('#ntpaper rt', { hasText: 'した' }).count() === 1); await p.fill('#nthw', Array(9).fill('長い長い宿題の名前がここに入ります').join('\n')); await wait(p, 100); ok('　多くても、紙からはみ出さない', await p.evaluate(() => { const s = document.querySelector('#ntpaper .sheet'); return s.scrollWidth <= s.clientWidth + 1 && s.scrollHeight <= s.clientHeight + 1; }), await p.evaluate(() => { const s = document.querySelector('#ntpaper .sheet'); return [s.scrollWidth, s.clientWidth, s.scrollHeight, s.clientHeight, s.style.cssText]; }));
+  { const cls = d => p.getAttribute(`[data-cal="${d}"]`, 'aria-label'), row = k => (b['設定'].find(r => r[0] === k) || [])[1];
+    await p.click('#ttcal > summary'); ok('登校日：土日は休み、祝日も休み', /休み/.test(await cls('2026-05-16')) && /登校日/.test(await cls('2026-05-15')) && await p.isDisabled('[data-cal="2026-05-05"]'));
+    await p.click('[data-cal="2026-05-16"]'); await p.click('[data-cal="2026-05-13"]'); await wait(p, 1200); ok('　日を押すと替わり、宿題チェックの「設定」に入る', row('臨時の登校日') === '20260516' && row('臨時の休み') === '20260513', b['設定']); ok('　休みにした日は、連絡帳がとばす', /5\/14/.test(await p.textContent('#ntday')), await p.textContent('#ntday'));
+    await p.click('[data-cal="2026-05-16"]'); await p.click('[data-cal="2026-05-13"]'); await wait(p, 1200); ok('　もう一度押すと、例外が消える', row('臨時の登校日') === '' && row('臨時の休み') === '', b['設定']);
+    await p.fill('[data-brk="2"][data-e="1"]', '2027-03-25'); await wait(p, 100); ok('　長い休みは、片方だけでは保存しない', /両方/.test(await p.textContent('#calsay'))); await p.fill('[data-brk="2"][data-e="2"]', '2027-04-07'); await wait(p, 1200); ok('　両方入れると、毎年の休みになる', row('係の画面を閉じる：春休み') === '3/25〜4/7', b['設定']);
+    { const real = g.ctx.apiCalSave; g.ctx.apiCalSave = () => { throw new Error('混み合っています'); }; await p.click('[data-cal="2026-05-14"]'); await wait(p, 1200); ok('　保存できない時は、元に戻して、わけを出す', /混み合って/.test(await p.textContent('#calsay')) && /登校日/.test(await cls('2026-05-14'))); g.ctx.apiCalSave = real; } }
   await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#tt'))); await p.keyboard.press('Escape'); await wait(p, 900); ok('　もう一度で、表の盤へ戻る', !(await p.evaluate(() => HUB_TEST.back))); ok('時間割のノードは、週案の島の真横にある', await p.evaluate(() => { const T = HUB_TEST.NODES; return T.tt.y === T.plan.y && T.plan.isle && T.plan.x > T.tt.x; }));
   ok('エラーなし', !errors.length, errors); await close(); }
 for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, close } = await open(browser, gas(), { width: w, height: h }), small = () => p.evaluate(() => [...document.querySelectorAll('#todo button,#todo input,#tt button,#tt textarea')].filter(e => e.checkVisibility({ visibilityProperty: true })).filter(e => { const r = e.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 || r.left < -1 || r.right > innerWidth + 1; }).map(e => e.id || e.textContent.slice(0, 12)));
-  await menu(p, '#absb'); await wait(p, 1250); const x = await small(); await p.keyboard.press('Escape'); const y = await small(); await p.click('#note1'); await wait(p, 400); const z = await small(); ok(`${w}×${h}：押す所が44px以上で、横にはみ出さない`, !x.concat(y, z).length, [x, y, z]); await close(); }
+  await menu(p, '#absb'); await wait(p, 1250); const x = await small(); await p.keyboard.press('Escape'); ok('盤から開いた番号の格子は、閉じるとそのまま盤へ戻る', !(await p.isVisible('#todo'))); await wait(p, 1000); if (!(await p.evaluate(() => HUB_TEST.back))) await menu(p, '#flip'); await wait(p, 1250); await p.evaluate(() => document.querySelector('[data-page=k]').click()); await wait(p, 300); await p.click('[data-when=w]'); const y = await small(); await p.click('#note1'); await wait(p, 400); await p.click('#ttcal > summary'); const z = await small(); ok(`${w}×${h}：押す所が44px以上で、横にはみ出さない`, !x.concat(y, z).length, [x, y, z]); await close(); }
 
 }
 if (part('move')) {
@@ -259,7 +270,7 @@ console.log('配置を変える');
   await start(); ok('設定から入れる', await p.isVisible('#bar')); ok('変える前は保存を押せない', await p.isDisabled('[data-do=save]'));
   await p.click('[data-app=note]'); await p.click('[data-cell="-1,-1"]'); ok('押して、空きへ移す', await cell('note') === '-1,-1', await cell('note'));
   await p.click('[data-app=base]'); await p.click('[data-app=grp]'); ok('アプリの上なら入れ替わる', await cell('base') === '0,-1' && await cell('grp') === '1,0');
-  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.grp, l = T.LINKS['hw>grp'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
+  ok('線が付いて来る', await p.evaluate(() => { const T = HUB_TEST, n = T.NODES.grp, l = T.LINKS['abs>grp'].raw, e = l[l.length - 1]; return Math.abs(Math.max(Math.abs(e[0] - n.x), Math.abs(e[1] - n.y)) - n.w / 2 - 9) < 1; }));
   ok('手で写すアプリは盤の外の島にいて、動かすのは右端の小さなノード', await p.evaluate(() => { const T = HUB_TEST, c = T.NODES.css, r = T.NODES.ros; return c.isle && c.x > T.BOARD.x1 && r.x < T.BOARD.x1 && c.y === r.y && !document.querySelector('[data-app=css]'); }));
   await p.click('[data-pet=ros]'); await wait(p, 300); ok('小さなノードを押すと孔から抜け、四方の縁の空きの孔が開く', await p.evaluate(() => HUB_TEST.AIR.ros.h > 50 && HUB_TEST.arr.pits.filter(s => s.hot).length === HUB_TEST.BOARD.edges.length - 3)); await p.keyboard.press('Escape'); ok('Escape で選び直せる', await p.isVisible('#bar')); await wait(p, 300);
   await p.click('[data-pet=ros]'); await wait(p, 300); await p.click('[data-row="n-1"]'); await wait(p, 120); ok('　選んだ縁へ運ばれ、島も付いて来る', await p.evaluate(() => { const T = HUB_TEST; return T.NODES.ros.edge === 'n-1' && T.NODES.css.x === T.NODES.ros.x && T.NODES.css.y < T.BOARD.y0 && !!T.AIR.ros && !!T.AIR.css; })); await wait(p, 900); ok('　はまると、止まる', await p.evaluate(() => !Object.keys(HUB_TEST.AIR).length));

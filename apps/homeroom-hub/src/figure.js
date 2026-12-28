@@ -785,6 +785,8 @@ function stat(l) {
       ? feedSay(l)
     : l.seat
       ? seatSay(l)
+    : l.a === "abs" && l.st === "done"
+      ? why("abs")
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -817,7 +819,7 @@ function note(j) {
     n.innerHTML = "";
     return;
   }
-  var o = l.a === sel ? l.b : l.a,
+  var o = l.a === "ros" && l.how === "hand" ? NODES.ros.beside || l.a : l.a === sel ? l.b : l.a, /* 名簿からの手で貼る物は、出どころ（CSS）を開く */
     lost = [l.a, l.b].filter(function (i) {
       return off[i];
     })[0];
@@ -834,6 +836,8 @@ function note(j) {
           ? '<button class="main" data-edit="' + (l.seat && !NODES[l.a].sheet ? NODES[l.a].bond || l.a : l.b) + '">シートのURLを登録する</button>'
           : o === "tt"
           ? '<button data-tt>時間割と連絡帳を開く</button>'
+          : o === "abs"
+          ? '<button data-abs>欠席を入れる</button>'
           : NODES[o].paste
           ? '<button data-ros>名簿を開く</button>'
           : NODES[o].url
@@ -866,7 +870,7 @@ function render() {
     ? ""
     : BACK
       ? '<button data-turn="">表へ返す</button>' + TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
-    : '<button data-turn="">裏返す</button>' + Object.keys(NODES)
+    : '<button data-turn="">裏返す。' + turnSay() + "</button>" + Object.keys(NODES)
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })

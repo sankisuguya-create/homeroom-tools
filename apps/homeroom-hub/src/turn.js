@@ -73,6 +73,7 @@ function onto(g, x, y, h, z, f) {
   g.transform(tc * z, ts * ST * z, -s * ts * z, s * tc * ST * z, q[0], q[1]);
   f(); g.restore();
 }
+function turnSay() { var n = pressing("k") + pressing("t"); return "ToDo" + (LEFT ? " " + (LEFT.k + LEFT.t) : "") + (n ? "。今日まで " + n : ""); }
 /* 四隅の印 */
 function corners() {
   var i = 27;
@@ -86,6 +87,7 @@ function drawCorners(g) {
     onto(g, c[0], c[1], skin0(), k, function () {
       if (i === corner) { g.beginPath(); g.arc(0, 0, z * 0.78, 0, 7); g.fillStyle = back ? "#24314d" : pal.card; g.fill(); }
       glyph(g, "turn", 0, 0, z, i === corner ? (back ? "#f2f6ff" : pal.ink) : back ? "#8391ab" : pal.sub, 1.9);
+      if (!back && pressing("k") + pressing("t")) { g.beginPath(); g.arc(z * 0.52, -z * 0.5, z * 0.24, 0, 7); g.fillStyle = "#ffd166"; g.fill(); g.lineWidth = 2; g.strokeStyle = pal.board; g.stroke(); } /* 裏に、今日までの物がある */
     });
   });
 }
@@ -111,5 +113,5 @@ function knock(X, Y) {
 function pointCorner(X, Y) {
   var c = cornerAt(X, Y);
   if (c === corner) return;
-  corner = c; B.title = c < 0 ? "" : BACK ? "表へ返す" : "裏返す（ToDo）"; go();
+  corner = c; B.title = c < 0 ? "" : BACK ? "表へ返す" : "裏返す（" + turnSay() + "）"; go();
 }

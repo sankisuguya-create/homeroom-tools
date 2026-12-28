@@ -19,8 +19,50 @@ var HubDay = (function () {
     if (m === 9 && n === Math.floor(23.2488 + 0.242194 * (y - 1980) - leap)) return true;
     return dow(d) === 1 && ((nth === 2 && (m === 1 || m === 10)) || (nth === 3 && (m === 7 || m === 9)));
   }
-  function shut(d) { /* 土日・祝日・振替休日・祝日に挟まれた日 */
-    if (dow(d) % 6 === 0 || fete(d)) return true;
+  /* 学校が休みの日か。cal の例外（on＝登校する、off＝休み）→ 土日 → 長い休み → 祝日 の順に見る。決まりは宿題チェックの dayShut と同じ */
+  function shut(d, cal) {
+    cal = cal || calOf({});
+    if (cal.on.indexOf(d) >= 0) return false;
+    if (cal.off.indexOf(d) >= 0 || dow(d) % 6 === 0) return true;
+    var md = d.slice(5);
+    return cal.breaks.some(function (b) { return b[1] && b[2] && (b[1] <= b[2] ? md >= b[1] && md <= b[2] : md >= b[1] || md <= b[2]); }) || rest(d);
+  }
+  /* 登校日の決まり { breaks:[[名前, "12-26", "1月なら 01-07"]], on:[日付], off:[日付] }。
+     正本は宿題チェックの「設定」シートの行。宿題チェックが未登録の時だけ、校務盤が覚える（cal）。kv は { 行の名前: 値 } */
+  var BREAKS = [["冬休み", "12/26〜1/7"], ["夏休み", "7/28〜8/31"], ["春休み", ""]], BRK = "係の画面を閉じる：", OLD = "係の画面を閉じる日", ON = "臨時の登校日", OFF = "臨時の休み";
+  function md(v) { var m = /^\s*(\d{1,2})\s*[\/月]\s*(\d{1,2})日?\s*$/.exec(v || ""); return m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31 ? ("0" + m[1]).slice(-2) + "-" + ("0" + m[2]).slice(-2) : ""; }
+  function days8(v) { return (str(v).match(/\d{8}/g) || []).map(function (s) { return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6); }); }
+  function calOf(kv, today) {
+    var off = days8(kv[OFF]);
+    /* 前の版の「ほかに閉じる日」（毎年の月日）は、今年度の日に直して読む。次に保存すると、新しい行へ移る */
+    if (kv[OLD] && today) { var fy = +today.slice(0, 4) - (+today.slice(5, 7) >= 4 ? 0 : 1);
+      str(kv[OLD]).split(/[,、\n]+/).forEach(function (t) { var p = t.split(/[〜～~\-]/), a = md(p[0]), b = p.length > 1 ? md(p[1]) : a; if (!a || !b) return; var at = function (x) { return (x >= "04-01" ? fy : fy + 1) + "-" + x; }, d = at(a), e = at(b); for (var i = 0; i < 90 && d <= e; i++, d = add(d, 1)) if (off.indexOf(d) < 0) off.push(d); }); }
+    return { on: days8(kv[ON]), off: off.sort(), breaks: BREAKS.map(function (b) { var v = kv[BRK + b[0]], p = (v === undefined ? b[1] : str(v)).split("〜"); return [b[0], md(p[0]), md(p[1])]; }) };
+  }
+  function cal(sheet, today) { var kv = {}; body(sheet("設定")).forEach(function (r) { kv[str(r[0])] = str(r[1]); }); return calOf(kv, today); }
+  /* 画面から来た決まりを確かめて、行にする */
+  function calRows(x) {
+    var rows = BREAKS.map(function (b) {
+      var v = (x.breaks || []).filter(function (y) { return y[0] === b[0]; })[0] || [], ok = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+      if ((v[1] || v[2]) && !(ok.test(v[1]) && ok.test(v[2]))) throw new Error(b[0] + "は、はじめとおわりの両方を入れてください。");
+      return [BRK + b[0], v[1] ? [v[1], v[2]].map(function (s) { return +s.slice(0, 2) + "/" + +s.slice(3); }).join("〜") : ""];
+    });
+    [[ON, x.on], [OFF, x.off]].forEach(function (p) {
+      var a = (p[1] || []).map(day); if (a.length > 200 || a.some(function (d) { return !d; })) throw new Error("日付が読めません。");
+      rows.push([p[0], a.filter(function (d, i) { return a.indexOf(d) === i; }).sort().map(function (d) { return d.replace(/-/g, ""); }).join(" ")]);
+    });
+    return rows.concat([[OLD, ""]]);
+  }
+  /* 「設定」の、休みの日の行だけを書く。ほかの行には触らない */
+  function calSave(book, rows) {
+    var s = book.getSheetByName("設定"), v = s ? s.getRange(1, 1, Math.max(1, s.getLastRow()), 2).getDisplayValues() : [], end = v.length;
+    if (!s || !book.getSheetByName("日の品目")) throw new Error("宿題チェックの「設定」シートがありません。ちがうスプレッドシートかもしれません");
+    if (str(v[0][0]) !== "項目" || str(v[0][1]) !== "値") throw new Error("宿題チェックの「設定」シートの形が違います");
+    rows.forEach(function (r) { var at = 0; v.forEach(function (x, i) { if (i && str(x[0]) === r[0]) at = i + 1; }); if (at || r[1] || r[0] !== OLD) mark(s, at || ++end, r); });
+    SpreadsheetApp.flush();
+  }
+  function rest(d) { /* 祝日・振替休日・祝日に挟まれた日 */
+    if (fete(d)) return true;
     for (var p = add(d, -1); fete(p); p = add(p, -1)) if (dow(p) === 0) return true;
     return fete(add(d, -1)) && fete(add(d, 1));
   }
@@ -70,10 +112,10 @@ var HubDay = (function () {
     return { abs: gone, later: later, hw: { left: (hw.cells && hw.left !== undefined ? hw.cells.on : []).map(function (i) { return nos[i]; }), say: hw.say || "" }, forms: fs, back: back(today, nos, it, rg, off, fs) };
   }
   /* 明日の連絡帳の材料 */
-  function note(sheet, today, want) {
+  function note(sheet, today, want, cl) {
     var it = sheet ? items(sheet) : {}, rg = sheet ? ranges(sheet) : {}, d = want;
-    if (!d) d = Object.keys(it).concat(Object.keys(rg)).filter(function (x) { return x > today; }).sort()[0];
-    if (!want && (!d || d > add(today, 7))) { d = add(today, 1); while (shut(d)) d = add(d, 1); }
+    if (!d) d = Object.keys(it).concat(Object.keys(rg)).filter(function (x) { return x > today && (!cl || cl.off.indexOf(x) < 0); }).sort()[0];
+    if (!want && (!d || d > add(today, 7))) { d = add(today, 1); for (var i = 0; i < 90 && shut(d, cl); i++) d = add(d, 1); }
     var set = !!it[d], list = set || !sheet ? works(d, it, rg) : (function () { var o = {}; o[d] = daily(sheet); return works(d, o, rg); })();
     var fs = !sheet ? [] : forms(sheet, today, HubRead.names(sheet, today).map(function (x) { return x[0]; })).filter(function (f) { return f.left.length && f.due >= d && f.due <= add(d, 7); }).map(function (f) { return { name: f.name, due: f.due }; });
     return { date: d, set: set, hw: list, forms: fs };
@@ -97,12 +139,12 @@ var HubDay = (function () {
     else at.forEach(function (r) { mark(s, r, ["", ""]); });
     SpreadsheetApp.flush();
   }
-  /* 欠席を書くのは、ここだけ。1行の2マス（日付・番号）に限る */
+  /* シートへ書くのは、ここだけ。1行の2マス（欠席の日付・番号、設定の項目・値）に限る */
   function mark(s, row, pair) {
     if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 1);
     s.getRange(row, 1, 1, 2).setValues([pair]);
   }
-  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, shut: shut, see: see, note: note, grade: grade, absent: absent, away: away };
+  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, shut: shut, rest: rest, cal: cal, calOf: calOf, calRows: calRows, calSave: calSave, see: see, note: note, grade: grade, absent: absent, away: away };
 })();
 
 function hubToday_() { return Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd"); }
@@ -121,10 +163,36 @@ function hubTodo_(all, today) {
 }
 /* 開いた時・戻った時・5分ごとに、画面が呼ぶ */
 function apiDay() {
-  var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id };
+  var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id, seen: all.seen === today };
   var sheet = null;
   if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
+  var cl = hubCal_(all, sheet, today); out.open = !HubDay.shut(today, cl); out.tt = hubTtLeft_(all, today, cl);
   return out;
+}
+/* きょうの欠席を確かめた（番号の格子を開いた）日。盤の「欠席」が、朝に持ち上がり、確かめると下りるため */
+function apiSeen() { PropertiesService.getUserProperties().setProperty("seen", hubToday_()); return true; }
+/* 登校日の決まり。宿題チェックが登録してあれば、そのシート。読めない時は、はじめの決まり */
+function hubCal_(all, sheet, today) {
+  if (sheet) try { return HubDay.cal(sheet, today); } catch (e) { return HubDay.calOf({}); }
+  return HubDay.calOf(hubHw_(all) ? {} : hubProp_(all, "cal", {}), today);
+}
+function apiCalSave(x) {
+  var rows = HubDay.calRows(x || {}), id = hubHw_(PropertiesService.getUserProperties().getProperties()), book;
+  if (id) try { book = SpreadsheetApp.openById(id); } catch (e) { throw new Error("宿題チェックの" + hubWhy_(e, "編集する")); }
+  hubLocked_(function () {
+    if (book) { HubDay.calSave(book, rows); return; }
+    var kv = {}; rows.forEach(function (r) { kv[r[0]] = r[1]; }); hubPut_("cal", kv, "登校日の例外");
+  });
+  return apiDay();
+}
+/* 時間割が、あすから何日分残っているか（登校日だけ）。まだ1回も貼っていなければ null。
+   次の登校日が1週間より先（長い休みの中）なら、急がないので「足りている」と見る */
+function hubTtLeft_(all, today, cl) {
+  var t = hubTt_(all), n = 0, next = HubDay.add(today, 1); if (!t) return null;
+  for (var k = 0; k < 90 && HubDay.shut(next, cl); k++) next = HubDay.add(next, 1);
+  if (next > HubDay.add(today, 7)) return 5;
+  Object.keys(t.weeks).forEach(function (mon) { t.weeks[mon].forEach(function (r, i) { var d = HubDay.add(mon, i); if (d > today && !HubDay.shut(d, cl) && r.some(Boolean)) n++; }); });
+  return n;
 }
 /* 欠席を入れる格子。番号と名字だけ */
 function apiKids() {
@@ -159,6 +227,10 @@ function apiTodo(x) {
       if (due && !/^(\d{4}-\d\d-\d\d|w[1-5])$/.test(due)) throw new Error("日付が読めません。");
       var o = { id: t.n++, w: a.w === "k" ? "k" : "t", t: text, due: due }; if (o.w === "k" && no && no < 100) o.no = no; t.list.push(o);
     } else if (x.ret) { var k = today + "/" + HubDay.num(x.ret); if (x.done) t.ret[k] = 1; else delete t.ret[k]; }
+    else if (x.due !== undefined) {
+      if (x.due && !/^(\d{4}-\d\d-\d\d|w[1-5])$/.test(String(x.due))) throw new Error("日付が読めません。");
+      t.list.forEach(function (o) { if (o.id === x.id) o.due = String(x.due || ""); });
+    }
     else { t.list = t.list.filter(function (o) { if (o.id !== x.id) return true; if (x.drop) return false; if (x.done) o.done = today; else delete o.done; return true; }); }
     hubPut_("todo", t, "ToDo"); return t;
   });
@@ -187,15 +259,17 @@ function hubGrade_(all, sheet) {
 }
 function apiNote(date, step) { /* step＝1か-1 の時は、休みの日をとばして進む・戻る */
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), want = HubDay.day(date), err = "", sheet = null;
-  if (want && step) { while (HubDay.shut(want) && want > today) want = HubDay.add(want, step > 0 ? 1 : -1); if (want < today) want = today; }
   if (id) try { sheet = hubBook_(id); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
   else err = "宿題チェックの、記録のスプレッドシートのURLが未登録です";
+  if (want && step) { var cl = hubCal_(all, sheet, today); for (var i = 0; i < 90 && HubDay.shut(want, cl) && want > today; i++) want = HubDay.add(want, step > 0 ? 1 : -1); if (want < today) want = today; }
   return hubNote_(all, sheet, today, want, err);
 }
 function hubNote_(all, sheet, today, want, err) {
-  var o = null, ren = hubProp_(all, "ren", {});
-  if (sheet) try { o = HubDay.note(sheet, today, want); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
-  o = o || HubDay.note(null, today, want); o.err = err || ""; o.today = today; o.grade = hubGrade_(all, sheet); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
+  var o = null, ren = hubProp_(all, "ren", {}), cl = hubCal_(all, sheet, today);
+  if (sheet) try { o = HubDay.note(sheet, today, want, cl); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
+  o = o || HubDay.note(null, today, want, cl); o.err = err || ""; o.today = today; o.grade = hubGrade_(all, sheet); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
+  /* 暦の材料：決まりと、これから1年ちょっとの祝日（土日は画面で分かる） */
+  o.cal = cl; o.fete = []; for (var d = today.slice(0, 8) + "01", i = 0; i < 430; i++, d = HubDay.add(d, 1)) if (HubDay.dow(d) % 6 && HubDay.rest(d)) o.fete.push(d);
   return o;
 }
 /* 連絡帳の書き足し。その日の分だけを替え、きょうより前の日の分は消す */

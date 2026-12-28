@@ -118,11 +118,6 @@ function rebuild() {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.day) x = dayState(l);
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
-  /* ガラスで封をする：手で写す線だけがあり、自動で受け渡す線が1本も無いアプリ */
-  Object.keys(NODES).forEach(function (i) {
-    var v = Object.keys(LINKS).map(function (j) { return LINKS[j]; }).filter(function (l) { return l.a === i || l.b === i; });
-    NODES[i].glass = !NODES[i].paste && v.some(function (l) { return l.how === "hand"; }) && !v.some(function (l) { return l.how === "auto"; });
-  });
   snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
@@ -197,11 +192,10 @@ document.addEventListener("click", function (e) {
   else if (b.id === "now") refresh(true);
   else if (b.id === "home") { panel(false); view = { yaw: homeYaw() + (BACK && MIR ? 180 : 0), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
   else if ("turn" in d) flip(!BACK);
-  else if (b.id === "flip") { panel(false); if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
-  else if (b.id === "absb") { panel(false); flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
   else if (d.page) todo(d.page);
+  else if ("abs" in d) absent();
   else if ("tt" in d) table(true);
-  else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
+  else if ("ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
   else if (d.act) act(sel, d.act);
@@ -214,7 +208,7 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
-  if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
+  if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); if (!$("todo").hidden) $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
   else if (!$("ros").hidden) { roster(false); $("cfg").focus(); } else if (!$("apps").hidden) { manage(false); $("cfg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });

@@ -55,8 +55,8 @@ var HubPaste = (function () {
 })();
 
 function roster(v) {
-  if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
-  panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
+  if (!v) { $("ros").hidden = true; ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
+  panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosx").focus({ preventScroll: true });
   $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
   if (BOOT.roster) ask(null, null); else show();
 }
@@ -72,10 +72,13 @@ function ask(draft, want) {
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
 /* アプリごとの結果の行。見せる時・書いた後のどちらにも使う */
 function told(apps) {
-  return apps.map(function (a) {
-    var s = a.none ? "シートが未登録です" : a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
-    return '<li class="' + (a.stop ? "stop" : a.none ? "none" : a.did ? "did" : a.n ? "todo" : "") + '"><b>' + esc(a.name) + "</b><span>" + esc(s) + a.left.map(function (x) { return "<small>" + esc(x) + "</small>"; }).join("") + "</span>" + (a.none ? '<button type="button" data-reg="' + a.id + '">登録する</button>' : "") + "</li>";
-  }).join("");
+  /* 手を打つ物だけを1行ずつ出す。同じ物は名前だけ、シートの無い物は畳む */
+  var same = apps.filter(function (a) { return !a.none && !a.stop && !a.moved && !a.did && !a.n && !a.left.length; }), none = apps.filter(function (a) { return a.none; });
+  return apps.filter(function (a) { return same.indexOf(a) < 0 && !a.none; }).map(function (a) {
+    var s = a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
+    return '<li class="' + (a.stop ? "stop" : a.did ? "did" : a.n ? "todo" : "") + '"><b>' + esc(a.name) + "</b><span>" + esc(s) + a.left.map(function (x) { return "<small>" + esc(x) + "</small>"; }).join("") + "</span></li>";
+  }).join("") + (same.length ? "<li><b>同じです</b><span>" + esc(same.map(function (a) { return a.name; }).join("・")) + "</span></li>" : "") +
+    (none.length ? '<li class="fold"><details><summary>シートが未登録です　' + none.length + "</summary>" + none.map(function (a) { return '<p><b>' + esc(a.name) + '</b><button type="button" data-reg="' + a.id + '">登録する</button></p>'; }).join("") + "</details></li>" : "");
 }
 function show(wait, done) {
   var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
@@ -89,7 +92,7 @@ function show(wait, done) {
     h += "<h3>" + (ROS.draft ? "貼った名簿：" : "") + (me.grade && me.cls ? me.grade + "年" + me.cls + "組　" : "") + me.rows.length + "人</h3>";
     if (!me.grade || !me.cls) h += '<form id="rosgc" class="fld"><label>学年<input name="g" inputmode="numeric" maxlength="1" value="' + esc(me.grade || (b && b.grade) || "") + '"></label><label>組<input name="c" inputmode="numeric" maxlength="2" value="' + esc(me.cls || (b && b.cls) || "") + '"></label><button class="main">次へ</button></form>';
     if (r) h += '<ul class="ros">' + told(r.apps) + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
-    if (r && no.length) h += '<p class="sub">メールの分からない児童：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "。メールの列のある名簿を貼るか、どれかのアプリに入っていれば、ほかのアプリにも入ります</p>";
+    if (r && no.length) h += '<p class="sub">メールなし：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "</p>";
     if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
     h += "<details><summary>名簿の中身を見る</summary><table>" + me.rows.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + (x[4] ? "メールあり" : "") + "</td></tr>"; }).join("") + "</table></details>";
   }

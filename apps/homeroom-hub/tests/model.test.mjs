@@ -51,7 +51,7 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
-  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed), '名簿の線のほかに、自動の線は無い');
+  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs'), '名簿と欠席の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
   { const { edges, ...b } = JSON.parse(JSON.stringify(base.board)); assert.deepEqual(b, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -666, x1: 979, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
@@ -77,13 +77,13 @@ test('しまう：線も消え、残りは動かない', () => {
 test('まとめる：線は付け替わり、二重の線は1本になり、自分への線は消える', () => {
   const m = make({ grp: { st: 'into', into: 'seat' } });
   sound(m, 'まとめる'); stay(m, 'まとめる');
-  assert.equal(m.links['css>seat'].what, '配慮・離す組合せ');
-  assert.ok(m.links['hw>seat'] && m.links['seat>hw']); assert.equal(m.real('grp'), 'seat');
+  assert.equal(m.links['ros>seat'].what, '配慮・離す組合せ');
+  assert.ok(m.links['abs>seat'] && m.links['seat>hw']); assert.equal(m.real('grp'), 'seat');
   assert.ok(!make({ soc: { st: 'into', into: 'css' } }).links['soc>css']);
 });
 test('名簿のもと（CSS）をまとめると、まとめた先が役目と置き場を引き継ぎ、名簿のノードも脇に付いて来る', () => {
   const m = make({ x1: app('新しい名簿', 'send'), css: { st: 'into', into: 'x1' } });
-  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.core); assert.ok(m.nodes.x1.isle); assert.ok(m.links['x1>seat']); assert.equal(m.nodes.ros.beside, 'x1');
+  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.core); assert.ok(m.nodes.x1.isle); assert.ok(m.links['x1>ros'] && m.links['ros>seat']); assert.equal(m.nodes.ros.beside, 'x1');
 });
 test('中心をしまっても、全部しまっても、輪になっていても止まらない', () => {
   sound(make({ css: { st: 'rest' } }), '中心なし');

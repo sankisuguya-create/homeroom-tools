@@ -81,16 +81,16 @@ function noteText() {
 function noteWarn() {
   var a = [], t = ttOn(NOTE.date);
   if (NOTE.err) a.push("宿題を読めません：" + NOTE.err);
-  else if (!NOTE.set) a.push("この日の宿題は、宿題チェックでまだ決めていません。いつも出す物で作っています");
-  if (!NOTE.tt) a.push("時間割がまだです。下の「時間割を貼る」に貼ってください");
-  if (!NOTE.grade) a.push("担当の学年が分からないので、読みがなを全部に付けています。「名簿」を貼ると、学年に合わせます");
-  if (t && !t.same) a.push("この週の時間割はまだです。" + md(t.at) + "の週の時間割で作っています");
+  else if (!NOTE.set) a.push("宿題は未定（いつも出す物で作成）");
+  if (!NOTE.tt) a.push("時間割がまだです");
+  if (!NOTE.grade) a.push("学年が分からないので、読みがなを全部に付けています");
+  if (t && !t.same) a.push(md(t.at) + "の週の時間割で作成");
   return a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
 }
 function noteDraw(all) {
   $("ntpaper").innerHTML = noteHtml(); fit($("ntpaper")); $("ntwarn").innerHTML = noteWarn(); $("ntday").textContent = mdw(NOTE.date); $("ntprev").disabled = NOTE.date <= NOTE.today;
   $("ntgym").style.visibility = gymDay() ? "" : "hidden"; $("ntgym").setAttribute("aria-checked", String(NOTE.more.gym !== 0));
-  if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); }
+  if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); calDraw(); }
 }
 function noteAsk(d, step) {
   var my = ++noteTurn; busy($("ntday"), "読み込み中");
@@ -106,6 +106,53 @@ function table(v) {
   panel(false); manage(false); roster(false); if (!$("todo").hidden) todo("");
   $("tt").hidden = false; $("ntsay").textContent = ""; $("ttx").focus({ preventScroll: true }); noteAsk(NOTE && NOTE.date >= (DAY ? DAY.today : NOTE.today) ? "" : "");
 }
+/* 登校日の暦。日を押すと、登校と休みが替わる。覚えるのは、土日・祝日・長い休みとちがう日だけ（on・off） */
+var CALM = "", calT = 0, calWas = null;
+function calWhy(d, ex) { /* 休みのわけ。登校日なら ""。ex が真なら、その日だけの例外を見ない */
+  var c = NOTE.cal, m = d.slice(5), w = dayOf(d);
+  if (!ex) { if (c.on.indexOf(d) >= 0) return ""; if (c.off.indexOf(d) >= 0) return "休み"; }
+  if (w % 6 === 0) return "休み";
+  var b = c.breaks.filter(function (b) { return b[1] && b[2] && (b[1] <= b[2] ? m >= b[1] && m <= b[2] : m >= b[1] || m <= b[2]); })[0];
+  return b ? b[0] : NOTE.fete.indexOf(d) >= 0 ? "祝日" : "";
+}
+function calDraw() {
+  var a = document.activeElement, key = a && a.dataset && a.dataset.cal; CALM = CALM || NOTE.today.slice(0, 7);
+  var d = CALM + "-01", h = "<div>" + ["月", "火", "水", "木", "金", "土", "日"].join("</div><div>") + "</div>", at = (dayOf(d) + 6) % 7;
+  for (var i = 0; i < at; i++) h += "<i></i>";
+  for (; d.slice(0, 7) === CALM; d = plus(d, 1)) {
+    var y = calWhy(d), x = NOTE.cal.on.indexOf(d) >= 0 || NOTE.cal.off.indexOf(d) >= 0;
+    h += '<button type="button" data-cal="' + d + '" class="' + (y ? "shut" : "") + (x ? " ex" : "") + '" aria-pressed="' + !y + '" aria-label="' + mdw(d) + "　" + (y || "登校日") + '"' + (d < NOTE.today ? " disabled" : "") + "><b>" + +d.slice(8) + "</b><small>" + (y || (x ? "登校" : "")) + "</small></button>";
+  }
+  $("calg").innerHTML = h; $("calym").textContent = +CALM.slice(0, 4) + "年" + +CALM.slice(5) + "月"; $("calprev").disabled = CALM <= NOTE.today.slice(0, 7); $("calnext").disabled = CALM >= plus(NOTE.today, 365).slice(0, 7);
+  if (key) { var b = $("calg").querySelector('[data-cal="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
+  if (!a || !$("calbrk").contains(a)) $("calbrk").innerHTML = NOTE.cal.breaks.map(function (b, i) {
+    /* 毎年くり返す月日。欄の年は、次に来る休みの年 */
+    var y = +NOTE.today.slice(0, 4), t = NOTE.today.slice(5), e = b[1] && b[2] ? (b[1] <= b[2] ? (b[2] < t ? y + 1 : y) : b[2] < t ? y + 1 : y) : 0, s = e && b[1] > b[2] ? e - 1 : e;
+    return '<div class="brk"><b>' + b[0] + '</b><input type="date" data-brk="' + i + '" data-e="1" aria-label="' + b[0] + 'のはじめ" value="' + (e ? s + "-" + b[1] : "") + '"><span>〜</span><input type="date" data-brk="' + i + '" data-e="2" aria-label="' + b[0] + 'のおわり" value="' + (e ? e + "-" + b[2] : "") + '"></div>';
+  }).join("");
+}
+function calKeep() {
+  clearTimeout(calT); busy($("calsay"), "保存中");
+  calT = setTimeout(function () {
+    calT = 0; var sent = JSON.stringify(NOTE.cal);
+    call("apiCalSave", [NOTE.cal], function (d) {
+      dayTook(d); if (calT || JSON.stringify(NOTE.cal) !== sent) return; calWas = null; $("calsay").textContent = "保存しました";
+      if (!$("tt").hidden) { if (moreT) noteKeep(true); noteAsk(""); } /* 休みになった日の連絡帳を出したままにしない */
+    }, function (t) { if (calT) return; if (calWas) NOTE.cal = JSON.parse(calWas); calWas = null; calDraw(); $("calsay").textContent = "保存できませんでした：" + t; });
+  }, 700);
+}
+function calEdit(f) { if (!calWas) calWas = JSON.stringify(NOTE.cal); f(NOTE.cal); calDraw(); calKeep(); }
+function calTap(d) {
+  calEdit(function (c) {
+    var open = !calWhy(d), no = function (x) { return x !== d; }; c.on = c.on.filter(no); c.off = c.off.filter(no);
+    if (open === !calWhy(d)) (open ? c.off : c.on).push(d); /* 例外を外すだけで替われば、足さない */
+  });
+}
+$("calbrk").addEventListener("change", function (e) {
+  var i = e.target.dataset.brk, v = [].map.call($("calbrk").querySelectorAll('[data-brk="' + i + '"]'), function (x) { return x.value.slice(5); }); if (i === undefined) return;
+  if (!v[0] !== !v[1]) { $("calsay").textContent = "はじめとおわりの両方を入れてください"; return; }
+  calEdit(function (c) { c.breaks[i] = [c.breaks[i][0], v[0], v[1]]; });
+});
 /* 5日×校時の表 */
 function grid5(rows, mon) {
   return '<table><thead><tr><th></th>' + [0, 1, 2, 3, 4].map(function (i) { return "<th>" + (mon ? md(plus(mon, i)) : "") + "<br>" + "月火水木金"[i] + "</th>"; }).join("") + "</tr></thead><tbody>" + ["朝", 1, 2, 3, 4, 5, 6].map(function (h, j) { return "<tr><th>" + h + "</th>" + rows.map(function (r) { return "<td>" + esc(r[j]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
@@ -119,6 +166,7 @@ function ttDraw() {
       (n > 1 ? '<div class="fld"><span>自分の組は上から</span><div class="seg">' + TT.sets.map(function (s, i) { return s ? '<button type="button" data-ttr="' + i + '" aria-pressed="' + (TT.row === i) + '">' + (i + 1) + "番目</button>" : ""; }).join("") + "</div></div>" : "") +
       grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button></p>';
   } else if (t) { var k = Object.keys(t.weeks).sort().pop(); h = "<p>" + md(k) + "の週</p>" + grid5(t.weeks[k], k); }
+  if (TT.err || TT.sets || !t) $("ttin").open = true;
   $("ttpre").innerHTML = h;
 }
 $("ttpaste").addEventListener("input", function () {
@@ -138,6 +186,8 @@ $("tt").addEventListener("click", function (e) {
   if (b.id === "ttx") { table(false); $("cfg").focus({ preventScroll: true }); }
   else if (b.id === "ntprev") noteMove(-1); else if (b.id === "ntnext") noteMove(1);
   else if (!NOTE) return;
+  else if (d.cal) calTap(d.cal);
+  else if (b.id === "calprev" || b.id === "calnext") { CALM = plus(b.id === "calprev" ? plus(CALM + "-01", -1) : plus(CALM + "-01", 31), 0).slice(0, 7); calDraw(); }
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }

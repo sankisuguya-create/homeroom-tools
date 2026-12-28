@@ -289,8 +289,14 @@ function missing(i) {
     return l.b === i && !l.feed && !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
+/* 「欠席」は、登校日の朝に持ち上がり、番号の格子を開いて確かめると、その日は下りる */
+function unseen() { return !!DAY && !DAY.err && DAY.open && !DAY.seen && SEEN !== DAY.today && has("abs"); }
+/* 「時間割」は、あすからの登校日の分が5日を切ると持ち上がり、減るほど高くなる */
+function ttShort() { return DAY && DAY.tt !== null && DAY.tt < 5 ? 5 - DAY.tt : 0; }
 function level(i) {
   var n = NODES[i];
+  if (i === "abs") return unseen() ? 2 : 0;
+  if (i === "tt") return ttShort() ? (DAY.tt ? 1 : 2) : 0;
   if (n.paste) return i === "ros" && BOOT.roster && BOOT.roster.old ? 2 : 0;
   return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros || n.halt ? 2 : n.left ? 1 : 0;
 }
@@ -304,12 +310,13 @@ function why(i) {
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : "", n.halt ? "残りがあるか分かりません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
-  if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) : "きょうはなし";
-  if (n.paste) return i === "tt" ? (BOOT.tt ? "明日の連絡帳を作る" : "時間割はまだ貼っていません") : rosSay();
+  if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : (DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) + (unseen() ? "。" : "") : unseen() ? "" : "きょうはなし") + (unseen() ? "きょうの分をまだ確かめていません" : "");
+  if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "明日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
+  if (i === "tt") return 8 * ttShort();
   return [0, 15, 40][level(i)];
 }
 /* 壁：dir=1 は手前を向く面（箱の側面）、-1 は奥の面（孔の内側） */
@@ -364,47 +371,6 @@ function pit(g, s) {
   g.lineWidth = s.hot ? 2.5 : 1.2;
   g.stroke();
 }
-/* ガラスで封をしたノード（手で写すしかないアプリ）：中身を面より SINK だけ沈め、その上に、つやのあるガラスを面とそろえて張る。
-   面の高さは、ほかのノードと同じ意味（手の要り方）のまま */
-var SINK = 11;
-function under0(id) {
-  return NODES[id].glass && !off[id] ? SINK : 0;
-}
-function pane(g, n, p, h, low) {
-  var a = n.w / 2,
-    c0 = local(n, -a, -a, h),
-    c1 = local(n, a, a, h),
-    gr = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]),
-    rim = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]);
-  if (h > 0) wall(g, p, Math.max(0, low), h, 1, function (v) { return "rgba(190,216,245," + (0.2 + 0.25 * v).toFixed(2) + ")"; });
-  var pale = pal.paper && !n.core; /* 白い盤の淡いノードでは、白いつやが見えない。青みのガラスにする */
-  gr.addColorStop(0, pale ? "rgba(90,130,185,.34)" : "rgba(255,255,255,.2)");
-  gr.addColorStop(0.45, pale ? "rgba(120,160,210,.1)" : "rgba(200,225,255,.05)");
-  gr.addColorStop(1, pale ? "rgba(90,130,185,.28)" : "rgba(200,225,255,.12)");
-  shape(g, p, h);
-  g.fillStyle = gr;
-  g.fill();
-  g.save();
-  g.clip();
-  [[-1, 0.35, 0.2], [0.55, 0.8, 0.12]].forEach(function (s) { /* 斜めのてかり */
-    poly(g, [local(n, a * s[0], -a, h), local(n, a * s[1], -a, h), local(n, a * (s[1] - 1.3), a, h), local(n, a * (s[0] - 1.3), a, h)]);
-    g.closePath();
-    g.fillStyle = "rgba(255,255,255," + (pale ? s[2] * 3 : s[2]) + ")";
-    g.fill();
-  });
-  g.restore();
-  rim.addColorStop(0, pale ? "#8fa9cb" : "#fff");
-  rim.addColorStop(0.5, pale ? "#5d7ba6" : "rgba(170,190,215,.65)");
-  rim.addColorStop(1, pale ? "#7f9bc2" : "rgba(235,243,255,.95)");
-  g.strokeStyle = rim;
-  shape(g, p, h);
-  g.lineWidth = 1.8;
-  g.stroke();
-  if (moving) return;
-  shape(g, round(n, n.w - 9, n.w * 0.17), h);
-  g.lineWidth = 0.8;
-  g.stroke();
-}
 function hole(g, id) {
   var n = NODES[id],
     G = gap(id),
@@ -442,7 +408,7 @@ function block(g, id, lift, small) {
     o = !arr && (off[id] || (n.paste && !has(id))) /* 名簿を貼るまでは、空の孔。配置を変える間は、どれも抜き差しできる駒にする */,
     empty = o || n.out,
     top = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
-    h = top - (empty ? 0 : under0(id)) /* 中身の高さ */,
+    h = top,
     sunk = !empty && h < 0,
     p = round(n, n.w, n.w * 0.2),
     fill = hue(n);
@@ -495,7 +461,7 @@ function block(g, id, lift, small) {
       gr.addColorStop(1, "#050608");
       g.fillStyle = gr;
       g.fill();
-      if (!n.glass || off[id]) {
+      {
       g.save();
       g.clip();
       var gl = g.createLinearGradient(c0[0], c0[1], m[0], m[1]);
@@ -550,7 +516,6 @@ function block(g, id, lift, small) {
   }
   faceOn(g, id, h, small);
   if (sunk) g.restore();
-  if (!empty && under0(id)) pane(g, n, p, top, AIR[id] ? foot : h);
   g.globalAlpha = 1;
 }
 /* ===== ノードの顔 =====
@@ -938,7 +903,7 @@ function ctlAt(X, Y, id, h, big) {
   return s[Math.max(0, Math.min(s.length - 1, Math.floor(((u + 70) / 140) * s.length)))];
 }
 function topH(id) {
-  var h = hgt(id) - under0(id) + (id === sel ? hubLift() || 0 : 0);
+  var h = hgt(id) + (id === sel ? hubLift() || 0 : 0);
   return spread(id) ? h + (2 * gapL(id) * rise * NODES[id].w) / 150 : h;
 }
 /* 何に触れているか：部品 → 面 → 線 */

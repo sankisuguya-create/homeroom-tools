@@ -17,7 +17,7 @@ function every() { /* 台帳のアプリと、先生が足したアプリ */
 function called(id) { var a = every().filter(function (x) { return x.id === id; })[0]; return a ? a.name : ""; }
 function stateOf(a) {
   var s = BOOT.apps[a.id] || {};
-  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? (NODES[a.id].inner ? "校務盤に入っている" : "使っている") : "未接続";
+  return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? (NODES[a.id].inner ? "" : "") : "未接続";
 }
 function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); } /* 待ちの表示 */
 function opt(v, t, now) { return '<option value="' + esc(v) + '"' + (v === now ? " selected" : "") + ">" + esc(t) + "</option>"; }
