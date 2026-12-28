@@ -14,7 +14,7 @@ var D = 285,
   };
 function hue(n) {
   if (n.paste) return n.hue || "#dcc692";
-  return n.core || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
+  return n.shine || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
 /* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
 var NODES = {},
@@ -171,7 +171,8 @@ function zoomed(f) {
       c = (a + b) / 2;
     return Math.max(c - r, Math.min(c + r, v));
   };
-  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.o.x0, BOARD.o.x1), lim(view.at ? view.at[1] : f.y, BOARD.o.y0, BOARD.o.y1)];
+  var d = dockBox(), o = BOARD.o, xs = d.map(function (p) { return p[0]; }).concat(o.x0, o.x1), ys = d.map(function (p) { return p[1]; }).concat(o.y0, o.y1); /* ToDoの小島まで寄れる */
+  view.at = [lim(view.at ? view.at[0] : f.x, Math.min.apply(0, xs), Math.max.apply(0, xs)), lim(view.at ? view.at[1] : f.y, Math.min.apply(0, ys), Math.max.apply(0, ys))];
   f.x = view.at[0];
   f.y = view.at[1];
   f.k *= z;
@@ -423,7 +424,7 @@ function block(g, id, lift, small) {
     fill = hue(n);
   if (!empty) {
     var side = function (v) {
-      if (n.core || fill === "#14161b") {
+      if (n.shine || fill === "#14161b") {
         var q = Math.round(6 + 52 * Math.pow(v, 6));
         return "rgb(" + q + "," + (q + 2) + "," + (q + 7) + ")";
       }
@@ -459,7 +460,7 @@ function block(g, id, lift, small) {
     shape(g, p, h);
     g.fillStyle = fill;
     g.fill();
-    if (n.core) {
+    if (n.shine) {
       var a = n.w / 2,
         c0 = local(n, -a, -a, h),
         c1 = local(n, a, a, h),
@@ -608,8 +609,8 @@ function glyph(g, i, x, y, z, col, w) {
 }
 function tint(id) {
   var n = NODES[id],
-    dark = n.core || (skin === "black" && n.c),
-    acc = n.core ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
+    dark = n.shine || (skin === "black" && n.c),
+    acc = n.shine ? "#f0d79a" : dark ? TINT.neon[n.c][0] : n.tool || n.out ? pal.ink : "#071426";
   return {
     ink: dark ? "#eef2f9" : n.tool || n.out ? pal.ink : "#071426",
     dim: dark ? "rgba(225,232,246,.3)" : n.tool || n.out ? (pal.paper ? "rgba(23,39,63,.32)" : "rgba(238,245,255,.34)") : "rgba(7,20,38,.3)",
@@ -803,7 +804,7 @@ function faceOn(g, id, h, small) {
     }
     if (arr) {
       if (o) g.globalAlpha *= 0.6;
-      glyph(g, id, 0, -16, 82, n.core ? t.ink : t.acc, 1.5);
+      glyph(g, id, 0, -16, 82, n.shine ? t.ink : t.acc, 1.5);
       return;
     }
     if (o) {
@@ -813,7 +814,7 @@ function faceOn(g, id, h, small) {
     }
     if (small) {
       var pl = mode === "plan";
-      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.core ? t.ink : t.acc, 1.7);
+      glyph(g, id, 0, pl ? -16 : 0, pl ? 74 : 92, n.shine ? t.ink : t.acc, 1.7);
       if (pl) {
         g.fillStyle = t.ink;
         g.textAlign = "center";
@@ -834,11 +835,11 @@ function faceOn(g, id, h, small) {
       screen(g, id, t);
       controls(g, id, t, slots(id, id === sel), 30, 32);
     } else if (fc === "icon") {
-      glyph(g, id, 0, -20, 84, n.core ? t.ink : t.acc, 1.4);
+      glyph(g, id, 0, -20, 84, n.shine ? t.ink : t.acc, 1.4);
       if (n.left) pip(g, n.left, t);
       controls(g, id, t, slots(id, id === sel), 34, 28);
     } else if (!spread(id) || rise < 0.05) {
-      glyph(g, id, 0, 0, 100, n.core ? t.ink : t.acc, 1.3);
+      glyph(g, id, 0, 0, 100, n.shine ? t.ink : t.acc, 1.3);
       if (n.left) pip(g, n.left, t);
     }
   });
@@ -880,11 +881,11 @@ function sheets(g, id, h) {
     g.fillStyle = i === 1 ? "rgba(20,24,33,.9)" : "rgba(28,33,45,.94)";
     g.fill();
     g.strokeStyle = i === 2 ? tint(id).acc : "rgba(233,238,248,.5)";
-    if (!n.core && skin !== "black" && n.c) g.strokeStyle = hue(n);
+    if (!n.shine && skin !== "black" && n.c) g.strokeStyle = hue(n);
     g.lineWidth = 1.3;
     g.stroke();
     plane(g, id, a, function () {
-      var c = n.core ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
+      var c = n.shine ? "#f0d79a" : n.c ? TINT.neon[n.c][0] : "#dfe8f6",
         u = { ink: "#eef2f9", dim: "rgba(225,232,246,.32)", acc: c, on: "#141821" };
       if (i === 1) {
         g.translate(0, 20);

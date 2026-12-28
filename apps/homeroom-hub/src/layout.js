@@ -19,7 +19,7 @@ var HubLayout = (function () {
     return n.paste ? 84 : n.tool || (cell && cell[0] === FINE) ? 116 : 150;
   }
   /* 盤の範囲 [左の列, 右の列, 上の段, 下の段]。横2の列だけは、道具を多く並べられるように段が細かい */
-  var AREA = [-2, 2, -1, 1],
+  var AREA = [-1, 2, -1, 1],
     FINE = 2,
     LIMIT = [-8, 8, -4, 4];
   function pos(c) {

@@ -3,7 +3,7 @@
 var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
   lit = null /* 指しているノード */,
-  DOCK = { w: 452, d: 232, far: 96, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
+  DOCK = { w: 452, d: 232, far: 124, node: 180 } /* 横・奥行き・本島との間・ノードの幅 */,
   TWO = [
     { id: "k", name: "児童", c: "#3fe0ff", side: -1 },
     { id: "t", name: "教師", c: "#ff9f43", side: 1 },
@@ -62,23 +62,34 @@ function neon(g, p, h, c, on) {
 }
 /* 台からの出っ張り：残り0は平ら。今日までの物があると、ひときわ高い */
 function rise2(id) { return LEFT && LEFT[id] === 0 ? 0 : pressing(id) ? 48 : URG[id].n1 ? 32 : 22; }
-/* 小島へのコード：本島に載っているアプリ1つに1本を、束ねて並べる（並びは盤の左から）。本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。未登録のアプリの分は、薄い点線 */
+/* 小島へのコード：本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。盤の線と同じ青だけで描き、端子は付け根の帯だけにする
+   [種類（round 丸い線・flat 平たい帯・braid 編み線）, 太さ, 占める幅, たるみ] */
+var CORD = "three", CORDS = {
+  one: [["round", 30, 34, 0.42]],
+  three: [["round", 13, 19, 0.38], ["round", 13, 19, 0.44], ["round", 13, 19, 0.38]],
+  mix: [["round", 5, 9, 0.36], ["flat", 15, 19, 0.4], ["round", 9, 13, 0.46], ["round", 3.4, 7, 0.34], ["round", 3.4, 7, 0.4], ["braid", 7, 11, 0.42]],
+};
 function cords(g) {
-  var o = dock(), z0 = -DOCK.d / 2, w = Math.max(1.6, thick() * 0.62), n = moving ? 6 : 16, gap = STRAND,
-    ids = Object.keys(NODES).filter(function (i) { return !NODES[i].paste && !NODES[i].isle && !NODES[i].out; }).sort(function (a, b) { return NODES[a].x - NODES[b].x || NODES[a].y - NODES[b].y; }), half = ((ids.length - 1) / 2) * gap;
-  function on(u, t) { var q = o.at(u, z0 - DOCK.far * (1 - t)); return P(q[0], q[1], -THICK * (0.42 + 0.4 * Math.sin(Math.PI * t))); }
-  if (!ids.length) return;
-  ids.forEach(function (i, m) {
-    var a = [], u = m * gap - half;
-    for (var j = 0; j <= n; j++) a.push(on(u, j / n));
-    if (!off[i]) { cable(g, a, "cool", w / 0.72, 3 * k); return; }
-    g.setLineDash([5, 5]); g.globalAlpha = 0.55; poly(g, a); g.strokeStyle = pal.line; g.lineWidth = 1.4; g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  var o = dock(), z0 = -DOCK.d / 2, apps = Object.keys(NODES).filter(function (i) { return !NODES[i].paste && !NODES[i].isle && !NODES[i].out; }),
+    set = CORDS[CORD] || apps.map(function () { return ["round", 4, STRAND + 0.6, 0.4]; }), all = set.reduce(function (a, c) { return a + c[2]; }, 0), at = -all / 2,
+    dark = pal.band, lite = pal.paper ? "#a9bbd6" : "#86a5d8", n = moving ? 6 : 18;
+  function on(u, t, sag) { var q = o.at(u, z0 - DOCK.far * (1 - t)); return P(q[0], q[1], -THICK * (0.42 + sag * Math.sin(Math.PI * t))); }
+  function run(u, sag, w, col, dash) {
+    var a = []; for (var j = 0; j <= n; j++) a.push(on(u, j / n, sag));
+    if (dash) g.setLineDash(dash); poly(g, a); g.strokeStyle = col; g.lineWidth = Math.max(0.9, w * k); g.stroke(); g.setLineDash([]);
+  }
+  g.save(); g.lineCap = "butt"; g.lineJoin = "round";
+  set.forEach(function (c) {
+    var u = at + c[2] / 2, w = c[1], r, a = on(u - w / 2 - 1.5, 0, c[3]), b = on(u + w / 2 + 1.5, 0, c[3]), a1 = on(u - w / 2 - 1.5, 0.09, c[3]), b1 = on(u + w / 2 + 1.5, 0.09, c[3]);
+    at += c[2];
+    run(u, c[3], w, moving ? pal.wire : dark); if (moving) return;
+    run(u, c[3], w - 1.4, pal.wire);
+    if (c[0] === "round") run(u - w * 0.2, c[3], w * 0.2, lite);
+    if (c[0] === "flat") for (r = -1; r <= 1; r++) run(u + r * w * 0.25, c[3], 0.9, dark);
+    if (c[0] === "braid") run(u, c[3], w - 1.4, dark, [1.4 * k, 4 * k]);
+    poly(g, [a, b, b1, a1]); g.closePath(); g.fillStyle = dark; g.fill(); /* 付け根の帯 */
   });
-  if (moving) return;
-  /* 本島の側面の差し込み口と、束ねる帯 */
-  g.lineCap = "butt"; g.strokeStyle = pal.band;
-  [[0.02, 9], [0.5, 4]].forEach(function (b) { poly(g, [on(-half - 6, b[0]), on(half + 6, b[0])]); g.lineWidth = Math.max(2, b[1] * k); g.stroke(); });
-  g.lineCap = "round";
+  g.restore();
 }
 /* 本島と反対側の側面に、白いネオンの字。児童も教師も残りが無い時は、消えて管だけがうすく残る */
 function sign(g) {

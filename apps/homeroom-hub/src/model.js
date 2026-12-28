@@ -29,6 +29,7 @@ var HubModel = (function () {
         edge0: a.edge,
         short: a.short || "",
         hue: a.hue || "",
+        shine: !!a.shine,
         mate: a.mate || "",
         read: a.read || "",
         give: !!a.give,
@@ -104,6 +105,7 @@ var HubModel = (function () {
         n.set = true;
       }
       n.core = n.kind === "core";
+      n.shine = n.shine || n.core;
       n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";

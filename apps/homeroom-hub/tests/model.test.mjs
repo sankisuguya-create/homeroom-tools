@@ -52,7 +52,7 @@ test('はじめの一覧：決めた置き場と通り道をそのまま使う',
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt' || l.seat), '名簿・欠席・時間割・席の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
-  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 1 && mess.bends <= 6, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -818.8, x1: 666, y0: -391, y1: 391, area: [-2, 2, -1, 1], o: { x0: -1018.8, x1: 666, y0: -391, y1: 391 } }); }
+  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 1 && mess.bends <= 6, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -533.8, x1: 666, y0: -391, y1: 391, area: [-1, 2, -1, 1], o: { x0: -733.8, x1: 666, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
@@ -126,8 +126,8 @@ function shuffled(area, r) {
   return { area, at, edge: { ros: 'nesw'[Math.floor(r() * 4)] + Math.floor(r() * 5 - 1), tt: 'nesw'[Math.floor(r() * 4)] + Math.floor(r() * 5 - 1) } };
 }
 test('小さなノード：四方の縁のどこにでも付き、相手の島が盤の外の真横に来る。ふさがっている・無い所なら、右の縁の空きへ', () => {
-  const put = (edge, wide) => make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge }, wide), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); assert.equal(new Set(['ros', 'abs', 'tt'].map(i => m.nodes[i].edge)).size, 3); return m.nodes.ros.edge + m.nodes.tt.edge; };
-  const all = base.board.edges.map(e => e.k); assert.equal(all.length, 24);
+  const put = (edge, wide) => make({}, CAT, { area: [-1, 2, -1, 1], at: {}, edge }, wide), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); assert.equal(new Set(['ros', 'abs', 'tt'].map(i => m.nodes[i].edge)).size, 3); return m.nodes.ros.edge + m.nodes.tt.edge; };
+  const all = base.board.edges.map(e => e.k); assert.equal(all.length, 22);
   for (const k of all) for (const t of ['e2', 'w2', 'n0', 's0']) if (k !== t) assert.equal(rows({ ros: k, tt: t }), k + t);
   assert.equal(rows({}), 'w3w1'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0w1');
   { const m = put({}, true); assert.ok(m.board.edges.every(e => e.x - 42 > m.board.x0 && e.x + 42 < m.board.x1 && e.y - 42 > m.board.y0 && e.y + 42 < m.board.y1), '配置を変える間は、四方の縁が盤に載る'); assert.deepEqual([m.nodes.hw.x, m.nodes.ros.x], [base.nodes.hw.x, base.nodes.ros.x]); }
