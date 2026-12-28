@@ -129,7 +129,7 @@ test('小さなノード：四方の縁のどこにでも付き、相手の島�
   const put = (edge, wide) => make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge }, wide), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); assert.equal(new Set(['ros', 'abs', 'tt'].map(i => m.nodes[i].edge)).size, 3); return m.nodes.ros.edge + m.nodes.tt.edge; };
   const all = base.board.edges.map(e => e.k); assert.equal(all.length, 24);
   for (const k of all) for (const t of ['e2', 'w2', 'n0', 's0']) if (k !== t) assert.equal(rows({ ros: k, tt: t }), k + t);
-  assert.equal(rows({}), 'e0e2'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0e2');
+  assert.equal(rows({}), 'e1e3'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0e3');
   { const m = put({}, true); assert.ok(m.board.edges.every(e => e.x - 42 > m.board.x0 && e.x + 42 < m.board.x1 && e.y - 42 > m.board.y0 && e.y + 42 < m.board.y1), '配置を変える間は、四方の縁が盤に載る'); assert.deepEqual([m.nodes.hw.x, m.nodes.ros.x], [base.nodes.hw.x, base.nodes.ros.x]); }
   for (const area of [[-2, 1, -1, 1], [-3, 4, -2, 2], [-2, 2, 0, 0]]) sound(make({}, CAT, { area, at: {}, edge: {} }), String(area), 60);
 });

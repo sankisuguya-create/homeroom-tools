@@ -19,8 +19,8 @@
 var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
-    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e0" },
-    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e1" },
+    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1" },
+    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
@@ -29,7 +29,7 @@ var HUB_CATALOG = {
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool" },
-    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e2", memo: "明日の連絡帳を作ります" },
+    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", memo: "明日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", cell: [2, 2], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 3] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 4] },

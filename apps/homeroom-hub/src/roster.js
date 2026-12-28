@@ -110,7 +110,7 @@ $("ros").addEventListener("submit", function (e) {
 });
 $("ros").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || ROS.busy && b.id !== "rosx") return; var d = b.dataset;
-  if (b.id === "rosx") { roster(false); $("rosb").focus(); }
+  if (b.id === "rosx") { roster(false); $("cfg").focus(); }
   else if (b.id === "roshw") ask("hw", null);
   else if (d.set !== undefined) took2(ROS.sets[+d.set]);
   else if (d.reg) { roster(false); manage(true, d.reg); }

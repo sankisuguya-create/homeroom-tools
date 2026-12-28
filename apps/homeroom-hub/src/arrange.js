@@ -64,7 +64,7 @@ function changes() {
   Object.keys(NODES).forEach(function (i) { if (NODES[i].edge !== arr.was[i]) n++; });
   return n + (String(arr.board.area) !== String(w.area) ? 1 : 0);
 }
-function heads(v) { ["home", "reg", "cfg", "now"].forEach(function (i) { $(i).disabled = v; }); }
+function heads(v) { document.querySelector("header").hidden = v; } /* 配置を変えている間は、角の三角もしまう */
 
 function arrangeOn() {
   sel = open = hover = hot = null; leaving = false;

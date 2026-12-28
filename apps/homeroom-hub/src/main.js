@@ -195,9 +195,10 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); flip(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
-  else if (b.id === "flip") { if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
-  else if (b.id === "absb") { flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
+  else if (b.id === "home") { panel(false); view = { yaw: homeYaw() + (BACK && MIR ? 180 : 0), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if ("turn" in d) flip(!BACK);
+  else if (b.id === "flip") { panel(false); if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
+  else if (b.id === "absb") { panel(false); flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
   else if (d.page) todo(d.page);
   else if ("tt" in d) table(true);
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
@@ -214,7 +215,7 @@ document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
   if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
-  else if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
+  else if (!$("ros").hidden) { roster(false); $("cfg").focus(); } else if (!$("apps").hidden) { manage(false); $("cfg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });
 $("keys").addEventListener("focusout", function () { hover = null; go(); });
@@ -225,7 +226,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { get spinning() { return !!SPIN; }, corners: function () { return corners().map(function (c) { return P(c[0], c[1], skin0()); }); }, spin: function (q) { /* 回る途中の1こまで止めて見る */ SPINS = q < 0.9 ? 1e9 : 0.95; tw = q; go(); }, gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

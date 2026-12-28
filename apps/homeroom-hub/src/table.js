@@ -135,7 +135,7 @@ function noteWin(print) {
 }
 $("tt").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset; e.stopPropagation();
-  if (b.id === "ttx") { table(false); $("flip").focus({ preventScroll: true }); }
+  if (b.id === "ttx") { table(false); $("cfg").focus({ preventScroll: true }); }
   else if (b.id === "ntprev") noteMove(-1); else if (b.id === "ntnext") noteMove(1);
   else if (!NOTE) return;
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }

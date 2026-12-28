@@ -78,7 +78,7 @@ $("rows").addEventListener("submit", function (e) { e.preventDefault(); save(); 
 $("rows").addEventListener("change", function (e) { if (e.target.name === "into") grab(); });
 $("apps").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
-  if (b.id === "appsx") { manage(false); $("reg").focus(); }
+  if (b.id === "appsx") { manage(false); $("cfg").focus(); }
   else if (b.id === "add") { editing = "new"; draft = { kind: "send", links: [] }; list(); $("rows").querySelector("form").scrollIntoView({ block: "center" }); $("rows").querySelector("input").focus({ preventScroll: true }); }
   else if (b.id === "bulkgo") bulk();
   else if (b.id === "share") {

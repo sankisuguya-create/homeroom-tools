@@ -132,7 +132,7 @@ function turn(w, quiet) {
   $("pg" + was).animate([{ transform: "none", opacity: 1 }, { transform: "scale(.985)", opacity: 0.75 }, { transform: "none", opacity: 1 }], { duration: 190 });
 }
 function todo(w, abs) {
-  if (!w) { if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("flip").focus({ preventScroll: true }); return; }
+  if (!w) { if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
   if (!calm) $("deck").animate([{ transform: "scale(.94)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });

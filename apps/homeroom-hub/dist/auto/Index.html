@@ -12,7 +12,10 @@ body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a
 html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;font-weight:700;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 8px;border-bottom:1px dashed var(--line);font-size:14px;color:var(--sub)}header button{color:var(--ink);padding:0 8px}
+/* 上の帯は置かず、画面の角の三角に、左＝名前、右＝設定だけを収める（角がいちばん図の邪魔にならない） */
+header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}
+#brand{position:absolute;left:0;top:0;width:136px;height:136px;margin:0;padding:8px 0 0 8px;display:flex;gap:6px;align-items:flex-start;font-size:15px;line-height:28px;white-space:nowrap;color:var(--ink);background:var(--card);clip-path:polygon(0 0,100% 0,0 100%)}#brand img{width:28px;height:28px}
+#cfg{position:absolute;right:0;top:0;width:104px;height:104px;border:0;border-radius:0;padding:12px;display:flex;justify-content:flex-end;align-items:flex-start;pointer-events:auto;background:var(--card);clip-path:polygon(0 0,100% 0,100% 100%)}#cfg svg{width:32px;height:32px;border-radius:50%}#cfg:hover{background:var(--line)}#cfg:active{background:var(--ink);color:var(--bg)}#cfg:focus-visible svg{outline:3px solid var(--hot);outline-offset:2px}
 .seg{display:flex;align-items:center}.seg span{margin-right:8px}.seg button{border-radius:0;margin-left:-2px}.seg button:nth-of-type(1){border-radius:10px 0 0 10px;margin:0}.seg button:last-child{border-radius:0 10px 10px 0}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}#back{cursor:pointer;touch-action:none;transition:opacity .3s}#hub{pointer-events:none}#ui,#keys{z-index:2}
 .near #back{opacity:.34}.plan #back{opacity:.13}
@@ -24,12 +27,11 @@ header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 8px;bo
 #mid{position:absolute;transform:translateX(-50%);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 24px)}#mid button{background:var(--card)}#mid button.main{background:var(--ink)}.sr{position:absolute!important;width:1px;height:1px;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;opacity:0}#mid .nm{font-size:19px;font-weight:700;flex-basis:auto;align-self:center;order:1}#mid .nm~button{order:2}#mid .nm img{width:28px;height:28px;vertical-align:-7px;margin-right:8px}#mid .lv2{font-weight:700;color:var(--hot)}#mid .sub{font-size:14px;color:var(--sub)}#mid p{flex-basis:100%;text-align:center;margin:0}
 #keys button{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;opacity:0}
 #toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 16px;font-weight:700}#toast:empty{display:none}
-.mini u{text-decoration:none}@media(max-width:760px){.mini u{display:none}.mini{font-size:14px}header .seg span{display:none}}
-header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-items:center;justify-content:center;gap:8px;width:128px;padding:0 12px}header>button{width:112px;padding:0;white-space:nowrap}#cfg[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+.mini u{text-decoration:none}@media(max-width:760px){.mini u{display:none}.mini{font-size:14px}}
 #panel{position:absolute;right:8px;top:8px;z-index:5;width:384px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 12px 12px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.3)}#panel[hidden]{display:none}.ph{display:flex;align-items:center;justify-content:space-between}.ph h2{font-size:16px;margin:0}.ph button{border:0;width:44px;padding:0}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.row .seg span{margin:0}#panel .seg{width:224px;flex:none}#panel .seg button{flex:1 1 0;padding:0;font-size:14px;white-space:nowrap}#panel p{margin:4px 0 8px;font-size:14px;color:var(--sub)}#panel>button{width:100%}
-@media(max-width:760px){header{gap:4px;padding:4px}header .seg button{width:auto;padding:0 5px}header .seg svg{display:none}header>button{width:auto;min-width:44px;padding:0 5px}#panel{top:auto;bottom:8px;max-height:62%}}
+@media(max-width:760px){#panel{top:auto;bottom:8px;max-height:72%}}
 [hidden]{display:none!important}
-#now{border-color:transparent;font-weight:400;color:var(--sub)}#reg[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+#panel #now{width:100%;margin-bottom:8px;border-color:transparent;font-weight:400;color:var(--sub)}.menu{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.menu button{padding:0;white-space:nowrap}
 #first,#stop{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 24px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center}#first p{margin:0}#stop{bottom:auto;top:12px;z-index:8;border-color:var(--bad);color:var(--bad);font-weight:700}
 #toast{z-index:9;max-width:calc(100% - 24px)}
 .full{position:absolute;inset:0;z-index:4;overflow:auto;background:var(--bg);padding:8px 12px 40px}.full .in{max-width:760px;margin:0 auto}.full h2{font-size:19px;margin:0}.full ul{list-style:none;margin:0;padding:0}.full li{border-bottom:1px dashed var(--line)}
@@ -37,23 +39,21 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 .full form{display:grid;gap:12px;padding:6px 10px 18px 52px}.full label{display:grid;gap:4px;font-size:14px;color:var(--sub)}.full input,.full select,#paste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%;min-width:0}.full :is(input,select,textarea):focus-visible{outline:3px solid var(--hot);outline-offset:1px}
 .full .sub{margin:0;font-size:14px;color:var(--sub)}.full .fld{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0;font-size:14px}.full fieldset{border:1px dashed var(--line);border-radius:12px;margin:0;padding:8px 12px 12px;display:grid;gap:8px;justify-items:start}.full legend{font-size:14px;color:var(--sub);padding:0 6px}.full .lk{display:grid;grid-template-columns:1fr 1fr 1.2fr 44px;width:100%;gap:6px}.full .lk button{padding:0}
 #err,#probe,#bulk{font-size:14px;color:var(--hot);font-weight:700}#paste{min-height:110px;padding:8px 10px;resize:vertical}.tools{display:grid;gap:10px;margin:12px 0}.tools details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}.tools summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}.tools details>*:not(summary){margin:0 0 12px}
-@media(max-width:760px){header{overflow-x:auto}header>*{flex:none}header button{white-space:nowrap}#now{display:none}.full form{padding-left:10px}.full .lk{grid-template-columns:1fr 1fr}.full .lk button{grid-column:2;justify-self:end;width:44px}}
+@media(max-width:760px){.full form{padding-left:10px}.full .lk{grid-template-columns:1fr 1fr}.full .lk button{grid-column:2;justify-self:end;width:44px}}
 @media(max-width:760px){.many .mini:not(.wait):not(.fail):not(.did) small{display:none}}
-#brand{display:flex;align-items:center;gap:8px;margin:0 8px 0 4px;font-size:18px;color:var(--ink);white-space:nowrap}#brand img{width:36px;height:36px}@media(max-width:760px){#brand{display:none}}
 .full .fld>button{min-width:128px}.full .tools .fld>button{width:232px;padding:0 8px;white-space:nowrap}
 .ldots{display:inline-block;width:1.6em;text-align:left}.ldots::after{content:'';animation:ldots 1.2s steps(1,end) infinite}
 @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.ldots::after{animation:none;content:'...'}#back{transition:none}}
-#lay{position:absolute;inset:0;z-index:3;touch-action:none}.arr #first,.arr #keys{display:none}header button:disabled{opacity:.4;cursor:default}#panel .row>button{width:224px;flex:none}
+#lay{position:absolute;inset:0;z-index:3;touch-action:none}.arr #first,.arr #keys{display:none}
 .cell{position:absolute;min-height:0;padding:0;border:2px dashed transparent;border-radius:20%;touch-action:none;display:grid;place-items:center}.cell.has{cursor:grab}.cell.isl{pointer-events:none}.cell:hover:not(:disabled){background:rgba(127,165,220,.22)}.cell:active{background:rgba(127,165,220,.36)}.cell[aria-pressed=true]{border:3px solid var(--hot);background:none!important}.cell[aria-pressed=true]>span{display:none}.cell:disabled{opacity:.25;cursor:default}.cell>span{display:block;position:absolute;bottom:3px;left:0;right:0;font-size:12px;line-height:1.1;text-align:center;color:#eef2f9;text-shadow:0 1px 2px #000;pointer-events:none;z-index:1}.cell.tight>span{top:100%;bottom:auto;left:-20px;right:-20px;color:var(--ink);text-shadow:none}.cell.tight.up>span{top:auto;bottom:100%}.cell.held{z-index:2;pointer-events:none;cursor:grabbing;background:none!important;border-color:transparent!important}.cell.held>span{display:none}.cell.into{border:3px solid var(--hot);background:rgba(220,198,146,.3)}
 .edge{position:absolute;transform:translate(-50%,-50%);display:flex;gap:8px}.edge.v{flex-direction:column}.edge button{width:44px;padding:0;font-size:20px;line-height:1;background:var(--card)}#lay button:disabled{cursor:default}.edge button:disabled{opacity:.35}
 #bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}#bar p{margin:0 8px 0 0;font-size:15px;width:400px}#bar button{width:128px;padding:0;white-space:nowrap}#bar button:disabled{opacity:.4;cursor:default}
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
 #lay[inert]>:not(#bar){opacity:.45}
 .full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#ros form{flex-wrap:wrap}#ros form input.w{width:200px}#ros form input.d{width:168px}#ros form select{min-height:44px}#rosone h3{margin:12px 0 0}#ros .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#onesay,#yearsay{font-weight:700;color:var(--hot);min-height:24px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
-ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}#rosb[aria-expanded=true]{background:var(--ink);color:var(--bg)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
+ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
 /* 盤の裏：ToDo。2枚のページを重ね、奥のページは背（見出し）だけがのぞく。児童は左、教師は右 */
-#absb,#flip{white-space:nowrap}#flip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #todo{--kc:#3fe0ff;--tc:#ff9f43;--pg:#131b2c;--pi:#eef3fb;--ps:#a9b6cc;--pl:#33415e;position:absolute;inset:0;z-index:4;background:rgba(5,9,18,.62);display:flex;justify-content:center;align-items:stretch;padding:16px;color:var(--pi)}
 #deck{position:relative;width:min(904px,100%);min-width:0}
 .pg{--c:var(--kc);position:absolute;top:0;bottom:0;left:0;right:72px;border-radius:20px;background:var(--pg);border:2px solid var(--c);display:flex;z-index:1}
@@ -96,9 +96,9 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 #ntgym{display:flex;align-items:center;justify-content:space-between;padding:0 12px}#ntgym i{position:relative;width:44px;height:24px;border-radius:12px;border:2px solid currentColor;box-sizing:border-box}#ntgym i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:currentColor;transition:transform .1s}#ntgym[aria-checked=true] i{background:var(--ink)}#ntgym[aria-checked=true] i::after{transform:translateX(20px);background:var(--card)}
 /* ▲ src/style.css ここまで ▲ */
 </style>
-<header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="absb">欠席</button><button id="flip">ToDo</button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
+<header><h1 id="brand"><img alt="">校務盤</h1><button id="cfg" aria-label="設定" title="設定" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6.600"/></svg></button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="row"><span>盤の配置</span><button id="move">配置を変える</button></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="menu"><button id="flip">ToDo</button><button id="absb">欠席</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="move">配置を変える</button><button id="home">もとの角度</button></div><button id="now" hidden title="もう一度読む"></button><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <details id="rosone" hidden><summary>転入・転出を1人だけ入れる</summary><div id="oneout"></div></details>
@@ -136,8 +136,8 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
-    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e0" },
-    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e1" },
+    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1" },
+    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
@@ -146,7 +146,7 @@ var HUB_CATALOG = {
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool" },
-    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e2", memo: "明日の連絡帳を作ります" },
+    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", memo: "明日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", cell: [2, 2], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 3] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 4] },
@@ -594,8 +594,10 @@ var HubLayout = (function () {
       if (s === "s") b.y1 = line.s + 52;
     };
     /* 先生が選んだ所を先に取る。ふさがっている・盤に無い所なら、右の縁の上から空いている所へ */
-    [true, false].forEach(function (set) {
+    /* 先生が決めた所 → はじめの所 → 空いている所、の順に決める */
+    [2, 1, 0].forEach(function (set) {
       pets.forEach(function (id) {
+        if (set === 2 && nodes[id].want === nodes[id].edge0) return;
         var n = nodes[id],
           to = b.edges.filter(function (e) {
             return !taken[e.k] && (!set || e.k === n.want);
@@ -1279,7 +1281,7 @@ function setCam() {
   CT = Math.cos(b);
   if (cam.tilt > 89.9) CT = 0;
   k = cam.k;
-  quarter = Math.round(cam.yaw / 90) * 90;
+  quarter = SPIN ? (cam.tilt < 0 ? SPIN.qb : SPIN.qf) : Math.round(cam.yaw / 90) * 90; /* 回っている間は、字の向きを盤に付けたまま */
   tc = Math.cos((cam.yaw - quarter) * RAD);
   ts = Math.sin((cam.yaw - quarter) * RAD);
 }
@@ -1373,6 +1375,8 @@ function homeYaw() {
 }
 function fly(now) {
   goal = target();
+  SPIN = null;
+  ROLL = 0;
   if (now || calm) {
     for (var i in goal) cam[i] = goal[i];
     tw = 1;
@@ -1961,9 +1965,11 @@ function controls(g, id, t, q, y, h) {
 function plane(g, id, h, f) {
   var n = NODES[id],
     q = P(n.x, n.y, h),
-    z = (k * Q * n.w) / 150;
+    z = (k * n.w) / 150;
   g.save();
-  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
+  g.setTransform(Q, 0, 0, Q, 0, 0);
+  if (g === gb) rolled(g);
+  g.transform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0], q[1]);
   f(tint(id));
   g.restore();
 }
@@ -2646,6 +2652,7 @@ function drawBack(time) {
     c.clearRect(0, 0, W, H);
     c.globalAlpha = 1;
     c.lineJoin = c.lineCap = "round";
+    rolled(c);
   });
   var X0 = BOARD.x0,
     X1 = BOARD.x1,
@@ -2698,6 +2705,7 @@ function drawBack(time) {
   }
   g.stroke();
   g.restore();
+  drawCorners(g);
   drawIsles(g);
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -3051,10 +3059,13 @@ function tick(t) {
   last = t;
   raf = 0;
   if (tw < 1) {
-    tw = Math.min(1, tw + dt / 0.42);
+    tw = Math.min(1, tw + dt / (SPIN ? SPINS : 0.42));
     var e = 1 - Math.pow(1 - tw, 3);
-    for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
+    if (SPIN) spinAt(tw);
+    else for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
     if (tw >= 1) {
+      SPIN = null;
+      ROLL = 0;
       for (i in goal) cam[i] = goal[i];
       setCam();
       if (sel && !leaving) lift();
@@ -3206,8 +3217,8 @@ function render() {
   $("keys").innerHTML = sel || arr
     ? ""
     : BACK
-      ? TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
-    : Object.keys(NODES)
+      ? '<button data-turn="">表へ返す</button>' + TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
+    : '<button data-turn="">裏返す</button>' + Object.keys(NODES)
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
@@ -3692,6 +3703,8 @@ B.addEventListener("pointermove", function (e) {
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect();
+      if (SPIN) return;
+      if (!sel) pointCorner(e.clientX - r.left, e.clientY - r.top);
       if (BACK) {
         var u = underAt(e.clientX - r.left, e.clientY - r.top);
         if (u !== lit) { lit = u; go(); }
@@ -3725,6 +3738,7 @@ B.addEventListener("pointermove", function (e) {
   if (!drag.on) {
     drag.on = true;
     hover = null;
+    corner = -1;
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
@@ -3737,13 +3751,21 @@ B.addEventListener("pointerup", function (e) {
   drag = null;
   if (d && d.on) go();
   if (!d || d.on) return;
-  var r = B.getBoundingClientRect();
-  if (BACK) {
-    var u = underAt(e.clientX - r.left, e.clientY - r.top);
-    if (u) todo(u);
+  var r = B.getBoundingClientRect(),
+    X = e.clientX - r.left,
+    Y = e.clientY - r.top;
+  if (SPIN) {
+    flip(!BACK, toward(X, Y)); /* 回っている途中でも、押せばそこから返る */
     return;
   }
-  var f = probe(e.clientX - r.left, e.clientY - r.top);
+  if (BACK) {
+    var u = underAt(X, Y);
+    if (u) todo(u);
+    else knock(X, Y);
+    return;
+  }
+  var f = probe(X, Y);
+  if (!sel && (!f || (f.l && !f.cut)) && knock(X, Y)) return;
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
     return;
@@ -3830,31 +3852,13 @@ function two() {
   var w = Math.min(330, (BOARD.x1 - BOARD.x0) * 0.3);
   TWO.forEach(function (n) {
     n.w = w;
-    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * w * 0.72;
+    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * (MIR ? -1 : 1) * w * 0.72;
     n.y = (BOARD.y0 + BOARD.y1) / 2;
   });
   return TWO;
 }
-function flip(v) {
-  if (v === BACK) return;
-  BACK = v;
-  lit = hover = hot = seam = null;
-  sel = open = null;
-  leaving = false;
-  view = { yaw: homeYaw(), tilt: v ? -58 : HOME.tilt };
-  render();
-  fly();
-  counts();
-}
 /* 裏の面に、裏返らない向きで描く。中の座標は、ノードの幅を150とした時の物 */
-function flat(g, n, h, f) {
-  var q = P(n.x, n.y, h),
-    z = (k * Q * n.w) / 150;
-  g.save();
-  g.setTransform(tc * z, ts * ST * z, ts * z, -tc * ST * z, q[0] * Q, q[1] * Q);
-  f();
-  g.restore();
-}
+function flat(g, n, h, f) { onto(g, n.x, n.y, h, (k * n.w) / 150, f); }
 function neon(g, p, h, c, on) {
   /* ぼかしを使わず、太さを変えて重ねる（軽い） */
   [[16, 0.1], [9, 0.22], [3, 1]].forEach(function (x) {
@@ -3895,6 +3899,7 @@ function drawUnder(g, bd) {
   for (var y = BOARD.y0 + 74; y < BOARD.y1; y += 74) { a = P(BOARD.x0, y, -THICK); b = P(BOARD.x1, y, -THICK); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
   g.stroke();
   g.restore();
+  drawCorners(g);
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
     var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, h = THICK + (left === 0 ? 0 : on ? 34 : 24), p = round(n, n.w, n.w * 0.16);
     if (left === 0) { unlit(g, n, p, on); return; }
@@ -3932,6 +3937,121 @@ function underAt(X, Y) {
   return (TWO.filter(function (n) { return Math.abs(x - n.x) <= n.w / 2 + 12 && Math.abs(y - n.y) <= n.w / 2 + 12; })[0] || { id: null }).id;
 }
 /* ▲ src/under.js ここまで ▲ */
+/* ▼ src/turn.js から。直すのは src のほう ▼ */
+/* 盤を裏返す：四隅の印か、盤の外を押すと、そこを叩いたように、その向きへ回る。
+   押した所が奥へ沈み、反対側が起き上がる。仕上がりは、いつもの見下ろす向きにそろえる。
+   途中の姿勢は「向き yaw・傾き tilt・画面の中の回転 roll」に分け、roll は画板ごと回して描く（面や壁の描き方は変えなくてよい） */
+var SPIN = null /* 回っている間だけ { a 始めの姿勢, u 叩いた向き, d 仕上げの回転, qf・qb 表と裏の字の向き } */,
+  ROLL = 0,
+  MIR = false /* 裏の盤を、左右でなく上下を入れ替えて見ている（字と左右の並びは、いつも同じに見せる） */,
+  SPINS = 0.95 /* 秒 */,
+  corner = -1 /* 指している四隅の印 */;
+GLYPH.turn = new Path2D("M4 9.500C5.500 6.500 8.500 5 12 5c3.200 0 6 1.300 7.600 3.600M20 4.500v4.300h-4.300M20 14.500C18.500 17.500 15.500 19 12 19c-3.200 0-6-1.300-7.600-3.600M4 19.500v-4.300h4.300M3 12h18");
+function mul(a, b) { return a.map(function (r) { return [0, 1, 2].map(function (j) { return r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]; }); }); }
+function flipOver(a) { return [0, 1, 2].map(function (i) { return [a[0][i], a[1][i], a[2][i]]; }); }
+/* 姿勢の行列。行は、画面の右・画面の下・手前 */
+function pose(yaw, tilt, roll) {
+  var c = Math.cos(yaw * RAD), s = Math.sin(yaw * RAD), S = Math.sin(tilt * RAD), T = Math.cos(tilt * RAD), p = Math.cos(roll), q = Math.sin(roll);
+  return mul([[p, -q, 0], [q, p, 0], [0, 0, 1]], [[c, -s, 0], [s * S, c * S, -T], [s * T, c * T, S]]);
+}
+/* 画面の中の向き u の側を、奥へ t だけ回す */
+function push(u, t) {
+  var c = Math.cos(t), s = Math.sin(t), x = u[0], y = u[1];
+  return [[1 + (c - 1) * x * x, (c - 1) * x * y, s * x], [(c - 1) * x * y, 1 + (c - 1) * y * y, s * y], [-s * x, -s * y, c]];
+}
+/* 回転 m の、軸と角 */
+function axis(m) {
+  var v = [m[2][1] - m[1][2], m[0][2] - m[2][0], m[1][0] - m[0][1]], n = Math.hypot(v[0], v[1], v[2]);
+  return { t: Math.atan2(n, m[0][0] + m[1][1] + m[2][2] - 1), v: n < 1e-9 ? [0, 0, 1] : v.map(function (x) { return x / n; }) };
+}
+function about(v, t) {
+  var c = Math.cos(t), s = Math.sin(t), d = 1 - c, x = v[0], y = v[1], z = v[2];
+  return [[c + x * x * d, x * y * d - z * s, x * z * d + y * s], [y * x * d + z * s, c + y * y * d, y * z * d - x * s], [z * x * d - y * s, z * y * d + x * s, c + z * z * d]];
+}
+function near90(yaw) { return Math.round(yaw / 90) * 90; }
+/* v＝裏へ回すか、u＝叩いた向き（画面の中の、長さ1）。無ければ手前の縁 */
+function flip(v, u) {
+  if (v === BACK) return;
+  u = u || [0, 1];
+  var was = SPIN, roll = ROLL, qf = was ? was.qf : near90(cam.yaw), qb = was ? was.qb : near90(cam.yaw), yaw = cam.yaw, best = null;
+  BACK = v;
+  lit = hover = hot = seam = null; corner = -1;
+  sel = open = null;
+  leaving = false;
+  /* 裏の盤は点対称なので、半回転ちがう2通りの見え方がある。叩いた向きから素直に着く方を選ぶ */
+  [0, 1].forEach(function (h) {
+    var a = pose(yaw + (v ? 0 : h * 180), cam.tilt, roll), e = homeYaw() + (v ? h * 180 : 0), d = axis(mul(pose(e, v ? -58 : HOME.tilt, 0), flipOver(mul(push(u, Math.PI), a))));
+    if (!best || d.t < best.d.t) best = { a: a, d: d, h: h, e: e };
+  });
+  if (v) { MIR = !!best.h; qb = near90(best.e); }
+  else { if (best.h) { MIR = !MIR; qb += 180; cam.yaw += 180; } qf = near90(best.e); }
+  view = { yaw: best.e, tilt: v ? -58 : HOME.tilt };
+  render();
+  fly();
+  if (!calm) SPIN = { a: best.a, u: u, d: best.d, qf: qf, qb: qb };
+  counts();
+}
+/* 回っている途中の姿勢を cam に入れる。q＝進み（0〜1）。はじめは叩いた向きだけに回り、後から仕上げの向きへ寄る */
+function spinAt(q) {
+  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
+  ["x", "y", "sx", "sy", "k", "f"].forEach(function (i) { cam[i] = from[i] + (goal[i] - from[i]) * e; });
+  cam.k *= 1 - 0.12 * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
+  cam.tilt = Math.atan2(m[2][2], T) / RAD;
+  if (T > 1e-6) { cam.yaw = Math.atan2(m[2][0], m[2][1]) / RAD; ROLL = Math.atan2(m[0][2], -m[1][2]); }
+}
+/* 画板を、盤の真ん中のまわりに回す。以後の描画は全部その中 */
+function rolled(g) {
+  if (!ROLL) return;
+  g.translate(cam.sx, cam.sy); g.rotate(ROLL); g.translate(-cam.sx, -cam.sy);
+}
+/* 盤の面に張り付いた座標（z＝1目の画素）で描く。裏の面では、裏返らない向きにする */
+function onto(g, x, y, h, z, f) {
+  var q = P(x, y, h), s = cam.tilt < 0 ? -1 : 1;
+  g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); rolled(g);
+  g.transform(tc * z, ts * ST * z, -s * ts * z, s * tc * ST * z, q[0], q[1]);
+  f(); g.restore();
+}
+/* 四隅の印 */
+function corners() {
+  var i = 27;
+  return [[BOARD.x1 - i, BOARD.y1 - i], [BOARD.x0 + i, BOARD.y1 - i], [BOARD.x0 + i, BOARD.y0 + i], [BOARD.x1 - i, BOARD.y0 + i]];
+}
+function skin0() { return cam.tilt < 0 ? -THICK : 0; }
+function drawCorners(g) {
+  if (arr || sel) return;
+  var back = cam.tilt < 0, z = Math.max(34, 20 / k);
+  corners().forEach(function (c, i) {
+    onto(g, c[0], c[1], skin0(), k, function () {
+      if (i === corner) { g.beginPath(); g.arc(0, 0, z * 0.78, 0, 7); g.fillStyle = back ? "#24314d" : pal.card; g.fill(); }
+      glyph(g, "turn", 0, 0, z, i === corner ? (back ? "#f2f6ff" : pal.ink) : back ? "#8391ab" : pal.sub, 1.9);
+    });
+  });
+}
+function cornerAt(X, Y) {
+  var h = skin0(), best = -1, bd = 24;
+  corners().forEach(function (c, i) { var q = P(c[0], c[1], h), d = Math.hypot(q[0] - X, q[1] - Y); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+/* 盤と離れ島の外か。縁の近くの押しまちがいで回らないよう、少し余らせる */
+function outside(X, Y) {
+  var h = skin0(), a = (X - cam.sx) / k, b = ((Y - cam.sy) / k + h * CT) / ST, x = a * C + b * SN + cam.x, y = -a * SN + b * C + cam.y, m = 12 / k;
+  if (x > BOARD.x0 - m && x < BOARD.x1 + m && y > BOARD.y0 - m && y < BOARD.y1 + m) return false;
+  return cam.tilt < 0 || !Object.keys(NODES).some(function (i) { var n = NODES[i], r = n.w / 2 + 30; return n.isle && Math.abs(x - n.x) < r && Math.abs(y - n.y) < r; });
+}
+function toward(X, Y) { var x = X - cam.sx, y = Y - cam.sy, n = Math.hypot(x, y); return n < 1 ? [0, 1] : [x / n, y / n]; }
+/* 印か、盤の外を押した時。押した向きへ裏返す */
+function knock(X, Y) {
+  if (cornerAt(X, Y) < 0 && !outside(X, Y)) return false;
+  if (!$("panel").hidden) { panel(false); return true; } /* 設定を開いている時は、閉じるだけ */
+  flip(!BACK, toward(X, Y));
+  return true;
+}
+function pointCorner(X, Y) {
+  var c = cornerAt(X, Y);
+  if (c === corner) return;
+  corner = c; B.title = c < 0 ? "" : BACK ? "表へ返す" : "裏返す（ToDo）"; go();
+}
+/* ▲ src/turn.js ここまで ▲ */
 /* ▼ src/isle.js から。直すのは src のほう ▼ */
 /* 離れ島：手で写すアプリは、盤とつながっていないので、盤の外の、盤と同じ高さの台に1つずつ乗せる。
    島から縁の小さなノードへ渡す橋が、手で写す仕事1つ。写してあれば矢印の入った橋、まだなら点線の空の橋 */
@@ -4027,7 +4147,7 @@ function changes() {
   Object.keys(NODES).forEach(function (i) { if (NODES[i].edge !== arr.was[i]) n++; });
   return n + (String(arr.board.area) !== String(w.area) ? 1 : 0);
 }
-function heads(v) { ["home", "reg", "cfg", "now"].forEach(function (i) { $(i).disabled = v; }); }
+function heads(v) { document.querySelector("header").hidden = v; } /* 配置を変えている間は、角の三角もしまう */
 
 function arrangeOn() {
   sel = open = hover = hot = null; leaving = false;
@@ -4272,7 +4392,7 @@ $("rows").addEventListener("submit", function (e) { e.preventDefault(); save(); 
 $("rows").addEventListener("change", function (e) { if (e.target.name === "into") grab(); });
 $("apps").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
-  if (b.id === "appsx") { manage(false); $("reg").focus(); }
+  if (b.id === "appsx") { manage(false); $("cfg").focus(); }
   else if (b.id === "add") { editing = "new"; draft = { kind: "send", links: [] }; list(); $("rows").querySelector("form").scrollIntoView({ block: "center" }); $("rows").querySelector("input").focus({ preventScroll: true }); }
   else if (b.id === "bulkgo") bulk();
   else if (b.id === "share") {
@@ -4408,7 +4528,7 @@ $("ros").addEventListener("submit", function (e) {
 });
 $("ros").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || ROS.busy && b.id !== "rosx") return; var d = b.dataset;
-  if (b.id === "rosx") { roster(false); $("rosb").focus(); }
+  if (b.id === "rosx") { roster(false); $("cfg").focus(); }
   else if (b.id === "roshw") ask("hw", null);
   else if (d.set !== undefined) took2(ROS.sets[+d.set]);
   else if (d.reg) { roster(false); manage(true, d.reg); }
@@ -4607,7 +4727,7 @@ function turn(w, quiet) {
   $("pg" + was).animate([{ transform: "none", opacity: 1 }, { transform: "scale(.985)", opacity: 0.75 }, { transform: "none", opacity: 1 }], { duration: 190 });
 }
 function todo(w, abs) {
-  if (!w) { if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("flip").focus({ preventScroll: true }); return; }
+  if (!w) { if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
   if (!calm) $("deck").animate([{ transform: "scale(.94)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });
@@ -4841,7 +4961,7 @@ function noteWin(print) {
 }
 $("tt").addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b) return; var d = b.dataset; e.stopPropagation();
-  if (b.id === "ttx") { table(false); $("flip").focus({ preventScroll: true }); }
+  if (b.id === "ttx") { table(false); $("cfg").focus({ preventScroll: true }); }
   else if (b.id === "ntprev") noteMove(-1); else if (b.id === "ntnext") noteMove(1);
   else if (!NOTE) return;
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
@@ -5049,9 +5169,10 @@ document.addEventListener("click", function (e) {
   else if (b.id === "move") { panel(false); flip(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
-  else if (b.id === "flip") { if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
-  else if (b.id === "absb") { flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
+  else if (b.id === "home") { panel(false); view = { yaw: homeYaw() + (BACK && MIR ? 180 : 0), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if ("turn" in d) flip(!BACK);
+  else if (b.id === "flip") { panel(false); if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
+  else if (b.id === "absb") { panel(false); flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
   else if (d.page) todo(d.page);
   else if ("tt" in d) table(true);
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
@@ -5068,7 +5189,7 @@ document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
   if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
-  else if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
+  else if (!$("ros").hidden) { roster(false); $("cfg").focus(); } else if (!$("apps").hidden) { manage(false); $("cfg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });
 $("keys").addEventListener("focusout", function () { hover = null; go(); });
@@ -5079,7 +5200,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { get spinning() { return !!SPIN; }, corners: function () { return corners().map(function (c) { return P(c[0], c[1], skin0()); }); }, spin: function (q) { /* 回る途中の1こまで止めて見る */ SPINS = q < 0.9 ? 1e9 : 0.95; tw = q; go(); }, gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

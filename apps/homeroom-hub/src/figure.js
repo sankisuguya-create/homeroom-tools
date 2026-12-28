@@ -300,6 +300,7 @@ function drawBack(time) {
     c.clearRect(0, 0, W, H);
     c.globalAlpha = 1;
     c.lineJoin = c.lineCap = "round";
+    rolled(c);
   });
   var X0 = BOARD.x0,
     X1 = BOARD.x1,
@@ -352,6 +353,7 @@ function drawBack(time) {
   }
   g.stroke();
   g.restore();
+  drawCorners(g);
   drawIsles(g);
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
@@ -705,10 +707,13 @@ function tick(t) {
   last = t;
   raf = 0;
   if (tw < 1) {
-    tw = Math.min(1, tw + dt / 0.42);
+    tw = Math.min(1, tw + dt / (SPIN ? SPINS : 0.42));
     var e = 1 - Math.pow(1 - tw, 3);
-    for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
+    if (SPIN) spinAt(tw);
+    else for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
     if (tw >= 1) {
+      SPIN = null;
+      ROLL = 0;
       for (i in goal) cam[i] = goal[i];
       setCam();
       if (sel && !leaving) lift();
@@ -860,8 +865,8 @@ function render() {
   $("keys").innerHTML = sel || arr
     ? ""
     : BACK
-      ? TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
-    : Object.keys(NODES)
+      ? '<button data-turn="">表へ返す</button>' + TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
+    : '<button data-turn="">裏返す</button>' + Object.keys(NODES)
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
@@ -1346,6 +1351,8 @@ B.addEventListener("pointermove", function (e) {
   if (!drag) {
     if (e.pointerType === "mouse") {
       var r = B.getBoundingClientRect();
+      if (SPIN) return;
+      if (!sel) pointCorner(e.clientX - r.left, e.clientY - r.top);
       if (BACK) {
         var u = underAt(e.clientX - r.left, e.clientY - r.top);
         if (u !== lit) { lit = u; go(); }
@@ -1379,6 +1386,7 @@ B.addEventListener("pointermove", function (e) {
   if (!drag.on) {
     drag.on = true;
     hover = null;
+    corner = -1;
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
@@ -1391,13 +1399,21 @@ B.addEventListener("pointerup", function (e) {
   drag = null;
   if (d && d.on) go();
   if (!d || d.on) return;
-  var r = B.getBoundingClientRect();
-  if (BACK) {
-    var u = underAt(e.clientX - r.left, e.clientY - r.top);
-    if (u) todo(u);
+  var r = B.getBoundingClientRect(),
+    X = e.clientX - r.left,
+    Y = e.clientY - r.top;
+  if (SPIN) {
+    flip(!BACK, toward(X, Y)); /* 回っている途中でも、押せばそこから返る */
     return;
   }
-  var f = probe(e.clientX - r.left, e.clientY - r.top);
+  if (BACK) {
+    var u = underAt(X, Y);
+    if (u) todo(u);
+    else knock(X, Y);
+    return;
+  }
+  var f = probe(X, Y);
+  if (!sel && (!f || (f.l && !f.cut)) && knock(X, Y)) return;
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
     return;

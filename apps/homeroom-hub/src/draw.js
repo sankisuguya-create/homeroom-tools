@@ -118,7 +118,7 @@ function setCam() {
   CT = Math.cos(b);
   if (cam.tilt > 89.9) CT = 0;
   k = cam.k;
-  quarter = Math.round(cam.yaw / 90) * 90;
+  quarter = SPIN ? (cam.tilt < 0 ? SPIN.qb : SPIN.qf) : Math.round(cam.yaw / 90) * 90; /* 回っている間は、字の向きを盤に付けたまま */
   tc = Math.cos((cam.yaw - quarter) * RAD);
   ts = Math.sin((cam.yaw - quarter) * RAD);
 }
@@ -212,6 +212,8 @@ function homeYaw() {
 }
 function fly(now) {
   goal = target();
+  SPIN = null;
+  ROLL = 0;
   if (now || calm) {
     for (var i in goal) cam[i] = goal[i];
     tw = 1;
@@ -800,9 +802,11 @@ function controls(g, id, t, q, y, h) {
 function plane(g, id, h, f) {
   var n = NODES[id],
     q = P(n.x, n.y, h),
-    z = (k * Q * n.w) / 150;
+    z = (k * n.w) / 150;
   g.save();
-  g.setTransform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0] * Q, q[1] * Q);
+  g.setTransform(Q, 0, 0, Q, 0, 0);
+  if (g === gb) rolled(g);
+  g.transform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0], q[1]);
   f(tint(id));
   g.restore();
 }

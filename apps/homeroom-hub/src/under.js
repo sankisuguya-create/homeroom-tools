@@ -15,31 +15,13 @@ function two() {
   var w = Math.min(330, (BOARD.x1 - BOARD.x0) * 0.3);
   TWO.forEach(function (n) {
     n.w = w;
-    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * w * 0.72;
+    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * (MIR ? -1 : 1) * w * 0.72;
     n.y = (BOARD.y0 + BOARD.y1) / 2;
   });
   return TWO;
 }
-function flip(v) {
-  if (v === BACK) return;
-  BACK = v;
-  lit = hover = hot = seam = null;
-  sel = open = null;
-  leaving = false;
-  view = { yaw: homeYaw(), tilt: v ? -58 : HOME.tilt };
-  render();
-  fly();
-  counts();
-}
 /* 裏の面に、裏返らない向きで描く。中の座標は、ノードの幅を150とした時の物 */
-function flat(g, n, h, f) {
-  var q = P(n.x, n.y, h),
-    z = (k * Q * n.w) / 150;
-  g.save();
-  g.setTransform(tc * z, ts * ST * z, ts * z, -tc * ST * z, q[0] * Q, q[1] * Q);
-  f();
-  g.restore();
-}
+function flat(g, n, h, f) { onto(g, n.x, n.y, h, (k * n.w) / 150, f); }
 function neon(g, p, h, c, on) {
   /* ぼかしを使わず、太さを変えて重ねる（軽い） */
   [[16, 0.1], [9, 0.22], [3, 1]].forEach(function (x) {
@@ -80,6 +62,7 @@ function drawUnder(g, bd) {
   for (var y = BOARD.y0 + 74; y < BOARD.y1; y += 74) { a = P(BOARD.x0, y, -THICK); b = P(BOARD.x1, y, -THICK); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
   g.stroke();
   g.restore();
+  drawCorners(g);
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
     var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, h = THICK + (left === 0 ? 0 : on ? 34 : 24), p = round(n, n.w, n.w * 0.16);
     if (left === 0) { unlit(g, n, p, on); return; }

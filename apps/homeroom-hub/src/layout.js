@@ -175,8 +175,10 @@ var HubLayout = (function () {
       if (s === "s") b.y1 = line.s + 52;
     };
     /* 先生が選んだ所を先に取る。ふさがっている・盤に無い所なら、右の縁の上から空いている所へ */
-    [true, false].forEach(function (set) {
+    /* 先生が決めた所 → はじめの所 → 空いている所、の順に決める */
+    [2, 1, 0].forEach(function (set) {
       pets.forEach(function (id) {
+        if (set === 2 && nodes[id].want === nodes[id].edge0) return;
         var n = nodes[id],
           to = b.edges.filter(function (e) {
             return !taken[e.k] && (!set || e.k === n.want);
