@@ -16,7 +16,7 @@ const make = (ver, at, text) => ({ rel: { ver, at, files: Object.fromEntries(NAM
 const small = tag => ({ 'server.js': `function hubOpen_(){ return HtmlService.createHtmlOutput(hubFile_("Index")); } function apiWho(x){ return "${tag}" + (x || ""); } function secret_(){ return 1; }`, 'Index.html': '校務盤 ' + tag, 'Clock.html': 'c' + tag, 'Group.html': 'g' + tag });
 // 網・一時保存・プロパティは、何回開いても残る。GAS の中の変数は、開くたびに消える
 function world(...sets) {
-  const w = { main: sets.at(-1), sets: Object.fromEntries(sets.map(s => [s.rel.ver, s])), cache: {}, props: {}, got: [], down: {}, big: 0 };
+  const w = { main: sets.at(-1), sets: Object.fromEntries(sets.map(s => [s.rel.ver, s])), cache: {}, props: {}, got: [], down: {}, big: 0, trips: 0, bytes: 0, zips: 0 };
   const bytes = b => [...b].map(x => x > 127 ? x - 256 : x), blob = b => ({ getBytes: () => bytes(b), getDataAsString: () => b.toString('utf8'), b }), buf = a => typeof a === 'string' ? Buffer.from(a, 'utf8') : Buffer.from(a.map(x => x & 255));
   const reply = (code, t = '') => ({ getResponseCode: () => code, getContentText: () => t });
   const net = url => {
@@ -30,12 +30,12 @@ function world(...sets) {
     const ctx = vm.createContext({
       console: { log: s => (w.log = (w.log || '') + s + '\n'), error: () => {} },
       UrlFetchApp: { fetch: (u, o) => { assert.deepEqual(Object.keys(o), ['muteHttpExceptions']); return net(u); }, fetchAll: l => l.map(o => { assert.deepEqual(Object.keys(o).sort(), ['muteHttpExceptions', 'url']); return net(o.url); }) },
-      CacheService: { getScriptCache: () => ({ get: k => w.cache[k] ?? null, getAll: l => Object.fromEntries(l.filter(k => k in w.cache).map(k => [k, w.cache[k]])), put: (k, v) => put(w.cache, k, v, 1e5), putAll: o => Object.keys(o).forEach(k => put(w.cache, k, o[k], 1e5)), remove: k => delete w.cache[k] }) },
+      CacheService: { getScriptCache: () => ({ get: k => { w.trips++; w.bytes += (w.cache[k] || '').length; return w.cache[k] ?? null; }, getAll: l => { const o = Object.fromEntries(l.filter(k => k in w.cache).map(k => [k, w.cache[k]])); w.trips++; w.bytes += Object.values(o).join('').length; return o; }, put: (k, v) => put(w.cache, k, v, 1e5), putAll: o => Object.keys(o).forEach(k => put(w.cache, k, o[k], 1e5)), remove: k => delete w.cache[k] }) },
       PropertiesService: { getScriptProperties: () => ({ getProperty: k => w.props[k] ?? null, getProperties: () => ({ ...w.props }), setProperty: (k, v) => put(w.props, k, v, 9216), setProperties: o => Object.keys(o).forEach(k => put(w.props, k, o[k], 9216)), deleteProperty: k => delete w.props[k] }), getUserProperties: () => ({ getProperties: () => ({}) }) },
       LockService: { getScriptLock: () => ({ tryLock: () => !w.busy, releaseLock: () => {} }) },
       ScriptApp: { getService: () => ({ getUrl: () => 'http://hub.test/' }) },
       HtmlService: { createHtmlOutput: s => ({ s, getContent: () => s, setTitle() { return this; }, addMetaTag() { return this; }, setFaviconUrl() { return this; } }) },
-      Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => bytes(crypto.createHash('sha256').update(t, 'utf8').digest()), newBlob: d => blob(buf(d)), gzip: b => blob(zlib.gzipSync(b.b)), ungzip: b => blob(zlib.gunzipSync(b.b)), base64Encode: b => buf(b).toString('base64'), base64Decode: s => bytes(Buffer.from(s, 'base64')) },
+      Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => bytes(crypto.createHash('sha256').update(t, 'utf8').digest()), newBlob: d => blob(buf(d)), gzip: b => blob(zlib.gzipSync(b.b)), ungzip: b => { w.zips++; return blob(zlib.gunzipSync(b.b)); }, base64Encode: b => buf(b).toString('base64'), base64Decode: s => bytes(Buffer.from(s, 'base64')) },
     });
     vm.runInContext(loader, ctx); const r = ctx[f](...a); return r && r.getContent ? r.getContent() : r;
   };
@@ -61,6 +61,22 @@ test('新しい版が出たら替わる。開いたままの画面は、その�
   w.down = {}; for (let i = 0; i < 19; i++) { const v = String(i).padStart(2, '0') + 'd'.repeat(38); w.sets[v] = w.main = make(v, `2026-12-27T${String(i + 3).padStart(2, '0')}:00:00Z`, small('v' + i)); w.later(); w.run('doGet'); }
   assert.equal(w.run('hubCall', B, 'apiWho'), '2'); assert.throws(() => w.run('hubCall', A, 'apiWho'), /開き直して/);
   assert.equal(JSON.parse(w.props.HUB_LIST).length, 20);
+});
+test('画面からの呼び出しは、サーバー側だけを取り出す（直す前：毎回、往復5回・ファイル4つ・全部の画面）', () => {
+  const w = world(make(A, '2026-12-27T01:00:00Z', REAL)), count = f => { w.trips = w.bytes = w.zips = 0; f(); return [w.trips, w.zips, w.bytes]; };
+  w.run('doGet'); w.got.length = 0; const kept = Object.entries(w.cache).filter(([k]) => k !== 'hub:rel').reduce((n, [, v]) => n + v.length, 0);
+  const c = count(() => { try { w.run('hubCall', A, 'apiStatus', [[]]); } catch (e) { assert.match(String(e), /formatDate/); } }), o = count(() => w.run('doGet')), k = count(() => w.run('doGet', { parameter: { app: 'clock' } }));
+  if (process.env.HUB_COUNT) console.log('往復・解凍・読む量', { 呼び出し: c, 開く: o, 時計: k, 全部: kept });
+  assert.deepEqual(c.slice(0, 2), [1, 1]); assert.ok(c[2] < kept * 0.3, c[2] + '／' + kept);
+  assert.deepEqual(o.slice(0, 2), [2, 2]); assert.deepEqual(k.slice(0, 2), [3, 2]); assert.deepEqual(w.got, []);
+});
+test('一時保存から一部だけ消えても、足りない分だけを取り直して開ける', () => {
+  const w = world(one()); w.run('doGet'); const key = n => 'hub:' + w.sets[A].rel.files[n];
+  for (const n of ['server.js', 'Index.html']) { delete w.cache[key(n) + ':0']; w.got.length = 0; assert.equal(w.run('doGet'), '校務盤 1'); assert.deepEqual(w.got.map(u => u.split('/').at(-1)), [n]); }
+  delete w.cache[key('Clock.html')]; w.got.length = 0; assert.equal(w.run('hubCall', A, 'apiWho'), '1'); assert.deepEqual(w.got, []); // 使わない画面が消えていても、呼び出しは止まらない
+  // 画面のファイルだけが取れない時も、同じ版の写しで開く
+  const r = world(make(A, '2026-12-27T01:00:00Z', REAL)); r.run('doGet'); delete r.cache['hub:' + r.sets[A].rel.files['Clock.html']]; r.down = { cdn: 1 };
+  assert.match(r.run('doGet', { parameter: { app: 'clock' } }), /<title>教室の時計/);
 });
 test('指紋の合わない物は動かさず、最後に動いた版で開く', () => {
   const w = world(one()); w.run('doGet'); const t = two(); t.text = { ...t.text, 'server.js': 'function hubOpen_(){ throw new Error("改変") }' };

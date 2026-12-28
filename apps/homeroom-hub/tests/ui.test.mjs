@@ -70,6 +70,19 @@ console.log('自動でつながった時（「ハブ連携」シート）');
   books[ID3]['ハブ連携'].push(['止めた', 'css', '12番が<b>違います']); await p.evaluate(() => document.querySelector('#now').click()); await wait(p); await p.click('.mini[data-l="css>x1"]'); ok('止まった時は、理由が見える', /1件も書かずに止まっています.*12番が<b>違います/.test(await p.textContent('#note')), await p.textContent('#note'));
   ok('ハブは1件も書いていない', !g.wrote.length); ok('エラーなし', !errors.length, errors); await close(); }
 
+console.log('様子を読む速さ：スプレッドシート1冊ずつを、同時に頼む');
+{ const pr = urls(ALL); pr.app_css = JSON.stringify({ url: 'https://example.com/css', sheet: ID2 }); pr.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x', sheet: ID3, links: [{ to: 'css', dir: 'from', what: '名簿' }] });
+  const books = structuredClone(linked), g = gas(pr, books), { p, errors, close } = await open(browser, g);
+  // 返事を手で返せるようにして、頼み方と、届いた順の出方を見る
+  await p.evaluate(() => { const real = google.script.run, make = (y, z) => ({ withSuccessHandler: f => make(f, z), withFailureHandler: f => make(y, f), hubCall: (v, name, a) => { const box = { name, a }; real.withSuccessHandler(r => { box.go = () => y(r); box.no = () => z(new Error('時間切れ')); held.push(box); }).hubCall(v, name, a); } }); window.held = []; google.script.run = make(); });
+  const again = async () => { await p.evaluate(() => { held.length = 0; document.querySelector('#now').click(); }); await wait(p, 300); }, give = (id, how = 'go') => p.evaluate(([i, h]) => held.find(x => x.name === 'apiStatus' && x.a[0].some(a => a.id === i))[h](), [id, how]), txt = () => p.textContent('#now'), left = () => p.evaluate(() => [HUB_TEST.NODES.hw.left, HUB_TEST.LINKS['css>x1'].st, HUB_TEST.NODES.x1.err || '']);
+  await again(); const q = await p.evaluate(() => held.filter(x => x.name === 'apiStatus').map(x => x.a[0].map(a => a.id).sort().join()).sort());
+  ok('1冊に1回ずつ、同じ冊のアプリはまとめて頼む', q.join('/') === 'css/hw,once/x1', q);
+  books[ID3]['ハブ連携'][4][2] = '7'; books[ID2]['ハブ連携'][1][2] = '8'; await give('css'); await give('hw'); ok('読み直しは、そろうまで前の様子のまま（新旧を混ぜない）', /読んでいます/.test(await txt()) && String(await left()) === '3,wait,', await left()); await give('x1'); ok('そろうと、時刻が出る', /9:30 の様子/.test(await txt()), await txt());
+  await again(); await give('css'); await give('hw'); await give('x1', 'no'); ok('1冊だけ読めない時は、その冊だけ「読めない」にし、ほかは出す', /9:30 の様子/.test(await txt()) && (await left())[0] === 3 && /時間切れ/.test((await left())[2]), await left());
+  await again(); for (const i of ['css', 'hw', 'x1']) await give(i, 'no'); ok('全部読めない時は、前の様子を残して知らせる', (await txt()) === '読めません' && (await left())[0] === 3, [await txt(), await left()]);
+  ok('エラーなし', !errors.length, errors); await close(); }
+
 console.log('足す・まとめる・しまう・消す');
 { const g = gas(), { p, errors, close } = await open(browser, g);
   const at = () => p.evaluate(() => Object.fromEntries(Object.values(HUB_TEST.NODES).map(n => [n.id, [n.x, n.y]]))), was = await at();
