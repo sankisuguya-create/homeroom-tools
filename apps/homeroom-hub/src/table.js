@@ -174,29 +174,40 @@ var TTU = null;
 function ttPut(b, w, rows, row, say, undo) {
   var was = NOTE.tt && NOTE.tt.weeks[w] || null; if (b.disabled) return; b.disabled = true; busy(b, "保存中");
   call("apiTtSave", [{ week: w, rows: rows, row: row }], function (t) {
-    NOTE.tt = t; TT = { sets: null, row: 0, week: w, err: "" }; TTU = undo ? null : { week: w, rows: was, row: t ? t.row : row, say: say }; BOOT.tt = !!t;
+    NOTE.tt = t; TT = { sets: null, row: 0, week: w, err: "", saved: rows && !undo ? w : "" }; TTU = undo ? null : { week: w, rows: was, row: t ? t.row : row, say: say }; BOOT.tt = !!t;
     noteDraw(true); $("ntsay").textContent = say; rebuild(); dayRead();
   }, function (t) { TT = { sets: null, row: 0, week: w, err: t }; ttDraw(); TT.err = ""; });
 }
+/* 次に貼る週：まだ貼っていない、いちばん近い週（木・金と週末は、次の週から） */
+function ttNext() {
+  var t = NOTE.tt, ws = ttWeeks(), from = plus(monOf(NOTE.today), dayOf(NOTE.today) >= 4 || dayOf(NOTE.today) === 0 ? 7 : 0), can = ws.filter(function (w) { return w >= from; });
+  return can.filter(function (w) { return !t || !t.weeks[w]; })[0] || can[0] || ws[0];
+}
+/* ◀▶ は貼る前から、貼ってある週も、まだの週も送れる。出ている週＝貼ると入る週 */
 function ttDraw() {
-  var t = NOTE && NOTE.tt, h = "";
+  if (!NOTE) return;
+  var t = NOTE.tt, h = "", ws = ttWeeks(), has = function (w) { return !!(t && t.weeks[w]); };
+  if (!TT.sets && t) ws = ws.concat(Object.keys(t.weeks).filter(function (w) { return ws.indexOf(w) < 0; })).sort();
+  if (ws.indexOf(TT.week) < 0) TT.week = ttNext();
+  var w = TT.week, sat = TT.saved === w && !TT.sets;
+  $("ttwk").innerHTML = '<span class="wt">貼る週</span>' + stepper(ws, w, function (m) { return TT.sets && has(m) ? "貼り替える" : has(m) ? "貼ってある" : "まだ貼っていない"; });
   if (TT.err) h = '<p class="bad">' + esc(TT.err) + "</p>";
   else if (TT.sets) {
-    var n = TT.sets.filter(Boolean).length, opts = stepper(ttWeeks(), TT.week, function (m) { return t && t.weeks[m] ? "貼り替える" : "まだ貼っていない週"; });
-    h = '<div class="fld"><span>どの週か</span>' + opts + "</div>" +
-      (n > 1 ? '<div class="fld"><span>自分の組は上から</span><div class="seg">' + TT.sets.map(function (s, i) { return s ? '<button type="button" data-ttr="' + i + '" aria-pressed="' + (TT.row === i) + '">' + (i + 1) + "番目</button>" : ""; }).join("") + "</div></div>" : "") +
-      grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button><button type="button" id="ttno">やめる</button></p>';
-  } else if (t) { var ks = Object.keys(t.weeks).sort(), k = t.weeks[TT.week] ? TT.week : nearWeek(t, monOf(NOTE.date)); h = stepper(ks, k, function () { return ""; }) + grid5(t.weeks[k], k) + '<p class="fld"><button type="button" data-ttdel="' + k + '">この週を消す</button></p>'; }
-  if (TTU && !TT.sets) h += '<p class="fld"><span role="status">' + esc(TTU.say) + '</span><button type="button" id="ttundo">元に戻す</button></p>';
+    var n = TT.sets.filter(Boolean).length;
+    h = (n > 1 ? '<div class="fld"><span>自分の組は上から</span><div class="seg">' + TT.sets.map(function (s, i) { return s ? '<button type="button" data-ttr="' + i + '" aria-pressed="' + (TT.row === i) + '">' + (i + 1) + "番目</button>" : ""; }).join("") + "</div></div>" : "") +
+      grid5(TT.sets[TT.row], w) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button><button type="button" id="ttno">やめる</button></p>';
+  } else if (has(w)) h = grid5(t.weeks[w], w) + '<p class="fld"><button type="button" data-ttdel="' + w + '">この週を消す</button></p>';
+  if (TTU && !TT.sets) h = '<p class="fld"><span role="status">' + esc(TTU.say) + (sat && !has(ttNext()) ? "。続けて貼ると、" + md(ttNext()) + "の週に入ります" : "") + '</span><button type="button" id="ttundo">元に戻す</button></p>' + h;
   if (TT.err || TT.sets || !t) $("ttin").open = true;
   $("ttpre").innerHTML = h; lifts();
 }
 $("ttpaste").addEventListener("input", function () {
   var text = this.value; this.value = ""; if (!text.trim() || !NOTE) return; var r = HubTable.read(text), t = NOTE.tt, c = BOOT.roster ? BOOT.roster.cls - 1 : 0;
-  TT = { sets: r.err ? null : r.sets, err: r.err, row: 0, week: "" };
-  if (TT.sets) { var want = t ? t.row : c; TT.row = TT.sets[want] ? want : TT.sets.indexOf(TT.sets.filter(Boolean)[0]); /* 初めの週：まだ貼っていない、いちばん近い週（木・金と週末は、次の週から）。続けて貼ると、1週ずつ先へ進む */
-    var ws = ttWeeks(), from = plus(monOf(NOTE.today), dayOf(NOTE.today) >= 4 || dayOf(NOTE.today) === 0 ? 7 : 0), can = ws.filter(function (w) { return w >= from; }); TT.week = can.filter(function (w) { return !t || !t.weeks[w]; })[0] || can[0] || ws[0]; }
-  ttDraw();
+  /* 覚えた直後に続けて貼る時は、次の週へ進む。ほかは、出ている週に入れる（過ぎた週には貼れない） */
+  var w = TT.week && TT.week !== TT.saved && ttWeeks().indexOf(TT.week) >= 0 ? TT.week : ttNext();
+  TT = { sets: r.err ? null : r.sets, err: r.err, row: 0, week: w };
+  if (TT.sets) { var want = t ? t.row : c; TT.row = TT.sets[want] ? want : TT.sets.indexOf(TT.sets.filter(Boolean)[0]); }
+  ttDraw(); TT.err = "";
 });
 ["nthw", "ntit"].forEach(function (i) { $(i).addEventListener("input", function () { if (!NOTE) return; NOTE.more[i === "nthw" ? "hw" : "it"] = this.value; noteDraw(false); noteKeep(); }); });
 function noteWin(print) {
@@ -214,9 +225,9 @@ $("tt").addEventListener("click", function (e) {
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }
-  else if (d.ttw) { TT.week = d.ttw; ttDraw(); var wb = $(b.id); if (wb && !wb.disabled) wb.focus({ preventScroll: true }); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }
+  else if (d.ttw) { TT.week = d.ttw; TT.saved = ""; ttDraw(); var wb = $(b.id); if (wb && !wb.disabled) wb.focus({ preventScroll: true }); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }
   else if (b.id === "ttok") ttPut(b, TT.week, TT.sets[TT.row], TT.row, md(TT.week) + "の週の時間割を覚えました");
-  else if (b.id === "ttno") { TT = { sets: null, row: 0, week: "", err: "" }; ttDraw(); }
+  else if (b.id === "ttno") { TT = { sets: null, row: 0, week: TT.week, err: "" }; ttDraw(); }
   else if (d.ttdel) ttPut(b, d.ttdel, null, 0, md(d.ttdel) + "の週の時間割を消しました");
   else if (b.id === "ttundo") ttPut(b, TTU.week, TTU.rows, TTU.row, md(TTU.week) + "の週を元に戻しました", true);
 });
