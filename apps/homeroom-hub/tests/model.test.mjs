@@ -164,3 +164,6 @@ test('しまったアプリの席に別のアプリを置いてから戻して�
   const m = make({}, CAT, { area: [-2, 2, -1, 1], at: { note: [1, 1], x9: [1, 0] } });
   assert.deepEqual([...m.nodes.note.cell], [1, 1]); assert.notDeepEqual([...m.nodes.base.cell], [1, 1]); sound(m, '席の取り合い', 60);
 });
+test('名簿と欠席は、線で結ぶ。どの縁に置いても、線はアプリの上を通らない', () => {
+  for (const abs of ['e2', 'e4', 'w2', 'n0', 's3']) { const m = make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge: { abs } }), t = m.ties.find(x => x.a === 'abs'); assert.equal(t.b, 'ros'); assert.ok(t.raw.length > 1, abs); sound(m, abs, 60); }
+});

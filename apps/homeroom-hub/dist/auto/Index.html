@@ -98,7 +98,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><button id="cfg" aria-label="設定" title="設定" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6.600"/></svg></button></header>
 
-<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="menu"><button id="flip">ToDo</button><button id="absb">欠席</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="move">配置を変える</button><button id="home">もとの角度</button></div><button id="now" hidden title="もう一度読む"></button><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
+<div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="cfgx" aria-label="閉じる">✕</button></div><div class="menu"><button id="flip">ToDo</button><button id="absb">欠席</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="move">配置を変える</button><button id="home">もとの角度</button></div><button id="now" hidden title="もう一度読む"></button><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-spin">盤の裏返し</span><div class="seg" role="group" aria-labelledby="c-spin"><button data-spin="1">1回転</button><button data-spin="2">2回転</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
 <details id="rosin"><summary>名簿を貼る・貼り直す</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」を押し、下の枠を押して Ctrl＋V。使うのは番号・氏名・よみ・性別・メールだけです。Excelの名簿でも、見出しごとコピーすれば貼れます</p><p class="sub">4月は、校務システムの全校の名簿（CSSに貼るのと同じ表）をそのまま貼ります。学習BASEの全学級が一度に入れ替わります。住所・電話などの列は、読まずに捨てます</p><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><p class="fld"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button></p></details>
 <details id="rosone" hidden><summary>転入・転出を1人だけ入れる</summary><div id="oneout"></div></details>
@@ -123,6 +123,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=名簿のもと（黒いつやの板） / paste=縁に付く小さなノード（名簿・時間割を貼る所と、欠席を入れる所） / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
            beside … そのアプリから手で写す物の、置き場の小さなノード。盤の縁（edge＝e右 w左 n上 s下 と番号）に付き、相手のアプリは盤の外の離れ島に乗る。縁のどこに付くかは、先生が「配置を変える」で選ぶ
+           short … 小さなノードの面に書く短い名前 / hue … その色。児童にあたる名簿と欠席は、似た暖かい色にする / mate … 2本の細い線で結ぶ、仲間のノード
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
@@ -136,8 +137,8 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
-    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1" },
-    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2" },
+    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1", hue: "#dcc692" },
+    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2", short: "欠席", mate: "ros", hue: "#ecab78" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
@@ -146,7 +147,7 @@ var HUB_CATALOG = {
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool" },
-    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", memo: "明日の連絡帳を作ります" },
+    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", hue: "#bdb6f2", memo: "明日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", cell: [2, 2], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 3] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 4] },
@@ -266,6 +267,9 @@ var HubModel = (function () {
         same: a.same || "",
         beside: a.beside || "",
         edge0: a.edge,
+        short: a.short || "",
+        hue: a.hue || "",
+        mate: a.mate || "",
         read: a.read || "",
         give: !!a.give,
         feed: !!(a.give || a.feed),
@@ -343,6 +347,7 @@ var HubModel = (function () {
       n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";
+      n.mate = n.mate && !own(went, n.mate) ? real(n.mate) : "";
       n.beside = n.beside && !own(went, real(n.beside)) ? real(n.beside) : "";
       n.c = n.tool || n.out || n.paste ? "" : n.kind;
       nodes[id] = n;
@@ -1129,10 +1134,10 @@ var HubLayout = (function () {
       b = place(nodes, model.links, board && board.area);
     model.ties = Object.keys(nodes)
       .filter(function (i) {
-        return nodes[i].bond && nodes[nodes[i].bond];
+        return nodes[nodes[i].bond || nodes[i].mate];
       })
       .map(function (i) {
-        return { a: i, b: nodes[i].bond };
+        return { a: i, b: nodes[i].bond || nodes[i].mate };
       });
     route(nodes, model.links, b, model.ties);
     if (wide) ["e", "w", "n", "s"].forEach(b.rim);
@@ -1176,7 +1181,7 @@ var D = 285,
     clay: { send: ["#3f97e8", "#3f97e8"], tie: ["#f5b8d6", "#f5b8d6"], learn: ["#c7e58a", "#c7e58a"] },
   };
 function hue(n) {
-  if (n.paste) return "#dcc692";
+  if (n.paste) return n.hue || "#dcc692";
   return n.core || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
 /* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
@@ -1981,7 +1986,14 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      glyph(g, id, 0, 0, 104, has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      var ink = has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
+      glyph(g, id, 0, arr ? 0 : -19, arr ? 104 : 86, ink, 1.7);
+      if (arr) return; /* 配置を変える間は、名前を孔の下に出す */
+      g.fillStyle = ink;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "700 30px " + FONT;
+      g.fillText(n.short || n.name, 0, 45);
       return;
     }
     if (arr) {
@@ -2548,7 +2560,7 @@ function lineOn(g, l, time) {
     var bend = l.gap + l.curl * CURL[CURL.length - 1][0];
     cable(g, trace(l, 0, l.cut - bend).concat(torn(l, -1)), "bad", w, 3 * k);
     cable(g, torn(l, 1).reverse().concat(trace(l, l.cut + bend, l.L)), "bad", w, 3 * k);
-    if (l.lead) {
+    if (l.lead && !SPIN) {
       var r = stand(l);
       if (l.st === "fail") cross(g, r.mid);
       else bang(g, r, [r.x, P(l.mark[0], l.mark[1], 0)[1]]);
@@ -2763,7 +2775,7 @@ function drawBack(time) {
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
-      tag(g, i);
+      if (!NODES[i].paste) tag(g, i); /* 小さなノードは、面に名前がある */
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
@@ -3059,7 +3071,7 @@ function tick(t) {
   last = t;
   raf = 0;
   if (tw < 1) {
-    tw = Math.min(1, tw + dt / (SPIN ? SPINS : 0.42));
+    tw = Math.min(1, tw + dt / (STOP ? 1e9 : SPIN ? SPIN.s : 0.42));
     var e = 1 - Math.pow(1 - tw, 3);
     if (SPIN) spinAt(tw);
     else for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;
@@ -3944,7 +3956,9 @@ function underAt(X, Y) {
 var SPIN = null /* 回っている間だけ { a 始めの姿勢, u 叩いた向き, d 仕上げの回転, qf・qb 表と裏の字の向き } */,
   ROLL = 0,
   MIR = false /* 裏の盤を、左右でなく上下を入れ替えて見ている（字と左右の並びは、いつも同じに見せる） */,
-  SPINS = 0.95 /* 秒 */,
+  TURNS = 1 /* 1＝そのまま裏へ、2＝もう1周してから裏へ（設定で選ぶ） */,
+  SPINS = [0, 0.95, 1.5] /* 回る長さ（秒） */,
+  STOP = false /* 試験で、途中の1こまを見る時だけ */,
   corner = -1 /* 指している四隅の印 */;
 GLYPH.turn = new Path2D("M4 9.500C5.500 6.500 8.500 5 12 5c3.200 0 6 1.300 7.600 3.600M20 4.500v4.300h-4.300M20 14.500C18.500 17.500 15.500 19 12 19c-3.200 0-6-1.300-7.600-3.600M4 19.500v-4.300h4.300M3 12h18");
 function mul(a, b) { return a.map(function (r) { return [0, 1, 2].map(function (j) { return r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]; }); }); }
@@ -3988,14 +4002,14 @@ function flip(v, u) {
   view = { yaw: best.e, tilt: v ? -58 : HOME.tilt };
   render();
   fly();
-  if (!calm) SPIN = { a: best.a, u: u, d: best.d, qf: qf, qb: qb };
+  if (!calm) SPIN = { n: TURNS * 2 - 1, s: SPINS[TURNS], a: best.a, u: u, d: best.d, qf: qf, qb: qb };
   counts();
 }
 /* 回っている途中の姿勢を cam に入れる。q＝進み（0〜1）。はじめは叩いた向きだけに回り、後から仕上げの向きへ寄る */
 function spinAt(q) {
-  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
+  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * SPIN.n * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
   ["x", "y", "sx", "sy", "k", "f"].forEach(function (i) { cam[i] = from[i] + (goal[i] - from[i]) * e; });
-  cam.k *= 1 - 0.12 * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
+  cam.k *= 1 - (SPIN.n > 1 ? 0.22 : 0.12) * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
   cam.tilt = Math.atan2(m[2][2], T) / RAD;
   if (T > 1e-6) { cam.yaw = Math.atan2(m[2][0], m[2][1]) / RAD; ROLL = Math.atan2(m[0][2], -m[1][2]); }
 }
@@ -5134,22 +5148,22 @@ function refresh(force) {
 }
 
 /* 見た目の設定：先生ごとに、アカウントの側で覚える */
-var LOOK = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"] }, keepT;
+var LOOK = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"], spin: ["1", "2"] }, keepT;
 function look(o) {
   var v = function (x) { return LOOK[x].indexOf(o[x]) >= 0 ? o[x] : LOOK[x][0]; };
-  iconFace = v("btn"); face = v("face") === "icon" ? iconFace : "screen"; tags = v("tags"); mode = v("mode"); skin = v("skin"); flow = v("flow");
+  iconFace = v("btn"); face = v("face") === "icon" ? iconFace : "screen"; tags = v("tags"); mode = v("mode"); skin = v("skin"); flow = v("flow"); TURNS = +v("spin");
   document.body.classList.toggle("paper", v("paper") === "1");
 }
 function keep() {
   clearTimeout(keepT);
   keepT = setTimeout(function () {
-    var o = { face: face === "screen" ? "screen" : "icon", btn: iconFace, tags: tags, mode: mode, skin: skin, flow: flow, paper: pal.paper ? "1" : "0" };
+    var o = { face: face === "screen" ? "screen" : "icon", btn: iconFace, tags: tags, mode: mode, skin: skin, flow: flow, paper: pal.paper ? "1" : "0", spin: String(TURNS) };
     call("apiSaveLook", [o], function () { $("saved").textContent = "覚えました"; }, function (t) { $("saved").textContent = "覚えられませんでした：" + t; });
   }, 600);
 }
 function bars() {
   theme();
-  [["mode", mode], ["skin", skin], ["face", face === "screen" ? "screen" : "icon"], ["btn", iconFace], ["tags", tags], ["flow", flow], ["paper", pal.paper ? "1" : "0"]].forEach(function (x) {
+  [["mode", mode], ["skin", skin], ["face", face === "screen" ? "screen" : "icon"], ["btn", iconFace], ["tags", tags], ["flow", flow], ["paper", pal.paper ? "1" : "0"], ["spin", String(TURNS)]].forEach(function (x) {
     document.querySelectorAll("[data-" + x[0] + "]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset[x[0]] === x[1]); });
   });
 }
@@ -5158,10 +5172,10 @@ function again() { open = null; hover = null; if (sel) { tw = calm ? 1 : 0; rend
 
 document.addEventListener("click", function (e) {
   var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#ros") || b.closest("#lay") || b.closest("#todo") || b.closest("#tt")) return;
-  var d = b.dataset, set = d.face || d.btn || d.tags || d.mode || d.skin || d.flow || d.paper;
+  var d = b.dataset, set = d.face || d.btn || d.tags || d.mode || d.skin || d.flow || d.paper || d.spin;
   if (set) {
     if (d.mode) mode = d.mode; else if (d.face) face = d.face === "screen" ? "screen" : iconFace; else if (d.btn) { iconFace = d.btn; if (face !== "screen") face = iconFace; }
-    else if (d.tags) tags = d.tags; else if (d.skin) skin = d.skin; else if (d.flow) flow = d.flow; else document.body.classList.toggle("paper", d.paper === "1");
+    else if (d.tags) tags = d.tags; else if (d.skin) skin = d.skin; else if (d.flow) flow = d.flow; else if (d.spin) TURNS = +d.spin; else document.body.classList.toggle("paper", d.paper === "1");
     bars(); if (d.mode) again(); else { hover = null; if (d.face || d.btn) render(); go(); } keep();
   }
   else if (b.id === "cfg") { panel($("panel").hidden); if (!$("panel").hidden) $("cfgx").focus({ preventScroll: true }); }
@@ -5200,7 +5214,7 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { get spinning() { return !!SPIN; }, corners: function () { return corners().map(function (c) { return P(c[0], c[1], skin0()); }); }, spin: function (q) { /* 回る途中の1こまで止めて見る */ SPINS = q < 0.9 ? 1e9 : 0.95; tw = q; go(); }, gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { get spinning() { return !!SPIN; }, corners: function () { return corners().map(function (c) { return P(c[0], c[1], skin0()); }); }, spin: function (q) { /* 回る途中の1こまで止めて見る */ STOP = q < 0.9; tw = q; go(); }, gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);

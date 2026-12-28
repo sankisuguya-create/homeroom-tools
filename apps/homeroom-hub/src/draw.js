@@ -13,7 +13,7 @@ var D = 285,
     clay: { send: ["#3f97e8", "#3f97e8"], tie: ["#f5b8d6", "#f5b8d6"], learn: ["#c7e58a", "#c7e58a"] },
   };
 function hue(n) {
-  if (n.paste) return "#dcc692";
+  if (n.paste) return n.hue || "#dcc692";
   return n.core || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
 /* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
@@ -818,7 +818,14 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      glyph(g, id, 0, 0, 104, has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      var ink = has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
+      glyph(g, id, 0, arr ? 0 : -19, arr ? 104 : 86, ink, 1.7);
+      if (arr) return; /* 配置を変える間は、名前を孔の下に出す */
+      g.fillStyle = ink;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "700 30px " + FONT;
+      g.fillText(n.short || n.name, 0, 45);
       return;
     }
     if (arr) {

@@ -196,7 +196,7 @@ function lineOn(g, l, time) {
     var bend = l.gap + l.curl * CURL[CURL.length - 1][0];
     cable(g, trace(l, 0, l.cut - bend).concat(torn(l, -1)), "bad", w, 3 * k);
     cable(g, torn(l, 1).reverse().concat(trace(l, l.cut + bend, l.L)), "bad", w, 3 * k);
-    if (l.lead) {
+    if (l.lead && !SPIN) {
       var r = stand(l);
       if (l.st === "fail") cross(g, r.mid);
       else bang(g, r, [r.x, P(l.mark[0], l.mark[1], 0)[1]]);
@@ -411,7 +411,7 @@ function drawBack(time) {
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
-      tag(g, i);
+      if (!NODES[i].paste) tag(g, i); /* 小さなノードは、面に名前がある */
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
@@ -707,7 +707,7 @@ function tick(t) {
   last = t;
   raf = 0;
   if (tw < 1) {
-    tw = Math.min(1, tw + dt / (SPIN ? SPINS : 0.42));
+    tw = Math.min(1, tw + dt / (STOP ? 1e9 : SPIN ? SPIN.s : 0.42));
     var e = 1 - Math.pow(1 - tw, 3);
     if (SPIN) spinAt(tw);
     else for (var i in goal) cam[i] = from[i] + (goal[i] - from[i]) * e;

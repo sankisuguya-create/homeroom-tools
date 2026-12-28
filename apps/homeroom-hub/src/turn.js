@@ -4,7 +4,9 @@
 var SPIN = null /* 回っている間だけ { a 始めの姿勢, u 叩いた向き, d 仕上げの回転, qf・qb 表と裏の字の向き } */,
   ROLL = 0,
   MIR = false /* 裏の盤を、左右でなく上下を入れ替えて見ている（字と左右の並びは、いつも同じに見せる） */,
-  SPINS = 0.95 /* 秒 */,
+  TURNS = 1 /* 1＝そのまま裏へ、2＝もう1周してから裏へ（設定で選ぶ） */,
+  SPINS = [0, 0.95, 1.5] /* 回る長さ（秒） */,
+  STOP = false /* 試験で、途中の1こまを見る時だけ */,
   corner = -1 /* 指している四隅の印 */;
 GLYPH.turn = new Path2D("M4 9.500C5.500 6.500 8.500 5 12 5c3.200 0 6 1.300 7.600 3.600M20 4.500v4.300h-4.300M20 14.500C18.500 17.500 15.500 19 12 19c-3.200 0-6-1.300-7.600-3.600M4 19.500v-4.300h4.300M3 12h18");
 function mul(a, b) { return a.map(function (r) { return [0, 1, 2].map(function (j) { return r[0] * b[0][j] + r[1] * b[1][j] + r[2] * b[2][j]; }); }); }
@@ -48,14 +50,14 @@ function flip(v, u) {
   view = { yaw: best.e, tilt: v ? -58 : HOME.tilt };
   render();
   fly();
-  if (!calm) SPIN = { a: best.a, u: u, d: best.d, qf: qf, qb: qb };
+  if (!calm) SPIN = { n: TURNS * 2 - 1, s: SPINS[TURNS], a: best.a, u: u, d: best.d, qf: qf, qb: qb };
   counts();
 }
 /* 回っている途中の姿勢を cam に入れる。q＝進み（0〜1）。はじめは叩いた向きだけに回り、後から仕上げの向きへ寄る */
 function spinAt(q) {
-  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
+  var e = 1 - Math.pow(1 - q, 2.6), f = e * e * (3 - 2 * e), m = mul(mul(about(SPIN.d.v, SPIN.d.t * f), push(SPIN.u, Math.PI * SPIN.n * e)), SPIN.a), T = Math.hypot(m[2][0], m[2][1]);
   ["x", "y", "sx", "sy", "k", "f"].forEach(function (i) { cam[i] = from[i] + (goal[i] - from[i]) * e; });
-  cam.k *= 1 - 0.12 * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
+  cam.k *= 1 - (SPIN.n > 1 ? 0.22 : 0.12) * Math.sin(Math.PI * e); /* 起き上がった盤が、画面からはみ出さないように少し引く */
   cam.tilt = Math.atan2(m[2][2], T) / RAD;
   if (T > 1e-6) { cam.yaw = Math.atan2(m[2][0], m[2][1]) / RAD; ROLL = Math.atan2(m[0][2], -m[1][2]); }
 }

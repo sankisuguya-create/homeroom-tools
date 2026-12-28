@@ -27,6 +27,9 @@ var HubModel = (function () {
         same: a.same || "",
         beside: a.beside || "",
         edge0: a.edge,
+        short: a.short || "",
+        hue: a.hue || "",
+        mate: a.mate || "",
         read: a.read || "",
         give: !!a.give,
         feed: !!(a.give || a.feed),
@@ -104,6 +107,7 @@ var HubModel = (function () {
       n.paste = n.kind === "paste";
       n.tool = n.kind === "tool";
       n.out = n.kind === "out";
+      n.mate = n.mate && !own(went, n.mate) ? real(n.mate) : "";
       n.beside = n.beside && !own(went, real(n.beside)) ? real(n.beside) : "";
       n.c = n.tool || n.out || n.paste ? "" : n.kind;
       nodes[id] = n;

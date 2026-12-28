@@ -710,10 +710,10 @@ var HubLayout = (function () {
       b = place(nodes, model.links, board && board.area);
     model.ties = Object.keys(nodes)
       .filter(function (i) {
-        return nodes[i].bond && nodes[nodes[i].bond];
+        return nodes[nodes[i].bond || nodes[i].mate];
       })
       .map(function (i) {
-        return { a: i, b: nodes[i].bond };
+        return { a: i, b: nodes[i].bond || nodes[i].mate };
       });
     route(nodes, model.links, b, model.ties);
     if (wide) ["e", "w", "n", "s"].forEach(b.rim);

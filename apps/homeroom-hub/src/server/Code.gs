@@ -100,7 +100,7 @@ function apiSaveBoard(board) {
 }
 
 function apiSaveLook(look) {
-  var o = {}, all = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"] };
+  var o = {}, all = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"], spin: ["1", "2"] };
   Object.keys(all).forEach(function (k) { if (look && all[k].indexOf(look[k]) >= 0) o[k] = look[k]; });
   PropertiesService.getUserProperties().setProperty("look", JSON.stringify(o));
   return true;

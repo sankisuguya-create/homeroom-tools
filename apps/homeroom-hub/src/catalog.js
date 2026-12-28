@@ -6,6 +6,7 @@
                   先生が「配置を変える」で動かした後は、先生の置き場が優先する
            kind … core=名簿のもと（黒いつやの板） / paste=縁に付く小さなノード（名簿・時間割を貼る所と、欠席を入れる所） / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具 / out=外のしくみ
            beside … そのアプリから手で写す物の、置き場の小さなノード。盤の縁（edge＝e右 w左 n上 s下 と番号）に付き、相手のアプリは盤の外の離れ島に乗る。縁のどこに付くかは、先生が「配置を変える」で選ぶ
+           short … 小さなノードの面に書く短い名前 / hue … その色。児童にあたる名簿と欠席は、似た暖かい色にする / mate … 2本の細い線で結ぶ、仲間のノード
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
@@ -19,8 +20,8 @@
 var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
-    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1" },
-    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2" },
+    { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "e1", hue: "#dcc692" },
+    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "e2", short: "欠席", mate: "ros", hue: "#ecab78" },
     { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-2, 0], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 0], read: "notes" },
@@ -29,7 +30,7 @@ var HUB_CATALOG = {
     { id: "seat", name: "席替え", kind: "tie", cell: [-1, 1], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [0, -1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool" },
-    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", memo: "明日の連絡帳を作ります" },
+    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "e3", hue: "#bdb6f2", memo: "明日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", cell: [2, 2], screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool", cell: [2, 3] },
     { id: "print", name: "スライド印刷", kind: "tool", cell: [2, 4] },

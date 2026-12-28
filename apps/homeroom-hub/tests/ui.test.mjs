@@ -82,7 +82,7 @@ console.log('足す・まとめる・しまう・消す');
 if (part('rest')) {
 console.log('見た目の設定');
 { const g = gas(); let o = await open(browser, g), p = o.p; await p.click('#cfg'); for (const s of ['[data-skin=clay]', '[data-flow=pump]', '[data-paper="1"]', '[data-tags="1"]', '[data-btn=layer]', '[data-mode=plan]']) await p.click('#panel ' + s); await p.click('#panel [data-face=icon]'); await wait(p, 900);
-  ok('先生ごとに覚える', g.props.look === JSON.stringify({ face: 'icon', btn: 'layer', tags: '1', mode: 'plan', skin: 'clay', flow: 'pump', paper: '1' }), g.props.look); await o.close();
+  ok('先生ごとに覚える', g.props.look === JSON.stringify({ face: 'icon', btn: 'layer', tags: '1', mode: 'plan', skin: 'clay', flow: 'pump', paper: '1', spin: '1' }), g.props.look); await o.close();
   o = await open(browser, g); p = o.p; ok('開き直しても残る', await p.evaluate(() => document.body.classList.contains('paper') && document.querySelector('#panel [data-face=icon]').getAttribute('aria-pressed') === 'true')); await focus(p, 'css'); ok('真上の画面も崩れない', !(await near(p)).bad.length, await near(p)); ok('エラーなし', !o.errors.length, o.errors); await o.close(); }
 
 }
@@ -209,6 +209,7 @@ for (const [w, h] of [[1366, 768], [390, 844]]) { const { p, errors, close } = a
   ok('　四隅のどこを押しても回り、同じ印で戻る', ends.every(Boolean), ends); ok('　どこを叩いても、裏の児童と教師は同じ所に出る', new Set(ends.filter(x => typeof x === 'string')).size === 1, ends);
   const out = w > 800 ? [[w - 6, h - 6], [6, h - 6], [w / 2, 4]] : [[195, h - 4], [195, 150]]; for (const q of out) { await p.mouse.click(...q); await wait(p, 1250); const b = (await st())[0]; await p.mouse.click(...q); await wait(p, 1250); ok('　盤の外を押すと回り、もう一度で戻る ' + q, b && !(await st())[0]); }
   await p.mouse.click(...out[0]); await wait(p, 200); await p.mouse.click(...out[0]); await wait(p, 1250); ok('　回っている途中で押すと、そこから返る', !(await st())[0]);
+  { await menu(p, '[data-spin="2"]'); await p.click('#cfgx'); await p.mouse.click(...out[0]); await wait(p, 1150); const m = await st(); await wait(p, 700); const s = await st(); ok('　2回転を選ぶと、長く回ってから裏に着く', m[1] && s[0] && !s[1], [m, s]); await p.mouse.click(...out[0]); await wait(p, 1800); }
   await p.click('#cfg'); await p.mouse.click(...(w > 800 ? [6, h - 6] : [195, 150])); await wait(p, 300); ok('　設定を開いている時は、外を押すと閉じるだけ', await p.isHidden('#panel') && !(await st()).some(Boolean)); ok('　エラーなし', !errors.length, errors); await close(); }
 { const b = sampleBook(); for (const s of ['記録', '欠席', '日の品目', '一回の提出物']) b[s] = [b[s][0]];
   const { p, errors, close } = await open(browser, gas({ ...urls(ALL), todo: JSON.stringify({ n: 2, list: [{ id: 1, w: 't', t: '旅費の申請', due: '' }], ret: {} }) }, { [ID]: b })); await menu(p, '#flip'); await wait(p, 1250);
