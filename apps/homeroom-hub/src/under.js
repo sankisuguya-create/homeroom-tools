@@ -33,6 +33,20 @@ function neon(g, p, h, c, on) {
   });
   g.globalAlpha = 1;
 }
+/* 2つのノードの上の、白いネオンの字。児童も教師も残りが無い時は、消えて管だけがうすく残る */
+function sign(g) {
+  var n = two()[0], out = LEFT && !(LEFT.k + LEFT.t), tall = Math.abs(quarter % 180) === 90; /* 縦の画面では、2つが縦に並ぶ */
+  onto(g, (BOARD.x0 + BOARD.x1) / 2, n.y, -THICK, (k * n.w) / 150, function () {
+    var y = tall ? -222 : -116;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.font = "700 34px " + FONT; g.strokeStyle = g.fillStyle = "#fff";
+    if (out) { g.globalAlpha = 0.16; g.lineWidth = 1; g.strokeText("To Do", 0, y); }
+    else {
+      if (!moving) [[13, 0.07], [8, 0.12], [4, 0.22]].forEach(function (x) { g.globalAlpha = x[1]; g.lineWidth = x[0]; g.strokeText("To Do", 0, y); });
+      g.globalAlpha = 1; g.fillText("To Do", 0, y);
+    }
+    g.globalAlpha = 1;
+  });
+}
 /* 残りが無い時：孔にぴったり収まって盤と平らになり、ネオンは消える。管の色だけが、ごくうすく残る */
 function unlit(g, n, p, on) {
   shape(g, round(n, n.w + 7, n.w * 0.17), -THICK); g.fillStyle = "#070c17"; g.fill();
@@ -65,6 +79,7 @@ function drawUnder(g, bd) {
   g.stroke();
   g.restore();
   drawCorners(g);
+  sign(g);
   two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
     var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, hot = pressing(n.id), h = THICK + rise2(n.id) + (on && left !== 0 ? 10 : 0), p = round(n, n.w, n.w * 0.16);
     if (left === 0) { unlit(g, n, p, on); return; }
