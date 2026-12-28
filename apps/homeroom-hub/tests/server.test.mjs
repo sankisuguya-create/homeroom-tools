@@ -12,9 +12,9 @@ const plain = x => JSON.parse(JSON.stringify(x));
 
 test('書き込む命令は、名簿を配る所（HubRoster.write と put、人間関係分析の新しいファイルを作る socBorn）と、席を届ける所（HubSeat の write）と、欠席を入れる所（HubDay の mark）だけにある', () => {
   const full = code.replace(/\/\*[\s\S]*?\*\//g, ''), born = full.match(/  function socBorn\(book, b\) \{[\s\S]*?\n  \}\n/)[0], body = full.replace(born, ''), cut = (t, re) => { const r = t.replace(re, m => { assert.match(m, /setValues/); return ''; }); assert.notEqual(r, t); return r; };
-  const some = cut(body, /  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/), less = cut(some, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/), only = cut(less, /  function mark\(s, row, pair\) \{[\s\S]*?\n  \}\n/);
+  const some = cut(body, /  function write\(id, book, p\) \{[\s\S]*?\n  \}\n  function put\(.*\n/), less = cut(some, /  function write\(book, to, rows, was, form\) \{[\s\S]*?\n  \}\n/), only = cut(less, /  function mark\(s, row, pair\) \{[\s\S]*?\n  \}\n/);
   for (const w of ['setValue', 'clearContent', 'insertRows', 'insertSheet']) assert.ok(!only.includes(w), w); assert.ok(!body.includes('SpreadsheetApp.create')); assert.ok(!/setValue|clearContent|delete/.test(born)); // ファイルを作るのは socBorn だけ
-  assert.ok(!cut(body, /  function write\(book, to, rows, was\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
+  assert.ok(!cut(body, /  function write\(book, to, rows, was, form\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
   for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!full.includes(w), w);
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
@@ -433,7 +433,7 @@ const four = (at, d = 0) => [1, 2, 3, 4].map(n => seatRow(at, n, n * 100 + d, 60
 test('席：一番新しい回が宿題チェックに届く。同じ席は書き直さず、決め直し・取り消しは届け直す', () => {
   const w = seatWorld([...four(R1), ...four(R2, 7)]); let r = w.sync();
   assert.deepEqual(r, { at: R2, n: 4, to: { hw: { st: 'done', why: '', did: 1 } } }); assert.deepEqual(w.b.hw['座席'], [['番号', '横', '縦'], ...put4(7)]);
-  assert.ok(w.g.wrote.every(x => /\/\+?座席$/.test(x)), w.g.wrote.join());
+  assert.ok(w.g.wrote.every(x => /\/\+?座席(の記録)?$/.test(x)), w.g.wrote.join());
   const n = w.g.wrote.length; r = w.sync(); assert.equal(r.to.hw.st, 'done'); assert.equal(r.to.hw.did, undefined); assert.equal(w.g.wrote.length, n);
   const kept = JSON.parse(w.g.props.seat); assert.deepEqual(kept.rows[0], [1, 107, 60]); assert.ok(!/組子|標準/.test(w.g.props.seat));
   const boot = plain(w.g.ctx.hubBoot_()).seat; assert.deepEqual(boot, { at: R2, n: 4, to: { hw: { st: 'done' } } });
@@ -442,11 +442,24 @@ test('席：一番新しい回が宿題チェックに届く。同じ席は書�
   w.b.soc['席'].splice(4, 1); w.sync(); assert.equal(w.b.hw['座席'].length, 4); // 人数が減ったら、余った行を空ける
   w.b.soc['席'].length = 1; r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.equal(w.b.hw['座席'].length, 4); // 記録が無くなっても、席は消さない
 });
+test('席の記録：全部の回を、決めた日時つきで写す。取り消した回は消え、前の年度の分と手で入れた席は残す', () => {
+  const H = ['決めた日時', '番号', '横', '縦', 'もと'], L = (at, d = 0, by = '席替え') => put4(d).map(r => [at, ...r, by]), OLD = '2025/09/01 08:30', MINE = '2026/04/20 10:00';
+  const w = seatWorld([...four(R1), ...four(R2, 7)]); w.b.hw['座席の記録'] = [H, ...L(OLD, 3), ...L(MINE, 5, '手')]; w.sync();
+  assert.deepEqual(w.b.hw['座席の記録'], [H, ...L(OLD, 3), ...L(R1), ...L(MINE, 5, '手'), ...L(R2, 7)]);
+  const n = w.g.wrote.length; w.sync(); assert.equal(w.g.wrote.length, n); // 同じなら書き直さない
+  w.b.soc['席'].splice(1, 4, ...four(R1, 1)); assert.equal(w.sync().to.hw.did, undefined); assert.deepEqual(w.b.hw['座席の記録'].slice(5, 9), L(R1, 1)); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7)); // 前の回だけを直した
+  w.b.soc['席'].splice(1, 4); w.sync(); assert.deepEqual(w.b.hw['座席の記録'], [H, ...L(OLD, 3), ...L(MINE, 5, '手'), ...L(R2, 7)]);
+  const k = seatWorld(four(R1), put4(33)); k.sync(); assert.deepEqual(k.b.hw['座席の記録'].slice(1), L(R1)); assert.deepEqual(k.b.hw['座席'].slice(1), put4(33)); // 手で貼った「座席」を残す時も、記録は写す
+  const p = JSON.parse(w.g.props.seat); delete p.sent.hw.h; w.g.props.seat = JSON.stringify(p); delete w.b.hw['座席の記録']; w.sync(); assert.equal(w.b.hw['座席の記録'].length, 5); // 記録を写さない前の版から上がった時
+  w.b.hw['名簿'].pop(); w.b.soc['席'].splice(1, 0, ...four(R1)); assert.equal(w.sync().to.hw.st, 'done'); assert.equal(w.b.hw['座席の記録'].length, 9); // 届けた後に転出した児童がいても、止まらない
+  const x = seatWorld(four(R1)); x.b.hw['座席の記録'] = [['名前']]; assert.match(x.sync().to.hw.why, /「座席の記録」シートの形が違います/); assert.deepEqual(x.g.wrote, []);
+});
+const seatWrote = w => w.g.wrote.filter(x => !/座席の記録$/.test(x)); // 「座席」には書いていない（全部の回の写しは別の試験で見る）
 test('席：前の回の席なら新しくし、手で貼った席（一部の児童だけの席も含む）は次の席替えまで残す', () => {
   let w = seatWorld([...four(R1), ...four(R2, 7)], put4()); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
-  w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(w.g.wrote, []);
-  w = seatWorld(four(R1), put4().slice(0, 2)); assert.equal(w.sync().to.hw.st, 'none'); assert.match(w.sync().to.hw.why, /手で貼った席/); assert.deepEqual(w.g.wrote, []); // 過去の回の一部だけと座標が重なっても、人数が違えば手入力として守る
-  w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(w.g.wrote, []);
+  w = seatWorld(four(R1), put4()); assert.equal(w.sync().to.hw.st, 'done'); assert.deepEqual(seatWrote(w), []);
+  w = seatWorld(four(R1), put4().slice(0, 2)); assert.equal(w.sync().to.hw.st, 'none'); assert.match(w.sync().to.hw.why, /手で貼った席/); assert.deepEqual(seatWrote(w), []); // 過去の回の一部だけと座標が重なっても、人数が違えば手入力として守る
+  w = seatWorld(four(R1), put4(33)); for (let i = 0; i < 2; i++) { const r = w.sync(); assert.equal(r.to.hw.st, 'none'); assert.match(r.to.hw.why, /手で貼った席/); } assert.deepEqual(seatWrote(w), []);
   w.b.soc['席'].push(...four(R2, 7)); assert.equal(w.sync().to.hw.did, 1); assert.deepEqual(w.b.hw['座席'].slice(1), put4(7));
   w.b.hw['座席'][1][1] = '555'; w.sync(); assert.equal(w.b.hw['座席'][1][1], '555'); // 届けた後に手で直した席も、次の席替えまで残す
 });

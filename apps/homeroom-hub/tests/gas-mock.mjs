@@ -16,6 +16,7 @@ export function makeGas(code, { books = {}, props = {}, html = '', pages = distP
         getDisplayValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => cellOf((rows[r - 1 + i] || [])[c - 1 + j]))),
         setValues: v => { assertShape(v, h, w); v.forEach((a, i) => a.forEach((x, j) => put(r + i, c + j, x))); trim(); mark(); },
         getValues: () => Array.from({ length: h }, (_, i) => Array.from({ length: w }, (_, j) => (rows[r - 1 + i] || [])[c - 1 + j] ?? '')),
+        setNumberFormat: () => {},
         canEdit: () => !(books[id].$view || []).includes(n),
         getFormulas: () => Array.from({ length: h }, () => Array(w).fill('')),
         setValue: v => { put(r, c, v); mark(); },

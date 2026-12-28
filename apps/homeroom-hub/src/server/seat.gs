@@ -6,7 +6,9 @@
    名簿と違い、先に見せずに書く。席を入れ替えても、提出の記録は1件も変わらないため */
 var HUB_SEAT_TO = {
   /* 列の並びは homework-scan/gas/Domain.gs の SCHEMA「座席」が正本。縦は大きいほど後ろ（席替えの x・y と同じ向き） */
-  hw: { name: "宿題チェック", tab: "座席", head: ["番号", "横", "縦"], must: ["名簿", "日の品目"] }
+  hw: { name: "宿題チェック", tab: "座席", head: ["番号", "横", "縦"], must: ["名簿", "日の品目"],
+    /* 席替えの全部の回。前の日を開いた時に、その日の席で並べるため。もと＝「席替え」はここが書き、「手」は宿題チェックで手で入れた席 */
+    log: { tab: "座席の記録", head: ["決めた日時", "番号", "横", "縦", "もと"] } }
 };
 
 var HubSeat = (function () {
@@ -32,16 +34,34 @@ var HubSeat = (function () {
     return bad;
   }
 
+  function hash(t) { var h = 0; for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function fy(at) { var m = /^(\d{4})\D(\d{1,2})/.exec(at); return m ? +m[1] - (+m[2] < 4 ? 1 : 0) : 0; }
+  /* 席替えの全部の回を写す。取り消した回は消える。席替えのファイルは年度ごとに替わるので、ここに回の無い年度の分と、手で入れた席には触らない。
+     1人が2つの席にいるなどの、壊れた回はとばす */
+  function keep(book, to, all) {
+    var s = book.getSheetByName(to.tab), w = to.head.length, v = grid(s, w), years = {}, ok = all.filter(function (r) { return !twice(r.rows); });
+    if (v.length && line(v[0].map(str)) !== line(to.head)) throw new Error("「" + to.tab + "」シートの形が違います");
+    all.forEach(function (r) { years[fy(r.at)] = 1; });
+    var old = v.slice(1).map(function (r) { return r.map(str); }).filter(function (r) { return r[0] && (r[4] === "手" || !years[fy(r[0])]); });
+    var rows = old.concat([].concat.apply([], ok.map(function (r) { return r.rows.map(function (x) { return [r.at].concat(x.map(String), "席替え"); }); })));
+    rows.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]; });
+    if (v.slice(1).map(function (r) { return line(r.map(str)); }).join("|") === rows.map(line).join("|")) return;
+    write(book, to, rows, v.length, "@");
+  }
   /* 1つのアプリへ届ける。was＝前に届けた時の控え。返すのは { st:done・none・fail, why, mark:新しい控え, did } */
   function give(to, sheet, book, all, was) {
-    var now = all[all.length - 1], v = version(now), mark = { v: v, s: sheet }, known = was && was.s === sheet;
-    if (known && was.v === v) return was.kept ? { st: "none", why: KEPT, mark: was } : { st: "done", mark: was };
+    var now = all[all.length - 1], v = version(now), mark = { v: v, s: sheet }, known = was && was.s === sheet, h = hash(all.map(version).join());
+    mark.h = h; if (known && was.v === v && was.kept) mark.kept = 1;
+    if (known && was.v === v && was.h === h) return mark.kept ? { st: "none", why: KEPT, mark: mark } : { st: "done", mark: mark };
     to.must.forEach(function (n) { if (!book.getSheetByName(n)) throw new Error("「" + n + "」シートがありません。ちがうスプレッドシートかもしれません"); });
     var bad = twice(now.rows); if (bad) return { st: "fail", why: "席替えの記録で、" + bad };
     var nos = HubRead.nos(grid(book.getSheetByName("名簿"), 5)), lost = now.rows.filter(function (r) { return !nos[r[0]]; }).map(function (r) { return r[0] + "番"; });
-    if (lost.length) return { st: "fail", why: to.name + "の名簿にいない番号の席があります：" + lost.slice(0, 5).join("・") + (lost.length > 5 ? " ほか" : "") + "。名簿か席替えを直すと届きます" };
+    if (lost.length && !(known && was.v === v)) /* 届けた後に転出した児童の分では止めない */ return { st: "fail", why: to.name + "の名簿にいない番号の席があります：" + lost.slice(0, 5).join("・") + (lost.length > 5 ? " ほか" : "") + "。名簿か席替えを直すと届きます" };
     var s = book.getSheetByName(to.tab), v0 = grid(s, to.head.length);
     if (v0.length && line(v0[0].map(str)) !== line(to.head)) return { st: "fail", why: to.name + "の「" + to.tab + "」シートの形が違います" };
+    /* ちがう学級のシートに書かないよう、名簿と形を確かめた後に写す */
+    if (!known || was.h !== h) keep(book, to.log, all);
+    if (known && was.v === v) return mark.kept ? { st: "none", why: KEPT, mark: mark } : { st: "done", mark: mark }; /* いまの席は同じで、前の回だけが変わった */
     var have = v0.slice(1).filter(function (r) { return str(r[0]); }).map(function (r) { return r.map(Number); });
     function same(r) { if (have.length !== r.rows.length) return false; var m = {}; r.rows.forEach(function (x) { m[line(x)] = 1; }); return have.every(function (x) { return m[line(x)]; }); }
     if (same(now)) return { st: "done", mark: mark };
@@ -52,10 +72,11 @@ var HubSeat = (function () {
   }
   var KEPT = "手で貼った席が入っているので、残しています。次に席替えをすると、そこから自動で届きます";
   /* 席を書くのは、ここだけ。新しい席を上から置いてから、余った行だけを空ける（席が空になる時間を作らない） */
-  function write(book, to, rows, was) {
+  function write(book, to, rows, was, form) {
     var s = book.getSheetByName(to.tab) || book.insertSheet(to.tab), w = to.head.length, all = [to.head].concat(rows), more = all.length - s.getMaxRows();
     if (more > 0) s.insertRowsAfter(s.getMaxRows(), more);
-    s.getRange(1, 1, all.length, w).setValues(all);
+    var at = s.getRange(1, 1, all.length, w); if (form) at.setNumberFormat(form); /* 日時を、文字のまま置く */
+    at.setValues(all);
     if (was > all.length) s.getRange(all.length + 1, 1, was - all.length, w).clearContent();
   }
   return { rounds: rounds, version: version, give: give };

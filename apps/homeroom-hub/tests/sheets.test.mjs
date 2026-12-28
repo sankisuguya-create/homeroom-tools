@@ -33,5 +33,5 @@ test('校務盤が使うシートは、全部 sheets.json に載っている', (
     for (const m of src.matchAll(/(?:need\(|edit\(|keep: |must: |empty: )(\[[^\]]*\])/g)) JSON.parse(m[1]).forEach(n => used.add(n));
   }
   assert.ok(used.size > 12); for (const n of used) assert.ok(all.has(n) || own.has(n), '「' + n + '」を sheets.json に足してください');
-  same(pick(HUB.seat, /hw: \{[^}]*head: (\[.*?\])/), S.hw['座席'], '席を届ける先');
+  same(pick(HUB.seat, /tab: "座席", head: (\[.*?\])/), S.hw['座席'], '席を届ける先'); same(pick(HUB.seat, /tab: "座席の記録", head: (\[.*?\])/), S.hw['座席の記録'], '席の記録の写し先');
 });
