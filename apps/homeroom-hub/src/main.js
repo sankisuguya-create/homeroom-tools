@@ -3,7 +3,7 @@ var HUB_WANT = 6; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
 /* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
 HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
-var MODEL = null, STATUS = {}, readAt = 0, reading = false;
+var MODEL = null, STATUS = {}, readAt = 0, reading = false, seen = ""; /* seen＝前に読んだ様子を出している間、その時刻 */
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 
@@ -124,7 +124,7 @@ function rebuild() {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.day) x = dayState(l);
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
-  snap(); joints(); settle();
+  drawnAs = asText(STATUS); snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
   if (!LINKS[open]) open = null;
   hover = hot = null;
@@ -132,6 +132,20 @@ function rebuild() {
   render();
 }
 
+/* 様子を、届いた順によらない文にする。変わっていない時に、描き直さないため */
+var drawnAs = "";
+function asText(o) { return JSON.stringify(Object.keys(o).sort().map(function (i) { return [i, o[i]]; })); }
+/* 前に読んだ様子（きょうの分）を、読み終わる前に出す。1冊でも欠けていたら使わない（読んだ物とまだの物が混ざると、「することなし」と見まちがえる）。返すのは、いちばん古い時刻 */
+function recall() {
+  var n = HubModel.build(HUB_CATALOG, BOOT.apps, BOOT.board).nodes, got = {}, at = "", min = function (t) { return t.split(":").reduce(function (h, m) { return h * 60 + +m; }, 0); };
+  var ok = Object.keys(n).every(function (i) { if (!n[i].sheet) return true; var l = (BOOT.last || {})[n[i].sheet], s = l && l.apps[i]; if (!s) return false; got[i] = s; if (!at || min(l.at) < min(at)) at = l.at; return true; });
+  if (ok && at) STATUS = got; return ok ? at : "";
+}
+/* 前の様子を出している間だけ、盤の上に1行、いつの物かを出す。読み終わったら消す。say＝"" で消す */
+function old(say) {
+  if (!seen) return; var s = $("spare"); if (BOOT.by || BOOT.bad) return; /* 手元の版のお知らせを出している時は、ゆずる */
+  s.hidden = !say; s.textContent = say ? seen + " の様子　" + say : ""; if (!say) seen = "";
+}
 function redraw() {
   var b = document.activeElement, k = b && b.dataset && b.dataset.l;
   rebuild(); fly(true); if (arr) grid();
@@ -158,19 +172,20 @@ function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
   var books = {}, next = {}, first = !Object.keys(STATUS).length, at = "", bad = "", left;
   Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give ? "quiet" : ""), sheet: n.sheet }); });
-  dayRead();
+  var hw = (BOOT.apps.hw || {}).sheet, both = books[hw] && !readingDay; if (both) readingDay = true; else dayRead(); /* 1日の仕事は、宿題チェックの様子と一緒に頼む */
   left = Object.keys(books).length; if (!left) { $("now").hidden = true; return; }
-  reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
+  reading = true; $("now").hidden = false; busy($("now"), "読んでいます"); old("読み直しています");
   Object.keys(books).forEach(function (k) {
     function took(apps) {
       Object.keys(apps).forEach(function (i) { next[i] = apps[i]; });
       if (--left) { if (first && at) { STATUS = next; redraw(); } return; }
       reading = false; readAt = Date.now();
-      if (at) { STATUS = next; redraw(); }
+      old(at ? "" : "いまは読めません"); if (at) { STATUS = next; if (asText(next) !== drawnAs) redraw(); }
       seatTook();
       $("now").textContent = at ? at + " の様子" : "読めません"; if (bad) toast(bad);
     }
-    call("apiStatus", [books[k]], function (r) { at = r.at; took(r.apps || {}); }, function (t) { var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
+    var day = both && k === hw;
+    call("apiStatus", day ? [books[k], 1] : [books[k]], function (r) { at = r.at; if (day) { readingDay = false; dayTook(r.day); } took(r.apps || {}); }, function (t) { if (day) { readingDay = false; if (!$("todo").hidden) say(t); } var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
   });
   seatSync();
 }
@@ -243,7 +258,7 @@ setInterval(function () { var m = new Date().getMinutes(); if (m === minute || d
 window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, two: function () { return two().map(function (n) { return P(n.x, n.y, rise2(n.id)); }); }, dock: function () { return dockBox().map(function (p) { return P(p[0], p[1], 0); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i) + lowOf(i)); }, slots: slots, wires: function () { return wires; }, aims: aims };
 
 $("brand").firstChild.src = REAL.hub;
-document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); rebuild(); view.yaw = homeYaw(); fly(true);
+document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); seen = recall(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
 /* 手元の版で動いている間だけ、上に1行。直すのは配る人なので、押す物は出さない */
 if (BOOT.by || BOOT.bad) { $("spare").hidden = false; $("spare").textContent = (BOOT.bad ? "新しい版が動かないので、" : "GitHubにつながらないので、") + (BOOT.day ? new Date(BOOT.day).toLocaleDateString("ja-JP", { month: "long", day: "numeric" }) + "の版で動いています" : "手元の版で動いています"); }

@@ -1,6 +1,6 @@
 /* 各アプリのシートから「いまの様子」を読む。ここでは書き込まない。
    返すのは数と番号だけで、氏名・メールアドレスは読んでも図へ渡さない。氏名を返すのは、宿題チェックの名簿をもとにする時（names。roster.gs だけが使う）。
-   sheet(name) は、そのシートの中身（表示の文字の2次元の配列。無ければ null）を返す関数。sheet(name, w) は、はじめの w 列だけを、全部の行。sheet.title はファイルの名前 */
+   sheet(name) は、そのシートの中身（表示の文字の2次元の配列。無ければ null）を返す関数。sheet(name, w) は、はじめの w 列だけを、全部の行。sheet.title() はファイルの名前 */
 var HubRead = (function () {
   function str(v) { return String(v == null ? "" : v).trim(); }
   function num(v) { var s = str(v).normalize("NFKC"); return /^\d+$/.test(s) ? Number(s) : null; }
@@ -88,7 +88,7 @@ var HubRead = (function () {
   function nums(v) { return str(v).split(/[,\s、，]+/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0; }); }
   function survey(sheet, today) {
     need(sheet("名簿"), "名簿"); need(sheet("設定"), "設定"); need(sheet("指名", 2), "指名");
-    var y = /(\d{4})年度/.exec(str(sheet.title)), fy = +yearStart(today).slice(0, 4), did = {}, move = {}, t = null, at = 0;
+    var y = /(\d{4})年度/.exec(str(sheet.title())), fy = +yearStart(today).slice(0, 4), did = {}, move = {}, t = null, at = 0;
     if (y && +y[1] < fy) return { say: y[1] + "年度のシートのままです" };
     body(sheet("指名", 2)).forEach(function (r) { var a = parseInt(r[1], 10), k = str(r[0]); if (k && a > 0) (did[k] = did[k] || {})[a] = true; });
     body(sheet("名簿")).forEach(function (r) { var n = parseInt(r[0], 10); if (n > 0 && str(r[1]) && (str(r[10]) || str(r[11]))) move[n] = [str(r[10]), str(r[11])]; });

@@ -23,7 +23,8 @@ function hubOpen_(e) {
   var want = String((e && e.parameter && e.parameter.app) || "");
   if (Object.prototype.hasOwnProperty.call(HUB_PAGES, want)) return hubPage_(want);
   var page = hubFile_("Index");
-  var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
+  var b = hubBoot_(); b.last = hubLast_(b.apps);
+  var boot = JSON.stringify(b).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
   var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
     .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
   try { out.setFaviconUrl(HUB_ICON); } catch (e) { /* アイコンが無くても開く */ }
@@ -114,16 +115,44 @@ function apiSaveLook(look) {
   return true;
 }
 
-/* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す */
-function apiStatus(list) {
-  var books = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
+/* 前に読んだ様子（きょうの分だけ）：{ シートのID: { at, today, apps } }。開いた時に、読み終わるのを待たずに出すため。
+   先生ごとの一時保存（ほかの先生からは読めない。長くて6時間で消える）に置く。入れるのは apiStatus が画面へ返す物だけで、氏名は無い */
+function hubLast_(apps) {
+  var ids = {}, out = {};
+  try {
+    Object.keys(apps).forEach(function (k) { if (apps[k].sheet) ids["st:" + apps[k].sheet] = 1; });
+    ids = Object.keys(ids); if (!ids.length) return out;
+    var today = hubToday_(), got = CacheService.getUserCache().getAll(ids);
+    ids.forEach(function (k) { var x = JSON.parse(got[k] || "null"); if (x && x.today === today) out[k.slice(3)] = x; });
+  } catch (e) { return {}; /* ここで転んでも、画面は必ず開く。読み終わるまで待つだけ */ }
+  return out;
+}
+/* 読めた冊は覚え、読めない冊は忘れる（止まったことを、次に開いた時に隠さない） */
+function hubKeepLast_(books, out) {
+  try {
+    var c = CacheService.getUserCache(), put = {}, del = [];
+    Object.keys(books).forEach(function (s) {
+      var apps = {}, ok = true; books[s].forEach(function (i) { apps[i] = out.apps[i]; if (out.apps[i].err && !out.apps[i].none) ok = false; });
+      if (ok) put["st:" + s] = JSON.stringify({ at: out.at, today: out.today, apps: apps }); else del.push("st:" + s);
+    });
+    if (Object.keys(put).length) c.putAll(put, 21600); if (del.length) c.removeAll(del);
+  } catch (e) { console.error("様子を覚えられません: " + e.message); }
+}
+
+/* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す。
+   day＝1 なら、1日の仕事（apiDay の返事）も付ける。宿題チェックの同じシートを、2つの呼び出しで2度読まないため */
+function apiStatus(list, day) {
+  var books = {}, ids = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
   (Array.isArray(list) ? list : []).slice(0, HUB_MAX_APPS).forEach(function (a) {
+    (ids[a.sheet] = ids[a.sheet] || []).push(a.id);
     try {
       var b = books[a.sheet] || (books[a.sheet] = hubBook_(String(a.sheet)));
       out[a.id] = HubRead.one(String(a.read || ""), b, today);
     } catch (e) { out[a.id] = { err: String(e && e.message || e).slice(0, 160) }; }
   });
-  return { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
+  var r = { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
+  hubKeepLast_(ids, r); if (day) r.day = hubDay_(books);
+  return r;
 }
 
 /* シートを開けないわけ。Google の文も付ける（許可の不足・相手の権限・Excel のままを、同じ文にしない） */
@@ -139,11 +168,13 @@ function hubBook_(id) {
   function read(name, w) {
     var k = name + "/" + (w || ""); if (memo[k] !== undefined) return memo[k];
     var sh = ss.getSheetByName(name); if (!sh) return (memo[k] = null);
+    /* 往復を減らすため、行と列の数を聞かずに、入っている所を1回で取る。何も無いシートは、空のマス1つで返る */
+    if (name !== "記録" && !w) { var v = sh.getDataRange().getDisplayValues(); return (memo[k] = v.length === 1 && v[0].join("") === "" ? [] : v.map(function (r) { return r.slice(0, 12); })); }
     var last = sh.getLastRow(), cols = Math.min(w || 12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[k] = []);
     /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある）。列の数を決めて頼まれた時は、全部の行を読む */
     var from = name === "記録" && !w ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
     return (memo[k] = from > 1 ? [[]].concat(rows) : rows);
   }
-  read.title = ss.getName();
+  read.title = function () { return ss.getName(); }; /* 使う所だけが聞く */
   return read;
 }

@@ -171,11 +171,12 @@ function hubTodo_(all, today) {
   Object.keys(t.ret || {}).forEach(function (k) { if (k.slice(0, 10) === today) ret[k] = 1; });
   return { n: t.n || 1, list: list, ret: ret };
 }
-/* 開いた時・戻った時・5分ごとに、画面が呼ぶ */
-function apiDay() {
+/* 1日の仕事。ふだんは apiStatus が、宿題チェックの様子と一緒に返す（books＝もう開いた冊）。これだけを呼ぶのは、宿題チェックが未登録の時と、何かを保存した後 */
+function apiDay() { return hubDay_({}); }
+function hubDay_(books) {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id, seen: all.seen === today };
   var sheet = null;
-  if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
+  if (id) try { sheet = books[id] || hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
   var cl = hubCal_(all, sheet, today); out.open = !HubDay.shut(today, cl);
   if (out.back) { var tt = hubTt_(all); out.back.forEach(function (b) { if (tt) b.miss = HubDay.missed(tt.weeks, b.off, cl); delete b.off; }); }
   if (out.abs) out.seat = HubSeat.thin(hubSeat_(all), out.abs, out.nos); delete out.nos;

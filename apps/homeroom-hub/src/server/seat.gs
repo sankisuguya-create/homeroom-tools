@@ -60,11 +60,12 @@ var HubSeat = (function () {
     if (v.slice(1).map(function (r) { return line(r.map(str)); }).join("|") === rows.map(line).join("|")) return;
     write(book, to, rows, v.length, "@");
   }
-  /* 1つのアプリへ届ける。was＝前に届けた時の控え。返すのは { st:done・none・fail, why, mark:新しい控え, did } */
-  function give(to, sheet, book, all, was) {
+  /* 1つのアプリへ届ける。was＝前に届けた時の控え。open＝相手のシートを開く関数（もう届いている時は、開かずに返す）。返すのは { st:done・none・fail, why, mark:新しい控え, did } */
+  function give(to, sheet, open, all, was) {
     var now = all[all.length - 1], v = version(now), mark = { v: v, s: sheet }, known = was && was.s === sheet, h = hash(all.map(version).join());
     mark.h = h; if (known && was.v === v && was.kept) mark.kept = 1;
     if (known && was.v === v && was.h === h) return mark.kept ? { st: "none", why: KEPT, mark: mark } : { st: "done", mark: mark };
+    var book; try { book = open(); } catch (e) { return { st: "fail", why: hubWhy_(e, "編集する") }; }
     to.must.forEach(function (n) { if (!book.getSheetByName(n)) throw new Error("「" + n + "」シートがありません。ちがうスプレッドシートかもしれません"); });
     var bad = twice(now.rows); if (bad) return { st: "fail", why: "席替えの記録で、" + bad };
     var nos = HubRead.nos(grid(book.getSheetByName("名簿"), 5)), lost = now.rows.filter(function (r) { return !nos[r[0]]; }).map(function (r) { return r[0] + "番"; });
@@ -122,8 +123,7 @@ function apiSeatSync() {
     var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, han: now.han, sent: was && was.sent || {} };
     Object.keys(HUB_SEAT_TO).forEach(function (id) {
       if (!apps[id]) { to[id] = { st: "none", why: HUB_SEAT_TO[id].name + "の、記録のスプレッドシートのURLが未登録です" }; return; }
-      var b, r; try { b = SpreadsheetApp.openById(apps[id]); } catch (e) { to[id] = { st: "fail", why: hubWhy_(e, "編集する") }; return; }
-      try { r = HubSeat.give(HUB_SEAT_TO[id], apps[id], b, from, next.sent[id]); } catch (e) { r = { st: "fail", why: String(e && e.message || e).slice(0, 200) }; }
+      var r; try { r = HubSeat.give(HUB_SEAT_TO[id], apps[id], function () { return SpreadsheetApp.openById(apps[id]); }, from, next.sent[id]); } catch (e) { r = { st: "fail", why: String(e && e.message || e).slice(0, 200) }; }
       if (r.mark) next.sent[id] = r.mark;
       to[id] = { st: r.st, why: r.why || "" }; if (r.did) to[id].did = 1;
     });

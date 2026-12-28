@@ -83,6 +83,13 @@ console.log('様子を読む速さ：スプレッドシート1冊ずつを、同
   await again(); for (const i of ['css', 'hw', 'x1']) await give(i, 'no'); ok('全部読めない時は、前の様子を残して知らせる', (await txt()) === '読めません' && (await left())[0] === 3, [await txt(), await left()]);
   ok('エラーなし', !errors.length, errors); await close(); }
 
+console.log('前に読んだ様子：開いたらすぐ出し、裏で読み直す');
+{ const pr = urls(ALL); pr.app_note = JSON.stringify({ url: 'https://example.com/note', sheet: ID2 }); const books = { [ID2]: { 'ハブ連携': [['種類', '項目', '値'], ['更新', '', '2026-05-12 08:00'], ['残り', 'つ', '2']] } }, g = gas(pr, books), a = await open(browser, g); await a.close();
+  const look = p => p.evaluate(() => [HUB_TEST.NODES.hw.left, HUB_TEST.NODES.note.left, HUB_TEST.hgt('hw'), document.querySelector('#spare').textContent].join('/')), go = p => p.evaluate(() => { const l = gate; window.gate = null; l.forEach(f => f()); });
+  { books[ID2]['ハブ連携'][2][2] = '5'; const { p, errors, close } = await open(browser, g, undefined, { hold: true }), was = await look(p); ok('返事が1つも来ないうちに、前の様子が時刻つきで出る', /^3\/2\/[1-9]\d*\/9:30 の様子　読み直しています/.test(was), was);
+    ok('　1日の仕事は、宿題チェックの様子と一緒に頼む（1冊1回＋席）', (await p.evaluate(() => gate.length)) <= 3, await p.evaluate(() => gate.length)); await go(p); await wait(p, 400); const now = await look(p); ok('　読み終わると、新しい様子に替わる', /^3\/5\/\d+\/$/.test(now) && (await p.isHidden('#spare')), now); ok('　エラーなし', !errors.length, errors); await close(); }
+  { delete g.kept['st:' + ID2]; const { p, close } = await open(browser, g, undefined, { hold: true }), was = await look(p); ok('1冊でも前の様子が無ければ、出さずに待つ（混ぜない）', /^0\/0\/\d+\/$/.test(was), was); await close(); } }
+
 console.log('足す・まとめる・しまう・消す');
 { const g = gas(), { p, errors, close } = await open(browser, g);
   const at = () => p.evaluate(() => Object.fromEntries(Object.values(HUB_TEST.NODES).map(n => [n.id, [n.x, n.y]]))), was = await at();

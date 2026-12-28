@@ -17,6 +17,23 @@ test('書き込む命令は、名簿を配る所（HubRoster.write と put、人
   assert.ok(!cut(body, /  function write\(book, to, rows, was, form\) \{[\s\S]*?\n  \}\n/).includes('insertSheet')); // シートを足すのは、席だけ
   for (const w of ['appendRow', 'deleteRow', 'deleteSheet', 'DriveApp', 'UrlFetchApp', 'MailApp', 'GmailApp']) assert.ok(!full.includes(w), w);
 });
+test('前に読んだ様子：きょう読めた冊だけを覚える。氏名は入れない。覚えの不調では、開くのを止めない', () => {
+  const props = { app_hw: JSON.stringify({ sheet: ID }), app_note: JSON.stringify({ sheet: ID2 }) }, kept = {}, books = { [ID]: sampleBook(), [ID2]: { 'ハブ連携': [['種類', '項目', '値']] } };
+  const g = (now = NOW) => makeGas(code, { props, kept, books, now, html: 'var a="__HUB_BOOT__";' }), last = x => JSON.parse(x.ctx.doGet().getContent().match(/a=(.*);/)[1]).last;
+  const read = x => { x.ctx.apiStatus([{ id: 'hw', read: 'homework', sheet: ID }], 1); x.ctx.apiStatus([{ id: 'note', read: 'notes', sheet: ID2 }]); };
+  assert.deepEqual(last(g()), {}); read(g()); const r = last(g()); assert.deepEqual(Object.keys(r), [ID]); assert.equal(r[ID].apps.hw.left, 3); assert.equal(r[ID].at, '9:30'); // ID2 は「単元マスタ」が無くて読めない
+  assert.ok(!/児童|@|todo/.test(JSON.stringify(kept)), JSON.stringify(kept)); assert.deepEqual(last(g('2026-05-13T00:30:00Z')), {}); // 次の日は、きのうの様子を出さない
+  delete books[ID]; read(g()); assert.deepEqual(last(g()), {}); // 読めなくなったら忘れる
+  const bad = g(); bad.ctx.CacheService.getUserCache = () => { throw new Error('止まっている'); }; assert.deepEqual(last(bad), {}); books[ID] = sampleBook(); assert.equal(bad.ctx.apiStatus([{ id: 'hw', read: 'homework', sheet: ID }]).apps.hw.left, 3);
+});
+test('速さ：宿題チェックの様子と1日の仕事は、1回開いて読む。同じ席を届けた後は、宿題チェックを開かない', () => {
+  const b = sampleBook(), g = makeGas(code, { books: { [ID]: b }, props: { app_hw: JSON.stringify({ sheet: ID }) }, now: NOW }), real = g.ctx.SpreadsheetApp.openById; let open = 0, trip = 0;
+  const spy = o => new Proxy(o, { get: (t, k) => typeof t[k] !== 'function' ? t[k] : (...a) => { if (k !== 'getRange') trip++; const r = t[k](...a); return r && typeof r === 'object' && !Array.isArray(r) ? spy(r) : r; } });
+  g.ctx.SpreadsheetApp.openById = id => { open++; return spy(real(id)); };
+  const both = plain(g.ctx.apiStatus([{ id: 'hw', read: 'homework', sheet: ID }, { id: 'once', read: 'forms', sheet: ID }], 1)); assert.equal(open, 1); assert.ok(trip <= 32, 'シートとの往復 ' + trip); // 直す前は、2つの呼び出しで75回
+  assert.deepEqual(both.day, plain(g.ctx.apiDay()));
+  const w = seatWorld(four(R1)); w.sync(); const o2 = w.g.ctx.SpreadsheetApp.openById, ids = []; w.g.ctx.SpreadsheetApp.openById = id => { ids.push(id); return o2(id); }; assert.equal(w.sync().to.hw.st, 'done'); assert.equal(ids.length, 1);
+});
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);
   assert.equal(boot(1).old, false); assert.equal(boot(0).old, true); assert.equal(boot(1).rel, 'f'.repeat(40));

@@ -25,7 +25,8 @@ function hubOpen_(e) {
   var want = String((e && e.parameter && e.parameter.app) || "");
   if (Object.prototype.hasOwnProperty.call(HUB_PAGES, want)) return hubPage_(want);
   var page = hubFile_("Index");
-  var boot = JSON.stringify(hubBoot_()).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
+  var b = hubBoot_(); b.last = hubLast_(b.apps);
+  var boot = JSON.stringify(b).replace(/</g, "\\u003c").replace(/\u2028|\u2029/g, " ");
   var out = HtmlService.createHtmlOutput(page.replace(/["']__HUB_BOOT__["']/, function () { return boot; }))
     .setTitle("校務盤").addMetaTag("viewport", "width=device-width, initial-scale=1");
   try { out.setFaviconUrl(HUB_ICON); } catch (e) { /* アイコンが無くても開く */ }
@@ -116,16 +117,44 @@ function apiSaveLook(look) {
   return true;
 }
 
-/* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す */
-function apiStatus(list) {
-  var books = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
+/* 前に読んだ様子（きょうの分だけ）：{ シートのID: { at, today, apps } }。開いた時に、読み終わるのを待たずに出すため。
+   先生ごとの一時保存（ほかの先生からは読めない。長くて6時間で消える）に置く。入れるのは apiStatus が画面へ返す物だけで、氏名は無い */
+function hubLast_(apps) {
+  var ids = {}, out = {};
+  try {
+    Object.keys(apps).forEach(function (k) { if (apps[k].sheet) ids["st:" + apps[k].sheet] = 1; });
+    ids = Object.keys(ids); if (!ids.length) return out;
+    var today = hubToday_(), got = CacheService.getUserCache().getAll(ids);
+    ids.forEach(function (k) { var x = JSON.parse(got[k] || "null"); if (x && x.today === today) out[k.slice(3)] = x; });
+  } catch (e) { return {}; /* ここで転んでも、画面は必ず開く。読み終わるまで待つだけ */ }
+  return out;
+}
+/* 読めた冊は覚え、読めない冊は忘れる（止まったことを、次に開いた時に隠さない） */
+function hubKeepLast_(books, out) {
+  try {
+    var c = CacheService.getUserCache(), put = {}, del = [];
+    Object.keys(books).forEach(function (s) {
+      var apps = {}, ok = true; books[s].forEach(function (i) { apps[i] = out.apps[i]; if (out.apps[i].err && !out.apps[i].none) ok = false; });
+      if (ok) put["st:" + s] = JSON.stringify({ at: out.at, today: out.today, apps: apps }); else del.push("st:" + s);
+    });
+    if (Object.keys(put).length) c.putAll(put, 21600); if (del.length) c.removeAll(del);
+  } catch (e) { console.error("様子を覚えられません: " + e.message); }
+}
+
+/* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す。
+   day＝1 なら、1日の仕事（apiDay の返事）も付ける。宿題チェックの同じシートを、2つの呼び出しで2度読まないため */
+function apiStatus(list, day) {
+  var books = {}, ids = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
   (Array.isArray(list) ? list : []).slice(0, HUB_MAX_APPS).forEach(function (a) {
+    (ids[a.sheet] = ids[a.sheet] || []).push(a.id);
     try {
       var b = books[a.sheet] || (books[a.sheet] = hubBook_(String(a.sheet)));
       out[a.id] = HubRead.one(String(a.read || ""), b, today);
     } catch (e) { out[a.id] = { err: String(e && e.message || e).slice(0, 160) }; }
   });
-  return { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
+  var r = { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
+  hubKeepLast_(ids, r); if (day) r.day = hubDay_(books);
+  return r;
 }
 
 /* シートを開けないわけ。Google の文も付ける（許可の不足・相手の権限・Excel のままを、同じ文にしない） */
@@ -141,18 +170,20 @@ function hubBook_(id) {
   function read(name, w) {
     var k = name + "/" + (w || ""); if (memo[k] !== undefined) return memo[k];
     var sh = ss.getSheetByName(name); if (!sh) return (memo[k] = null);
+    /* 往復を減らすため、行と列の数を聞かずに、入っている所を1回で取る。何も無いシートは、空のマス1つで返る */
+    if (name !== "記録" && !w) { var v = sh.getDataRange().getDisplayValues(); return (memo[k] = v.length === 1 && v[0].join("") === "" ? [] : v.map(function (r) { return r.slice(0, 12); })); }
     var last = sh.getLastRow(), cols = Math.min(w || 12, sh.getLastColumn()); if (last < 1 || cols < 1) return (memo[k] = []);
     /* 「記録」は1日ごとに増えるので、新しい方の400行だけを読む（きょうの行は必ず終わりの方にある）。列の数を決めて頼まれた時は、全部の行を読む */
     var from = name === "記録" && !w ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
     return (memo[k] = from > 1 ? [[]].concat(rows) : rows);
   }
-  read.title = ss.getName();
+  read.title = function () { return ss.getName(); }; /* 使う所だけが聞く */
   return read;
 }
 
 /* 各アプリのシートから「いまの様子」を読む。ここでは書き込まない。
    返すのは数と番号だけで、氏名・メールアドレスは読んでも図へ渡さない。氏名を返すのは、宿題チェックの名簿をもとにする時（names。roster.gs だけが使う）。
-   sheet(name) は、そのシートの中身（表示の文字の2次元の配列。無ければ null）を返す関数。sheet(name, w) は、はじめの w 列だけを、全部の行。sheet.title はファイルの名前 */
+   sheet(name) は、そのシートの中身（表示の文字の2次元の配列。無ければ null）を返す関数。sheet(name, w) は、はじめの w 列だけを、全部の行。sheet.title() はファイルの名前 */
 var HubRead = (function () {
   function str(v) { return String(v == null ? "" : v).trim(); }
   function num(v) { var s = str(v).normalize("NFKC"); return /^\d+$/.test(s) ? Number(s) : null; }
@@ -240,7 +271,7 @@ var HubRead = (function () {
   function nums(v) { return str(v).split(/[,\s、，]+/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0; }); }
   function survey(sheet, today) {
     need(sheet("名簿"), "名簿"); need(sheet("設定"), "設定"); need(sheet("指名", 2), "指名");
-    var y = /(\d{4})年度/.exec(str(sheet.title)), fy = +yearStart(today).slice(0, 4), did = {}, move = {}, t = null, at = 0;
+    var y = /(\d{4})年度/.exec(str(sheet.title())), fy = +yearStart(today).slice(0, 4), did = {}, move = {}, t = null, at = 0;
     if (y && +y[1] < fy) return { say: y[1] + "年度のシートのままです" };
     body(sheet("指名", 2)).forEach(function (r) { var a = parseInt(r[1], 10), k = str(r[0]); if (k && a > 0) (did[k] = did[k] || {})[a] = true; });
     body(sheet("名簿")).forEach(function (r) { var n = parseInt(r[0], 10); if (n > 0 && str(r[1]) && (str(r[10]) || str(r[11]))) move[n] = [str(r[10]), str(r[11])]; });
@@ -1114,11 +1145,12 @@ var HubSeat = (function () {
     if (v.slice(1).map(function (r) { return line(r.map(str)); }).join("|") === rows.map(line).join("|")) return;
     write(book, to, rows, v.length, "@");
   }
-  /* 1つのアプリへ届ける。was＝前に届けた時の控え。返すのは { st:done・none・fail, why, mark:新しい控え, did } */
-  function give(to, sheet, book, all, was) {
+  /* 1つのアプリへ届ける。was＝前に届けた時の控え。open＝相手のシートを開く関数（もう届いている時は、開かずに返す）。返すのは { st:done・none・fail, why, mark:新しい控え, did } */
+  function give(to, sheet, open, all, was) {
     var now = all[all.length - 1], v = version(now), mark = { v: v, s: sheet }, known = was && was.s === sheet, h = hash(all.map(version).join());
     mark.h = h; if (known && was.v === v && was.kept) mark.kept = 1;
     if (known && was.v === v && was.h === h) return mark.kept ? { st: "none", why: KEPT, mark: mark } : { st: "done", mark: mark };
+    var book; try { book = open(); } catch (e) { return { st: "fail", why: hubWhy_(e, "編集する") }; }
     to.must.forEach(function (n) { if (!book.getSheetByName(n)) throw new Error("「" + n + "」シートがありません。ちがうスプレッドシートかもしれません"); });
     var bad = twice(now.rows); if (bad) return { st: "fail", why: "席替えの記録で、" + bad };
     var nos = HubRead.nos(grid(book.getSheetByName("名簿"), 5)), lost = now.rows.filter(function (r) { return !nos[r[0]]; }).map(function (r) { return r[0] + "番"; });
@@ -1176,8 +1208,7 @@ function apiSeatSync() {
     var now = from[from.length - 1], next = { v: HubSeat.version(now), at: now.at, rows: now.rows, han: now.han, sent: was && was.sent || {} };
     Object.keys(HUB_SEAT_TO).forEach(function (id) {
       if (!apps[id]) { to[id] = { st: "none", why: HUB_SEAT_TO[id].name + "の、記録のスプレッドシートのURLが未登録です" }; return; }
-      var b, r; try { b = SpreadsheetApp.openById(apps[id]); } catch (e) { to[id] = { st: "fail", why: hubWhy_(e, "編集する") }; return; }
-      try { r = HubSeat.give(HUB_SEAT_TO[id], apps[id], b, from, next.sent[id]); } catch (e) { r = { st: "fail", why: String(e && e.message || e).slice(0, 200) }; }
+      var r; try { r = HubSeat.give(HUB_SEAT_TO[id], apps[id], function () { return SpreadsheetApp.openById(apps[id]); }, from, next.sent[id]); } catch (e) { r = { st: "fail", why: String(e && e.message || e).slice(0, 200) }; }
       if (r.mark) next.sent[id] = r.mark;
       to[id] = { st: r.st, why: r.why || "" }; if (r.did) to[id].did = 1;
     });
@@ -1359,11 +1390,12 @@ function hubTodo_(all, today) {
   Object.keys(t.ret || {}).forEach(function (k) { if (k.slice(0, 10) === today) ret[k] = 1; });
   return { n: t.n || 1, list: list, ret: ret };
 }
-/* 開いた時・戻った時・5分ごとに、画面が呼ぶ */
-function apiDay() {
+/* 1日の仕事。ふだんは apiStatus が、宿題チェックの様子と一緒に返す（books＝もう開いた冊）。これだけを呼ぶのは、宿題チェックが未登録の時と、何かを保存した後 */
+function apiDay() { return hubDay_({}); }
+function hubDay_(books) {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id, seen: all.seen === today };
   var sheet = null;
-  if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
+  if (id) try { sheet = books[id] || hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
   var cl = hubCal_(all, sheet, today); out.open = !HubDay.shut(today, cl);
   if (out.back) { var tt = hubTt_(all); out.back.forEach(function (b) { if (tt) b.miss = HubDay.missed(tt.weeks, b.off, cl); delete b.off; }); }
   if (out.abs) out.seat = HubSeat.thin(hubSeat_(all), out.abs, out.nos); delete out.nos;
