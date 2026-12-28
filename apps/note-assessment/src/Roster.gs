@@ -12,9 +12,8 @@ const Roster = (function(){
   const KEY = "roster";
   const TTL = 300;
 
-  function every(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
+  function every(){ return kept_(KEY, load_); }
+  function load_(){
     const sh = sheetOf_("名簿");
     const v  = sh.getDataRange().getValues();
     const list = [];
@@ -49,7 +48,7 @@ const Roster = (function(){
 
   function names(){ return all().map(s => s.name); }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   return {all, every, here, byEmail, names, clearCache};
 })();

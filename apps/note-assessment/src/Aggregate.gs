@@ -368,10 +368,9 @@ const Meta = (function(){
     return sh;
   }
 
-  function all(){
+  function all(){ return kept_(KEY, load_); }
+  function load_(){
     const cs = cache_();
-    const c  = cs.get(KEY);
-    if(c) return JSON.parse(c);
     const sh = sheetOf_(SHEET);
     let rows = [];
     if(sh && sh.getLastRow() >= 2){
@@ -384,9 +383,7 @@ const Meta = (function(){
     return rows;
   }
 
-  function clearCache(){
-    cache_().remove(KEY);
-  }
+  function clearCache(){ dropKept_(KEY); }
 
   function set(kind, subject, target, key, value){
     const lock = LockService.getScriptLock();

@@ -1,6 +1,6 @@
 /* ==================================================================
    Config.gs — 設定シートの読み書き。
-   1回のリクエストで何度も読むので CacheService に5分置く。
+   CacheService に5分置き、1回の呼び出しの中では1度だけ取り出す（kept_）。
    教師が設定を変えたら clearCache() を呼ぶ。
 ================================================================== */
 /* 過年度（見るだけ）。apiPast（Year.gs）が動いている間だけ、年度が入る。
@@ -16,6 +16,36 @@ const PAST_FAKE = {
   removeAll: ks => { ks.forEach(k => { delete PAST_CACHE[k]; }); }
 };
 function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
+
+/* ------------------------------------------------------------------
+   設定・名簿・マスタ・メモを、1回の呼び出しの中で使い回す。
+
+   どれも「1つの値を引くたび」に呼ばれる（授業1つごとの単元・ロック時刻など）。
+   そのたびに一時保存から取り直していて、児童が画面を1回開くだけで175往復していた
+   （scripts/speedcheck.js が数を見張る）。最初の1回で4つをまとめて取る。
+
+   **児童の記録（rec| ridx| lsn|）はここに入れない。** ロックの中で最新を読み直す物なので。
+   返した値は使い回すので、呼ぶ側は書き換えない。
+------------------------------------------------------------------ */
+const KEEP_KEYS = ["cfg", "roster", "master", "meta_all"];
+var KEPT = {}, KEPT_TEXT = null;       // 作った値と、まとめて取った文字（まだ解いていない分）
+function kept_(key, load){
+  if(KEPT[key] !== undefined) return KEPT[key];
+  if(!KEPT_TEXT) KEPT_TEXT = cache_().getAll(KEEP_KEYS) || {};
+  const c = KEPT_TEXT[key];
+  const v = c ? JSON.parse(c) : load();
+  return (KEPT[key] = v);
+}
+/* 直した後に呼ぶ。次に使う時に、読み直させる */
+function dropKept_(key){
+  delete KEPT[key];
+  if(KEPT_TEXT) delete KEPT_TEXT[key];
+  cache_().remove(key);
+}
+/* 使い回す分を全部捨てる（次に使う時に、一時保存から取り直す）。
+   ・ロックを待った後。待っている間に、ほかの人が年度を進めた・解除を出したかもしれない
+   ・今年度と過年度の切り替わり */
+function resetKept_(){ KEPT = {}; KEPT_TEXT = null; }
 /* 年度で中身が替わるシート。過年度は写しを読む。マスタだけは、写しが無い年度（この仕組みより前）に今のものを使う */
 function sheetOf_(name){
   const ss = SpreadsheetApp.getActive();
@@ -29,9 +59,8 @@ const Config = (function(){
   const KEY = "cfg";
   const TTL = 300;                                  // 5分
 
-  function raw(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
+  function raw(){ return kept_(KEY, load_); }
+  function load_(){
     const sh = SpreadsheetApp.getActive().getSheetByName("設定");
     const v  = sh.getDataRange().getValues();
     const o  = {};
@@ -64,7 +93,7 @@ const Config = (function(){
     }catch(e){ /* 捨てられなくても、30分で切れる */ }
   }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   function get(key, fallback){
     const v = raw()[key];

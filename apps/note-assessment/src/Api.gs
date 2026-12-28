@@ -240,9 +240,8 @@ function teacherOnly_(){
 /* いまの進度から「最新の単元」を選ぶ。
    3人以上が入力している最大の No を含む単元を優先し、まだ入力がなければ
    今学期の最初の単元、それも無ければ先頭単元を返す。 */
-function latestUnitOf_(subject, units){
+function latestUnitOf_(units, taught){
   if(!units || !units.length) return null;
-  const taught = Store.taughtUpTo(subject);
   if(taught > 0){
     const exact = units.filter(u => taught >= u.from && taught <= u.to)[0];
     if(exact) return exact.name;
@@ -262,11 +261,11 @@ function apiTeacherBoot(){
   const bad = teacherOnly_(); if(bad) return bad;
   const subjects = {};
   const latestUnits = {};
-  const all = Master.load().subjects;
+  const all = Master.load().subjects, taught = Store.taughtAll(Object.keys(all));
   Object.keys(all).forEach(n => {
     subjects[n] = {name:n, total:all[n].total, from:all[n].from, to:all[n].to,
                    open:all[n].open, units:all[n].units};
-    latestUnits[n] = latestUnitOf_(n, all[n].units);
+    latestUnits[n] = latestUnitOf_(all[n].units, taught[n]);
   });
   return {
     ok: true,
@@ -717,10 +716,11 @@ function apiDashboard(subject){
   const rises   = [];   // 伸びた子・自己ベスト・Z帯以上
 
   let matrix = null;
+  const taughtOf = Store.taughtAll(names);
 
   names.forEach(sn => {
     const subj = allSubj[sn];
-    const taught = Store.taughtUpTo(sn);
+    const taught = taughtOf[sn];
     if(taught < subj.from) return;
     const by = Store.readAll(sn, true);
 
@@ -816,12 +816,13 @@ function apiStudentCarte(studentId){
   const names   = Object.keys(allSubj);
   const R       = Config.rule();
   const at      = new Date();
+  const taughtOf = Store.taughtAll(names);
 
   const subjects = names.map(sn => {
     const subj   = allSubj[sn];
     const by     = Store.readAll(sn, true);
     const rec    = by[st.id] || {};
-    const taught = Store.taughtUpTo(sn);
+    const taught = taughtOf[sn];
     const refls  = Meta.reflectionsFor(sn, st.id);
     const unitReasons = Meta.reasonsFor(sn, "単元:");
     const termReasons = Meta.reasonsFor(sn, "学期:");

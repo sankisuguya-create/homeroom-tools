@@ -127,7 +127,7 @@ const SYM_MIGRATION = {
 /* ==================== Config.gs ==================== */
 /* ==================================================================
    Config.gs — 設定シートの読み書き。
-   1回のリクエストで何度も読むので CacheService に5分置く。
+   CacheService に5分置き、1回の呼び出しの中では1度だけ取り出す（kept_）。
    教師が設定を変えたら clearCache() を呼ぶ。
 ================================================================== */
 /* 過年度（見るだけ）。apiPast（Year.gs）が動いている間だけ、年度が入る。
@@ -143,6 +143,36 @@ const PAST_FAKE = {
   removeAll: ks => { ks.forEach(k => { delete PAST_CACHE[k]; }); }
 };
 function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
+
+/* ------------------------------------------------------------------
+   設定・名簿・マスタ・メモを、1回の呼び出しの中で使い回す。
+
+   どれも「1つの値を引くたび」に呼ばれる（授業1つごとの単元・ロック時刻など）。
+   そのたびに一時保存から取り直していて、児童が画面を1回開くだけで175往復していた
+   （scripts/speedcheck.js が数を見張る）。最初の1回で4つをまとめて取る。
+
+   **児童の記録（rec| ridx| lsn|）はここに入れない。** ロックの中で最新を読み直す物なので。
+   返した値は使い回すので、呼ぶ側は書き換えない。
+------------------------------------------------------------------ */
+const KEEP_KEYS = ["cfg", "roster", "master", "meta_all"];
+var KEPT = {}, KEPT_TEXT = null;       // 作った値と、まとめて取った文字（まだ解いていない分）
+function kept_(key, load){
+  if(KEPT[key] !== undefined) return KEPT[key];
+  if(!KEPT_TEXT) KEPT_TEXT = cache_().getAll(KEEP_KEYS) || {};
+  const c = KEPT_TEXT[key];
+  const v = c ? JSON.parse(c) : load();
+  return (KEPT[key] = v);
+}
+/* 直した後に呼ぶ。次に使う時に、読み直させる */
+function dropKept_(key){
+  delete KEPT[key];
+  if(KEPT_TEXT) delete KEPT_TEXT[key];
+  cache_().remove(key);
+}
+/* 使い回す分を全部捨てる（次に使う時に、一時保存から取り直す）。
+   ・ロックを待った後。待っている間に、ほかの人が年度を進めた・解除を出したかもしれない
+   ・今年度と過年度の切り替わり */
+function resetKept_(){ KEPT = {}; KEPT_TEXT = null; }
 /* 年度で中身が替わるシート。過年度は写しを読む。マスタだけは、写しが無い年度（この仕組みより前）に今のものを使う */
 function sheetOf_(name){
   const ss = SpreadsheetApp.getActive();
@@ -156,9 +186,8 @@ const Config = (function(){
   const KEY = "cfg";
   const TTL = 300;                                  // 5分
 
-  function raw(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
+  function raw(){ return kept_(KEY, load_); }
+  function load_(){
     const sh = SpreadsheetApp.getActive().getSheetByName("設定");
     const v  = sh.getDataRange().getValues();
     const o  = {};
@@ -191,7 +220,7 @@ const Config = (function(){
     }catch(e){ /* 捨てられなくても、30分で切れる */ }
   }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   function get(key, fallback){
     const v = raw()[key];
@@ -310,9 +339,8 @@ const Roster = (function(){
   const KEY = "roster";
   const TTL = 300;
 
-  function every(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
+  function every(){ return kept_(KEY, load_); }
+  function load_(){
     const sh = sheetOf_("名簿");
     const v  = sh.getDataRange().getValues();
     const list = [];
@@ -347,7 +375,7 @@ const Roster = (function(){
 
   function names(){ return all().map(s => s.name); }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   return {all, every, here, byEmail, names, clearCache};
 })();
@@ -442,10 +470,8 @@ const Master = (function(){
   const KEY = "master";
   const TTL = 300;
 
-  function load(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
-
+  function load(){ return kept_(KEY, load_); }
+  function load_(){
     const subj = {};
 
     /* 教科マスタ */
@@ -509,7 +535,7 @@ const Master = (function(){
     return s.units.filter(u => no >= u.from && no <= u.to)[0] || null;
   }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   return {load, subjectNames, subject, isOpen, unitOf, clearCache};
 })();
@@ -812,10 +838,11 @@ const Store = (function(){
      **シートは読まない。** 29人ぶんの記録はすでにキャッシュにあるので、
      そこから組み直す。1人でも欠けていれば数がずれるので、そのときだけ読む。 */
   function lessonStats(subject){
-    const cs = cache_();
-    const c  = cs.get(statKey(subject));
-    if(c) return JSON.parse(c);
-
+    const c = cache_().get(statKey(subject));
+    return c ? JSON.parse(c) : statsOf_(subject);
+  }
+  function statsOf_(subject){
+    const cs   = cache_();
     const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
@@ -834,9 +861,15 @@ const Store = (function(){
      実施日は持たないので、**学級の入力そのものを実施の証拠に使う**。
      3人以上が入れている最大の No までを、済んだ授業とみなす。
      1人の押し間違いで線が飛ばないよう、1人では足りないことにしてある。 */
-  function taughtUpTo(subject){
+  function taughtUpTo(subject){ return topOf_(lessonStats(subject)); }
+  /* 全教科ぶん。{教科: 番号}。学級集計は1回でまとめて取る（教科の数だけ往復しない） */
+  function taughtAll(subjects){
+    const got = cache_().getAll(subjects.map(statKey)) || {}, out = {};
+    subjects.forEach(s => { const c = got[statKey(s)]; out[s] = topOf_(c ? JSON.parse(c) : statsOf_(s)); });
+    return out;
+  }
+  function topOf_(st){
     const need = Math.min(3, Roster.all().length || 1);
-    const st = lessonStats(subject);
     let top = 0;
     Object.keys(st).forEach(no => { if(st[no][0] >= need && Number(no) > top) top = Number(no); });
     return top;
@@ -1003,9 +1036,13 @@ const Store = (function(){
       const sh   = sheet();
       const cs   = cache_();
       const iKey = idxKey(studentId), bKey = subject + "|" + no;
+      resetKept_();                                      // 待っている間に、先生が解除を出したかもしれない
 
-      let idx = JSON.parse(cs.get(iKey) || "null");
-      if(idx === null){ idxBuild_(); idx = JSON.parse(cs.get(iKey) || "{}"); }
+      const got = cs.getAll([iKey, IDX_BUILT]) || {};
+      const built = Number(got[IDX_BUILT] || 0);
+      let idx = JSON.parse(got[iKey] || "null");
+      const fresh = idx === null;
+      if(fresh){ idxBuild_(); idx = JSON.parse(cs.get(iKey) || "{}"); }
       let hit = idx[bKey] || 0;
 
       /* 索引が当たったら、キー列＋記号＋保存時刻を1回の getRange でまとめて読む。
@@ -1026,7 +1063,7 @@ const Store = (function(){
           hit = idx[bKey] || 0;
           if(hit) hitRow = sh.getRange(hit, 1, 1, 5).getValues()[0];
         }
-      }else if(sh.getLastRow() > Number(cs.get(IDX_BUILT) || 0)){
+      }else if(!fresh && sh.getLastRow() > built){
         /* 索引を作ったあとに行が増えている。手で足された行かもしれないので作り直す。 */
         idxBuild_();
         idx = JSON.parse(cs.get(iKey) || "{}");
@@ -1092,6 +1129,7 @@ const Store = (function(){
     const lock = LockService.getScriptLock();
     if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
     try{
+      resetKept_();
       const sh   = sheet();
       const last = sh.getLastRow();
       const at   = new Date();
@@ -1172,7 +1210,7 @@ const Store = (function(){
      教師画面で「どのマスが貫通で直されたか」を出すために、削らない形も返す。 */
   function rawAll(subject, useCache){ return useCache ? rawAllCached(subject) : loadAll_(subject); }
 
-  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo};
+  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
 })();
 
 /* ==================== Aggregate.gs ==================== */
@@ -1546,10 +1584,9 @@ const Meta = (function(){
     return sh;
   }
 
-  function all(){
+  function all(){ return kept_(KEY, load_); }
+  function load_(){
     const cs = cache_();
-    const c  = cs.get(KEY);
-    if(c) return JSON.parse(c);
     const sh = sheetOf_(SHEET);
     let rows = [];
     if(sh && sh.getLastRow() >= 2){
@@ -1562,9 +1599,7 @@ const Meta = (function(){
     return rows;
   }
 
-  function clearCache(){
-    cache_().remove(KEY);
-  }
+  function clearCache(){ dropKept_(KEY); }
 
   function set(kind, subject, target, key, value){
     const lock = LockService.getScriptLock();
@@ -1914,9 +1949,8 @@ function teacherOnly_(){
 /* いまの進度から「最新の単元」を選ぶ。
    3人以上が入力している最大の No を含む単元を優先し、まだ入力がなければ
    今学期の最初の単元、それも無ければ先頭単元を返す。 */
-function latestUnitOf_(subject, units){
+function latestUnitOf_(units, taught){
   if(!units || !units.length) return null;
-  const taught = Store.taughtUpTo(subject);
   if(taught > 0){
     const exact = units.filter(u => taught >= u.from && taught <= u.to)[0];
     if(exact) return exact.name;
@@ -1936,11 +1970,11 @@ function apiTeacherBoot(){
   const bad = teacherOnly_(); if(bad) return bad;
   const subjects = {};
   const latestUnits = {};
-  const all = Master.load().subjects;
+  const all = Master.load().subjects, taught = Store.taughtAll(Object.keys(all));
   Object.keys(all).forEach(n => {
     subjects[n] = {name:n, total:all[n].total, from:all[n].from, to:all[n].to,
                    open:all[n].open, units:all[n].units};
-    latestUnits[n] = latestUnitOf_(n, all[n].units);
+    latestUnits[n] = latestUnitOf_(all[n].units, taught[n]);
   });
   return {
     ok: true,
@@ -2391,10 +2425,11 @@ function apiDashboard(subject){
   const rises   = [];   // 伸びた子・自己ベスト・Z帯以上
 
   let matrix = null;
+  const taughtOf = Store.taughtAll(names);
 
   names.forEach(sn => {
     const subj = allSubj[sn];
-    const taught = Store.taughtUpTo(sn);
+    const taught = taughtOf[sn];
     if(taught < subj.from) return;
     const by = Store.readAll(sn, true);
 
@@ -2490,12 +2525,13 @@ function apiStudentCarte(studentId){
   const names   = Object.keys(allSubj);
   const R       = Config.rule();
   const at      = new Date();
+  const taughtOf = Store.taughtAll(names);
 
   const subjects = names.map(sn => {
     const subj   = allSubj[sn];
     const by     = Store.readAll(sn, true);
     const rec    = by[st.id] || {};
-    const taught = Store.taughtUpTo(sn);
+    const taught = taughtOf[sn];
     const refls  = Meta.reflectionsFor(sn, st.id);
     const unitReasons = Meta.reasonsFor(sn, "単元:");
     const termReasons = Meta.reasonsFor(sn, "学期:");
@@ -2749,7 +2785,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_f48a8a7c52b1";
+const SERVER_BUILD = "BUILD_366bf643eb24";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。
@@ -3137,6 +3173,7 @@ function archiveYear(){
       ["× いま記録の書き込みが重なっています。少し待ってからもう一度実行してください"]);
   }
   try{
+    resetKept_();
     return archiveYear_();
   }finally{
     lock.releaseLock();
@@ -3310,7 +3347,7 @@ function apiYearTurn(x, sig){
   const lock = LockService.getScriptLock();
   if(sig && !lock.tryLock(30000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
   try{
-    Roster.clearCache();
+    resetKept_(); Roster.clearCache();      /* 二度押し：待っている間に、もう一方が年度を進めている */
     const p = turnPlan_(x || {});
     if(!sig) return {ok:true, say:p.say, stop:p.stop, sig:p.stop ? "" : p.sig};
     if(p.stop) throw new Error(p.stop);
@@ -3350,9 +3387,9 @@ function apiPast(year, name, args){
   if(!Object.prototype.hasOwnProperty.call(READ, name)) return {ok:false, why:"過年度は見るだけです。直せません"};
   const y = Number(year);
   if(pastYears_().indexOf(y) < 0) return {ok:false, why: y + "年度の名簿の控えがありません"};
-  PAST = y; PAST_CACHE = {};
+  PAST = y; PAST_CACHE = {}; resetKept_();
   try{ return READ[name].apply(null, Array.isArray(args) ? args : []); }
-  finally{ PAST = 0; PAST_CACHE = {}; }
+  finally{ PAST = 0; PAST_CACHE = {}; resetKept_(); }
 }
 
 /* ------------------------------------------------------------------
