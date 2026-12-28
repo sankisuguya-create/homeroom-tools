@@ -20,7 +20,8 @@ function seats() { /* いま図にある全部の置き場。しまってある�
   return at;
 }
 /* 宙に浮いているノード { id: { dx, dy, h いまの置き場からのずれと高さ, q 残りの動き, t0 } } */
-var AIR = {}, UP = 58, RISE = 150, CARRY = 210, DROP = 130;
+var AIR = {}, RISE = 170, CARRY = 200, DROP = 130;
+function high(i) { return body(NODES[i]) + 24; } /* 胴が全部、孔の外へ出る高さ */
 function air(i, q) {
   var a = AIR[i] = AIR[i] || { dx: 0, dy: 0, h: 0 };
   a.q = q; a.t0 = 0; a.s = null;
@@ -51,14 +52,14 @@ function carry(was) {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], w = was[i]; if (!w || (n.x === w[3] && n.y === w[4])) return;
     AIR[i] = { dx: w[0] - n.x, dy: w[1] - n.y, h: w[2] };
-    air(i, (w[2] < UP - 1 ? [{ h: UP, ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
+    air(i, (w[2] < high(i) - 1 ? [{ h: high(i), ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
   });
 }
 /* 選んだ物を抜き、選ぶのをやめた物を元の孔へ戻す */
 function hand() {
   if (arr.up === arr.pick) return;
   var a = arr.up && AIR[arr.up]; if (a && (!a.q || !a.q.some(function (s) { return s.h === 0; }))) air(arr.up, [{ dx: 0, dy: 0, h: 0, ms: 160, fall: 1 }]);
-  if (arr.pick) air(arr.pick, [{ h: UP, ms: RISE }]);
+  if (arr.pick) air(arr.pick, [{ h: high(arr.pick), ms: RISE }]);
   arr.up = arr.pick;
 }
 function sides() { var o = {}, s = (arr.board && arr.board.side) || {}; Object.keys(s).forEach(function (i) { o[i] = s[i]; }); return o; }

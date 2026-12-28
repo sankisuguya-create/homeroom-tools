@@ -325,7 +325,7 @@ function drawBack(time) {
     drawUnder(g, bd);
     return;
   }
-  wall(g, bd, -14, 0, 1, function () {
+  wall(g, bd, arr ? -40 : -14, 0, 1, function () {
     return pal.edge;
   });
   shape(g, bd, 0);

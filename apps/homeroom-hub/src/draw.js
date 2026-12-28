@@ -343,6 +343,14 @@ function gap(id) {
   return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
 /* 配置を変える時の、空いている置き場の孔。hot＝いま持っている物を入れられる */
+/* 孔から抜いた時だけ見える、駒の胴の長さ（立方体に近い塊）。はまっている間は、盤の中に隠れている */
+function body(n) {
+  return n.w * 0.9;
+}
+/* 配置を変える間の孔と盤の深さ。塊が入っていたと分かるだけ深くする */
+function deep() {
+  return arr ? 48 : DEEP;
+}
 function pit(g, s) {
   var p = round(s, s.w + 5, s.w * 0.2 + 2),
     paper = pal.paper;
@@ -360,7 +368,7 @@ function pit(g, s) {
   g.fill();
   g.save();
   g.clip();
-  wall(g, p, -DEEP, 0, -1, function () {
+  wall(g, p, -deep(), 0, -1, function () {
     return paper ? "#b4c0d0" : "#0f2a4e";
   });
   g.restore();
@@ -430,7 +438,7 @@ function hole(g, id) {
   if (!moving || off[id]) {
     g.save();
     g.clip();
-    wall(g, p, -DEEP, 0, -1, function () {
+    wall(g, p, -deep(), 0, -1, function () {
       return paper ? "#b4c0d0" : "#0a1d38";
     });
     g.restore();
@@ -479,7 +487,8 @@ function block(g, id, lift, small) {
       g.fillStyle = "rgba(0,0,0," + Math.min(0.3, lift / 120) + ")";
       g.fill();
     }
-    if (h > 0) wall(g, p, lift ? Math.max(0, lift - (AIR[id] ? DEEP : 4)) : 0, h, 1, side);
+    var foot = lift ? Math.max(0, lift - (AIR[id] ? body(n) : 4)) : 0;
+    if (h > foot) wall(g, p, foot, h, 1, side);
     if (sunk) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
@@ -554,7 +563,7 @@ function block(g, id, lift, small) {
   }
   faceOn(g, id, h, small);
   if (sunk) g.restore();
-  if (!empty && under0(id)) pane(g, n, p, top, h);
+  if (!empty && under0(id)) pane(g, n, p, top, AIR[id] ? foot : h);
   g.globalAlpha = 1;
 }
 /* ===== ノードの顔 =====

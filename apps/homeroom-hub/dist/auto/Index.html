@@ -45,7 +45,7 @@ header{flex-wrap:nowrap}header>i{flex:1}header .seg button{display:flex;align-it
 @keyframes ldots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.ldots::after{animation:none;content:'...'}#back{transition:none}}
 #today{position:absolute;left:0;right:0;bottom:4px;z-index:2;padding:0 8px;display:grid;gap:4px}#today[hidden]{display:none}#today button{display:flex;gap:8px;align-items:center;height:44px;min-height:44px;width:100%;padding:0 12px;text-align:left;border-radius:12px;background:var(--card)}#today b{flex:none;width:104px;font-size:12px;color:var(--hot)}#today span{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#today .off b,#today .off span{color:var(--sub);font-weight:400}#lay{position:absolute;inset:0;z-index:3;touch-action:none}.arr #first,.arr #keys{display:none}header button:disabled{opacity:.4;cursor:default}#panel .row>button{width:224px;flex:none}
-.cell{position:absolute;min-height:0;padding:0;border:2px dashed transparent;border-radius:20%;touch-action:none;display:grid;place-items:center}.cell.has{cursor:grab}.cell:hover:not(:disabled){background:rgba(127,165,220,.22)}.cell:active{background:rgba(127,165,220,.36)}.cell[aria-pressed=true]{border:3px solid var(--hot)}.cell[aria-pressed=true]>span{display:none}.cell:disabled{opacity:.25;cursor:default}.cell>span{display:block;position:absolute;bottom:3px;left:0;right:0;font-size:12px;line-height:1.1;text-align:center;color:#eef2f9;text-shadow:0 1px 2px #000;pointer-events:none;z-index:1}.cell.tight>span{top:100%;bottom:auto;left:-20px;right:-20px;color:var(--ink);text-shadow:none}.cell.held{z-index:2;pointer-events:none;cursor:grabbing;background:none!important;border-color:transparent!important}.cell.held>span{display:none}.cell.into{border:3px solid var(--hot);background:rgba(220,198,146,.3)}
+.cell{position:absolute;min-height:0;padding:0;border:2px dashed transparent;border-radius:20%;touch-action:none;display:grid;place-items:center}.cell.has{cursor:grab}.cell:hover:not(:disabled){background:rgba(127,165,220,.22)}.cell:active{background:rgba(127,165,220,.36)}.cell[aria-pressed=true]{border:3px solid var(--hot);background:none!important}.cell[aria-pressed=true]>span{display:none}.cell:disabled{opacity:.25;cursor:default}.cell>span{display:block;position:absolute;bottom:3px;left:0;right:0;font-size:12px;line-height:1.1;text-align:center;color:#eef2f9;text-shadow:0 1px 2px #000;pointer-events:none;z-index:1}.cell.tight>span{top:100%;bottom:auto;left:-20px;right:-20px;color:var(--ink);text-shadow:none}.cell.held{z-index:2;pointer-events:none;cursor:grabbing;background:none!important;border-color:transparent!important}.cell.held>span{display:none}.cell.into{border:3px solid var(--hot);background:rgba(220,198,146,.3)}
 .edge{position:absolute;transform:translate(-50%,-50%);display:flex;gap:8px}.edge.v{flex-direction:column}.edge button{width:44px;padding:0;font-size:20px;line-height:1;background:var(--card)}#lay button:disabled{cursor:default}.edge button:disabled{opacity:.35}
 #bar{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;width:max-content;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 16px}#bar p{margin:0 8px 0 0;font-size:15px;width:400px}#bar button{width:128px;padding:0;white-space:nowrap}#bar button:disabled{opacity:.4;cursor:default}
 @media(max-width:760px){#bar{flex-wrap:wrap;width:calc(100% - 16px)}#bar p{width:100%;min-height:48px}#bar button{flex:1;width:auto}}
@@ -1451,6 +1451,14 @@ function gap(id) {
   return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
 /* 配置を変える時の、空いている置き場の孔。hot＝いま持っている物を入れられる */
+/* 孔から抜いた時だけ見える、駒の胴の長さ（立方体に近い塊）。はまっている間は、盤の中に隠れている */
+function body(n) {
+  return n.w * 0.9;
+}
+/* 配置を変える間の孔と盤の深さ。塊が入っていたと分かるだけ深くする */
+function deep() {
+  return arr ? 48 : DEEP;
+}
 function pit(g, s) {
   var p = round(s, s.w + 5, s.w * 0.2 + 2),
     paper = pal.paper;
@@ -1468,7 +1476,7 @@ function pit(g, s) {
   g.fill();
   g.save();
   g.clip();
-  wall(g, p, -DEEP, 0, -1, function () {
+  wall(g, p, -deep(), 0, -1, function () {
     return paper ? "#b4c0d0" : "#0f2a4e";
   });
   g.restore();
@@ -1538,7 +1546,7 @@ function hole(g, id) {
   if (!moving || off[id]) {
     g.save();
     g.clip();
-    wall(g, p, -DEEP, 0, -1, function () {
+    wall(g, p, -deep(), 0, -1, function () {
       return paper ? "#b4c0d0" : "#0a1d38";
     });
     g.restore();
@@ -1587,7 +1595,8 @@ function block(g, id, lift, small) {
       g.fillStyle = "rgba(0,0,0," + Math.min(0.3, lift / 120) + ")";
       g.fill();
     }
-    if (h > 0) wall(g, p, lift ? Math.max(0, lift - (AIR[id] ? DEEP : 4)) : 0, h, 1, side);
+    var foot = lift ? Math.max(0, lift - (AIR[id] ? body(n) : 4)) : 0;
+    if (h > foot) wall(g, p, foot, h, 1, side);
     if (sunk) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
@@ -1662,7 +1671,7 @@ function block(g, id, lift, small) {
   }
   faceOn(g, id, h, small);
   if (sunk) g.restore();
-  if (!empty && under0(id)) pane(g, n, p, top, h);
+  if (!empty && under0(id)) pane(g, n, p, top, AIR[id] ? foot : h);
   g.globalAlpha = 1;
 }
 /* ===== ノードの顔 =====
@@ -2623,7 +2632,7 @@ function drawBack(time) {
     drawUnder(g, bd);
     return;
   }
-  wall(g, bd, -14, 0, 1, function () {
+  wall(g, bd, arr ? -40 : -14, 0, 1, function () {
     return pal.edge;
   });
   shape(g, bd, 0);
@@ -4006,7 +4015,8 @@ function seats() { /* いま図にある全部の置き場。しまってある�
   return at;
 }
 /* 宙に浮いているノード { id: { dx, dy, h いまの置き場からのずれと高さ, q 残りの動き, t0 } } */
-var AIR = {}, UP = 58, RISE = 150, CARRY = 210, DROP = 130;
+var AIR = {}, RISE = 170, CARRY = 200, DROP = 130;
+function high(i) { return body(NODES[i]) + 24; } /* 胴が全部、孔の外へ出る高さ */
 function air(i, q) {
   var a = AIR[i] = AIR[i] || { dx: 0, dy: 0, h: 0 };
   a.q = q; a.t0 = 0; a.s = null;
@@ -4037,14 +4047,14 @@ function carry(was) {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], w = was[i]; if (!w || (n.x === w[3] && n.y === w[4])) return;
     AIR[i] = { dx: w[0] - n.x, dy: w[1] - n.y, h: w[2] };
-    air(i, (w[2] < UP - 1 ? [{ h: UP, ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
+    air(i, (w[2] < high(i) - 1 ? [{ h: high(i), ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
   });
 }
 /* 選んだ物を抜き、選ぶのをやめた物を元の孔へ戻す */
 function hand() {
   if (arr.up === arr.pick) return;
   var a = arr.up && AIR[arr.up]; if (a && (!a.q || !a.q.some(function (s) { return s.h === 0; }))) air(arr.up, [{ dx: 0, dy: 0, h: 0, ms: 160, fall: 1 }]);
-  if (arr.pick) air(arr.pick, [{ h: UP, ms: RISE }]);
+  if (arr.pick) air(arr.pick, [{ h: high(arr.pick), ms: RISE }]);
   arr.up = arr.pick;
 }
 function sides() { var o = {}, s = (arr.board && arr.board.side) || {}; Object.keys(s).forEach(function (i) { o[i] = s[i]; }); return o; }
