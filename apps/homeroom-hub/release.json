@@ -1,9 +1,9 @@
 {
  "note": "学校の校務盤が使う版。GitHub の自動処理が書く（直接直さない）",
- "ver": "e16ad028aa16f142020592306a38918b2984d935",
- "at": "2026-12-28T12:57:29.448Z",
+ "ver": "7d11873e173ed410a6f1eea98f32ba39db0bc390",
+ "at": "2026-12-28T13:12:07.761Z",
  "files": {
-  "server.js": "a42e83f1e9722eda0e783cc865c708afb0461de60e0fde24f36616992926ab76",
+  "server.js": "91b04443a6e39e2883095ea9e7947a0069a69b7d0146f8a8c86fcce50435879a",
   "Index.html": "623502cb61cedddc18aa45cba2723b550e5d3d33b6091e7437329f668c2c25cb",
   "Clock.html": "bb24e47a706b7924e6f83189b82d04f75abb82cdbc0043c564055849f2fba4ff",
   "Group.html": "f5054694f5b0db0875a62c033851a417818bbac1f5d1f187ae4316bd383d0ca5"
