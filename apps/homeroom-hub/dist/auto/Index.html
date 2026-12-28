@@ -93,6 +93,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 #kids button{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:relative;overflow:hidden}#kids small{display:block;font-size:13px;line-height:1.1;color:var(--kc)}#kids [aria-pressed=true] small{color:inherit}
 #todo #kids .hold::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:var(--kc);transform-origin:0 0;animation:hold .5s linear}@keyframes hold{from{transform:scaleX(0)}to{transform:none}}@media (prefers-reduced-motion:reduce){#todo #kids .hold::after{animation:none}}
 #kids.plan{grid-template-columns:112px repeat(5,1fr)}#todo #kids.plan .wk{border-style:dashed;border-color:var(--ps);justify-content:center;font-size:16px;padding:0}#todo #kids.plan .more{grid-column:1/-1;height:48px}
+#ntgym{display:flex;align-items:center;justify-content:space-between;padding:0 12px}#ntgym i{position:relative;width:44px;height:24px;border-radius:12px;border:2px solid currentColor;box-sizing:border-box}#ntgym i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:currentColor;transition:transform .1s}#ntgym[aria-checked=true] i{background:var(--ink)}#ntgym[aria-checked=true] i::after{transform:translateX(20px);background:var(--card)}
 /* ▲ src/style.css ここまで ▲ */
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><div class="seg face" role="group" aria-label="アプリの見せ方"><button data-face="screen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h4M7 13h4M15 9h2M15 13h2"/></svg>ミニ画面</button><button data-face="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>アイコン</button></div><i></i><button id="now" hidden title="もう一度読む"></button><button id="absb">欠席</button><button id="flip">ToDo</button><button id="home">もとの角度</button><button id="rosb" aria-expanded="false" aria-controls="ros">名簿</button><button id="reg" aria-expanded="false" aria-controls="apps">アプリの管理</button><button id="cfg" aria-expanded="false" aria-controls="panel">設定</button></header>
@@ -104,7 +105,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 <details id="rosyear"><summary>年度替わりの前に点検する</summary><p class="sub">3月のうちに一度押すと、4月の「反映する」で止まりそうな所が出ます。見るだけで、どのシートにも書きません</p><p class="fld"><button id="yeargo" type="button">点検する</button></p><p id="yearsay" role="status"></p><div id="yearout"></div></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="todo" aria-label="ToDo" hidden><div id="deck" role="tablist"><article id="pgk" class="pg" data-w="k"><button type="button" id="spk" class="sp" role="tab" data-sp="k" aria-controls="bdk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800"/></svg><span>児童</span><b>－</b></button><div id="bdk" class="bd" role="tabpanel" aria-labelledby="spk"><div class="top"><p id="absT">欠席</p><small id="absL"></small><small id="absS" role="status"></small><button type="button" id="absgo">欠席を入れる</button><button type="button" id="note1">明日の連絡帳</button></div><ul></ul><form data-f="k"><div id="whenk" class="when" hidden></div><div class="ad"><input id="txk" data-tx="k" type="text" maxlength="60" autocomplete="off" aria-label="児童のToDoを足す" placeholder="ToDoを足す（例：12番 手紙を渡す）"><button id="addk" class="main" disabled>足す</button></div></form></div></article><article id="pgt" class="pg" data-w="t"><button type="button" id="spt" class="sp" role="tab" data-sp="t" aria-controls="bdt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3"/></svg><span>教師</span><b>－</b></button><div id="bdt" class="bd" role="tabpanel" aria-labelledby="spt"><ul></ul><form data-f="t"><div id="whent" class="when" hidden></div><div class="ad"><input id="txt" data-tx="t" type="text" maxlength="60" autocomplete="off" aria-label="教師のToDoを足す" placeholder="ToDoを足す（例：出張の旅費を申請する）"><button id="addt" class="main" disabled>足す</button></div></form></div></article><div id="pick" hidden><div class="ph"><h2 id="pickT"></h2><button type="button" id="pickx">閉じる</button></div><div id="kids"></div><p class="sub" id="pickS"></p></div></div><button type="button" id="todox">閉じる</button><p id="tsay" role="status"></p></section>
 <section id="tt" class="full" aria-label="時間割と連絡帳" hidden><div class="in"><div class="ph"><h2>明日の連絡帳</h2><button id="ttx" aria-label="閉じる">✕</button></div>
-<div class="nt"><div id="ntpaper"></div><div class="side2"><div class="days"><button type="button" id="ntprev" aria-label="前の日">◀</button><b id="ntday" role="status"></b><button type="button" id="ntnext" aria-label="次の日">▶</button></div><ul id="ntwarn"></ul><label>宿題に書き足す<textarea id="nthw" maxlength="300"></textarea></label><label>持ち物に書き足す<textarea id="ntit" maxlength="300"></textarea></label><p class="sub">1行に1つ。「下（した）じき」のように書くと、読みがなになります</p><button type="button" id="ntwin" class="main">大きく映す</button><div class="two"><button type="button" id="ntprint">印刷する</button><button type="button" id="ntcopy">文をコピーする</button></div><p id="ntsay" role="status"></p></div></div>
+<div class="nt"><div id="ntpaper"></div><div class="side2"><div class="days"><button type="button" id="ntprev" aria-label="前の日">◀</button><b id="ntday" role="status"></b><button type="button" id="ntnext" aria-label="次の日">▶</button></div><ul id="ntwarn"></ul><label>宿題に書き足す<textarea id="nthw" maxlength="300"></textarea></label><label>持ち物に書き足す<textarea id="ntit" maxlength="300"></textarea></label><button type="button" id="ntgym" role="switch" aria-checked="true"><span>体操服を書く（体育がある日）</span><i aria-hidden="true"></i></button><p class="sub">1行に1つ。「下（した）じき」のように書くと、読みがなになります</p><button type="button" id="ntwin" class="main">大きく映す</button><div class="two"><button type="button" id="ntprint">印刷する</button><button type="button" id="ntcopy">文をコピーする</button></div><p id="ntsay" role="status"></p></div></div>
 <h3>時間割を貼る</h3><p class="sub">週案の左の「時数集計表へコピー」→「5日まとめてコピー」を押し、下の枠を押して Ctrl＋V</p><textarea id="ttpaste" aria-label="時間割を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div id="ttpre"></div></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
 <ul id="rows"></ul>
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
@@ -4425,7 +4426,7 @@ var HubTable = (function () {
 })();
 /* 1文字コマの読み（週案 src/js/renraku.js の REN_CHAR と同じ。無い字にはふらない） */
 var YOMI = { 国: "こく", 社: "しゃ", 算: "さん", 理: "り", 生: "せい", 音: "おん", 図: "ず", 家: "か", 体: "たい", 道: "どう", 外: "がい", 英: "えい", 総: "そう", 学: "がっ", 特: "とく", 漢: "かん", 書: "しょ", 読: "どく", 行: "ぎょう", 委: "い" },
-  WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
+  WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 体操服: "たいそうふく", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
   YOBI = { 月: "げつようび", 火: "かようび", 水: "すいようび", 木: "もくようび", 金: "きんようび", 土: "どようび", 日: "にちようび" };
 var NOTE = null, TT = { sets: null, row: 0, week: "", err: "" }, noteTurn = 0, moreT = 0;
 function monOf(d) { return plus(d, -((dayOf(d) + 6) % 7)); }
@@ -4444,9 +4445,11 @@ function ruby(s) {
     return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq"><span class="tcy">' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
+/* その日に体育があれば、持ち物に体操服を出す。その日だけ消せる（more.gym === 0）。書き足しに体操服があれば、二重に出さない */
+function gymDay() { var t = ttOn(NOTE.date); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
 function noteLines() {
   var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = NOTE.more;
-  return { hw: NOTE.hw.concat(cut(m.hw)).map(boxed), it: NOTE.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(cut(m.it)).map(boxed) };
+  return { hw: NOTE.hw.concat(cut(m.hw)).map(boxed), it: NOTE.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay() && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
 }
 function noteHtml() {
   var d = NOTE.date, t = ttOn(d), l = noteLines(), w = DOW[dayOf(d)];
@@ -4473,6 +4476,7 @@ function noteWarn() {
 }
 function noteDraw(all) {
   $("ntpaper").innerHTML = noteHtml(); fit($("ntpaper")); $("ntwarn").innerHTML = noteWarn(); $("ntday").textContent = mdw(NOTE.date); $("ntprev").disabled = NOTE.date <= NOTE.today;
+  $("ntgym").style.visibility = gymDay() ? "" : "hidden"; $("ntgym").setAttribute("aria-checked", String(NOTE.more.gym !== 0));
   if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); }
 }
 function noteAsk(d) {
@@ -4521,6 +4525,7 @@ $("tt").addEventListener("click", function (e) {
   if (b.id === "ttx") { table(false); $("flip").focus({ preventScroll: true }); }
   else if (b.id === "ntprev") noteMove(-1); else if (b.id === "ntnext") noteMove(1);
   else if (!NOTE) return;
+  else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }
   else if (d.ttw) { TT.week = d.ttw; ttDraw(); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }

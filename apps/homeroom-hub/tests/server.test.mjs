@@ -504,6 +504,7 @@ test('時間割と連絡帳：次に集める日の宿題・範囲・締切の�
   n = plain(g.ctx.apiNote('2026-05-13')); assert.equal(n.set, false); assert.deepEqual(n.hw, ['漢字ドリル']); // まだ決めていない日は、いつも出す物
   g.ctx.apiNoteSave('2026-05-14', { hw: '音読', it: '下じき' }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '音読', it: '下じき' });
   for (const w of ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25']) g.ctx.apiTtSave({ week: w, rows, row: 1 });
+  g.ctx.apiNoteSave('2026-05-14', { hw: '', it: '', gym: 0 }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '', it: '', gym: 0 }); // 体操服を消した日
   assert.deepEqual(Object.keys(plain(g.ctx.apiNote('')).tt.weeks).sort(), ['2026-05-11', '2026-05-18', '2026-05-25']); assert.deepEqual(g.wrote, []);
   assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-12', rows }), /月曜/); assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-11', rows: [] }), /読めません/);
   const none = plain(makeGas(code, { now: '2026-05-15T00:30:00Z' }).ctx.apiNote('')); assert.equal(none.date, '2026-05-18'); assert.match(none.err, /未登録/); // 金曜の次は月曜
