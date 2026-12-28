@@ -49,9 +49,9 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
-  assert.equal(Object.keys(base.nodes).length, 13);
+  assert.equal(Object.keys(base.nodes).length, 14);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed), '名簿の線のほかに、自動の線は無い');
-  assert.deepEqual({ ...base.board, area: [...base.board.area] }, { x0: -666, x1: 666, y0: -391, y1: 391, area: [-2, 2, -1, 1] });
+  assert.deepEqual({ ...base.board, area: [...base.board.area] }, { x0: -666, x1: 779, y0: -391, y1: 391, area: [-2, 2, -1, 1] });
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {

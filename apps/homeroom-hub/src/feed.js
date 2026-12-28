@@ -6,6 +6,10 @@ function rosSay() {
   var r = BOOT.roster;
   return !r ? "名簿はまだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組　" + r.n + "人";
 }
+/* 貼るノードに中身があるか */
+function has(id) {
+  return id === "tt" ? !!BOOT.tt : !!BOOT.roster;
+}
 /* 名簿の線の状態。登録していないアプリへは、ほかの線と同じく「未接続」 */
 function feedState(l) {
   var n = NODES[l.b];
@@ -30,5 +34,5 @@ function seatSay(l) {
 }
 /* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
 function thin(l) {
-  return dead(l) || (NODES[l.b].paste ? !filled() : l.how === "hand" || ((l.feed || l.seat) && l.st === "none"));
+  return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.day) && l.st === "none"));
 }

@@ -321,6 +321,10 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
+  if (cam.tilt < 0) {
+    drawUnder(g, bd);
+    return;
+  }
   wall(g, bd, -14, 0, 1, function () {
     return pal.edge;
   });
@@ -817,6 +821,8 @@ function note(j) {
         ? '<button class="main" data-pull="' + j + '">' + esc(name(l.b)) + "の取り込み画面を開く</button>"
         : (l.feed && NODES[l.b].give && !NODES[l.b].sheet) || (l.seat && !(NODES[l.a].sheet && NODES[l.b].sheet))
           ? '<button class="main" data-edit="' + (l.seat && !NODES[l.a].sheet ? NODES[l.a].bond || l.a : l.b) + '">シートのURLを登録する</button>'
+          : o === "tt"
+          ? '<button data-tt>時間割と連絡帳を開く</button>'
           : NODES[o].paste
           ? '<button data-ros>名簿を開く</button>'
           : NODES[o].url
@@ -847,6 +853,8 @@ function render() {
   s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : arr ? "arr" : "";
   $("keys").innerHTML = sel || arr
     ? ""
+    : BACK
+      ? TWO.map(function (n) { return '<button data-page="' + n.id + '">' + n.name + "のToDo" + (LEFT ? "。残り" + LEFT[n.id] : "") + "</button>"; }).join("")
     : Object.keys(NODES)
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
@@ -1148,7 +1156,8 @@ function place() {
 });
 function focusOn(i, o) {
   if (NODES[i].paste) {
-    roster(true);
+    if (i === "tt") table(true);
+    else roster(true);
     return;
   }
   leaving = false;
@@ -1323,7 +1332,13 @@ B.addEventListener("pointermove", function (e) {
   }
   if (!drag) {
     if (e.pointerType === "mouse") {
-      var r = B.getBoundingClientRect(),
+      var r = B.getBoundingClientRect();
+      if (BACK) {
+        var u = underAt(e.clientX - r.left, e.clientY - r.top);
+        if (u !== lit) { lit = u; go(); }
+        return;
+      }
+      var
         f = probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
@@ -1354,7 +1369,7 @@ B.addEventListener("pointermove", function (e) {
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
-  view.tilt = Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
+  view.tilt = BACK ? Math.max(-90, Math.min(-28, drag.tilt - (dy * 90) / H)) : Math.max(28, Math.min(90, drag.tilt + (dy * 90) / H));
   fly(true);
 });
 B.addEventListener("pointerup", function (e) {
@@ -1363,8 +1378,13 @@ B.addEventListener("pointerup", function (e) {
   drag = null;
   if (d && d.on) go();
   if (!d || d.on) return;
-  var r = B.getBoundingClientRect(),
-    f = probe(e.clientX - r.left, e.clientY - r.top);
+  var r = B.getBoundingClientRect();
+  if (BACK) {
+    var u = underAt(e.clientX - r.left, e.clientY - r.top);
+    if (u) todo(u);
+    return;
+  }
+  var f = probe(e.clientX - r.left, e.clientY - r.top);
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
     return;

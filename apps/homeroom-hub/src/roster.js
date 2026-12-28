@@ -56,7 +56,7 @@ var HubPaste = (function () {
 
 function roster(v) {
   if (!v) { $("ros").hidden = true; $("rosb").setAttribute("aria-expanded", "false"); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
-  panel(false); manage(false); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
+  panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosb").setAttribute("aria-expanded", "true"); $("rosx").focus({ preventScroll: true });
   $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
   if (BOOT.roster) ask(null, null); else show();
 }

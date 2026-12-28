@@ -30,6 +30,7 @@ var HubRead = (function () {
     body(sheet("日の品目")).forEach(function (r) { if (day(r[0]) !== today) return; started = true; var s = num(r[1]); if (s >= 1 && s <= 9) slots.push(s); });
     if (!started) return { say: "きょうは、まだ始まっていません", cells: { n: nos.length, cols: 6, on: [] } };
     if (!slots.length) return { say: "きょうは、提出物なしの日です", cells: { n: nos.length, cols: 6, on: [] } };
+    if (body(sheet("未チェック")).some(function (r) { return day(r[0]) === today; })) return { say: "きょうは、チェックできなかった日です", cells: { n: nos.length, cols: 6, on: [] } };
     body(sheet("欠席")).forEach(function (r) { if (day(r[0]) === today) off[num(r[1])] = true; });
     body(sheet("免除")).forEach(function (r) { var a = day(r[0]), b = day(r[1]); if (num(r[2]) && !(a && today < a) && !(b && today > b)) free.push({ no: num(r[2]), slot: num(r[3]) || 0 }); });
     body(sheet("記録")).forEach(function (r) { if (day(r[0]) === today) cell[num(r[1])] = r; });

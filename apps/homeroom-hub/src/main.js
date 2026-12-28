@@ -1,5 +1,5 @@
 /* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 4; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 5; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
 /* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
 HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
@@ -110,7 +110,7 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.halt = s.err && !s.none ? 1 : 0; /* 止まって読めない */ n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l);
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.day) x = dayState(l);
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
   });
   snap(); joints(); settle();
@@ -139,6 +139,7 @@ function seatSync() {
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
   var list = Object.keys(NODES).filter(function (i) { return NODES[i].sheet; }).map(function (i) { return { id: i, read: NODES[i].read || (NODES[i].give ? "quiet" : ""), sheet: NODES[i].sheet }; });
+  dayRead();
   if (!list.length) { $("now").hidden = true; return; }
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
   call("apiStatus", [list], function (r) {
@@ -168,11 +169,11 @@ function bars() {
     document.querySelectorAll("[data-" + x[0] + "]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset[x[0]] === x[1]); });
   });
 }
-function panel(v) { $("panel").hidden = !v; $("cfg").setAttribute("aria-expanded", v); if (v) { manage(false); roster(false); } }
+function panel(v) { $("panel").hidden = !v; $("cfg").setAttribute("aria-expanded", v); if (v) { manage(false); roster(false); table(false); todo(""); } }
 function again() { open = null; hover = null; if (sel) { tw = calm ? 1 : 0; render(); fly(); } else { render(); go(); } }
 
 document.addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#ros") || b.closest("#lay")) return;
+  var b = e.target.closest("button"); if (!b || b.closest("#apps") || b.closest("#ros") || b.closest("#lay") || b.closest("#todo") || b.closest("#tt")) return;
   var d = b.dataset, set = d.face || d.btn || d.tags || d.mode || d.skin || d.flow || d.paper;
   if (set) {
     if (d.mode) mode = d.mode; else if (d.face) face = d.face === "screen" ? "screen" : iconFace; else if (d.btn) { iconFace = d.btn; if (face !== "screen") face = iconFace; }
@@ -181,10 +182,14 @@ document.addEventListener("click", function (e) {
   }
   else if (b.id === "cfg") { panel($("panel").hidden); if (!$("panel").hidden) $("cfgx").focus({ preventScroll: true }); }
   else if (b.id === "cfgx") { panel(false); $("cfg").focus(); }
-  else if (b.id === "move") { panel(false); arrangeOn(); }
+  else if (b.id === "move") { panel(false); flip(false); arrangeOn(); }
   else if (b.id === "dflt") { look({}); bars(); again(); keep(); }
   else if (b.id === "now") refresh(true);
-  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if (b.id === "home") { view = { yaw: homeYaw(), tilt: BACK ? -58 : HOME.tilt }; /* 大きさも戻る */ if (sel) home(); else fly(); }
+  else if (b.id === "flip") { if (!$("todo").hidden) todo(""); table(false); flip(!BACK); }
+  else if (b.id === "absb") { flip(true); if ($("todo").hidden || $("pick").hidden) todo("k", true); else todo(""); }
+  else if (d.page) todo(d.page);
+  else if ("tt" in d) table(true);
   else if (b.id === "rosb" || "ros" in d) roster($("ros").hidden);
   else if (b.id === "reg") { if ($("apps").hidden) { panel(false); manage(true); } else manage(false); }
   else if (d.edit !== undefined) { panel(false); manage(true, d.edit); }
@@ -198,7 +203,8 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
-  if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home();
+  if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
+  else if (!$("ros").hidden) { roster(false); $("rosb").focus(); } else if (!$("apps").hidden) { manage(false); $("reg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n; hot = null; kb = true; lift(); go(); });
 $("keys").addEventListener("focusout", function () { hover = null; go(); });
@@ -209,9 +215,9 @@ var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
 /* 試験から中を見るための窓口 */
-window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
+window.HUB_TEST = { seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get LINKS() { return LINKS; }, get back() { return BACK; }, two: function () { return two().map(function (n) { return P(n.x, n.y, -38); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
-look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
+document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
 refresh(true);

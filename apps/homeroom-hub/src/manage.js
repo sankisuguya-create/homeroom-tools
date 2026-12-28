@@ -2,7 +2,7 @@
 var KINDS = [["send", "提出・連絡"], ["tie", "人間関係・座席"], ["learn", "学習・評価"], ["tool", "道具（右の列）"]], editing = null, draft = null, readable = 0;
 
 function manage(v, id) {
-  if (v) roster(false);
+  if (v) { roster(false); table(false); todo(""); }
   if (!v) { $("apps").hidden = true; $("reg").setAttribute("aria-expanded", "false"); editing = draft = null; return; }
   $("apps").hidden = false; $("reg").setAttribute("aria-expanded", "true");
   editing = id || null; draft = id ? copy(id) : null; list();

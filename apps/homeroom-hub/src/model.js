@@ -107,7 +107,7 @@ var HubModel = (function () {
     var links = {},
       raw = catalog.links.slice(),
       paste = order.filter(function (id) {
-        return nodes[id] && nodes[id].paste;
+        return nodes[id] && nodes[id].paste && id === "ros";
       })[0];
     /* 名簿の線：貼る所から、受け取るアプリへ */
     if (paste)
@@ -133,6 +133,7 @@ var HubModel = (function () {
         });
         if (!l.quiet) old.quiet = false;
         if (l.seat) old.seat = true;
+        if (l.day) old.day = true;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
         return;
@@ -147,6 +148,7 @@ var HubModel = (function () {
         quiet: !!l.quiet,
         feed: !!l.feed,
         seat: !!l.seat,
+        day: !!l.day,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
     });

@@ -142,6 +142,13 @@ var HubLayout = (function () {
       n.cell = null;
       var far = SIDE + n.w / 2 + 12;
       if (s > 0 && m.x + far > b.x1 && m.cell[0] !== FINE && m.x - far >= b.x0) s = -1;
+      /* 隣の列の脇のノードと同じ所に来る時は、反対の側へ */
+      if (
+        pets.some(function (o) {
+          return o !== id && nodes[o].w && nodes[o].y === m.y && Math.abs(nodes[o].x - m.x - s * SIDE) < n.w + 12;
+        })
+      )
+        s = -s;
       if (s > 0) b.x1 = Math.max(b.x1, m.x + far);
       else b.x0 = Math.min(b.x0, m.x - far);
       n.x = m.x + s * SIDE;

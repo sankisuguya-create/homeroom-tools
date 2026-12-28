@@ -287,7 +287,7 @@ function missing(i) {
 }
 function level(i) {
   var n = NODES[i];
-  if (n.paste) return BOOT.roster && BOOT.roster.old ? 2 : 0;
+  if (n.paste) return i === "ros" && BOOT.roster && BOOT.roster.old ? 2 : 0;
   return n.tool || n.out || off[i] ? 0 : missing(i).length || n.ros || n.halt ? 2 : n.left ? 1 : 0;
 }
 function why(i) {
@@ -300,7 +300,7 @@ function why(i) {
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : "", n.halt ? "残りがあるか分かりません" : ""].filter(Boolean).join("。"),
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
-  if (n.paste) return rosSay();
+  if (n.paste) return i === "tt" ? (BOOT.tt ? "明日の連絡帳を作る" : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
@@ -367,7 +367,7 @@ function hole(g, id) {
 }
 function block(g, id, lift, small) {
   var n = NODES[id],
-    o = off[id] || (n.paste && !BOOT.roster) /* 名簿を貼るまでは、空の孔 */,
+    o = off[id] || (n.paste && !has(id)) /* 名簿を貼るまでは、空の孔 */,
     empty = o || n.out,
     h = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
     p = round(n, n.w, n.w * 0.2),
@@ -484,6 +484,7 @@ var GLYPH = {
   clock: c0(12, 12, 8.5) + "M12 7v5l3.500 2",
   map: "M4 4h16v16H4zM4 11h7V4M11 15v5M15 11h5",
   print: "M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z",
+  tt: "M5 4h14v16H5zM5 8.500h14M9.700 8.500V20M14.300 8.500V20M5 14.200h14",
   ros: "M6 5h12v16H6zM9.500 5V3h5v2M9 11h6M9 14.500h6",
   off: "M8 3v5M16 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4",
   open: "M8 16 16 8M9.500 8H16v6.500",
@@ -727,7 +728,7 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      glyph(g, id, 0, 0, 104, BOOT.roster ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      glyph(g, id, 0, 0, 104, has(id) ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
       return;
     }
     if (o) {
@@ -841,6 +842,7 @@ function topH(id) {
 /* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
+  if (BACK) return null;
   if (sel) {
     if (off[sel] || NODES[sel].out || tw < 1) return null;
     c = ctlAt(X, Y, sel, topH(sel), true);

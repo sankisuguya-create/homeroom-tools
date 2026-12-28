@@ -389,12 +389,23 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     hwState = 'read'; hwUi('読んでいます'); render();
     run.withSuccessHandler(function (r) {
       hwState = r.st;
-      if (r.st === 'ok' && S.hw) hwTake(r.list);
+      if (r.st === 'ok' && S.hw) { hwTake(r.list); hwAway(); }
       else if (S.hw && S.roster.length) hwTake([]); // 昨年度のまま・消した時：前に校務盤から入れた名簿では組まない（手で直した名簿は S.hw が切れているので残る）
       hwUi(r.st === 'ok' ? r.list.length + '人。開くたびに、校務盤と同じにします。直す時は、校務盤の「名簿」で直してください' : ''); render();
     }).withFailureHandler(function (e) {
       hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
     }).hubCall('', 'apiRoster', []);
+  }
+  /* 校務盤で入れた、きょうの欠席。前に読んだ時から変わった分だけを写す（この画面で直した分は残す） */
+  function hwAway() {
+    hwRun().withSuccessHandler(function (a) {
+      if (!a || !S.hw) return;
+      var m = byKey(), was = S.absent.hub || [], now = a.map(function (n) { return '-' + n; }).filter(function (k) { return m[k]; }), keys = S.absent.keys, before = keys.slice().sort().join();
+      keys = keys.filter(function (k) { return was.indexOf(k) < 0 || now.indexOf(k) >= 0; });
+      now.forEach(function (k) { if (was.indexOf(k) < 0 && keys.indexOf(k) < 0) keys.push(k); });
+      S.absent.keys = keys; S.absent.hub = now; save();
+      if (keys.slice().sort().join() !== before) { renderAbsent(); shuffle(); }
+    }).withFailureHandler(function () { /* 読めない時は、この画面の欠席のまま */ }).hubCall('', 'apiAway', []);
   }
   function hwTake(list) {
     var next = list.map(function (x) { return { key: '-' + x[0], no: x[0], name: x[1], disp: String(x[0]) }; });

@@ -1,0 +1,107 @@
+/* 盤の裏：ToDo。児童（水色）と教師（オレンジ）の2つのノードだけを置く。押すと寄らずに、ToDo の画面（todo.js）を開く。
+   傾き cam.tilt が負の時、盤を裏から見ている。上下に返すので、左右は表と同じ。色のほかに、名前・絵・左右の位置でも分かれる */
+var BACK = false,
+  THICK = 14 /* 板の厚み */,
+  LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
+  lit = null /* 指しているノード */,
+  TWO = [
+    { id: "k", name: "児童", c: "#3fe0ff", side: -1 },
+    { id: "t", name: "教師", c: "#ff9f43", side: 1 },
+  ];
+GLYPH.k = "M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800M5 5l3-1.500L11 5";
+GLYPH.t = "M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3";
+["k", "t"].forEach(function (i) { GLYPH[i] = new Path2D(GLYPH[i]); });
+function two() {
+  var w = Math.min(330, (BOARD.x1 - BOARD.x0) * 0.3);
+  TWO.forEach(function (n) {
+    n.w = w;
+    n.x = (BOARD.x0 + BOARD.x1) / 2 + n.side * w * 0.72;
+    n.y = (BOARD.y0 + BOARD.y1) / 2;
+  });
+  return TWO;
+}
+function flip(v) {
+  if (v === BACK) return;
+  BACK = v;
+  lit = hover = hot = seam = null;
+  sel = open = null;
+  leaving = false;
+  view = { yaw: homeYaw(), tilt: v ? -58 : HOME.tilt };
+  render();
+  fly();
+  counts();
+}
+/* 裏の面に、裏返らない向きで描く。中の座標は、ノードの幅を150とした時の物 */
+function flat(g, n, h, f) {
+  var q = P(n.x, n.y, h),
+    z = (k * Q * n.w) / 150;
+  g.save();
+  g.setTransform(tc * z, ts * ST * z, ts * z, -tc * ST * z, q[0] * Q, q[1] * Q);
+  f();
+  g.restore();
+}
+function neon(g, p, h, c, on) {
+  /* ぼかしを使わず、太さを変えて重ねる（軽い） */
+  [[16, 0.1], [9, 0.22], [3, 1]].forEach(function (x) {
+    shape(g, p, h);
+    g.globalAlpha = x[1] * (x[0] === 3 || on ? 1 : 0.6);
+    g.strokeStyle = c;
+    g.lineWidth = Math.max(1.5, x[0] * k * 1.3);
+    g.stroke();
+  });
+  g.globalAlpha = 1;
+}
+function drawUnder(g, bd) {
+  Object.keys(NODES).forEach(function (i) {
+    /* 板の向こうに立っているアプリは、縁からのぞく側面だけ */
+    if (off[i] || NODES[i].out || hgt(i) <= 0) return;
+    wall(g, round(NODES[i], NODES[i].w, NODES[i].w * 0.2), 0, hgt(i), 1, function (v) { return shade(hue(NODES[i]), 0.4 + 0.3 * v); });
+  });
+  wall(g, bd, -THICK, 0, 1, function () { return "#060b16"; });
+  shape(g, bd, -THICK);
+  g.fillStyle = "#0e1626";
+  g.fill();
+  g.save();
+  g.globalAlpha = 0.5;
+  g.strokeStyle = "#1c2a44";
+  g.lineWidth = 1;
+  g.beginPath();
+  for (var x = BOARD.x0 + 74; x < BOARD.x1; x += 74) { var a = P(x, BOARD.y0, -THICK), b = P(x, BOARD.y1, -THICK); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+  for (var y = BOARD.y0 + 74; y < BOARD.y1; y += 74) { a = P(BOARD.x0, y, -THICK); b = P(BOARD.x1, y, -THICK); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); }
+  g.stroke();
+  g.restore();
+  two().slice().sort(function (p, q) { return -((p.x - q.x) * SN); }).forEach(function (n) {
+    var on = lit === n.id, h = THICK + (on ? 34 : 24), p = round(n, n.w, n.w * 0.16), left = LEFT ? LEFT[n.id] : null;
+    if (!moving) neon(g, round(n, n.w + 26, n.w * 0.2), -THICK, n.c, on);
+    wall(g, p, -h, -THICK, 1, function (v) { return shade(n.c, 0.16 + 0.3 * v); });
+    shape(g, p, -h);
+    g.fillStyle = on ? "#1c2942" : "#141d31";
+    g.fill();
+    neon(g, p, -h, n.c, on);
+    flat(g, n, -h, function () {
+      glyph(g, n.id, -34, -16, 56, n.c, 1.6);
+      g.fillStyle = "#f2f6ff";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = "700 " + (left > 99 ? 34 : 46) + "px " + FONT;
+      g.fillText(left === null ? "－" : left, 32, -14);
+      g.font = "700 17px " + FONT;
+      g.fillText(n.name, 0, 34);
+      /* 残りの数だけ光る粒 */
+      for (var i = 0; i < Math.min(LEDS, left || 0); i++) {
+        g.beginPath();
+        g.arc((i - (Math.min(LEDS, left) - 1) / 2) * 9, 55, 2.6, 0, 7);
+        g.fillStyle = n.c;
+        g.fill();
+      }
+    });
+  });
+}
+function underAt(X, Y) {
+  if (tw < 1) return null;
+  var a = (X - cam.sx) / k,
+    b = ((Y - cam.sy) / k - (THICK + 24) * CT) / ST,
+    x = a * C + b * SN + cam.x,
+    y = -a * SN + b * C + cam.y;
+  return (TWO.filter(function (n) { return Math.abs(x - n.x) <= n.w / 2 + 12 && Math.abs(y - n.y) <= n.w / 2 + 12; })[0] || { id: null }).id;
+}
