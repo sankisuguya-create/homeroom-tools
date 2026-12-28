@@ -1,9 +1,12 @@
 // サーバー側の試験：node --test apps/homeroom-hub/tests/server.test.mjs（先に python3 scripts/build.py）
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
 import { makeGas, distCode, distHtml, sampleBook } from './gas-mock.mjs';
 
 const ID = 'A'.repeat(44), ID2 = 'B'.repeat(44), NOW = '2026-05-12T00:30:00Z';
+const HWD = new URL('../../../../homework-scan/src/server/Domain.gs', import.meta.url);
 const code = distCode();
 const plain = x => JSON.parse(JSON.stringify(x));
 
@@ -112,9 +115,9 @@ test('最初の画面に、登録を安全に埋め込む', () => {
 });
 
 test('配置：広さと置き場を覚え、読めない物は書かない。null ではじめに戻す', () => {
-  const g = makeGas(code), b = { area: [-3, 2, -1, 2], at: { hw: [-3, 2] } };
+  const g = makeGas(code), b = { area: [-3, 2, -1, 2], at: { hw: [-3, 2] }, side: { ros: 'n' } };
   assert.deepEqual(plain(g.ctx.apiSaveBoard({ ...b, 余分: 1 })).board, b);
-  for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
+  for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }, { ...b, side: { ros: 'x' } }, { ...b, side: { 'A b': 'n' } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
   assert.deepEqual(JSON.parse(g.props.board), b); assert.equal(plain(g.ctx.apiSaveBoard(null)).board, null); assert.equal(g.props.board, undefined);
 });
 
@@ -509,4 +512,13 @@ test('時間割と連絡帳：次に集める日の宿題・範囲・締切の�
   assert.deepEqual(Object.keys(plain(g.ctx.apiNote('')).tt.weeks).sort(), ['2026-05-11', '2026-05-18', '2026-05-25']); assert.deepEqual(g.wrote, []);
   assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-12', rows }), /月曜/); assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-11', rows: [] }), /読めません/);
   const none = plain(makeGas(code, { now: '2026-05-15T00:30:00Z' }).ctx.apiNote('')); assert.equal(none.date, '2026-05-18'); assert.match(none.err, /未登録/); assert.equal(none.grade, 0); // 金曜の次は月曜
+});
+test('連絡帳の日：土日・祝日・振替休日をとばす。送る・戻すでも休みの日に止まらない', () => {
+  const next = now => plain(makeGas(code, { now: now + 'T00:30:00Z' }).ctx.apiNote('')).date;
+  for (const [a, b] of [['2026-04-28', '2026-04-30'], ['2026-05-01', '2026-05-07'], ['2026-09-18', '2026-09-24'], ['2026-10-09', '2026-10-13'], ['2026-11-02', '2026-11-04'], ['2027-03-19', '2027-03-23'], ['2026-05-12', '2026-05-13']]) assert.equal(next(a), b, a);
+  const g = makeGas(code, { now: '2026-04-28T00:30:00Z' }).ctx; assert.equal(plain(g.apiNote('2026-05-02', 1)).date, '2026-05-07'); assert.equal(plain(g.apiNote('2026-05-06', -1)).date, '2026-05-01'); assert.equal(plain(g.apiNote('2026-04-29', -1)).date, '2026-04-28');
+});
+test('祝日の決まりは、宿題チェックと同じ（10年分）', { skip: !existsSync(HWD) && '宿題チェックのコードが手元に無い' }, () => {
+  const c = createContext({}); runInContext(readFileSync(HWD, 'utf8') + ';this.D = Domain;', c); const H = makeGas(code).ctx; let n = 0;
+  for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2036, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay() % 6 === 0; assert.equal(H.HubDay.shut(d), w || c.D.isHoliday(d), d); n++; } assert.ok(n > 3600);
 });

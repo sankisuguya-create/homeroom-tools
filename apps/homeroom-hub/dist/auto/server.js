@@ -4,7 +4,7 @@
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリへ書き込むのは、名簿を配る時（roster.gs の HubRoster.write）と、席を届ける時（seat.gs の HubSeat の write）と、欠席を入れる時（day.gs の HubDay の mark）の3か所だけ（tests/server.test.mjs が見張る） */
-var HUB_VER = 5;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
+var HUB_VER = 6;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_NEED = 1;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
 var HUB_MAX_APPS = 60;
 
@@ -92,7 +92,11 @@ function apiSaveBoard(board) {
     if (++n > HUB_MAX_APPS * 2) throw new Error("置き場が多すぎます。");
     at[id] = board.at[id];
   });
-  props.setProperty("board", JSON.stringify({ area: a, at: at }));
+  var side = {}; Object.keys(board.side || {}).forEach(function (id) {
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nsew]$/.test(board.side[id]) || Object.keys(side).length > 9) throw new Error("小さなノードの向きが読めません。");
+    side[id] = board.side[id];
+  });
+  props.setProperty("board", JSON.stringify({ area: a, at: at, side: side }));
   return hubBoot_();
 }
 
@@ -1123,6 +1127,19 @@ var HubDay = (function () {
   function dow(d) { return new Date(d + "T00:00:00Z").getUTCDay(); }
   function monday(d) { return add(d, -((dow(d) + 6) % 7)); }
 
+  /* 国民の祝日か。決まりは宿題チェック（homework-scan の Domain.gs の isHoliday）と同じ */
+  function fete(d) {
+    var y = +d.slice(0, 4), md = d.slice(5), m = +d.slice(5, 7), n = +d.slice(8), leap = Math.floor((y - 1980) / 4), nth = Math.ceil(n / 7);
+    if (["01-01", "02-11", "02-23", "04-29", "05-03", "05-04", "05-05", "08-11", "11-03", "11-23"].indexOf(md) >= 0) return true;
+    if (m === 3 && n === Math.floor(20.8431 + 0.242194 * (y - 1980) - leap)) return true;
+    if (m === 9 && n === Math.floor(23.2488 + 0.242194 * (y - 1980) - leap)) return true;
+    return dow(d) === 1 && ((nth === 2 && (m === 1 || m === 10)) || (nth === 3 && (m === 7 || m === 9)));
+  }
+  function shut(d) { /* 土日・祝日・振替休日・祝日に挟まれた日 */
+    if (dow(d) % 6 === 0 || fete(d)) return true;
+    for (var p = add(d, -1); fete(p); p = add(p, -1)) if (dow(p) === 0) return true;
+    return fete(add(d, -1)) && fete(add(d, 1));
+  }
   /* 「日の品目」→ { 日付: [名前] }。提出物なしの日は [] */
   function items(sheet) {
     var by = {};
@@ -1172,7 +1189,7 @@ var HubDay = (function () {
   function note(sheet, today, want) {
     var it = sheet ? items(sheet) : {}, rg = sheet ? ranges(sheet) : {}, d = want;
     if (!d) d = Object.keys(it).concat(Object.keys(rg)).filter(function (x) { return x > today; }).sort()[0];
-    if (!want && (!d || d > add(today, 7))) { d = add(today, 1); while (dow(d) % 6 === 0) d = add(d, 1); }
+    if (!want && (!d || d > add(today, 7))) { d = add(today, 1); while (shut(d)) d = add(d, 1); }
     var set = !!it[d], list = set || !sheet ? works(d, it, rg) : (function () { var o = {}; o[d] = daily(sheet); return works(d, o, rg); })();
     var fs = !sheet ? [] : forms(sheet, today, HubRead.names(sheet, today).map(function (x) { return x[0]; })).filter(function (f) { return f.left.length && f.due >= d && f.due <= add(d, 7); }).map(function (f) { return { name: f.name, due: f.due }; });
     return { date: d, set: set, hw: list, forms: fs };
@@ -1201,7 +1218,7 @@ var HubDay = (function () {
     if (row > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 1);
     s.getRange(row, 1, 1, 2).setValues([pair]);
   }
-  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, see: see, note: note, grade: grade, absent: absent, away: away };
+  return { str: str, num: num, day: day, add: add, dow: dow, monday: monday, shut: shut, see: see, note: note, grade: grade, absent: absent, away: away };
 })();
 
 function hubToday_() { return Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd"); }
@@ -1221,7 +1238,9 @@ function hubTodo_(all, today) {
 /* 開いた時・戻った時・5分ごとに、画面が呼ぶ */
 function apiDay() {
   var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), out = { today: today, todo: hubTodo_(all, today), sheet: !!id };
-  if (id) try { var d = HubDay.see(hubBook_(id), today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
+  var sheet = null;
+  if (id) try { sheet = hubBook_(id); var d = HubDay.see(sheet, today); Object.keys(d).forEach(function (k) { out[k] = d[k]; }); } catch (e) { out.err = String(e && e.message || e).slice(0, 200); }
+  out.note = hubNote_(all, sheet, today, "", ""); /* 盤の帯に出す、次に集める日の連絡帳 */
   return out;
 }
 /* 欠席を入れる格子。番号と名字だけ */
@@ -1278,16 +1297,22 @@ function apiTtSave(x) {
 }
 /* 明日の連絡帳。date が空なら、次に宿題を集める日 */
 /* 担当の学年：校務盤の今年度の名簿。無ければ、宿題チェックの名簿。分からなければ 0 */
-function hubGrade_(all, id) {
+function hubGrade_(all, sheet) {
   var r = hubRoster_(all); if (r && r.grade && r.fy === hubYear_(new Date()).fy) return +r.grade;
-  if (id) try { return HubDay.grade(hubBook_(id)); } catch (e) { return 0; } /* 読めない時のわけは、apiNote が出す */
+  if (sheet) try { return HubDay.grade(sheet); } catch (e) { return 0; } /* 読めない時のわけは、apiNote が出す */
   return 0;
 }
-function apiNote(date) {
-  var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), want = HubDay.day(date), err = "", o = null, ren = hubProp_(all, "ren", {});
-  if (id) try { o = HubDay.note(hubBook_(id), today, want); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
+function apiNote(date, step) { /* step＝1か-1 の時は、休みの日をとばして進む・戻る */
+  var all = PropertiesService.getUserProperties().getProperties(), today = hubToday_(), id = hubHw_(all), want = HubDay.day(date), err = "", sheet = null;
+  if (want && step) { while (HubDay.shut(want) && want > today) want = HubDay.add(want, step > 0 ? 1 : -1); if (want < today) want = today; }
+  if (id) try { sheet = hubBook_(id); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
   else err = "宿題チェックの、記録のスプレッドシートのURLが未登録です";
-  o = o || HubDay.note(null, today, want); o.err = err; o.today = today; o.grade = hubGrade_(all, id); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
+  return hubNote_(all, sheet, today, want, err);
+}
+function hubNote_(all, sheet, today, want, err) {
+  var o = null, ren = hubProp_(all, "ren", {});
+  if (sheet) try { o = HubDay.note(sheet, today, want); } catch (e) { err = String(e && e.message || e).slice(0, 200); }
+  o = o || HubDay.note(null, today, want); o.err = err || ""; o.today = today; o.grade = hubGrade_(all, sheet); o.tt = hubTt_(all); o.more = ren[o.date] || { hw: "", it: "" };
   return o;
 }
 /* 連絡帳の書き足し。その日の分だけを替え、きょうより前の日の分は消す */

@@ -4,21 +4,24 @@
 var HubLayout = (function () {
   var D = 285,
     G = D / 10,
-    ROW = 192;
-  function size(n) {
-    return n.paste ? 84 : n.tool ? 116 : 150;
+    ROW = 150 /* 段の細かい列の、段の間 */,
+    MID = 2 /* その列の、まん中の段 */,
+    OUT = 2 * G /* その列を右へ寄せる幅。脇の小さなノードと左の列との間に、線の通り道を空ける */,
+    BAND = 124 /* 盤の手前の長い辺に置く、きょうの帯の奥行き */;
+  function size(n, cell) {
+    return n.paste ? 84 : n.tool || (cell && cell[0] === FINE) ? 116 : 150;
   }
   /* 盤の範囲 [左の列, 右の列, 上の段, 下の段]。横2の列だけは、道具を多く並べられるように段が細かい */
   var AREA = [-2, 2, -1, 1],
     FINE = 2,
     LIMIT = [-8, 8, -4, 4];
   function pos(c) {
-    return [c[0] * D, c[0] === FINE ? (c[1] - 1.5) * ROW : c[1] * D];
+    return [c[0] * D + (c[0] === FINE ? OUT : 0), c[0] === FINE ? (c[1] - MID) * ROW : c[1] * D];
   }
   /* 横2の列で、盤の縦の範囲に収まる段の番号 */
   function fine(a) {
     var out = [];
-    for (var j = -12; j <= 15; j++) if ((j - 1.5) * ROW - 75 >= a[2] * D - 96 && (j - 1.5) * ROW + 75 <= a[3] * D + 96) out.push(j);
+    for (var j = -12; j <= 15; j++) if ((j - MID) * ROW - 75 >= a[2] * D - 96 && (j - MID) * ROW + 75 <= a[3] * D + 96) out.push(j);
     return out;
   }
   function slots(a) {
@@ -52,11 +55,25 @@ var HubLayout = (function () {
   function put(n, cell) {
     var p = pos(cell);
     n.cell = cell;
-    n.w = size(n);
+    n.w = size(n, cell);
     n.x = p[0];
     n.y = p[1];
   }
 
+  /* 脇に付くノードを置ける側。ふつうは、線の出口の多い内側から探す */
+  var SIDES = { w: [-1, 0], e: [1, 0], n: [0, -1], s: [0, 1] },
+    WAY = ["w", "e", "n", "s"],
+    LEFTWAY = ["e", "w", "n", "s"];
+  /* id をその側に置いても、ほかのノードに当たらないか */
+  function room(nodes, id, w) {
+    var m = nodes[nodes[id].beside],
+      x = m.x + SIDES[w][0] * SIDE,
+      y = m.y + SIDES[w][1] * SIDE;
+    return Object.keys(nodes).every(function (o) {
+      var n = nodes[o];
+      return o === id || n === m || !n.w || Math.max(Math.abs(n.x - x), Math.abs(n.y - y)) >= n.w / 2 + 42 + 6;
+    });
+  }
   function place(nodes, links, area) {
     var used = {},
       later = [],
@@ -82,7 +99,7 @@ var HubLayout = (function () {
       var n = nodes[id],
         best = null,
         low = 1e9;
-      if (n.tool) {
+      if (n.tool || n.core) {
         /* 道具：道具の列の空き → その右の列 */
         var rows = fine([0, 0, Math.min(-1, a[2]), Math.max(1, a[3])]).map(function (y) {
           return [FINE, y];
@@ -127,32 +144,28 @@ var HubLayout = (function () {
         a[3] = Math.max(a[3], c[1]);
       } else
         while (fine(a).indexOf(c[1]) < 0 && a[3] - a[2] < 12) {
-          if (c[1] < 1.5) a[2]--;
+          if (c[1] < MID) a[2]--;
           else a[3]++;
         }
     });
-    var b = { x0: a[0] * D - 96, x1: a[1] * D + 96, y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
-    /* 脇に付くノード：相手と隣の列の間。右が板の端なら左、どちらも無ければ板を広げる。
-       段の細かい列は上下が詰まっていて、左をふさぐと線の出口が無くなる。その列の左の口は、いつも空けておく */
+    var b = { x0: a[0] * D - 96, x1: a[1] * D + 96 + (a[1] === FINE ? OUT : 0), y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
+    /* 脇に付くノード：先生が選んだ側。そこがふさがっている時は、空いている側へ */
     pets.forEach(function (id) {
       var n = nodes[id],
         m = nodes[n.beside],
-        s = m.cell[0] === FINE - 1 ? -1 : 1;
+        s = [n.side].concat(m.x > 0 ? WAY : LEFTWAY).filter(function (w) {
+          return SIDES[w] && room(nodes, id, w);
+        })[0] || "w",
+        far = SIDE + size(n) / 2 + 12;
       n.w = size(n);
       n.cell = null;
-      var far = SIDE + n.w / 2 + 12;
-      if (s > 0 && m.x + far > b.x1 && m.cell[0] !== FINE && m.x - far >= b.x0) s = -1;
-      /* 隣の列の脇のノードと同じ所に来る時は、反対の側へ */
-      if (
-        pets.some(function (o) {
-          return o !== id && nodes[o].w && nodes[o].y === m.y && Math.abs(nodes[o].x - m.x - s * SIDE) < n.w + 12;
-        })
-      )
-        s = -s;
-      if (s > 0) b.x1 = Math.max(b.x1, m.x + far);
-      else b.x0 = Math.min(b.x0, m.x - far);
-      n.x = m.x + s * SIDE;
-      n.y = m.y;
+      n.at = s;
+      n.x = m.x + SIDES[s][0] * SIDE;
+      n.y = m.y + SIDES[s][1] * SIDE;
+      if (s === "e") b.x1 = Math.max(b.x1, m.x + far);
+      if (s === "w") b.x0 = Math.min(b.x0, m.x - far);
+      if (s === "s") b.y1 = Math.max(b.y1, m.y + far);
+      if (s === "n") b.y0 = Math.min(b.y0, m.y - far);
     });
     return b;
   }
@@ -414,12 +427,12 @@ var HubLayout = (function () {
         feeds.push(j);
         return;
       }
-      var side = b.beside === l.a ? Math.sign(b.x - a.x) : 0; /* 脇に付くノードへは、真っすぐ */
+      var side = b.beside === l.a && SIDES[b.at]; /* 脇に付くノードへは、真っすぐ */
       if (side || clear(l.path, a, b)) {
         l.raw = side
           ? [
-              [a.x + side * (a.w / 2 + 9), a.y],
-              [b.x - side * (b.w / 2 + 9), b.y],
+              [a.x + side[0] * (a.w / 2 + 9), a.y + side[1] * (a.w / 2 + 9)],
+              [b.x - side[0] * (b.w / 2 + 9), b.y - side[1] * (b.w / 2 + 9)],
             ]
           : l.path;
         lay(l.raw);
@@ -432,12 +445,11 @@ var HubLayout = (function () {
       var a = nodes[t.a],
         b = nodes[t.b],
         s = Math.sign(b.x - a.x);
-      if (a.y === b.y && Math.abs(a.x - b.x) === D)
-        t.raw = [
-          [a.x + s * (a.w / 2 + 9), a.y],
-          [b.x - s * (b.w / 2 + 9), b.y],
-        ];
-      else t.raw = search(a, b);
+      t.raw = [
+        [a.x + s * (a.w / 2 + 9), a.y],
+        [b.x - s * (b.w / 2 + 9), b.y],
+      ];
+      if (a.y !== b.y || Math.abs(a.x - b.x) !== D || !clear(t.raw, a, b)) t.raw = search(a, b);
       lay(t.raw);
       plug(a, t.raw[0]);
       plug(b, t.raw[t.raw.length - 1]);
@@ -651,7 +663,10 @@ var HubLayout = (function () {
         return { a: i, b: nodes[i].bond };
       });
     route(nodes, model.links, b, model.ties);
+    /* きょうの帯：線の通らない所に置くため、線を引いた後で、盤を手前へ延ばす */
+    b.band = { x0: b.x0 + 26, x1: b.x1 - 26, y0: b.y1 + 6, y1: b.y1 + 6 + BAND };
+    b.y1 += BAND + 32;
     return b;
   }
-  return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea };
+  return { D: D, FINE: FINE, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea, room: room, SIDES: SIDES, SIDE: SIDE, size: size };
 })();

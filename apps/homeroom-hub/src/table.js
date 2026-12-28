@@ -37,8 +37,8 @@ NENS.forEach(function (s, n) { s.split("").forEach(function (c) { NEN[c] = n; })
 var NOTE = null, TT = { sets: null, row: 0, week: "", err: "" }, noteTurn = 0, moreT = 0;
 function monOf(d) { return plus(d, -((dayOf(d) + 6) % 7)); }
 /* その日の時間割。無い週は、いちばん新しい週の同じ曜日で代える */
-function ttOn(d) {
-  var t = NOTE && NOTE.tt, i = (dayOf(d) + 6) % 7, w = monOf(d); if (!t || i > 4) return null;
+function ttOn(d, n) {
+  n = n || NOTE; var t = n && n.tt, i = (dayOf(d) + 6) % 7, w = monOf(d); if (!t || i > 4) return null;
   var k = t.weeks[w] ? w : Object.keys(t.weeks).sort().pop(); return k ? { at: k, same: k === w, row: t.weeks[k][i] } : null;
 }
 /* 読みがなは、担当の学年でまだ習い終えていない字（その学年で習う字から上）を含む語にだけ付ける。学年が分からない時は、全部に付ける */
@@ -57,10 +57,11 @@ function ruby(s) {
   }).join("");
 }
 /* その日に体育があれば、持ち物に体操服を出す。その日だけ消せる（more.gym === 0）。書き足しに体操服があれば、二重に出さない */
-function gymDay() { var t = ttOn(NOTE.date); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
-function noteLines() {
-  var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = NOTE.more;
-  return { hw: NOTE.hw.concat(cut(m.hw)).map(boxed).map(rounded), it: NOTE.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay() && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
+function gymDay(n) { n = n || NOTE; var t = ttOn(n.date, n); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
+function noteLines(n) {
+  n = n || NOTE;
+  var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = n.more;
+  return { hw: n.hw.concat(cut(m.hw)).map(boxed).map(rounded), it: n.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay(n) && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
 }
 function noteHtml() {
   var d = NOTE.date, t = ttOn(d), l = noteLines(), w = DOW[dayOf(d)];
@@ -91,15 +92,15 @@ function noteDraw(all) {
   $("ntgym").style.visibility = gymDay() ? "" : "hidden"; $("ntgym").setAttribute("aria-checked", String(NOTE.more.gym !== 0));
   if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); }
 }
-function noteAsk(d) {
+function noteAsk(d, step) {
   var my = ++noteTurn; busy($("ntday"), "読み込み中");
-  call("apiNote", [d || ""], function (r) { if (my !== noteTurn) return; NOTE = r; noteDraw(true); }, function (t) { if (my !== noteTurn) return; $("ntday").textContent = NOTE ? mdw(NOTE.date) : "－"; $("ntsay").textContent = t; });
+  call("apiNote", [d || "", step || 0], function (r) { if (my !== noteTurn) return; NOTE = r; noteDraw(true); }, function (t) { if (my !== noteTurn) return; $("ntday").textContent = NOTE ? mdw(NOTE.date) : "－"; $("ntsay").textContent = t; });
 }
 function noteKeep(now) {
   clearTimeout(moreT); if (!NOTE) return; var d = NOTE.date, m = NOTE.more; busy($("ntsay"), "保存中");
-  moreT = setTimeout(function () { moreT = 0; call("apiNoteSave", [d, m], function () { $("ntsay").textContent = "保存しました"; }, function (t) { $("ntsay").textContent = "保存できませんでした：" + t; }); }, now ? 0 : 700);
+  moreT = setTimeout(function () { moreT = 0; call("apiNoteSave", [d, m], function () { $("ntsay").textContent = "保存しました"; dayRead(); }, function (t) { $("ntsay").textContent = "保存できませんでした：" + t; }); }, now ? 0 : 700);
 }
-function noteMove(n) { if (!NOTE) return; if (moreT) noteKeep(true); var d = plus(NOTE.date, n); while (dayOf(d) % 6 === 0) d = plus(d, n); if (d >= NOTE.today) noteAsk(d); }
+function noteMove(n) { if (!NOTE) return; if (moreT) noteKeep(true); var d = plus(NOTE.date, n); if (d >= NOTE.today) noteAsk(d, n); }
 function table(v) {
   if (!v) { if ($("tt").hidden) return; if (moreT) noteKeep(true); $("tt").hidden = true; TT = { sets: null, row: 0, week: "", err: "" }; $("ttpaste").value = ""; $("ttpre").textContent = ""; return; }
   panel(false); manage(false); roster(false); if (!$("todo").hidden) todo("");
@@ -141,5 +142,5 @@ $("tt").addEventListener("click", function (e) {
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }
   else if (d.ttw) { TT.week = d.ttw; ttDraw(); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }
-  else if (b.id === "ttok") { var s = TT.sets[TT.row], w = TT.week; b.disabled = true; busy(b, "保存中"); call("apiTtSave", [{ week: w, rows: s, row: TT.row }], function (t) { NOTE.tt = t; TT = { sets: null, row: 0, week: "", err: "" }; BOOT.tt = true; noteDraw(true); $("ntsay").textContent = md(w) + "の週の時間割を覚えました"; rebuild(); }, function (t) { TT.err = t; TT.sets = null; ttDraw(); }); }
+  else if (b.id === "ttok") { var s = TT.sets[TT.row], w = TT.week; b.disabled = true; busy(b, "保存中"); call("apiTtSave", [{ week: w, rows: s, row: TT.row }], function (t) { NOTE.tt = t; TT = { sets: null, row: 0, week: "", err: "" }; BOOT.tt = true; noteDraw(true); $("ntsay").textContent = md(w) + "の週の時間割を覚えました"; rebuild(); dayRead(); }, function (t) { TT.err = t; TT.sets = null; ttDraw(); }); }
 });

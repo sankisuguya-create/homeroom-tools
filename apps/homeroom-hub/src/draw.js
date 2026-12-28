@@ -132,11 +132,14 @@ function fitAll(v) {
     b = v.tilt * RAD,
     X = 0,
     Y = 0,
-    m = arr ? inset() : [0, 0, 0, 0]; /* 上・右・下・左に空ける幅 */
+    m = arr ? inset() : [0, 0, listed() ? 5 * 48 + 8 : 0, 0]; /* 上・右・下・左に空ける幅 */
   var cx = (BOARD.x0 + BOARD.x1) / 2,
     cy = (BOARD.y0 + BOARD.y1) / 2,
     hw = (BOARD.x1 - BOARD.x0) / 2 + 4,
     hh = (BOARD.y1 - BOARD.y0) / 2 + 6;
+  function wide(q) {
+    return [Math.abs(q[0] * Math.cos(a)) + Math.abs(q[1] * Math.sin(a)), (Math.abs(q[0] * Math.sin(a)) + Math.abs(q[1] * Math.cos(a))) * Math.sin(b)];
+  }
   [
     [1, 1],
     [1, -1],
@@ -146,7 +149,13 @@ function fitAll(v) {
     X = Math.max(X, Math.abs(x * Math.cos(a) - y * Math.sin(a)));
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
-  return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y), f: 0 };
+  var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y);
+  if (arr) {
+    /* 盤の外へ出る孔（端の＋と－と同じ幅まで使える）も、画面に収める */
+    var r = wide(reach());
+    z = Math.min(z, ((W - m[1] - m[3]) / 2 + 50) / r[0], ((H - m[0] - m[2]) / 2 + 50) / r[1]);
+  }
+  return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: z, f: 0 };
 }
 /* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
 var ZOOM = [0.6, 5];
@@ -188,7 +197,7 @@ function narrow() {
   return W <= 760;
 }
 function target() {
-  if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 90 });
+  if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 62 }); /* 少し寝かせて、孔の深さと、抜いた高さが見えるようにする */
   if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
     s = narrow();
@@ -333,6 +342,74 @@ function wall(g, p, h0, h1, dir, paint) {
 function gap(id) {
   return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
+/* 配置を変える時の、空いている置き場の孔。hot＝いま持っている物を入れられる */
+function pit(g, s) {
+  var p = round(s, s.w + 5, s.w * 0.2 + 2),
+    paper = pal.paper;
+  if (s.x - s.w / 2 < BOARD.x0 || s.x + s.w / 2 > BOARD.x1 || s.y - s.w / 2 < BOARD.y0 || s.y + s.w / 2 > BOARD.band.y0) {
+    /* 盤の外へ出る孔は、置いた時に盤が延びる。先に、継ぎ足す板を見せる */
+    shape(g, round(s, s.w + 28, s.w * 0.24), 0);
+    g.fillStyle = pal.board;
+    g.fill();
+    g.strokeStyle = pal.line;
+    g.lineWidth = 1;
+    g.stroke();
+  }
+  shape(g, p, 0);
+  g.fillStyle = paper ? "#8c9bb0" : "#050f20";
+  g.fill();
+  g.save();
+  g.clip();
+  wall(g, p, -DEEP, 0, -1, function () {
+    return paper ? "#b4c0d0" : "#0f2a4e";
+  });
+  g.restore();
+  shape(g, p, 0);
+  g.strokeStyle = s.hot ? pal.hot : pal.line;
+  g.lineWidth = s.hot ? 2.5 : 1.2;
+  g.stroke();
+}
+/* ガラスで封をしたノード（手で写すしかないアプリ）：中身を面より SINK だけ沈め、その上に、つやのあるガラスを面とそろえて張る。
+   面の高さは、ほかのノードと同じ意味（手の要り方）のまま */
+var SINK = 11;
+function under0(id) {
+  return NODES[id].glass && !off[id] ? SINK : 0;
+}
+function pane(g, n, p, h, low) {
+  var a = n.w / 2,
+    c0 = local(n, -a, -a, h),
+    c1 = local(n, a, a, h),
+    gr = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]),
+    rim = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]);
+  if (h > 0) wall(g, p, Math.max(0, low), h, 1, function (v) { return "rgba(190,216,245," + (0.2 + 0.25 * v).toFixed(2) + ")"; });
+  var pale = pal.paper && !n.core; /* 白い盤の淡いノードでは、白いつやが見えない。青みのガラスにする */
+  gr.addColorStop(0, pale ? "rgba(90,130,185,.34)" : "rgba(255,255,255,.2)");
+  gr.addColorStop(0.45, pale ? "rgba(120,160,210,.1)" : "rgba(200,225,255,.05)");
+  gr.addColorStop(1, pale ? "rgba(90,130,185,.28)" : "rgba(200,225,255,.12)");
+  shape(g, p, h);
+  g.fillStyle = gr;
+  g.fill();
+  g.save();
+  g.clip();
+  [[-1, 0.35, 0.2], [0.55, 0.8, 0.12]].forEach(function (s) { /* 斜めのてかり */
+    poly(g, [local(n, a * s[0], -a, h), local(n, a * s[1], -a, h), local(n, a * (s[1] - 1.3), a, h), local(n, a * (s[0] - 1.3), a, h)]);
+    g.closePath();
+    g.fillStyle = "rgba(255,255,255," + (pale ? s[2] * 3 : s[2]) + ")";
+    g.fill();
+  });
+  g.restore();
+  rim.addColorStop(0, pale ? "#8fa9cb" : "#fff");
+  rim.addColorStop(0.5, pale ? "#5d7ba6" : "rgba(170,190,215,.65)");
+  rim.addColorStop(1, pale ? "#7f9bc2" : "rgba(235,243,255,.95)");
+  g.strokeStyle = rim;
+  shape(g, p, h);
+  g.lineWidth = 1.8;
+  g.stroke();
+  if (moving) return;
+  shape(g, round(n, n.w - 9, n.w * 0.17), h);
+  g.lineWidth = 0.8;
+  g.stroke();
+}
 function hole(g, id) {
   var n = NODES[id],
     G = gap(id),
@@ -367,9 +444,11 @@ function hole(g, id) {
 }
 function block(g, id, lift, small) {
   var n = NODES[id],
-    o = off[id] || (n.paste && !has(id)) /* 名簿を貼るまでは、空の孔 */,
+    o = !arr && (off[id] || (n.paste && !has(id))) /* 名簿を貼るまでは、空の孔。配置を変える間は、どれも抜き差しできる駒にする */,
     empty = o || n.out,
-    h = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
+    top = empty ? (o ? -DEEP : 0) : hgt(id) + (lift || 0),
+    h = top - (empty ? 0 : under0(id)) /* 中身の高さ */,
+    sunk = !empty && h < 0,
     p = round(n, n.w, n.w * 0.2),
     fill = hue(n);
   if (!empty) {
@@ -400,7 +479,12 @@ function block(g, id, lift, small) {
       g.fillStyle = "rgba(0,0,0," + Math.min(0.3, lift / 120) + ")";
       g.fill();
     }
-    if (h > 0) wall(g, p, lift ? Math.max(0, lift - 4) : 0, h, 1, side);
+    if (h > 0) wall(g, p, lift ? Math.max(0, lift - (AIR[id] ? DEEP : 4)) : 0, h, 1, side);
+    if (sunk) {
+      g.save();
+      shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
+      g.clip();
+    }
     shape(g, p, h);
     g.fillStyle = fill;
     g.fill();
@@ -415,6 +499,7 @@ function block(g, id, lift, small) {
       gr.addColorStop(1, "#050608");
       g.fillStyle = gr;
       g.fill();
+      if (!n.glass || off[id]) {
       g.save();
       g.clip();
       var gl = g.createLinearGradient(c0[0], c0[1], m[0], m[1]);
@@ -424,6 +509,7 @@ function block(g, id, lift, small) {
       g.fillStyle = gl;
       g.fill();
       g.restore();
+      }
       if (h > 0) {
         var rim = g.createLinearGradient(c0[0], c0[1], c1[0], c1[1]);
         rim.addColorStop(0, "#fff");
@@ -460,10 +546,15 @@ function block(g, id, lift, small) {
     }
   }
   if (!lift && !small && sel && mode === "plan") {
-    if (cam.f > 0.98) return;
+    if (cam.f > 0.98) {
+      if (sunk) g.restore();
+      return;
+    }
     g.globalAlpha = 1 - cam.f;
   }
   faceOn(g, id, h, small);
+  if (sunk) g.restore();
+  if (!empty && under0(id)) pane(g, n, p, top, h);
   g.globalAlpha = 1;
 }
 /* ===== ノードの顔 =====
@@ -728,7 +819,12 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      glyph(g, id, 0, 0, 104, has(id) ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      glyph(g, id, 0, 0, 104, has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6", 1.7);
+      return;
+    }
+    if (arr) {
+      if (o) g.globalAlpha *= 0.6;
+      glyph(g, id, 0, -16, 82, n.core ? t.ink : t.acc, 1.5);
       return;
     }
     if (o) {
@@ -836,7 +932,7 @@ function ctlAt(X, Y, id, h, big) {
   return s[Math.max(0, Math.min(s.length - 1, Math.floor(((u + 70) / 140) * s.length)))];
 }
 function topH(id) {
-  var h = hgt(id) + (id === sel ? hubLift() || 0 : 0);
+  var h = hgt(id) - under0(id) + (id === sel ? hubLift() || 0 : 0);
   return spread(id) ? h + (2 * gapL(id) * rise * NODES[id].w) / 150 : h;
 }
 /* 何に触れているか：部品 → 面 → 線 */

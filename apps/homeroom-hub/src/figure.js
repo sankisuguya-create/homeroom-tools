@@ -392,15 +392,21 @@ function drawBack(time) {
       m = NODES[i].w * k;
     return q[0] > -m && q[0] < W + m && q[1] > -m && q[1] < H + m;
   });
+  if (C <= 0 || arr) drawBand(g);
+  if (arr) (arr.pits || []).forEach(function (s) {
+    pit(g, s);
+  });
   ids.forEach(function (i) {
     hole(g, i);
   });
   ids.forEach(function (i) {
-    if (i === sel && cam.f > 0.01 && !off[i]) return;
+    if ((i === sel && cam.f > 0.01 && !off[i]) || AIR[i]) return;
     if (!off[i]) plug(g, i, false);
     block(g, i, 0);
     if (!off[i]) plug(g, i, true);
   });
+  if (C > 0 && !arr) drawBand(g);
+  drawAir(g);
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
@@ -485,13 +491,14 @@ function drawHub() {
     gu.stroke();
     label(gu, LINKS[seam].what + "：" + stat(LINKS[seam]) + (say ? "。押すと、" + say : ""), s[0], s[1] > 64 ? s[1] - 58 : s[1] + 32);
   }
+  if (bandOn !== null && !sel) bandHover(gu);
   if (hover && hover !== sel && !sel) {
     var n = NODES[hover],
       c = hot && hot.n === hover && hot.c !== "face" ? hot.c : null;
     if (spread(hover)) sheets(gu, hover, hgt(hover));
     else {
       if (c)
-        plane(gu, hover, hgt(hover), function (t) {
+        plane(gu, hover, topH(hover), function (t) {
           var y = shown(hover) === "icon" ? 34 : 30;
           controls(gu, hover, t, slots(hover, false), y, y === 34 ? 28 : 32);
         });
@@ -717,17 +724,18 @@ function tick(t) {
       } else if (arr) grid();
     }
   }
+  var flying = airStep(t);
   moving = tw < 1 || !!(drag && drag.on) || !!pinch || zoomT !== 0;
   res(moving ? Math.max(0.6, full * 0.6) : full);
   drawBack(t);
-  var need = !!sel || !!hover || !!seam;
+  var need = !!sel || !!hover || !!seam || bandOn !== null;
   if (need || hubOn) drawHub();
   if (need !== hubOn) {
     hubOn = need;
     U.style.display = need ? "" : "none";
   }
   if (!moving || $("lights").firstChild) lights();
-  if (tw < 1) raf = requestAnimationFrame(tick);
+  if (tw < 1 || flying) raf = requestAnimationFrame(tick);
   else {
     cancelAnimationFrame(raf);
     raf = 0;
@@ -740,7 +748,7 @@ function hubOnly() {
     go();
     return;
   }
-  var need = !!sel || !!hover || !!seam;
+  var need = !!sel || !!hover || !!seam || bandOn !== null;
   if (need || hubOn) drawHub();
   hubOn = need;
   U.style.display = need ? "" : "none";
@@ -850,6 +858,7 @@ function note(j) {
 function render() {
   var u = $("ui"),
     s = $("stage");
+  bandList();
   s.className = sel && !leaving ? mode + (tw >= 1 ? " still" : "") + (rel(sel, "in").length > 4 || rel(sel, "out").length > 4 ? " many" : "") : arr ? "arr" : "";
   $("keys").innerHTML = sel || arr
     ? ""
@@ -859,7 +868,7 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("");
+        .join("") + (listed() ? [] : BANDS5).map(function (x, i) { return '<button data-band="' + i + '">' + esc(bandSay(i)) + "</button>"; }).join("");
   if (!sel) {
     u.innerHTML = "";
     wires = [];
@@ -1220,6 +1229,12 @@ function toast(t) {
   }, 2600);
 }
 function find(X, Y) {
+  /* 切れ目の印の真上なら、すぐ脇の小さなノードより先に取る */
+  var top = Object.keys(LINKS).filter(function (i) {
+    var l = LINKS[i];
+    return !l.quiet && broken(l) && Math.hypot(seamAt(l)[0] - X, seamAt(l)[1] - Y) < 12;
+  })[0];
+  if (top) return { l: top, n: LINKS[top].b, cut: true };
   var ids = Object.keys(NODES).sort(byDepth).reverse();
   for (var j = 0; j < ids.length; j++) {
     var n = NODES[ids[j]],
@@ -1338,8 +1353,16 @@ B.addEventListener("pointermove", function (e) {
         if (u !== lit) { lit = u; go(); }
         return;
       }
+      var bo = bandAt(e.clientX - r.left, e.clientY - r.top);
+      if (bo !== bandOn) {
+        bandOn = bo;
+        kb = false;
+        B.style.cursor = bo === null ? "" : "pointer";
+        hubOnly();
+      }
+      if (bo !== null && !hover) return;
       var
-        f = probe(e.clientX - r.left, e.clientY - r.top),
+        f = bo !== null ? null : probe(e.clientX - r.left, e.clientY - r.top),
         h = f && !f.l ? f.n : null,
         nh = h && f.c ? { n: h, c: f.c } : null,
         ch = (nh && nh.n + nh.c) !== (hot && hot.n + hot.c);
@@ -1365,7 +1388,7 @@ B.addEventListener("pointermove", function (e) {
   if (sel) return;
   if (!drag.on) {
     drag.on = true;
-    hover = null;
+    hover = bandOn = null;
     B.setPointerCapture(e.pointerId);
   }
   view.yaw = drag.yaw - (dx * 180) / W;
@@ -1382,6 +1405,11 @@ B.addEventListener("pointerup", function (e) {
   if (BACK) {
     var u = underAt(e.clientX - r.left, e.clientY - r.top);
     if (u) todo(u);
+    return;
+  }
+  var bo = bandAt(e.clientX - r.left, e.clientY - r.top);
+  if (bo !== null) {
+    bandGo(bo);
     return;
   }
   var f = probe(e.clientX - r.left, e.clientY - r.top);

@@ -48,6 +48,8 @@ function dayTook(d) {
   DAY = d; counts();
   Object.keys(LINKS).forEach(function (i) { if (LINKS[i].day) LINKS[i].st = dayState(LINKS[i]).st; });
   if (!$("todo").hidden) { pageDraw("k"); pageDraw("t"); absDraw(); }
+  [].forEach.call(document.querySelectorAll("#keys [data-band]"), function (b) { b.textContent = bandSay(+b.dataset.band); });
+  bandList();
   go();
 }
 function dayRead() {

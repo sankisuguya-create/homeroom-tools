@@ -2,7 +2,7 @@
    公開は「次のユーザーとして実行：ウェブアプリにアクセスしているユーザー」。開いた先生の権限で動くので、
    登録（ユーザーのプロパティ）は先生ごとに分かれ、読めるシートも、その先生が見られるものだけになる。
    ほかのアプリへ書き込むのは、名簿を配る時（roster.gs の HubRoster.write）と、席を届ける時（seat.gs の HubSeat の write）と、欠席を入れる時（day.gs の HubDay の mark）の3か所だけ（tests/server.test.mjs が見張る） */
-var HUB_VER = 5;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
+var HUB_VER = 6;            /* 画面とのやりとりの形の版。変えたら src/main.js の HUB_WANT も同じ数にする */
 var HUB_NEED = 1;           /* 要る読み込み係の版（Loader.gs の HUB_LOADER）。足りない時は、画面に「貼り直してください」が出る */
 var HUB_MAX_APPS = 60;
 
@@ -90,7 +90,11 @@ function apiSaveBoard(board) {
     if (++n > HUB_MAX_APPS * 2) throw new Error("置き場が多すぎます。");
     at[id] = board.at[id];
   });
-  props.setProperty("board", JSON.stringify({ area: a, at: at }));
+  var side = {}; Object.keys(board.side || {}).forEach(function (id) {
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nsew]$/.test(board.side[id]) || Object.keys(side).length > 9) throw new Error("小さなノードの向きが読めません。");
+    side[id] = board.side[id];
+  });
+  props.setProperty("board", JSON.stringify({ area: a, at: at, side: side }));
   return hubBoot_();
 }
 
