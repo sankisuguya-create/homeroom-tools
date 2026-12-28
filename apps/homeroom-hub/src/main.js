@@ -161,7 +161,7 @@ function refresh(force) {
 }
 
 /* 見た目の設定：先生ごとに、アカウントの側で覚える */
-var LOOK = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["near", "plan"], skin: ["black", "neon", "clay"], flow: ["dot", "pump"], paper: ["0", "1"] }, keepT;
+var LOOK = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["plan", "near"], skin: ["black", "neon", "clay"], flow: ["pump", "dot"], paper: ["0", "1"] }, keepT;
 function look(o) {
   var v = function (x) { return LOOK[x].indexOf(o[x]) >= 0 ? o[x] : LOOK[x][0]; };
   iconFace = v("btn"); face = v("face") === "icon" ? iconFace : "screen"; tags = v("tags"); mode = v("mode"); skin = v("skin"); flow = v("flow");

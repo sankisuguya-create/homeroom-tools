@@ -116,3 +116,5 @@ body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:n
 .band :is(#ros,#tt),.band[data-side=abs] #todo{top:var(--top);width:100%;border-left:0;border-top:1px solid var(--line)}.band :is(#ros,#tt){padding:8px 12px 40px}.band[data-side=abs] #pick{padding:12px}.band:not([data-side=""]) #ui{visibility:hidden;right:0}
 @media (prefers-reduced-motion:no-preference){:is(#ros,#tt){animation:pane .2s ease-out}}@keyframes pane{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 .wks{grid-template-columns:44px 176px 44px}.wks small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
+/* 真上の見方：困った時のわけは、左右の相手にかからない幅に。狭い画面では、線の説明を開いている間はしまう */
+@media(min-width:761px){.plan #mid{max-width:360px}}@media(max-width:760px){.plan #ui:has(#note:not(:empty)) #mid p:not(.nm){display:none}}

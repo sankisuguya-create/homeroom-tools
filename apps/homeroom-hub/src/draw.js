@@ -61,14 +61,14 @@ function bend(p, lane) {
   return o;
 }
 var iconFace = "icon",
-  mode = "near",
+  mode = "plan",
   skin = "black",
   face = "screen",
   tags = "0",
   hot = null,
   rise = 0,
   riseT = 0,
-  flow = "dot",
+  flow = "pump",
   kb = false,
   off = {},
   sel = null,

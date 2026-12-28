@@ -835,10 +835,8 @@ function note(j) {
     lost = [l.a, l.b].filter(function (i) {
       return off[i];
     })[0];
-  if (mode === "plan" && l.st !== "fail") {
-    n.innerHTML = "<p>" + esc(name(l.a) + " → " + name(l.b)) + "　<b>" + esc(l.what) + "</b>　" + stat(l) + "</p>";
-    return;
-  }
+  /* 真上の見方では、絵だけの札の代わりに、何がどこへ行くかをここに書く。わけとボタンは、どちらの見方でも同じ */
+  var head = mode === "plan" ? "<p><b>" + esc(name(l.a) + " → " + name(l.b) + "　" + l.what) + "</b></p>" : "";
   var pull = l.how === "auto" && !l.seat && NODES[l.b].pull && !lost,
     b = lost
       ? '<button class="main" data-edit="' + lost + '">' + esc(name(lost)) + "のURLを登録する</button>"
@@ -855,7 +853,7 @@ function note(j) {
           : NODES[o].url
           ? '<button data-go="' + o + '">' + esc(name(o)) + "を開く</button>"
           : "";
-  n.innerHTML =
+  n.innerHTML = head +
     (lost
       ? "<p>" + esc(name(lost)) + "が、まだ図にはまっていません</p>"
       : l.feed
@@ -908,9 +906,7 @@ function render() {
       (REAL[sel] ? '<img alt="" src="' + REAL[sel] + '">' : "") +
       esc(name(sel)) +
       "</p>" +
-      (pl
-        ? ""
-        : (why(sel) &&
+      ((why(sel) &&
           !rel(sel, "out").some(function (j) {
             return LINKS[j].st === "fail";
           })
@@ -918,7 +914,7 @@ function render() {
             : "") +
           (n.err
             ? '<p class="sub">いまの様子を読めません：' + esc(n.err) + "</p>"
-            : n.memo && !off[sel]
+            : n.memo && !off[sel] && !pl
               ? '<p class="sub">' + esc(n.memo) + "</p>"
               : "") +
           (off[sel] && n.page ? '<p class="sub">校務盤に入っているアプリですが、校務盤のURLが分からないため開けません。公開したURL（/exec）で開き直してください</p>' : "")) +

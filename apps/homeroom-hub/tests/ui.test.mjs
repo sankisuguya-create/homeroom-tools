@@ -19,7 +19,10 @@ const aim = p => p.evaluate(() => { const T = window.HUB_TEST, bad = []; let n =
   for (const i in T.NODES) { const s = T.slots(i, false); s.forEach((c, k) => { for (const f of [.25, .5, .75]) { const w = (132 - (s.length - 1) * 7) / s.length, q = T.at(i, -66 + k * (w + 7) + w * f, 46), r = T.probe(q[0], q[1]); n++; if (!r || r.n !== i || r.c !== c) bad.push([i, c, r && r.n, r && r.c]); } }); }
   return { n, bad }; });
 /* 主役の画面：左右の相手どうし・主役・下の言葉が重ならず、画面からはみ出さないか */
-const near = p => p.evaluate(() => { const S = document.querySelector('#stage').getBoundingClientRect(), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, bad = [];
+/* 言葉の並びは「寄る」の見方で測り、はじめの見方（真上）に戻す */
+const eye = async (p, m) => { await p.evaluate(m => document.querySelector(`[data-mode=${m}]`).click(), m); await wait(p, 900); };
+const near = async p => { await eye(p, 'near'); const r = await nearBox(p); await eye(p, 'plan'); return r; };
+const nearBox = p => p.evaluate(() => { const S = document.querySelector('#stage').getBoundingClientRect(), box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, bad = [];
   const w = window.HUB_TEST.wires(), mid = box(document.querySelector('#mid'));
   const t = [...document.querySelectorAll('.mini')].map((e, i) => { const r = [...e.querySelectorAll('span,small')].map(box); return { i, b: [Math.min(...r.map(x => x[0])), r[0][1], Math.max(...r.map(x => x[2])), r[r.length - 1][3]] }; });
   t.forEach(a => { if (a.b[0] < S.left - 1 || a.b[2] > S.right + 1 || a.b[1] < S.top - 1 || a.b[3] > S.bottom + 1) bad.push(['はみ出し', a.i, a.b]); const h = (p, q) => Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 1 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 1; if (h(a.b, mid)) bad.push(['下の言葉と重なる', a.i]); t.forEach(c => { if (c.i > a.i && h(a.b, c.b)) bad.push(['重なる', a.i, c.i]); }); });
@@ -60,7 +63,7 @@ console.log('自動でつながった時（「ハブ連携」シート）');
   { const at = await p.evaluate(() => { const s = HUB_TEST.seam('css>x1'), r = document.querySelector('#stage').getBoundingClientRect(); return [s[0] + r.left, s[1] + r.top]; }); await p.mouse.click(...at); ok('　切れ目を押すと、取り込みの画面が開く', (await p.evaluate(() => opened.pop())) === 'https://example.com/x?a=1&hub=import&from=css'); }
   await focus(p, 'x1'); ok('「いま取り込む」が出る', await p.evaluate(() => HUB_TEST.slots('x1', true).join() === 'sync,auto,open'));
   await p.click('.mini[data-l="css>x1"]'); await p.click('#note [data-pull]'); ok('取り込みは、受け取るアプリの画面を開く', (await p.evaluate(() => opened[0])) === 'https://example.com/x?a=1&hub=import&from=css', await p.evaluate(() => opened));
-  books[ID3]['ハブ連携'][4][2] = '7'; await p.evaluate(() => document.querySelector('#now').click()); await wait(p); ok('戻って読み直すと「届きました」', /届きました/.test(await p.textContent('.mini[data-l="css>x1"]')), await p.textContent('.mini[data-l="css>x1"]'));
+  books[ID3]['ハブ連携'][4][2] = '7'; await p.evaluate(() => document.querySelector('#now').click()); await wait(p); ok('戻って読み直すと「届きました」', /届きました/.test(await p.getAttribute('.mini[data-l="css>x1"]', 'aria-label')), await p.getAttribute('.mini[data-l="css>x1"]', 'aria-label'));
   books[ID3]['ハブ連携'].push(['止めた', 'css', '12番が<b>違います']); await p.evaluate(() => document.querySelector('#now').click()); await wait(p); await p.click('.mini[data-l="css>x1"]'); ok('止まった時は、理由が見える', /1件も書かずに止まっています.*12番が<b>違います/.test(await p.textContent('#note')), await p.textContent('#note'));
   ok('ハブは1件も書いていない', !g.wrote.length); ok('エラーなし', !errors.length, errors); await close(); }
 
@@ -146,8 +149,8 @@ for (const [w, h] of [[1366, 768], [390, 844]]) {
   pr.app_soc = JSON.stringify({ url: 'https://example.com/soc', sheet: ID2 });
   const books = { [ID2]: soc }, g = gas(pr, books), { p, errors, close } = await open(browser, g); await wait(p);
   ok(w + '：開くだけで、席が宿題チェックに届く', String(await at(p)) === 'done,1,false' && g.wrote.some(x => /座席$/.test(x)), await at(p));
-  await focus(p, 'hw'); ok('　いつの席かが出る', /届きました（5\/11の席）/.test(await p.textContent('.mini[data-l="' + one + '"]')), await p.textContent('.mini[data-l="' + one + '"]'));
-  const n = g.wrote.length; await again(p); ok('　読み直しても、同じ席は書かない', g.wrote.length === n && /届いている|届きました/.test(await p.textContent('.mini[data-l="' + one + '"]')));
+  await focus(p, 'hw'); ok('　いつの席かが出る', /届きました（5\/11の席）/.test(await p.getAttribute('.mini[data-l="' + one + '"]', 'aria-label')), await p.getAttribute('.mini[data-l="' + one + '"]', 'aria-label'));
+  const n = g.wrote.length; await again(p); ok('　読み直しても、同じ席は書かない', g.wrote.length === n && /届いている|届きました/.test(await p.getAttribute('.mini[data-l="' + one + '"]', 'aria-label')));
   soc['席'].push(['2026/05/12 08:00', '標準', '99', '1', '100', '60']); await again(p); ok('　番号が合わない時は途切れ、高く上がる', String(await at(p)) === 'fail,0,true' && (await p.evaluate(() => HUB_TEST.hgt('hw'))) === 40, await at(p));
   await p.click('.mini[data-l="' + one + '"]'); ok('　わけが出る', /1件も書かずに止まっています.*99番/.test(await p.textContent('#note')), await p.textContent('#note')); ok('　押し違い・はみ出しなし', !(await near(p)).bad.length); ok('　エラーなし', !errors.length, errors); await close();
 }
@@ -262,6 +265,9 @@ for (const [w, h] of [[1366, 768], [390, 844], [820, 1180]]) { const { p, errors
     { const real = g.ctx.apiCalSave; g.ctx.apiCalSave = () => { throw new Error('混み合っています'); }; await p.click('[data-cal="2026-05-14"]'); await wait(p, 1200); ok('　保存できない時は、元に戻して、わけを出す', /混み合って/.test(await p.textContent('#calsay')) && /登校日/.test(await cls('2026-05-14'))); g.ctx.apiCalSave = real; } }
   await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#tt'))); ok('時間割のノードは、週案の島の真横にある', await p.evaluate(() => { const T = HUB_TEST.NODES; return T.tt.y === T.plan.y && T.plan.isle && T.plan.x < T.tt.x; }));
   ok('エラーなし', !errors.length, errors); await close(); }
+for (const [w, h] of [[1366, 768], [390, 844]]) { const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); const { p, errors, close } = await open(browser, gas(pr), { width: w, height: h });
+  ok(`${w}×${h}：はじめは、真上・ポンプ`, await p.evaluate(() => ['[data-mode=plan]', '[data-flow=pump]'].every(q => document.querySelector(q).getAttribute('aria-pressed') === 'true')));
+  await focus(p, 'hw'); await p.locator('.mini[data-l="ros>hw"]').focus(); await wait(p, 200); const r = await p.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(), m = b('#mid'), n = b('#note'), c = [...document.querySelectorAll('.cargo')].map(e => e.getBoundingClientRect()); return { over: m.bottom > n.top + 1 && n.bottom > m.top + 1, hit: c.filter(x => [m, n].some(y => x.right > y.left + 1 && x.left < y.right - 1 && x.bottom > y.top + 1 && x.top < y.bottom - 1)).length, out: [m, n, ...c].filter(x => x.left < -1 || x.right > innerWidth + 1 || x.bottom > innerHeight + 1).length, say: document.querySelector('#mid').textContent }; }); ok('　真上でも、困った時のわけと説明が、重ならずに出る', !r.over && !r.hit && !r.out && /残りがあるか分かりません/.test(r.say), r); ok('　エラーなし', !errors.length, errors); await close(); }
 for (const [w, h] of [[1366, 768], [1920, 1080], [390, 844]]) { const { p, errors, close } = await open(browser, gas(), { width: w, height: h });
   for (const [i, box] of [['ros', '#ros'], ['abs', '#pick'], ['tt', '#tt']]) { await p.evaluate(i => document.querySelector(`#keys [data-n=${i}]`).click(), i); await wait(p, 900);
     const r = await p.evaluate(([i, box]) => { const n = HUB_TEST.NODES[i], q = HUB_TEST.P(n.x, n.y, 0), b = document.querySelector(box).getBoundingClientRect(), m = [...document.querySelectorAll('.mini')].filter(e => e.checkVisibility({ visibilityProperty: true })).map(e => e.getBoundingClientRect()); return { ok: innerWidth > innerHeight ? q[0] < b.left && b.right > innerWidth - 2 : q[1] < b.top, over: m.filter(e => e.right > b.left + 1 || e.left < -1).length, q, b: [b.left, b.top] }; }, [i, box]);
