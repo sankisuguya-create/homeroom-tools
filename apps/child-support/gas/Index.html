@@ -3524,7 +3524,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_29ac26066418';
+  var PAGE_BUILD = 'BUILD_fd4956cdd24e';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -4802,7 +4802,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       (edit ? App.ddItem('ncPlus', '組を増やす（' + (nc + 1) + '組にする）', '空の組を足す（クラス分けの基にもなる）', nc >= C.MAX_CLASSES) + App.ddItem('ncMinus', '最後の組を減らす（' + Math.max(1, nc - 1) + '組にする）', '児童のいない最後の組だけ減らせる', nc <= 1 || Y.rows.some(function (r) { return r.cls === nc - 1; })) : '') +
       (edit ? App.ddItem('bulkB', bulkLabel(), '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
-      (R.scope === 'cls' && R.cls >= 0 && R.fy === d.fy ? App.ddItem('seatCopy', '席替え用にコピー', 'ソシオメトリ分析の「席替え」に貼る。番号・名前・性別と、問題行動・学力しんどさ・賢い・長欠の程度、この組の中の「離す」だけ（経緯・備考・事案は入れない）') : '') +
+      (seatOpen() ? App.ddItem('seatCopy', '席替え用にコピー', '校務盤の「名簿」か、ソシオメトリ分析の「席替え」に貼る。番号・名前・性別と、問題行動・学力しんどさ・賢い・長欠の程度、この組の中の「離す」だけ（経緯・備考・事案は入れない）') : '') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
@@ -4955,6 +4955,24 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // 渡すのは程度（0〜2）と、同じ組の中の「離す」（「離したい」は入れない）だけ。経緯の文・備考・事案・よみ・児童IDは入れない。
   // 見出しは k1〜 を付ける（設定で項目の名前を変えても、受け取る側が列を間違えない）
   var SEAT_KEYS = ['k1', 'k2', 'k3', 'k7'];
+  // 終わりに、この組の転出入の予約（今年度・まだ反映していない分）を付ける：校務盤が名簿と一緒に取り込む。
+  // 2列目（名前の列）を空けるので、席替えの側では読み飛ばされる。転入の番号は、反映の時と同じ決め方（その時の組の最後）で先に出す
+  var RV = { list: null, wait: null }; // 予約は「名簿の管理」を開いた時に先に読む（押してから読むと、コピーの許可が切れることがある）
+  function loadResv(again) {
+    if (RV.wait) return RV.wait;
+    if (RV.list && !again) return Promise.resolve();
+    return (RV.wait = App.pf().reserveList().then(function (d) { RV.list = d.items; RV.wait = null; }, function (e) { RV.wait = RV.list = null; throw e; }));
+  }
+  function seatOpen() { var d = D(); return R.scope === 'cls' && R.cls >= 0 && R.fy === d.fy; }
+  function resvRows(rows, grade, cls, fy) {
+    var no = {}; rows.forEach(function (r) { no[r.id] = r.no; });
+    return (RV.list || []).filter(function (x) { return !x.status && C.fiscalYearOfIso(x.when.slice(0, 10)) === fy && (x.kind === 'out' ? no[x.id] : x.grade === grade && x.cls === cls && !no[x.id]); })
+      .sort(function (a, b) { return a.when < b.when ? -1 : a.when > b.when ? 1 : 0; }).map(function (x) {
+        var n = x.kind === 'out' ? no[x.id] : Math.max.apply(null, [0].concat(Object.keys(no).map(function (id) { return no[id]; }))) + 1;
+        if (x.kind === 'out') delete no[x.id]; else no[x.id] = n;
+        return ['転出入の予約', '', x.kind === 'out' ? '転出' : '転入', x.when.slice(0, 10), n, x.name, x.male ? '男' : '女'];
+      });
+  }
   function seatText(Y, cls) {
     var d = D(), rows = Y.rows.filter(function (r) { return r.cls === cls; }).sort(function (a, b) { return a.no - b.no; }), no = {};
     var clean = function (t) { return String(t == null ? '' : t).replace(/[\t\r\n]+/g, ' '); };
@@ -4965,14 +4983,19 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var s = d.kids[r.id], far = pairsOf(r.id).filter(function (p) { return p.t === 'far' && !(p.lv | 0); }).map(function (p) { return no[p.a === r.id ? p.b : p.a]; }).filter(function (n) { return n; });
       out.push([r.no, clean(s.name), s.male ? '男' : '女'].concat(SEAT_KEYS.map(function (k) { return r.a[k] | 0; }), far.join(',')));
     });
-    return { text: out.map(function (x) { return x.join('\t'); }).join('\n'), n: rows.length };
+    var rv = resvRows(rows, Y.grade, cls, Y.fy).map(function (x) { return x.map(clean); });
+    return { text: out.concat(rv).map(function (x) { return x.join('\t'); }).join('\n'), n: rows.length, rv: rv.length };
   }
   function copySeat() {
+    loadResv().then(function () { putSeat(''); }, function () { putSeat('。転出入の予約は読めなかったので、入っていません'); });
+  }
+  function putSeat(more) {
+    if (!seatOpen()) return; // 待つ間に、ほかの組・年度へ移った
     var t = seatText(yearOf(R.fy), R.cls), ta = document.createElement('textarea'), ok = false;   // GAS の画面は iframe の中なので、許可の要らない方法で写す
     ta.value = t.text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
     try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     ta.remove();
-    App.toast(ok ? t.n + '人分をコピーしました。ソシオメトリ分析の「席替え」→「CSS から取り込む」に貼ってください' : 'コピーできませんでした。もう一度押してください');
+    App.toast(ok ? t.n + '人分' + (t.rv ? 'と、転出入の予約' + t.rv + '件' : '') + 'をコピーしました。校務盤の「名簿」か、ソシオメトリ分析の「席替え」→「CSS から取り込む」に貼ってください' + more : 'コピーできませんでした。もう一度押してください');
   }
 
   // その児童の「離す」（上の段）「つける」（下の段）の相手：苗字を・区切りで3人まで、4人目からは＋に畳む。
@@ -5532,6 +5555,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     dirty: function () { return PN > 0; },
     leave: function (to) { if (to !== 'roster') dropPending(); },
     selectKid: function (id) { R.kid = id; render(); },
+    menu: function () { if (seatOpen()) loadResv(true).catch(function () {}); }, // 読めないわけは、コピーを押した時に出す
     click: function (t, e) {
       var d = D(), x;
       if (t.closest('#rsave')) { savePending(); return true; }
@@ -9647,7 +9671,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var t = e.target, scr = App.screens[App.st.screen];
     // 畳んだメニュー：押すと開閉。項目を押したら閉じて、そのまま各画面の click へ。外を押したら閉じる
     var dd = t.closest('[data-dd]');
-    if (dd) { var pop = dd.nextElementSibling, open = pop.hidden; App.closeDd(); pop.hidden = !open; dd.setAttribute('aria-expanded', String(open)); return; }
+    if (dd) { var pop = dd.nextElementSibling, open = pop.hidden; App.closeDd(); pop.hidden = !open; dd.setAttribute('aria-expanded', String(open)); if (open && !App.dlg && scr && scr.menu) scr.menu(); return; }
     App.closeDd();
     if (t.closest('.trial')) { App.toggleTrial(); return; }
     if (t.closest('#reloadBtn')) { App.reload(); return; }

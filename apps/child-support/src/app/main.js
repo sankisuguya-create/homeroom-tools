@@ -103,7 +103,7 @@
     var t = e.target, scr = App.screens[App.st.screen];
     // 畳んだメニュー：押すと開閉。項目を押したら閉じて、そのまま各画面の click へ。外を押したら閉じる
     var dd = t.closest('[data-dd]');
-    if (dd) { var pop = dd.nextElementSibling, open = pop.hidden; App.closeDd(); pop.hidden = !open; dd.setAttribute('aria-expanded', String(open)); return; }
+    if (dd) { var pop = dd.nextElementSibling, open = pop.hidden; App.closeDd(); pop.hidden = !open; dd.setAttribute('aria-expanded', String(open)); if (open && !App.dlg && scr && scr.menu) scr.menu(); return; }
     App.closeDd();
     if (t.closest('.trial')) { App.toggleTrial(); return; }
     if (t.closest('#reloadBtn')) { App.reload(); return; }

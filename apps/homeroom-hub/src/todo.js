@@ -41,7 +41,7 @@ function lines(w) {
 }
 function few(a) { return a.length > 5 ? a.length + "人" : a.join("・") + "番"; }
 /* 欠席を入れる画面。宿題チェックが未登録の時は、わけの書いてある児童のページ */
-function absent() { todo("k", !!(DAY && DAY.sheet)); }
+function absent() { todo("k", !!(DAY && DAY.sheet)); aside("abs"); }
 /* 残りの数と、急ぎの数 { n3 過ぎた, n2 今日, n1 3日以内 } */
 var URG = { k: {}, t: {} };
 function counts() {
@@ -184,7 +184,7 @@ function turn(w, quiet) {
 var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */
 function todo(w, abs) {
   EDIT = null; WIDE = { k: "", t: "", e: "" };
-  if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
+  if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; aside(""); render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
   if (!calm) $("deck").animate([{ transform: "scale(.94)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });

@@ -202,23 +202,31 @@ function zoomAt(X, Y, r, X2, Y2) {
   view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
   fly(true);
 }
-function narrow() {
-  return W <= 760;
+/* 小さなノードの画面を開いている間（BESIDE＝そのノード）。横長の画面では右に画面（PANE.w）、残りの左に主役とつながる相手。縦長の画面では、上の帯（PANE.top）に主役だけ */
+var BESIDE = "", PANE = { w: 0, top: 0 }, WANT = { tt: 1150, ros: 688, abs: 860 };
+function wide() { return W - (BESIDE ? PANE.w : 0); }
+function narrow() { return wide() <= 760; }
+function paneSize() {
+  var band = W < 900 || W < H;
+  PANE = band ? { w: 0, top: Math.round(Math.min(240, H * 0.24)) } : { w: Math.min(WANT[BESIDE] || 0, W - Math.max(400, Math.round(W * 0.32))), top: 0 };
+  var b = document.body; b.dataset.side = BESIDE; b.classList.toggle("band", !!BESIDE && band);
+  b.style.setProperty("--pane", (band ? W : PANE.w) + "px"); b.style.setProperty("--top", PANE.top + "px");
 }
 function target() {
   if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 62 }); /* 少し寝かせて、孔の深さと、抜いた高さが見えるようにする */
   if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
-    s = narrow();
-  var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
+    s = narrow(),
+    band = BESIDE && PANE.top; /* 縦長の画面で、上の帯に主役だけを出す時 */
+  var px = band ? PANE.top * 0.52 : Math.min(s ? wide() * 0.36 : 300, H * (s ? 0.24 : 0.36));
   var q = Math.round(view.yaw / 90) * 90;
   return {
     yaw: mode === "plan" ? q : s ? q + 6 : q + Math.max(-12, Math.min(20, view.yaw - q)),
     tilt: mode === "plan" ? 90 : Math.max(48, view.tilt),
     x: n.x,
     y: n.y,
-    sx: W / 2 + (s && mode === "near" ? 26 : 0),
-    sy: H * (s ? 0.18 : 0.36) + (face === "layer" && mode === "near" ? 24 : 0),
+    sx: wide() / 2 + (s && mode === "near" && !band ? 26 : 0),
+    sy: band ? band * 0.52 : H * (s ? 0.18 : 0.36) + (face === "layer" && mode === "near" ? 24 : 0),
     k: px / n.w,
     f: 1,
   };
@@ -325,7 +333,7 @@ function why(i) {
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : (DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) + (unseen() ? "。" : "") : unseen() ? "" : "きょうはなし") + (unseen() ? "きょうの分をまだ確かめていません" : "");
-  if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "明日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
+  if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "次の登校日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }

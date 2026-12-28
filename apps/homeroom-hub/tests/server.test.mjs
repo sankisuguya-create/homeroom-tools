@@ -521,19 +521,37 @@ test('ToDo：足す・済み・消す。済みは次の日に消え、毎週の�
   assert.equal(txt(a.apiTodo({ id: 1, drop: 1 })), '週案を出す済'); assert.throws(() => a.apiTodo({ add: { t: ' ' } }), /中身/); assert.throws(() => a.apiTodo({ add: { t: 'a', due: 'x' } }), /日付/);
   assert.throws(() => { for (let i = 0; i < 200; i++) a.apiTodo({ add: { w: 't', t: 'あ'.repeat(60) } }); }, /多すぎて/);
 });
-test('時間割と連絡帳：次に集める日の宿題・範囲・締切の近い提出物・書き足しがそろう', () => {
-  const b = sampleBook(); b['日の品目'].push(['2026-05-14', '1', '漢字ドリル'], ['2026-05-14', '3', '連絡帳']); b['範囲'] = [['日付', '名前', '始め', '終わり', '単位', 'ページ', '枚目'], ['2026-05-14', '漢字ドリル', '1', '10', '番', '', '1']]; b['一回の提出物'][1][2] = '2026-05-15';
+test('時間割と連絡帳：次の登校日の宿題・範囲・締切の近い提出物・書き足しがそろう', () => {
+  const b = sampleBook(); b['日の品目'].push(['2026-05-13', '1', '漢字ドリル'], ['2026-05-13', '3', '連絡帳']); b['範囲'] = [['日付', '名前', '始め', '終わり', '単位', 'ページ', '枚目'], ['2026-05-13', '漢字ドリル', '1', '10', '番', '', '1']]; b['一回の提出物'][1][2] = '2026-05-15';
   b['品目'].push(['1', '漢字ドリル', '', '○', ''], ['2', '日記', '', '', '']);
   const g = makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: NOW }), rows = [0, 1, 2, 3, 4].map(() => ['', '国', '算', '', '体', '', '']);
-  let n = plain(g.ctx.apiNote('')); assert.equal(n.date, '2026-05-14'); assert.equal(n.set, true); assert.deepEqual(n.hw, ['漢字ドリル　1〜10番']); assert.deepEqual(n.forms, [{ name: '懇談の希望', due: '2026-05-15' }]); assert.equal(n.tt, null); assert.equal(n.grade, 3);
+  let n = plain(g.ctx.apiNote('')); assert.equal(n.date, '2026-05-13'); assert.equal(n.set, true); assert.deepEqual(n.hw, ['漢字ドリル　1〜10番']); assert.deepEqual(n.forms, [{ name: '懇談の希望', due: '2026-05-15' }]); assert.equal(n.tt, null); assert.equal(n.grade, 3);
   const own = fy => plain(makeGas(code, { books: { [ID]: b }, props: { ...HW, roster: JSON.stringify({ v: 'a', fy, grade: 5, cls: 1, at: '', rows: [], sent: {} }) }, now: NOW }).ctx.apiNote('')).grade; assert.equal(own(2026), 5); assert.equal(own(2025), 3); // 担当の学年。前の年度の名簿は使わない
-  n = plain(g.ctx.apiNote('2026-05-13')); assert.equal(n.set, false); assert.deepEqual(n.hw, ['漢字ドリル']); // まだ決めていない日は、いつも出す物
-  g.ctx.apiNoteSave('2026-05-14', { hw: '音読', it: '下じき' }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '音読', it: '下じき' });
+  n = plain(g.ctx.apiNote('2026-05-14')); assert.equal(n.set, false); assert.deepEqual(n.hw, ['漢字ドリル']); // まだ決めていない日は、いつも出す物
+  g.ctx.apiNoteSave('2026-05-13', { hw: '音読', it: '下じき' }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '音読', it: '下じき' });
   for (const w of ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25']) g.ctx.apiTtSave({ week: w, rows, row: 1 });
-  g.ctx.apiNoteSave('2026-05-14', { hw: '', it: '', gym: 0 }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '', it: '', gym: 0 }); // 体操服を消した日
-  assert.deepEqual(Object.keys(plain(g.ctx.apiNote('')).tt.weeks).sort(), ['2026-05-11', '2026-05-18', '2026-05-25']); assert.deepEqual(g.wrote, []);
+  g.ctx.apiNoteSave('2026-05-13', { hw: '', it: '', gym: 0 }); assert.deepEqual(plain(g.ctx.apiNote('')).more, { hw: '', it: '', gym: 0 }); // 体操服を消した日
+  assert.deepEqual(Object.keys(plain(g.ctx.apiNote('')).tt.weeks).sort(), ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25']); assert.deepEqual(g.wrote, []);
   assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-12', rows }), /月曜/); assert.throws(() => g.ctx.apiTtSave({ week: '2026-05-11', rows: [] }), /読めません/);
   const none = plain(makeGas(code, { now: '2026-05-15T00:30:00Z' }).ctx.apiNote('')); assert.equal(none.date, '2026-05-18'); assert.match(none.err, /未登録/); assert.equal(none.grade, 0); // 金曜の次は月曜
+});
+test('連絡帳の日は次の登校日：宿題を先の日まで決めてあっても、長い休みの前でも、とばさない', () => {
+  const b = sampleBook(); b['日の品目'].push(['2026-05-14', '1', '漢字ドリル']); b['設定'].push(['臨時の休み', '20260513']);
+  const at = now => plain(makeGas(code, { books: { [ID]: b }, props: { ...HW }, now: now + 'T00:30:00Z' }).ctx.apiNote(''));
+  assert.equal(at('2026-05-11').date, '2026-05-12'); assert.equal(at('2026-05-12').date, '2026-05-14'); assert.equal(at('2026-12-25').date, '2027-01-08'); assert.equal(at('2026-05-11').next, '2026-05-12');
+});
+test('時間割：先の週をまとめて覚え、過ぎた週だけを片付ける。1週だけ消せる', () => {
+  const g = makeGas(code, { now: NOW }), rows = [0, 1, 2, 3, 4].map(() => ['', '国', '', '', '', '', '']), put = (week, r = rows) => plain(g.ctx.apiTtSave({ week, rows: r, row: 1 }));
+  for (const w of ['2026-04-20', '2026-04-27', '2026-05-04', '2026-05-11', '2026-05-18', '2026-06-01', '2026-07-06']) put(w);
+  assert.deepEqual(Object.keys(put('2026-05-25').weeks).sort(), ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-06-01', '2026-07-06']);
+  assert.throws(() => put('2027-05-10'), /先の週/); assert.equal(put('2026-06-01', null).weeks['2026-06-01'], undefined); let last; for (const w of ['2026-05-04', '2026-05-11', '2026-05-18', '2026-05-25', '2026-07-06']) last = put(w, null); assert.equal(last, null); assert.equal(g.props.tt, undefined);
+});
+test('CSS の転出入の予約：名簿と一緒に見せ、反映すると4つのアプリに入る。もう一度貼っても増えない', () => {
+  const w = app4(), mv = [{ kind: 'out', date: '2026-05-20', no: 3, name: many(5)[2][1], sex: '' }, { kind: 'in', date: '2026-05-25', no: 6, name: '新井 空', sex: '男' }, { kind: 'out', date: '2026-05-20', no: 4, name: '別 人', sex: '' }], run = go => plain(w.g.ctx.apiRosterRun({ ...D(many(5)), mv }, go));
+  const before = snap(w), r = run(null); assert.equal(r.draft, true); assert.deepEqual(r.resv.map(x => [x.had, !!x.why]), [[false, false], [false, false], [false, true]]); assert.equal(snap(w), before);
+  const done = run(Object.fromEntries(r.apps.filter(a => a.n).map(a => [a.id, a.sig]))); assert.deepEqual(done.resv.map(x => !!x.done), [true, true, false]); assert.deepEqual(done.mv.map(m => [m.no, m.in, m.out]), [[3, '', '2026-05-20'], [6, '2026-05-25', '']]);
+  assert.equal(done.resv[0].apps.filter(a => a.did).length, 4); assert.equal(w.list(), '1,2,3,4,5'); // どちらも、まだその日ではない
+  const after = snap(w), again = run(null); assert.deepEqual(again.resv.map(x => x.had), [true, true, false]); assert.equal(again.resv[2].why !== undefined, true); const more = run({}); assert.equal(snap(w), after); assert.equal(more.mv.length, 2);
 });
 test('連絡帳の日：土日・祝日・振替休日をとばす。送る・戻すでも休みの日に止まらない', () => {
   const next = now => plain(makeGas(code, { now: now + 'T00:30:00Z' }).ctx.apiNote('')).date;

@@ -958,13 +958,19 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     rs[0].a.k3 = 2; rs[0].a.k3_t = '経緯のひみつ'; rs[1].a.memo = '備考のひみつ';
     d.pairs.push({ t: 'far', a: rs[0].id, b: rs[1].id, lv: 0, memo: '離すわけ' }, { t: 'far', a: rs[2].id, b: rs[3].id, lv: 1 });
     const out = Y.rows.find(r => r.cls === 1); d.pairs.push({ t: 'far', a: rs[4].id, b: out.id, lv: 0 });
-    return { n: rs.length, ids: rs.map(r => r.id), first: d.kids[rs[0].id].name, soft: rs[3].no };
+    return { n: rs.length, ids: rs.map(r => r.id), first: d.kids[rs[0].id].name, soft: rs[3].no, last: rs[rs.length - 1].no };
   });
-  await mclick(p, '#seatCopy');
+  await p.evaluate(() => {
+    const d = App.st.data, rs = d.years.find(y => y.fy === d.fy).rows.filter(r => r.cls === 0).sort((a, b) => a.no - b.no), day = d.fy + 1 + '-03-1', pf = App.pf(), real = pf.reserveList;
+    const mk = (kind, dd, x) => Object.assign({ rid: 'z', gid: 'z', kind, when: day + dd + 'T05:00', grade: 4, cls: 0, male: true, kana: 'ひみつよみ', addr: '住所のひみつ', status: '' }, x);
+    pf.reserveList = () => real.call(pf).then(r => Object.assign(r, { items: [mk('in', 5, { id: 'Tz1', name: '新井 空' }), mk('out', 2, { id: rs[rs.length - 1].id, name: '末 児' }), mk('in', 6, { id: 'Tz2', name: 'よその組', cls: 1 }), mk('out', 1, { id: rs[1].id, name: '済 児', status: 'done' })] }));
+  });
+  await mclick(p, '#seatCopy'); await p.waitForFunction(() => window.__copied);
   const t = await p.evaluate(() => window.__copied), L = t.split('\n').map(x => x.split('\t'));
-  ok(L[0][0] === 'CSS席替え' && L[0][1] === '4年1組' && L.length === want.n + 2, '席替え用にコピー：この組の人数分（' + L[0].join('・') + '）');
+  ok(L[0][0] === 'CSS席替え' && L[0][1] === '4年1組' && L.length === want.n + 4, '席替え用にコピー：この組の人数分（' + L[0].join('・') + '）');
   ok(L[1].join() === '番号,名前,性別,k1:学力しんどさ,k2:長欠・不登校傾向,k3:問題行動,k7:賢い,離す', '席替え用にコピー：見出し ' + L[1].join());
   ok(L[2][1] === want.first && L[2][5] === '2' && L[2][7].split(',').includes(L[3][0]) && !L[4][7].split(',').includes(String(want.soft)), '席替え用にコピー：程度と「離す」（「離したい」は入れない）');
+  ok(L.slice(-2).map(r => [r[0], r[1], r[2], r[3].slice(5), r[4], r[5]].join()).join('/') === '転出入の予約,,転出,03-12,' + want.last + ',末 児/転出入の予約,,転入,03-15,' + want.last + ',新井 空', '席替え用にコピー：この組の、まだの転出入の予約が日付の順に付く ' + JSON.stringify(L.slice(-2)));
   ok(!/ひみつ|離すわけ/.test(t) && !want.ids.some(id => t.includes(id)), '席替え用にコピー：経緯・備考・児童IDは入れない');
   await p.click('.rbar [data-scope="grade"]');
   ok(await p.locator('#seatCopy').count() === 0, '席替え用にコピー：学年の表示では出さない（自分の組だけを渡す）');

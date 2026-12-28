@@ -495,6 +495,34 @@ function hubGive_(all) {
 /* 名簿の画面が呼ぶ、ただ1つの口。
      draft … 貼った名簿 { grade, cls, rows, school:全校の表（学習BASEにだけ使い、覚えない） }／"hw"＝宿題チェックの名簿をもとにする／null＝覚えてある名簿
      go    … null＝見せるだけ（1件も書かない）／{ アプリ: 見せた時の印 }＝書く。印が違う（見せた後に相手が変わった）アプリには書かず、いまの差を見せ直す */
+/* CSS の名簿に付いてきた転出入の予約（draft.mv）を読み、校務盤の名簿とくらべる。
+   返す：[{ kind, no, name, kana, sex, mail, date, had:もう同じ内容で入っている, why:入れられないわけ }] */
+function hubResv_(list, me, was, fy) {
+  var K = HubRoster.kit, used = {};
+  return (Array.isArray(list) ? list : []).slice(0, 12).map(function (m) {
+    var x = { kind: m.kind === "in" ? "in" : "out", no: K.num(m.no), name: K.str(m.name).slice(0, 40), kana: "", sex: K.str(m.sex), mail: "", date: K.day(m.date) }, k = K.key(x.name);
+    var kept = was && (was.mv || []).filter(function (y) { return y.r[0] === x.no; })[0], row = me.rows.filter(function (r) { return r[0] === x.no; })[0] || (kept && kept.r);
+    var by = row && K.key(row[1]) === k;
+    if (by) { x.kana = row[2]; x.sex = row[3] || x.sex; x.mail = row[4]; }
+    x.had = !!(by && kept && K.key(kept.r[1]) === k && kept[x.kind] === x.date);
+    if (!x.no || !x.name || !x.date) x.why = "予約の行を読めません";
+    else if (x.date < fy + "-04-01" || x.date > (fy + 1) + "-03-31") x.why = "今年度の日付ではないので、入れません";
+    else if (x.kind === "out" && !by) x.why = x.no + "番の児童と、名前が違います";
+    else if (x.kind === "in" && row && !by) x.why = x.no + "番は、" + row[1] + "さんが使っています。「転入・転出」で、番号を決めて入れてください";
+    else if (used[x.kind + x.no]) x.why = "同じ番号の予約が、もう1つあります";
+    used[x.kind + x.no] = 1; return x;
+  });
+}
+/* 名簿を配った後に、予約を1人ずつ入れる。入れ方と約束は「転入・転出」（apiRosterMove）と同じ。1人が入らなくても、ほかは進める */
+function hubResvGo_(list) {
+  list.forEach(function (x) {
+    if (x.why) return;
+    try {
+      var sig = {}; apiRosterMove(x, null).apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; });
+      x.apps = apiRosterMove(x, sig).apps; x.done = true; x.bad = x.apps.filter(function (a) { return a.stop || a.moved; }).map(function (a) { return a.name + "：" + (a.stop || "名簿が変わったので、まだ書いていません"); });
+    } catch (e) { x.why = String(e && e.message || e).slice(0, 200); }
+  });
+}
 function apiRosterRun(draft, go) {
   var props = PropertiesService.getUserProperties(), all = props.getProperties(), now = new Date(), y = hubYear_(now), was = hubRoster_(all), apps = hubGive_(all), me;
   var open = hubBooks_(apps, y.fy, props), books = open.books, bad = open.bad;
@@ -510,7 +538,7 @@ function apiRosterRun(draft, go) {
   var today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd"), when = { today: today, at: draft ? today : was.at };
   var whole = draft && draft.school && books.base ? HubRoster.cleanSchool(draft.school) : [], all6 = null;
   if (whole.length) try { all6 = HubRoster.school(books.base, whole, y.fy, y.month, when); } catch (e) { bad.base = String(e && e.message || e).slice(0, 200); }
-  var lost = {}, keep = {};
+  var lost = {}, keep = {}, resv = [];
   /* 前に貼った名簿から補うのも、同じ年度・同じ学級の時だけ。同じ氏名が2人いれば補わない */
   function once(rows) { var n = {}; rows.forEach(function (r) { var k = HubRoster.key(r[1]); n[k] = (n[k] || 0) + 1; }); return n; }
   var many = once(me.rows), here = !!was && was.fy === y.fy && was.grade === me.grade && was.cls === me.cls, had = here ? was.rows : [], twice = once(had);
@@ -520,6 +548,7 @@ function apiRosterRun(draft, go) {
   Object.keys(books).forEach(function (id) { var m; try { m = HubRoster.mails(id, books[id], me, y.fy); } catch (e) { return; } me.rows.forEach(function (r) { var k = HubRoster.key(r[1]); if (!r[4] && many[k] === 1 && m[k]) r[4] = m[k]; }); });
   me.rows.forEach(function (r) { if (r[4]) { if (lost[r[4]]) throw new Error("同じメールが2人に付いています：" + lost[r[4]] + "番・" + r[0] + "番。"); lost[r[4]] = r[0]; } });
 
+  if (draft && draft.mv) resv = hubResv_(draft.mv, me, here ? was : null, y.fy);
   var body = JSON.stringify([y.fy, me.grade, me.cls, me.rows]), same = was && JSON.stringify([was.fy, was.grade, was.cls, was.rows]) === body, sent = same && was.sent || {}, v2 = same ? was.v : now.getTime().toString(36);
   var lock = LockService.getUserLock(); if (go && !lock.tryLock(10000)) throw new Error("ほかの画面が反映しています。少し待って、もう一度押してください。");
   try {
@@ -529,7 +558,8 @@ function apiRosterRun(draft, go) {
       hubKeep_(props, was = { v: v2, fy: y.fy, grade: me.grade, cls: me.cls, at: same || !draft ? was.at : today, rows: me.rows, sent: sent, mv: here ? was.mv || [] : [] });
     }
   } finally { if (go) lock.releaseLock(); }
-  return { me: { grade: me.grade, cls: me.cls, rows: me.rows }, draft: !!draft && !go && !same, apps: out, mv: here ? hubMoves_(was) : [], boot: hubBoot_() };
+  if (go && resv.length) { hubResvGo_(resv); was = hubRoster_(props.getProperties()); }
+  return { me: { grade: me.grade, cls: me.cls, rows: me.rows }, draft: !!draft && !go && (!same || resv.some(function (x) { return !x.had && !x.why; })), apps: out, resv: resv, mv: here || go ? hubMoves_(was) : [], boot: hubBoot_() };
 }
 
 function apiRosterForget() { PropertiesService.getUserProperties().deleteProperty("roster"); return hubBoot_(); }

@@ -972,7 +972,8 @@ function render() {
 /* 選択肢を主役の左右（狭い画面では下の左右）へ置き、弦の端を決める */
 function place() {
   wires = [];
-  if (!sel || leaving || !$("mid")) return;
+  if (!sel || leaving || !$("mid") || (BESIDE && PANE.top)) return;
+  var VW = wide();
   var G = target(),
     n = NODES[sel],
     keep = {};
@@ -1007,7 +1008,7 @@ function place() {
   var sr = $("stage").getBoundingClientRect();
   var nt = $("note"),
     plan = mode === "plan";
-  m.style.left = nt.style.left = (s ? W / 2 : cx) + "px";
+  m.style.left = nt.style.left = (s ? VW / 2 : cx) + "px";
   if (plan) {
     nt.style.bottom = s ? "74px" : "12px";
     if (s) m.style.bottom = "10px";
@@ -1030,7 +1031,7 @@ function place() {
     h0 = flat ? 0 : Math.max(0, L0 - 4),
     ha = (h0 + h1) / 2,
     vis = CT > 0.05,
-    wall0 = [0, W],
+    wall0 = [0, VW],
     JOG = 48;
   ["in", "out"].forEach(function (d) {
     var q = [].slice.call(document.querySelectorAll('.mini[data-side="' + d + '"]')),
@@ -1044,9 +1045,9 @@ function place() {
       room = (s ? H - 70 : H - 10) - top - 30,
       pit = Math.min(s ? 84 : 122, room / N),
       M = Math.min(s ? (plan ? 66 : N > 4 ? 44 : 54) : plan ? 104 : 92, pit - (plan ? 14 : 8)),
-      cap = s ? W / 2 - M - 62 : 158,
+      cap = s ? VW / 2 - M - 62 : 158,
       A = s ? local(n, (sg * 10) / k, n.w / 2, ha) : local(n, (sg * n.w) / 2, 0, ha),
-      R = plan ? (s ? W / 2 - M - 24 : Math.min(230, W / 2 - 24 - M - Math.abs(A[0] - cx))) : s ? 30 : 150,
+      R = plan ? (s ? VW / 2 - M - 24 : Math.min(230, VW / 2 - 24 - M - Math.abs(A[0] - cx))) : s ? 30 : 150,
       ms = q.map(function (b) {
         var l = LINKS[b.dataset.l],
           o = inn ? l.a : l.b,
@@ -1078,7 +1079,7 @@ function place() {
         var ov = Math.max.apply(
           0,
           ms.map(function (c) {
-            return sg * (c.x - cx) + M / 2 + 20 + cap - W / 2 + 6;
+            return sg * (c.x - cx) + M / 2 + 20 + cap - VW / 2 + 6;
           }),
         );
         if (ov > 0) {
@@ -1107,7 +1108,7 @@ function place() {
         J = [A[0] + ux * JOG, A[1] + uy * JOG],
         S = s ? [A[0] + vx * c.t, A[1] + vy * c.t] : [J[0] + vx * c.t, J[1] + vy * c.t],
         /* 言葉の幅は、画面の端までに収まる分だけ */
-        bw = plan ? M + 12 + (s ? W * 0.22 : 120) : Math.min(cap + 4, (inn ? x : W - x) - M / 2 - 18) + M + 20;
+        bw = plan ? M + 12 + (s ? VW * 0.22 : 120) : Math.min(cap + 4, (inn ? x : VW - x) - M / 2 - 18) + M + 20;
       b.style.width = bw + "px";
       b.style.height = pit - 6 + "px";
       b.style.top = y - pit / 2 + 3 + "px";
@@ -1197,6 +1198,13 @@ function focusOn(i, o) {
   var b = $("ui").querySelector("#mid button:not(.sr)");
   if (b) b.focus({ preventScroll: true });
 }
+/* 小さなノードの画面を開く（i）・閉じる（""）。開くと、ほかのノードと同じく主役が左で大きくなり、閉じると全体図へ戻る */
+function aside(i) {
+  if (!i) { if (!BESIDE) return; BESIDE = ""; paneSize(); if (sel && !leaving) home(); else go(); return; }
+  BESIDE = i; paneSize(); if (!NODES[i] || arr) return;
+  leaving = false; sel = i; open = hover = hot = null; tw = calm ? 1 : 0; render(); fly();
+}
+function sideOff() { if (BESIDE === "tt") table(false, true); else if (BESIDE === "ros") roster(false, true); else todo(""); }
 function home() {
   var was = sel;
   goal = null;
@@ -1410,6 +1418,7 @@ B.addEventListener("pointerup", function (e) {
   var r = B.getBoundingClientRect(),
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
+  if (BESIDE) return sideOff(); /* 画面と選択肢のほかは、どこを押しても全体図へ */
   var u = dockHit(X, Y);
   if (u) {
     todo(u);
@@ -1440,6 +1449,7 @@ B.addEventListener("pointercancel", function (e) {
 });
 addEventListener("resize", function () {
   size();
+  paneSize();
   render();
   fly(true);
   if (arr) grid();

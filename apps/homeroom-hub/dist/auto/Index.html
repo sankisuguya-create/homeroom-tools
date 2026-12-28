@@ -90,11 +90,11 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 #todo #kids button[aria-pressed=true]{background:var(--kc);border-color:var(--kc);color:#0b1220}#todo #kids button:active{background:rgba(63,224,255,.4)}
 /* 狭い画面：ずらし方は同じ。前の紙の背だけを上の帯に替え、中身の幅を空ける */
 @media(max-width:760px){#todo{padding:8px}#deck{--dx:44px;--dy:44px;height:100%}.pg.on,.pg.on[data-w=t]{flex-direction:column}.pg.on .bd{min-height:0}#todo .pg.on .sp{width:100%;height:48px;padding:0;flex-direction:row;justify-content:center;gap:8px}#todo .pg.on .sp,#todo .pg.on[data-w=t] .sp{box-shadow:inset 0 4px var(--c)}.sp svg{width:26px;height:26px}.sp b{font-size:22px}#todo #todox{top:4px;right:var(--dx)}#deck:has(#pgt.on) #todox{right:0}.bd li{padding:0 0 0 12px}#todo .it{font-size:16px}#todo em{width:92px;gap:4px}#todo em:not(.no) svg{display:none}#todo em:not(.no){justify-content:center}.when.ed{padding-left:0;padding-right:12px}.bd form{grid-template-columns:minmax(0,1fr) 72px;gap:8px;padding:12px}#todo .ad button{width:72px}.top{padding:8px 12px;min-height:48px}#absgo,#note1{width:100px}.top p{flex-basis:100%}#pick{inset:0}#kids{grid-template-columns:repeat(3,1fr)}#todo #kids button{padding:0 6px;gap:4px;font-size:15px}#kids b{width:24px;font-size:18px}#kids i:empty{display:none}}
-/* 時間割と、明日の連絡帳 */
+/* 時間割と、次の登校日の連絡帳 */
 #tt .in{max-width:1180px}#tt h3{font-size:18px;margin:24px 0 4px}.nt{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;margin-top:8px}#ntpaper .sheet{border:1px solid var(--line);border-radius:8px}
 .side2{display:grid;gap:12px;align-content:start}.days{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.days b{font-size:20px}.days button{padding:0}#ntwarn{color:var(--hot);font-size:15px}.full #ntwarn li{border:0}
 .side2 textarea,#ttpaste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;height:60px;resize:none}#ttpaste{height:64px;margin-top:8px}.two{display:grid;grid-template-columns:1fr 48px 48px 44px;gap:8px;position:relative}.two svg{vertical-align:middle}.two button{padding:0;display:grid;place-items:center}.side2 p{margin:0}#ntsay{min-height:24px;font-weight:700;color:var(--hot)}
-#ttpre{margin-top:12px;display:grid;gap:12px;justify-items:start}#ttpre table{border-collapse:collapse;font-size:16px}#ttpre :is(th,td){border:1px solid var(--line);width:72px;height:36px;text-align:center;padding:0}#ttpre th{font-size:14px;font-weight:400;color:var(--sub)}#ttpre .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#ttpre p{margin:0}
+#ttpre{margin:12px 0 16px;display:grid;gap:12px;justify-items:start}#ttpre table{border-collapse:collapse;font-size:16px}#ttpre :is(th,td){border:1px solid var(--line);width:72px;height:36px;text-align:center;padding:0}#ttpre th{font-size:14px;font-weight:400;color:var(--sub)}#ttpre .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#ttpre p{margin:0}
 @media(max-width:900px){.nt{grid-template-columns:1fr}}
 #kids button{touch-action:manipulation;-webkit-user-select:none;user-select:none;position:relative;overflow:hidden}#kids small{display:block;font-size:13px;line-height:1.1;color:var(--kc)}#kids [aria-pressed=true] small{color:inherit}
 #todo #kids .hold::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:var(--kc);transform-origin:0 0;animation:hold .5s linear}@keyframes hold{from{transform:scaleX(0)}to{transform:none}}@media (prefers-reduced-motion:reduce){#todo #kids .hold::after{animation:none}}
@@ -118,17 +118,24 @@ summary::-webkit-details-marker{display:none}
 :is(#ros,#tt) .in>details.lifts{border:2px solid var(--hot);border-radius:12px;padding:0 12px;margin:12px 0;background:color-mix(in srgb,var(--hot) 14%,transparent)}
 #pick.lifts #kids{outline:2px solid #ffd166;outline-offset:6px;border-radius:12px;margin:8px}
 @media(max-width:760px){#pickT .why{display:table;margin:4px 0 0}#pick.lifts #kids{margin:6px 0;outline-offset:4px}#todo #kids button{padding:0 4px;gap:3px}#kids b{width:22px}}
+/* 小さなノードの画面：右に画面、左に主役のノードとつながる相手（ほかのノードと同じ見せ方）。縦長の画面では、上の帯に主役、下に画面 */
+:is(#ros,#tt){inset:0 0 0 auto;width:var(--pane);border-left:1px solid var(--line);padding:8px 24px 40px}
+body[data-side=abs] #todo{inset:0 0 0 auto;width:var(--pane);background:var(--pg);padding:0;border-left:1px solid var(--line)}body[data-side=abs] #deck{width:100%;height:100%}body[data-side=abs] #pick{inset:0;border:0;border-radius:0;padding:16px 24px}body[data-side=abs] .picking .pg{display:none}
+body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:not(.nm){display:none} /* いまの様子は、右の画面が言う */
+.band :is(#ros,#tt),.band[data-side=abs] #todo{top:var(--top);width:100%;border-left:0;border-top:1px solid var(--line)}.band :is(#ros,#tt){padding:8px 12px 40px}.band[data-side=abs] #pick{padding:12px}.band:not([data-side=""]) #ui{visibility:hidden;right:0}
+@media (prefers-reduced-motion:no-preference){:is(#ros,#tt){animation:pane .2s ease-out}}@keyframes pane{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+.wks{grid-template-columns:44px 176px 44px}.wks small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
 /* ▲ src/style.css ここまで ▲ */
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><button id="cfg" aria-label="設定" title="設定" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6.600"/></svg></button></header>
 
 <div id="stage"><canvas id="back" role="img" aria-label="校務アプリのつながりの図"></canvas><canvas id="hub" aria-hidden="true"></canvas><div id="lights" aria-hidden="true"></div><div id="keys"></div><div id="ui"></div><section id="panel" aria-label="設定" hidden><div class="ph"><h2>設定</h2><button id="now" data-tier="std" hidden title="もう一度読む"></button><button id="cfgx" data-tier="small" aria-label="閉じる">✕</button></div><div class="menu"><button id="reg" aria-expanded="false" aria-controls="apps"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><path d="M16.500 4v7M13 7.500h7"/></svg>アプリ</button><button id="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500"/></svg>配置</button><button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v5h5M4.600 9A8 8 0 1 1 4 13"/></svg>もとの角度</button></div><details id="looks"><summary>見た目</summary><div class="row"><span id="c-face">アプリの見せ方</span><div class="seg" role="group" aria-labelledby="c-face"><button data-face="screen">ミニ画面</button><button data-face="icon">アイコン</button></div></div><div class="row"><span id="c-skin">板の色</span><div class="seg" role="group" aria-labelledby="c-skin"><button data-skin="black">黒</button><button data-skin="neon">ネオン</button><button data-skin="clay">素焼き</button></div></div><div class="row"><span id="c-flow">届いた時</span><div class="seg" role="group" aria-labelledby="c-flow"><button data-flow="dot">光の粒</button><button data-flow="pump">ポンプ</button></div></div><div class="row"><span id="c-paper">背景</span><div class="seg" role="group" aria-labelledby="c-paper"><button data-paper="0">紺</button><button data-paper="1">白</button></div></div><div class="row"><span id="c-mode">アプリを開いた時</span><div class="seg" role="group" aria-labelledby="c-mode"><button data-mode="near">寄る</button><button data-mode="plan">真上</button></div></div><div class="row"><span id="c-tags">アプリの名前</span><div class="seg" role="group" aria-labelledby="c-tags"><button data-tags="0">乗せた時</button><button data-tags="1">いつも</button></div></div><div class="row"><span id="c-btn">アイコンのボタン</span><div class="seg" role="group" aria-labelledby="c-btn"><button data-btn="icon">いつも</button><button data-btn="layer">乗せると開く</button></div></div><p id="saved" role="status">選ぶとすぐ変わり、先生ごとに覚えます</p><button id="dflt">はじめの見た目に戻す</button></details></section><section id="ros" class="full" aria-label="名簿" hidden><div class="in"><div class="ph"><h2>名簿</h2><button id="rosx" aria-label="閉じる">✕</button></div>
 <p id="rosnow"></p><p id="rossay" role="status"></p><div id="rosout"></div>
-<details id="rosin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/></svg>名簿を貼る</summary><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」。使うのは番号・氏名・よみ・性別・メールだけです。4月は、校務システムの全校の名簿をそのまま貼ると、学習BASEの全学級も入れ替わります。住所・電話などの列は、読まずに捨てます</p></details></div></details>
+<details id="rosin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/></svg>名簿を貼る</summary><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」。使うのは番号・氏名・よみ・性別・メールだけです。CSSに転出入の予約があれば、いっしょに取り込みます。4月は、校務システムの全校の名簿をそのまま貼ると、学習BASEの全学級も入れ替わります。住所・電話などの列は、読まずに捨てます</p></details></div></details>
 <details id="rosone" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6 1.500 0 2.800.4 3.800 1.200M14.500 18h6.500M18.500 15.500 21 18l-2.500 2.500"/></svg>転入・転出</summary><div id="oneout"></div></details>
 <details id="rosyear"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15.500l2 2 4-4"/></svg>年度替わりの前の点検</summary><div class="ft"><button id="yeargo" type="button">点検する</button><details class="q"><summary aria-label="何をするか" title="何をするか">？</summary><p class="sub">3月に一度押すと、4月に止まりそうな所が出ます。見るだけで、どのシートにも書きません</p></details></div><p id="yearsay" role="status"></p><div id="yearout"></div></details>
 <p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="todo" aria-label="ToDo" hidden><div id="deck" role="tablist"><article id="pgk" class="pg" data-w="k"><button type="button" id="spk" class="sp" role="tab" data-sp="k" aria-controls="bdk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800"/></svg><span>児童</span><b>－</b></button><div id="bdk" class="bd" role="tabpanel" aria-labelledby="spk"><div class="top"><p id="absT">欠席</p><small id="absL"></small><small id="absS" role="status"></small><button type="button" id="absgo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 19c0-3 2.500-5 6-5M15 14l6 6M21 14l-6 6"/></svg>欠席</button><button type="button" id="note1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16"/></svg>連絡帳</button></div><ul></ul><form data-f="k"><div class="ad"><input id="txk" data-tx="k" type="text" maxlength="60" autocomplete="off" aria-label="児童のToDoを足す" placeholder="ToDoを足す（例：12番 手紙を渡す）"><button id="addk" class="main" disabled>足す</button></div><div id="whenk" class="when" hidden></div></form></div></article><article id="pgt" class="pg" data-w="t"><button type="button" id="spt" class="sp" role="tab" data-sp="t" aria-controls="bdt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3"/></svg><span>教師</span><b>－</b></button><div id="bdt" class="bd" role="tabpanel" aria-labelledby="spt"><div class="top"><p id="topT"></p></div><ul></ul><form data-f="t"><div class="ad"><input id="txt" data-tx="t" type="text" maxlength="60" autocomplete="off" aria-label="教師のToDoを足す" placeholder="ToDoを足す（例：出張の旅費を申請する）"><button id="addt" class="main" disabled>足す</button></div><div id="whent" class="when" hidden></div></form></div></article><div id="pick" hidden><div class="ph"><h2 id="pickT"></h2><button type="button" id="pickx">閉じる</button></div><div id="kids"></div><p class="sub" id="pickS"></p></div><button type="button" id="todox" aria-label="閉じる" title="閉じる">✕</button></div><p id="tsay" role="status"></p></section>
-<section id="tt" class="full" aria-label="時間割と連絡帳" hidden><div class="in"><div class="ph"><h2>明日の連絡帳</h2><button id="ttx" aria-label="閉じる">✕</button></div>
+<section id="tt" class="full" aria-label="時間割と連絡帳" hidden><div class="in"><div class="ph"><h2 id="ntttl">次の登校日の連絡帳</h2><button id="ttx" aria-label="閉じる">✕</button></div>
 <div class="nt"><div id="ntpaper"></div><div class="side2"><div class="days"><button type="button" id="ntprev" aria-label="前の日">◀</button><b id="ntday" role="status"></b><button type="button" id="ntnext" aria-label="次の日">▶</button></div><ul id="ntwarn"></ul><textarea id="nthw" maxlength="300" aria-label="宿題に書き足す" placeholder="宿題に足す"></textarea><textarea id="ntit" maxlength="300" aria-label="持ち物に書き足す" placeholder="持ち物に足す"></textarea><button type="button" id="ntgym" role="switch" aria-checked="true"><span>体操服</span><i aria-hidden="true"></i></button><div class="two"><button type="button" id="ntwin" data-tier="main" class="main">大きく映す</button><button type="button" id="ntprint" data-tier="small" aria-label="印刷する" title="印刷する"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5 9h14a1.500 1.500 0 0 1 1.500 1.500v5A1.500 1.500 0 0 1 19 17h-2M7 14h10v6H7z"/></svg></button><button type="button" id="ntcopy" data-tier="small" aria-label="文をコピーする" title="文をコピーする"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 15.500A1.500 1.500 0 0 1 4 14V5.500A1.500 1.500 0 0 1 5.500 4H14a1.500 1.500 0 0 1 1.500 1"/></svg></button><details class="q"><summary aria-label="書き足し方" title="書き足し方">？</summary><p class="sub">1行に1つ。「下（した）じき」のように書くと、読みがなになります。ほかの読みがなは、担当の学年に合わせて付けます</p></details></div><p id="ntsay" role="status"></p></div></div>
 <details id="ttin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.500h16M9.500 9.500V20M14.800 9.500V20M4 14.800h16"/></svg>時間割を貼る</summary><textarea id="ttpaste" aria-label="時間割を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">週案の左の「時数集計表へコピー」→「5日まとめてコピー」を押し、上の枠を押して Ctrl＋V</p></details></div><div id="ttpre"></div></details>
 <details id="ttcal"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15.500l2 2 4-4"/></svg>登校日</summary><div class="calw"><div><div class="days"><button type="button" id="calprev" aria-label="前の月">◀</button><b id="calym" role="status"></b><button type="button" id="calnext" aria-label="次の月">▶</button></div><div id="calg"></div></div>
@@ -174,7 +181,7 @@ var HUB_CATALOG = {
     { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 1], page: "grp", feed: true },
     { id: "plan", name: "週案", kind: "tool", shine: true },
-    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "w1", hue: "#bdb6f2", memo: "明日の連絡帳を作ります" },
+    { id: "tt", name: "時間割", kind: "paste", beside: "plan", edge: "w1", hue: "#bdb6f2", memo: "次の登校日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool" },
     { id: "print", name: "スライド印刷", kind: "tool", short: "印刷" },
@@ -245,11 +252,11 @@ var HUB_CATALOG = {
     {
       a: "hw",
       b: "tt",
-      what: "明日の宿題と範囲",
+      what: "次の登校日の宿題と範囲",
       icons: ["paste"],
       how: "auto",
       day: true,
-      note: "明日の連絡帳に入ります",
+      note: "次の登校日の連絡帳に入ります",
       quiet: true,
     },
   ],
@@ -1484,23 +1491,31 @@ function zoomAt(X, Y, r, X2, Y2) {
   view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
   fly(true);
 }
-function narrow() {
-  return W <= 760;
+/* 小さなノードの画面を開いている間（BESIDE＝そのノード）。横長の画面では右に画面（PANE.w）、残りの左に主役とつながる相手。縦長の画面では、上の帯（PANE.top）に主役だけ */
+var BESIDE = "", PANE = { w: 0, top: 0 }, WANT = { tt: 1150, ros: 688, abs: 860 };
+function wide() { return W - (BESIDE ? PANE.w : 0); }
+function narrow() { return wide() <= 760; }
+function paneSize() {
+  var band = W < 900 || W < H;
+  PANE = band ? { w: 0, top: Math.round(Math.min(240, H * 0.24)) } : { w: Math.min(WANT[BESIDE] || 0, W - Math.max(400, Math.round(W * 0.32))), top: 0 };
+  var b = document.body; b.dataset.side = BESIDE; b.classList.toggle("band", !!BESIDE && band);
+  b.style.setProperty("--pane", (band ? W : PANE.w) + "px"); b.style.setProperty("--top", PANE.top + "px");
 }
 function target() {
   if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 62 }); /* 少し寝かせて、孔の深さと、抜いた高さが見えるようにする */
   if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
-    s = narrow();
-  var px = Math.min(s ? W * 0.36 : 300, H * (s ? 0.24 : 0.36));
+    s = narrow(),
+    band = BESIDE && PANE.top; /* 縦長の画面で、上の帯に主役だけを出す時 */
+  var px = band ? PANE.top * 0.52 : Math.min(s ? wide() * 0.36 : 300, H * (s ? 0.24 : 0.36));
   var q = Math.round(view.yaw / 90) * 90;
   return {
     yaw: mode === "plan" ? q : s ? q + 6 : q + Math.max(-12, Math.min(20, view.yaw - q)),
     tilt: mode === "plan" ? 90 : Math.max(48, view.tilt),
     x: n.x,
     y: n.y,
-    sx: W / 2 + (s && mode === "near" ? 26 : 0),
-    sy: H * (s ? 0.18 : 0.36) + (face === "layer" && mode === "near" ? 24 : 0),
+    sx: wide() / 2 + (s && mode === "near" && !band ? 26 : 0),
+    sy: band ? band * 0.52 : H * (s ? 0.18 : 0.36) + (face === "layer" && mode === "near" ? 24 : 0),
     k: px / n.w,
     f: 1,
   };
@@ -1607,7 +1622,7 @@ function why(i) {
     v = level(i),
     c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
   if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : (DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) + (unseen() ? "。" : "") : unseen() ? "" : "きょうはなし") + (unseen() ? "きょうの分をまだ確かめていません" : "");
-  if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "明日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
+  if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "次の登校日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
@@ -3436,7 +3451,8 @@ function render() {
 /* 選択肢を主役の左右（狭い画面では下の左右）へ置き、弦の端を決める */
 function place() {
   wires = [];
-  if (!sel || leaving || !$("mid")) return;
+  if (!sel || leaving || !$("mid") || (BESIDE && PANE.top)) return;
+  var VW = wide();
   var G = target(),
     n = NODES[sel],
     keep = {};
@@ -3471,7 +3487,7 @@ function place() {
   var sr = $("stage").getBoundingClientRect();
   var nt = $("note"),
     plan = mode === "plan";
-  m.style.left = nt.style.left = (s ? W / 2 : cx) + "px";
+  m.style.left = nt.style.left = (s ? VW / 2 : cx) + "px";
   if (plan) {
     nt.style.bottom = s ? "74px" : "12px";
     if (s) m.style.bottom = "10px";
@@ -3494,7 +3510,7 @@ function place() {
     h0 = flat ? 0 : Math.max(0, L0 - 4),
     ha = (h0 + h1) / 2,
     vis = CT > 0.05,
-    wall0 = [0, W],
+    wall0 = [0, VW],
     JOG = 48;
   ["in", "out"].forEach(function (d) {
     var q = [].slice.call(document.querySelectorAll('.mini[data-side="' + d + '"]')),
@@ -3508,9 +3524,9 @@ function place() {
       room = (s ? H - 70 : H - 10) - top - 30,
       pit = Math.min(s ? 84 : 122, room / N),
       M = Math.min(s ? (plan ? 66 : N > 4 ? 44 : 54) : plan ? 104 : 92, pit - (plan ? 14 : 8)),
-      cap = s ? W / 2 - M - 62 : 158,
+      cap = s ? VW / 2 - M - 62 : 158,
       A = s ? local(n, (sg * 10) / k, n.w / 2, ha) : local(n, (sg * n.w) / 2, 0, ha),
-      R = plan ? (s ? W / 2 - M - 24 : Math.min(230, W / 2 - 24 - M - Math.abs(A[0] - cx))) : s ? 30 : 150,
+      R = plan ? (s ? VW / 2 - M - 24 : Math.min(230, VW / 2 - 24 - M - Math.abs(A[0] - cx))) : s ? 30 : 150,
       ms = q.map(function (b) {
         var l = LINKS[b.dataset.l],
           o = inn ? l.a : l.b,
@@ -3542,7 +3558,7 @@ function place() {
         var ov = Math.max.apply(
           0,
           ms.map(function (c) {
-            return sg * (c.x - cx) + M / 2 + 20 + cap - W / 2 + 6;
+            return sg * (c.x - cx) + M / 2 + 20 + cap - VW / 2 + 6;
           }),
         );
         if (ov > 0) {
@@ -3571,7 +3587,7 @@ function place() {
         J = [A[0] + ux * JOG, A[1] + uy * JOG],
         S = s ? [A[0] + vx * c.t, A[1] + vy * c.t] : [J[0] + vx * c.t, J[1] + vy * c.t],
         /* 言葉の幅は、画面の端までに収まる分だけ */
-        bw = plan ? M + 12 + (s ? W * 0.22 : 120) : Math.min(cap + 4, (inn ? x : W - x) - M / 2 - 18) + M + 20;
+        bw = plan ? M + 12 + (s ? VW * 0.22 : 120) : Math.min(cap + 4, (inn ? x : VW - x) - M / 2 - 18) + M + 20;
       b.style.width = bw + "px";
       b.style.height = pit - 6 + "px";
       b.style.top = y - pit / 2 + 3 + "px";
@@ -3661,6 +3677,13 @@ function focusOn(i, o) {
   var b = $("ui").querySelector("#mid button:not(.sr)");
   if (b) b.focus({ preventScroll: true });
 }
+/* 小さなノードの画面を開く（i）・閉じる（""）。開くと、ほかのノードと同じく主役が左で大きくなり、閉じると全体図へ戻る */
+function aside(i) {
+  if (!i) { if (!BESIDE) return; BESIDE = ""; paneSize(); if (sel && !leaving) home(); else go(); return; }
+  BESIDE = i; paneSize(); if (!NODES[i] || arr) return;
+  leaving = false; sel = i; open = hover = hot = null; tw = calm ? 1 : 0; render(); fly();
+}
+function sideOff() { if (BESIDE === "tt") table(false, true); else if (BESIDE === "ros") roster(false, true); else todo(""); }
 function home() {
   var was = sel;
   goal = null;
@@ -3874,6 +3897,7 @@ B.addEventListener("pointerup", function (e) {
   var r = B.getBoundingClientRect(),
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
+  if (BESIDE) return sideOff(); /* 画面と選択肢のほかは、どこを押しても全体図へ */
   var u = dockHit(X, Y);
   if (u) {
     todo(u);
@@ -3904,6 +3928,7 @@ B.addEventListener("pointercancel", function (e) {
 });
 addEventListener("resize", function () {
   size();
+  paneSize();
   render();
   fly(true);
   if (arr) grid();
@@ -4501,8 +4526,14 @@ var HubPaste = (function () {
       else { cell += ch; head = false; } }
     row.push(cell.trim()); rows.push(row); return rows; }
   /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
+  /* CSS の「席替え用にコピー」の終わりに付く行：転出入の予約／（空）／転出・転入／日付／番号／名前／性別 */
+  var MARK = "転出入の予約";
   function read(text) {
-    var v = cells(text).filter(function (r) { return r.some(Boolean); });
+    var all = cells(text).filter(function (r) { return r.some(Boolean); }), mv = all.filter(function (r) { return r[0] === MARK; }), v = all.filter(function (r) { return r[0] !== MARK; }), out = parse(v);
+    if (mv.length && out.sets.length === 1) out.sets[0].mv = mv.map(function (r) { return { kind: r[2] === "転入" ? "in" : "out", date: r[3] || "", no: two(r[4]), name: r[5] || "", sex: r[6] || "" }; });
+    return out;
+  }
+  function parse(v) {
     var c = null, at = -1, g0 = 0, c0 = 0;
     for (var i = 0; i < Math.min(6, v.length) && !c; i++) {
       var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (COL[k][1].test(bare(h))) { if (COL[k][0] !== "skip" && t[COL[k][0]] === undefined) { t[COL[k][0]] = j; n++; } break; } });
@@ -4541,11 +4572,13 @@ var HubPaste = (function () {
   return { read: read };
 })();
 
-function roster(v) {
-  if (!v) { $("ros").hidden = true; ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
+var HELD = null; /* 画面の外を押して閉じた時の、まだ反映していない名簿と、書きかけの転入・転出。画面を閉じるまで、この場にだけ持つ */
+function roster(v, kept) {
+  if (!v) { if ($("ros").hidden) return; HELD = kept && !ROS.busy && !ONE.busy ? { draft: ROS.draft && ROS.draft.rows ? ROS.draft : null, kind: ONE.kind, x: ONE.res || !$("onef") ? ONE.x : oneForm() } : null; $("ros").hidden = true; aside(""); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosx").focus({ preventScroll: true });
-  $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
-  if (BOOT.roster) ask(null, null); else show();
+  aside("ros"); $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
+  var h = HELD; HELD = null; if (h) { ONE.kind = h.kind; ONE.x = h.x; }
+  if (h && h.draft) took2(h.draft); else if (BOOT.roster) ask(null, null); else show();
 }
 /* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
 function ask(draft, want) {
@@ -4553,7 +4586,7 @@ function ask(draft, want) {
   call("apiRosterRun", [draft, want], function (r) {
     if (my !== ROS.turn) { if (r.boot) BOOT = r.boot; return; }
     ROS.busy = false; if (r.need) { ROS.draft = r.need; ROS.res = null; show(); return; }
-    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
+    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school, mv: (draft || {}).mv }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
@@ -4579,12 +4612,16 @@ function show(wait, done) {
     h += "<h3>" + (ROS.draft ? "貼った名簿：" : "") + (me.grade && me.cls ? me.grade + "年" + me.cls + "組　" : "") + me.rows.length + "人</h3>";
     if (!me.grade || !me.cls) h += '<form id="rosgc" class="fld"><label>学年<input name="g" inputmode="numeric" maxlength="1" value="' + esc(me.grade || (b && b.grade) || "") + '"></label><label>組<input name="c" inputmode="numeric" maxlength="2" value="' + esc(me.cls || (b && b.cls) || "") + '"></label><button class="main">次へ</button></form>';
     if (r) h += '<ul class="ros">' + told(r.apps) + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
+    if (r && (r.resv || []).length) h += "<h3>転出入の予約</h3><ul class=\"ros\">" + r.resv.map(function (x) {
+      return '<li class="' + (x.why || (x.bad || []).length ? "stop" : x.done || x.had ? "did" : "todo") + '"><b>' + (x.kind === "in" ? "転入" : "転出") + "</b><span>" + esc(x.no + "番 " + x.name) + "（" + (x.date ? md(x.date) + (x.kind === "in" ? "から" : "まで") : "日付なし") + "）" +
+        (x.why ? "<small>" + esc(x.why) + "</small>" : (x.bad || []).map(function (t) { return "<small>" + esc(t) + "</small>"; }).join("") || "<small>" + (x.done ? "入れました" : x.had ? "もう入っています" : "反映すると、各アプリにもこの日付で入ります") + "</small>") + "</span></li>";
+    }).join("") + "</ul>";
     if (r && no.length) h += '<p class="sub">メールなし：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "</p>";
-    if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
+    if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : (r.resv || []).some(function (x) { return !x.had && !x.why; }) ? "予約を反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
     h += "<details><summary>名簿の中身を見る</summary><table>" + me.rows.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + (x[4] ? "メールあり" : "") + "</td></tr>"; }).join("") + "</table></details>";
   }
   $("rosout").innerHTML = h; $("ros").setAttribute("aria-busy", !!wait);
-  if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : "反映しました") : "";
+  if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : (r.resv || []).some(function (x) { return x.why || (x.bad || []).length; }) ? "名簿は反映しました。予約に、入れられなかった物があります" : "反映しました") : "";
   $("rosdel").hidden = !b; $("rosone").hidden = !(b && !b.old && r && r.me && !ROS.draft); if (!$("rosone").hidden && !ONE.busy) one();
 }
 $("rospaste").addEventListener("input", function () {
@@ -4640,9 +4677,12 @@ function oneAsk(x, sig) {
     one();
   }, function (t) { ONE.busy = false; ONE.err = t; if (my === ROS.turn && ROS.res) one(); });
 }
+function oneForm() {
+  var f = $("onef").elements, v = function (n) { return f[n] ? f[n].value.trim() : ""; };
+  return { kind: ONE.kind, no: +v("no").normalize("NFKC") || 0, name: v("name"), kana: v("kana"), sex: v("sex"), mail: v("mail"), date: v("date") };
+}
 $("oneout").addEventListener("submit", function (e) {
-  e.preventDefault(); e.stopPropagation(); var f = e.target.elements, v = function (n) { return f[n] ? f[n].value.trim() : ""; }, no = +v("no").normalize("NFKC") || 0;
-  oneAsk({ kind: ONE.kind, no: no, name: v("name"), kana: v("kana"), sex: v("sex"), mail: v("mail"), date: v("date") }, null);
+  e.preventDefault(); e.stopPropagation(); oneAsk(oneForm(), null);
 });
 $("oneout").addEventListener("input", function (e) { if (e.target.form && ONE.res) { ONE.res = null; ONE.done = ""; var a = $("oneout").querySelector("[data-onego]"); if (a) a.disabled = true; } }); /* 直したら、確かめ直すまで入れられない */
 $("oneout").addEventListener("click", function (e) {
@@ -4708,7 +4748,7 @@ function lines(w) {
 }
 function few(a) { return a.length > 5 ? a.length + "人" : a.join("・") + "番"; }
 /* 欠席を入れる画面。宿題チェックが未登録の時は、わけの書いてある児童のページ */
-function absent() { todo("k", !!(DAY && DAY.sheet)); }
+function absent() { todo("k", !!(DAY && DAY.sheet)); aside("abs"); }
 /* 残りの数と、急ぎの数 { n3 過ぎた, n2 今日, n1 3日以内 } */
 var URG = { k: {}, t: {} };
 function counts() {
@@ -4851,7 +4891,7 @@ function turn(w, quiet) {
 var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */
 function todo(w, abs) {
   EDIT = null; WIDE = { k: "", t: "", e: "" };
-  if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
+  if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; aside(""); render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
   if (!calm) $("deck").animate([{ transform: "scale(.94)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 160, easing: "ease-out" });
@@ -4954,7 +4994,7 @@ $("deck").addEventListener("pointerdown", function (e) { swipe = e.pointerType =
 $("deck").addEventListener("pointerup", function (e) { if (!swipe || !$("pick").hidden) return; var x = e.clientX - swipe[0], y = e.clientY - swipe[1]; swipe = null; if (Math.abs(x) > 70 && Math.abs(x) > 2 * Math.abs(y)) turn(x > 0 ? "k" : "t"); });
 /* ▲ src/todo.js ここまで ▲ */
 /* ▼ src/table.js から。直すのは src のほう ▼ */
-/* 時間割と、明日の連絡帳。時間割は、週案の「時数集計表へコピー」→「5日まとめてコピー」を貼って覚える。
+/* 時間割と、次の登校日の連絡帳。時間割は、週案の「時数集計表へコピー」→「5日まとめてコピー」を貼って覚える。
    連絡帳は、時間割・宿題チェックの宿題と範囲・提出物の締切・書き足しから作る。紙の形と読みがなは、週案の「連絡帳用（A4横）」にそろえる */
 var HubTable = (function () {
   /* 「5日まとめてコピー」の列（週案 src/js/store.js の tally.cols）。朝・1〜6校時。中休みと昼休みは使わない */
@@ -4990,12 +5030,13 @@ var YOMI = { 国: "こく", 社: "しゃ", 算: "さん", 理: "り", 生: "せ�
   /* 読みをふる字が、何年で習う字か（学年別漢字配当表。7＝小学校では習わない）。ここに無い字は、いつもふる */
   NEN = {}, NENS = ["", "生音学字日金月火水木土", "国社算理図家体外道書読行計語数科会記自番回時間", "漢委談集服宿題持物", "英特希望", "総", "割操", "懇"];
 NENS.forEach(function (s, n) { s.split("").forEach(function (c) { NEN[c] = n; }); });
+function nearWeek(t, w) { var a = Object.keys(t.weeks).sort(); return a.filter(function (k) { return k <= w; }).pop() || a[0]; }
 var NOTE = null, TT = { sets: null, row: 0, week: "", err: "" }, noteTurn = 0, moreT = 0;
 function monOf(d) { return plus(d, -((dayOf(d) + 6) % 7)); }
-/* その日の時間割。無い週は、いちばん新しい週の同じ曜日で代える */
+/* その日の時間割。無い週は、その前のいちばん近い週（無ければ、後のいちばん近い週）の同じ曜日で代える */
 function ttOn(d, n) {
   n = n || NOTE; var t = n && n.tt, i = (dayOf(d) + 6) % 7, w = monOf(d); if (!t || i > 4) return null;
-  var k = t.weeks[w] ? w : Object.keys(t.weeks).sort().pop(); return k ? { at: k, same: k === w, row: t.weeks[k][i] } : null;
+  var k = t.weeks[w] ? w : nearWeek(t, w); return k ? { at: k, same: k === w, row: t.weeks[k][i] } : null;
 }
 /* 読みがなは、担当の学年でまだ習い終えていない字（その学年で習う字から上）を含む語にだけ付ける。学年が分からない時は、全部に付ける */
 function hard(t) { var g = NOTE && NOTE.grade; return !g || t.split("").some(function (c) { return !(NEN[c] < g); }); }
@@ -5044,7 +5085,7 @@ function noteWarn() {
   return a.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
 }
 function noteDraw(all) {
-  $("ntpaper").innerHTML = noteHtml(); fit($("ntpaper")); $("ntwarn").innerHTML = noteWarn(); $("ntday").textContent = mdw(NOTE.date); $("ntprev").disabled = NOTE.date <= NOTE.today;
+  $("ntpaper").innerHTML = noteHtml(); fit($("ntpaper")); $("ntwarn").innerHTML = noteWarn(); $("ntday").textContent = mdw(NOTE.date); $("ntttl").textContent = (NOTE.date === NOTE.next ? "次の登校日" : NOTE.date === NOTE.today ? "きょう" : mdw(NOTE.date)) + "の連絡帳"; $("ntprev").disabled = NOTE.date <= NOTE.today;
   $("ntgym").style.visibility = gymDay() ? "" : "hidden"; $("ntgym").setAttribute("aria-checked", String(NOTE.more.gym !== 0));
   if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); calDraw(); }
 }
@@ -5057,10 +5098,10 @@ function noteKeep(now) {
   moreT = setTimeout(function () { moreT = 0; call("apiNoteSave", [d, m], function () { $("ntsay").textContent = "保存しました"; dayRead(); }, function (t) { $("ntsay").textContent = "保存できませんでした：" + t; }); }, now ? 0 : 700);
 }
 function noteMove(n) { if (!NOTE) return; if (moreT) noteKeep(true); var d = plus(NOTE.date, n); if (d >= NOTE.today) noteAsk(d, n); }
-function table(v) {
-  if (!v) { if ($("tt").hidden) return; if (moreT) noteKeep(true); $("tt").hidden = true; TT = { sets: null, row: 0, week: "", err: "" }; $("ttpaste").value = ""; $("ttpre").textContent = ""; return; }
+function table(v, kept) { /* kept＝画面の外を押して閉じた。まだ覚えていない時間割は、次に開くまで残す */
+  if (!v) { if ($("tt").hidden) return; if (moreT) noteKeep(true); $("tt").hidden = true; aside(""); if (kept) return; TTU = null; TT = { sets: null, row: 0, week: "", err: "" }; $("ttpaste").value = ""; $("ttpre").textContent = ""; return; }
   panel(false); manage(false); roster(false); if (!$("todo").hidden) todo("");
-  $("tt").hidden = false; $("ntsay").textContent = ""; $("ttx").focus({ preventScroll: true }); noteAsk(NOTE && NOTE.date >= (DAY ? DAY.today : NOTE.today) ? "" : "");
+  $("tt").hidden = false; $("ntsay").textContent = ""; $("ttx").focus({ preventScroll: true }); aside("tt"); noteAsk("");
 }
 /* 登校日の暦。日を押すと、登校と休みが替わる。覚えるのは、土日・祝日・長い休みとちがう日だけ（on・off） */
 var CALM = "", calT = 0, calWas = null;
@@ -5113,22 +5154,44 @@ $("calbrk").addEventListener("change", function (e) {
 function grid5(rows, mon) {
   return '<table><thead><tr><th></th>' + [0, 1, 2, 3, 4].map(function (i) { return "<th>" + (mon ? md(plus(mon, i)) : "") + "<br>" + "月火水木金"[i] + "</th>"; }).join("") + "</tr></thead><tbody>" + ["朝", 1, 2, 3, 4, 5, 6].map(function (h, j) { return "<tr><th>" + h + "</th>" + rows.map(function (r) { return "<td>" + esc(r[j]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
 }
+/* 時間割を貼れる週：今週から半年先まで。登校日の無い週はとばす */
+function ttWeeks() {
+  var a = [], m = monOf(NOTE.today);
+  for (var i = 0; i < 27; i++, m = plus(m, 7)) if ([0, 1, 2, 3, 4].some(function (d) { return !calWhy(plus(m, d)); })) a.push(m);
+  return a.length ? a : [monOf(NOTE.today)];
+}
+/* 週を1つずつ送る。端では、その向きを押せない */
+function stepper(a, w, say) {
+  var i = a.indexOf(w), b = function (k, t, n) { return '<button type="button" id="' + (k < i ? "ttwp" : "ttwn") + '" data-ttw="' + (a[k] || "") + '" aria-label="' + n + '"' + (a[k] ? "" : " disabled") + ">" + t + "</button>"; }, s = say(w);
+  return '<div class="days wks">' + b(i - 1, "◀", "前の週") + '<b role="status">' + md(w) + "〜" + md(plus(w, 4)) + (s ? "<small>" + s + "</small>" : "") + "</b>" + b(i + 1, "▶", "次の週") + "</div>";
+}
+/* 時間割の週を、覚える・消す。直前の1回だけ、押す前の中身に戻せる（TTU。画面を閉じるまで） */
+var TTU = null;
+function ttPut(b, w, rows, row, say, undo) {
+  var was = NOTE.tt && NOTE.tt.weeks[w] || null; if (b.disabled) return; b.disabled = true; busy(b, "保存中");
+  call("apiTtSave", [{ week: w, rows: rows, row: row }], function (t) {
+    NOTE.tt = t; TT = { sets: null, row: 0, week: w, err: "" }; TTU = undo ? null : { week: w, rows: was, row: t ? t.row : row, say: say }; BOOT.tt = !!t;
+    noteDraw(true); $("ntsay").textContent = say; rebuild(); dayRead();
+  }, function (t) { TT = { sets: null, row: 0, week: w, err: t }; ttDraw(); TT.err = ""; });
+}
 function ttDraw() {
   var t = NOTE && NOTE.tt, h = "";
   if (TT.err) h = '<p class="bad">' + esc(TT.err) + "</p>";
   else if (TT.sets) {
-    var n = TT.sets.filter(Boolean).length, opts = [0, 7].map(function (x) { var m = plus(monOf(NOTE.today), x); return '<button type="button" data-ttw="' + m + '" aria-pressed="' + (TT.week === m) + '">' + md(m) + "の週</button>"; }).join("");
-    h = '<div class="fld"><span>どの週か</span><div class="seg">' + opts + "</div></div>" +
+    var n = TT.sets.filter(Boolean).length, opts = stepper(ttWeeks(), TT.week, function (m) { return t && t.weeks[m] ? "貼り替える" : "まだ貼っていない週"; });
+    h = '<div class="fld"><span>どの週か</span>' + opts + "</div>" +
       (n > 1 ? '<div class="fld"><span>自分の組は上から</span><div class="seg">' + TT.sets.map(function (s, i) { return s ? '<button type="button" data-ttr="' + i + '" aria-pressed="' + (TT.row === i) + '">' + (i + 1) + "番目</button>" : ""; }).join("") + "</div></div>" : "") +
-      grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button></p>';
-  } else if (t) { var k = Object.keys(t.weeks).sort().pop(); h = "<p>" + md(k) + "の週</p>" + grid5(t.weeks[k], k); }
+      grid5(TT.sets[TT.row], TT.week) + '<p class="fld"><button type="button" id="ttok" class="main">この時間割を覚える</button><button type="button" id="ttno">やめる</button></p>';
+  } else if (t) { var ks = Object.keys(t.weeks).sort(), k = t.weeks[TT.week] ? TT.week : nearWeek(t, monOf(NOTE.date)); h = stepper(ks, k, function () { return ""; }) + grid5(t.weeks[k], k) + '<p class="fld"><button type="button" data-ttdel="' + k + '">この週を消す</button></p>'; }
+  if (TTU && !TT.sets) h += '<p class="fld"><span role="status">' + esc(TTU.say) + '</span><button type="button" id="ttundo">元に戻す</button></p>';
   if (TT.err || TT.sets || !t) $("ttin").open = true;
   $("ttpre").innerHTML = h; lifts();
 }
 $("ttpaste").addEventListener("input", function () {
   var text = this.value; this.value = ""; if (!text.trim() || !NOTE) return; var r = HubTable.read(text), t = NOTE.tt, c = BOOT.roster ? BOOT.roster.cls - 1 : 0;
   TT = { sets: r.err ? null : r.sets, err: r.err, row: 0, week: "" };
-  if (TT.sets) { var want = t ? t.row : c; TT.row = TT.sets[want] ? want : TT.sets.indexOf(TT.sets.filter(Boolean)[0]); /* 木・金と週末は、次の週の分を貼ることが多い */ TT.week = plus(monOf(NOTE.today), dayOf(NOTE.today) >= 4 || dayOf(NOTE.today) === 0 ? 7 : 0); }
+  if (TT.sets) { var want = t ? t.row : c; TT.row = TT.sets[want] ? want : TT.sets.indexOf(TT.sets.filter(Boolean)[0]); /* 初めの週：まだ貼っていない、いちばん近い週（木・金と週末は、次の週から）。続けて貼ると、1週ずつ先へ進む */
+    var ws = ttWeeks(), from = plus(monOf(NOTE.today), dayOf(NOTE.today) >= 4 || dayOf(NOTE.today) === 0 ? 7 : 0), can = ws.filter(function (w) { return w >= from; }); TT.week = can.filter(function (w) { return !t || !t.weeks[w]; })[0] || can[0] || ws[0]; }
   ttDraw();
 });
 ["nthw", "ntit"].forEach(function (i) { $(i).addEventListener("input", function () { if (!NOTE) return; NOTE.more[i === "nthw" ? "hw" : "it"] = this.value; noteDraw(false); noteKeep(); }); });
@@ -5147,8 +5210,11 @@ $("tt").addEventListener("click", function (e) {
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }
-  else if (d.ttw) { TT.week = d.ttw; ttDraw(); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }
-  else if (b.id === "ttok") { var s = TT.sets[TT.row], w = TT.week; b.disabled = true; busy(b, "保存中"); call("apiTtSave", [{ week: w, rows: s, row: TT.row }], function (t) { NOTE.tt = t; TT = { sets: null, row: 0, week: "", err: "" }; BOOT.tt = true; noteDraw(true); $("ntsay").textContent = md(w) + "の週の時間割を覚えました"; rebuild(); dayRead(); }, function (t) { TT.err = t; TT.sets = null; ttDraw(); }); }
+  else if (d.ttw) { TT.week = d.ttw; ttDraw(); var wb = $(b.id); if (wb && !wb.disabled) wb.focus({ preventScroll: true }); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }
+  else if (b.id === "ttok") ttPut(b, TT.week, TT.sets[TT.row], TT.row, md(TT.week) + "の週の時間割を覚えました");
+  else if (b.id === "ttno") { TT = { sets: null, row: 0, week: "", err: "" }; ttDraw(); }
+  else if (d.ttdel) ttPut(b, d.ttdel, null, 0, md(d.ttdel) + "の週の時間割を消しました");
+  else if (b.id === "ttundo") ttPut(b, TTU.week, TTU.rows, TTU.row, md(TTU.week) + "の週を元に戻しました", true);
 });
 /* ▲ src/table.js ここまで ▲ */
 /* ▼ src/main.js から。直すのは src のほう ▼ */
@@ -5382,7 +5448,7 @@ setInterval(function () { var m = new Date().getMinutes(); if (m === minute || d
 window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, two: function () { return two().map(function (n) { return P(n.x, n.y, rise2(n.id)); }); }, dock: function () { return dockBox().map(function (p) { return P(p[0], p[1], 0); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i) + lowOf(i)); }, slots: slots, wires: function () { return wires; } };
 
 $("brand").firstChild.src = REAL.hub;
-document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); rebuild(); view.yaw = homeYaw(); fly(true);
+document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
 refresh(true);
 /* ▲ src/main.js ここまで ▲ */

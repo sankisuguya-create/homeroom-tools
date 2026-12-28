@@ -14,8 +14,14 @@ var HubPaste = (function () {
       else { cell += ch; head = false; } }
     row.push(cell.trim()); rows.push(row); return rows; }
   /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
+  /* CSS の「席替え用にコピー」の終わりに付く行：転出入の予約／（空）／転出・転入／日付／番号／名前／性別 */
+  var MARK = "転出入の予約";
   function read(text) {
-    var v = cells(text).filter(function (r) { return r.some(Boolean); });
+    var all = cells(text).filter(function (r) { return r.some(Boolean); }), mv = all.filter(function (r) { return r[0] === MARK; }), v = all.filter(function (r) { return r[0] !== MARK; }), out = parse(v);
+    if (mv.length && out.sets.length === 1) out.sets[0].mv = mv.map(function (r) { return { kind: r[2] === "転入" ? "in" : "out", date: r[3] || "", no: two(r[4]), name: r[5] || "", sex: r[6] || "" }; });
+    return out;
+  }
+  function parse(v) {
     var c = null, at = -1, g0 = 0, c0 = 0;
     for (var i = 0; i < Math.min(6, v.length) && !c; i++) {
       var t = {}, n = 0; v[i].forEach(function (h, j) { for (var k = 0; k < COL.length; k++) if (COL[k][1].test(bare(h))) { if (COL[k][0] !== "skip" && t[COL[k][0]] === undefined) { t[COL[k][0]] = j; n++; } break; } });
@@ -54,11 +60,13 @@ var HubPaste = (function () {
   return { read: read };
 })();
 
-function roster(v) {
-  if (!v) { $("ros").hidden = true; ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
+var HELD = null; /* 画面の外を押して閉じた時の、まだ反映していない名簿と、書きかけの転入・転出。画面を閉じるまで、この場にだけ持つ */
+function roster(v, kept) {
+  if (!v) { if ($("ros").hidden) return; HELD = kept && !ROS.busy && !ONE.busy ? { draft: ROS.draft && ROS.draft.rows ? ROS.draft : null, kind: ONE.kind, x: ONE.res || !$("onef") ? ONE.x : oneForm() } : null; $("ros").hidden = true; aside(""); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosx").focus({ preventScroll: true });
-  $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
-  if (BOOT.roster) ask(null, null); else show();
+  aside("ros"); $("roshw").hidden = !(BOOT.apps.hw || {}).sheet;
+  var h = HELD; HELD = null; if (h) { ONE.kind = h.kind; ONE.x = h.x; }
+  if (h && h.draft) took2(h.draft); else if (BOOT.roster) ask(null, null); else show();
 }
 /* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
 function ask(draft, want) {
@@ -66,7 +74,7 @@ function ask(draft, want) {
   call("apiRosterRun", [draft, want], function (r) {
     if (my !== ROS.turn) { if (r.boot) BOOT = r.boot; return; }
     ROS.busy = false; if (r.need) { ROS.draft = r.need; ROS.res = null; show(); return; }
-    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
+    ROS.res = r; ROS.draft = r.draft ? Object.assign(r.me, { school: (draft || {}).school, mv: (draft || {}).mv }) : null; if (r.boot) { BOOT = r.boot; rebuild(); fly(true); } show("", !!want);
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
@@ -92,12 +100,16 @@ function show(wait, done) {
     h += "<h3>" + (ROS.draft ? "貼った名簿：" : "") + (me.grade && me.cls ? me.grade + "年" + me.cls + "組　" : "") + me.rows.length + "人</h3>";
     if (!me.grade || !me.cls) h += '<form id="rosgc" class="fld"><label>学年<input name="g" inputmode="numeric" maxlength="1" value="' + esc(me.grade || (b && b.grade) || "") + '"></label><label>組<input name="c" inputmode="numeric" maxlength="2" value="' + esc(me.cls || (b && b.cls) || "") + '"></label><button class="main">次へ</button></form>';
     if (r) h += '<ul class="ros">' + told(r.apps) + (NODES.grp && NODES.grp.inner ? "<li><b>グループ分け</b><span>" + (ROS.draft ? "反映すると、次に開いた時から同じになります" : "開くたびに、この名簿になります") + "</span></li>" : "") + "</ul>";
+    if (r && (r.resv || []).length) h += "<h3>転出入の予約</h3><ul class=\"ros\">" + r.resv.map(function (x) {
+      return '<li class="' + (x.why || (x.bad || []).length ? "stop" : x.done || x.had ? "did" : "todo") + '"><b>' + (x.kind === "in" ? "転入" : "転出") + "</b><span>" + esc(x.no + "番 " + x.name) + "（" + (x.date ? md(x.date) + (x.kind === "in" ? "から" : "まで") : "日付なし") + "）" +
+        (x.why ? "<small>" + esc(x.why) + "</small>" : (x.bad || []).map(function (t) { return "<small>" + esc(t) + "</small>"; }).join("") || "<small>" + (x.done ? "入れました" : x.had ? "もう入っています" : "反映すると、各アプリにもこの日付で入ります") + "</small>") + "</span></li>";
+    }).join("") + "</ul>";
     if (r && no.length) h += '<p class="sub">メールなし：' + (no.length === me.rows.length ? "全員" : no.map(function (x) { return x[0] + "番"; }).join("・")) + "</p>";
-    if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
+    if (!wait && r && (todo.length || ROS.draft)) h += '<p class="fld"><button type="button" class="main" id="rosgo">' + (todo.length ? todo.length + "つのアプリに反映する" : (r.resv || []).some(function (x) { return !x.had && !x.why; }) ? "予約を反映する" : "この名簿を覚える") + "</button>" + (ROS.draft ? '<button type="button" id="rosno">やめる</button>' : "") + "</p>";
     h += "<details><summary>名簿の中身を見る</summary><table>" + me.rows.map(function (x) { return "<tr><td>" + x[0] + "</td><td>" + esc(x[1]) + "</td><td>" + esc(x[2]) + "</td><td>" + esc(x[3]) + "</td><td>" + (x[4] ? "メールあり" : "") + "</td></tr>"; }).join("") + "</table></details>";
   }
   $("rosout").innerHTML = h; $("ros").setAttribute("aria-busy", !!wait);
-  if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : "反映しました") : "";
+  if (wait) busy($("rossay"), wait); else $("rossay").textContent = done && r ? (r.apps.some(function (a) { return a.stop || a.moved; }) ? "反映できなかったアプリがあります" : (r.resv || []).some(function (x) { return x.why || (x.bad || []).length; }) ? "名簿は反映しました。予約に、入れられなかった物があります" : "反映しました") : "";
   $("rosdel").hidden = !b; $("rosone").hidden = !(b && !b.old && r && r.me && !ROS.draft); if (!$("rosone").hidden && !ONE.busy) one();
 }
 $("rospaste").addEventListener("input", function () {
@@ -153,9 +165,12 @@ function oneAsk(x, sig) {
     one();
   }, function (t) { ONE.busy = false; ONE.err = t; if (my === ROS.turn && ROS.res) one(); });
 }
+function oneForm() {
+  var f = $("onef").elements, v = function (n) { return f[n] ? f[n].value.trim() : ""; };
+  return { kind: ONE.kind, no: +v("no").normalize("NFKC") || 0, name: v("name"), kana: v("kana"), sex: v("sex"), mail: v("mail"), date: v("date") };
+}
 $("oneout").addEventListener("submit", function (e) {
-  e.preventDefault(); e.stopPropagation(); var f = e.target.elements, v = function (n) { return f[n] ? f[n].value.trim() : ""; }, no = +v("no").normalize("NFKC") || 0;
-  oneAsk({ kind: ONE.kind, no: no, name: v("name"), kana: v("kana"), sex: v("sex"), mail: v("mail"), date: v("date") }, null);
+  e.preventDefault(); e.stopPropagation(); oneAsk(oneForm(), null);
 });
 $("oneout").addEventListener("input", function (e) { if (e.target.form && ONE.res) { ONE.res = null; ONE.done = ""; var a = $("oneout").querySelector("[data-onego]"); if (a) a.disabled = true; } }); /* 直したら、確かめ直すまで入れられない */
 $("oneout").addEventListener("click", function (e) {
