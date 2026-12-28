@@ -12,9 +12,9 @@ body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a
 html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;font-weight:700;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-/* 上の帯は置かず、画面の角の三角に、左＝名前、右＝設定だけを収める（角がいちばん図の邪魔にならない） */
+/* 上の帯は置かず、画面の角に、左＝名前（地にじか置き）、右＝設定（三角）だけを収める（角がいちばん図の邪魔にならない） */
 header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}
-#brand{position:absolute;left:0;top:0;width:136px;height:136px;margin:0;padding:8px 0 0 8px;display:flex;gap:6px;align-items:flex-start;font-size:15px;line-height:28px;white-space:nowrap;color:var(--ink);background:var(--card);clip-path:polygon(0 0,100% 0,0 100%)}#brand img{width:28px;height:28px}
+#brand{position:absolute;left:12px;top:10px;margin:0;display:flex;gap:8px;align-items:center;font-size:15px;line-height:28px;white-space:nowrap;color:var(--ink)}#brand img{width:28px;height:28px}
 #cfg{position:absolute;right:0;top:0;width:104px;height:104px;border:0;border-radius:0;padding:12px;display:flex;justify-content:flex-end;align-items:flex-start;pointer-events:auto;background:var(--card);clip-path:polygon(0 0,100% 0,100% 100%)}#cfg svg{width:32px;height:32px;border-radius:50%}#cfg:hover{background:var(--line)}#cfg:active{background:var(--ink);color:var(--bg)}#cfg:focus-visible svg{outline:3px solid var(--hot);outline-offset:2px}
 .seg{display:flex;align-items:center}.seg span{margin-right:8px}.seg button{border-radius:0;margin-left:-2px}.seg button:nth-of-type(1){border-radius:10px 0 0 10px;margin:0}.seg button:last-child{border-radius:0 10px 10px 0}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%}#back{cursor:pointer;touch-action:none;transition:opacity .3s}#hub{pointer-events:none}#ui,#keys{z-index:2}
@@ -54,39 +54,41 @@ header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}
 .full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#ros form{flex-wrap:wrap}#ros form input.w{width:200px}#ros form input.d{width:168px}#ros form select{min-height:44px}#rosone h3{margin:12px 0 0}#ros .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#onesay,#yearsay{font-weight:700;color:var(--hot);min-height:24px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
 ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
 /* 盤の裏：ToDo。2枚のページを重ね、奥のページは背（見出し）だけがのぞく。児童は左、教師は右 */
-#todo{--kc:#3fe0ff;--tc:#ff9f43;--pg:#131b2c;--pi:#eef3fb;--ps:#a9b6cc;--pl:#33415e;position:absolute;inset:0;z-index:4;background:rgba(5,9,18,.62);display:flex;justify-content:center;align-items:stretch;padding:16px;color:var(--pi)}
-#deck{position:relative;width:min(904px,100%);min-width:0}
-.pg{--c:var(--kc);position:absolute;top:0;bottom:0;left:0;right:72px;border-radius:20px;background:var(--pg);border:2px solid var(--c);display:flex;z-index:1}
+#todo{--kc:#3fe0ff;--tc:#ff9f43;--pg:#131b2c;--pi:#eef3fb;--ps:#a9b6cc;--pl:#2b3853;position:absolute;inset:0;z-index:4;background:rgba(5,9,18,.72);display:grid;place-items:center;padding:24px;color:var(--pi)}
+/* 2枚の紙を少しずらして重ね、背（児童・教師）だけを見せる。どちらの紙も、見出し・一覧・足す欄の3段で、端の線をそろえる */
+#deck{position:relative;width:min(880px,100%);height:min(720px,100%);min-width:0}
+.pg{--c:var(--kc);position:absolute;top:0;bottom:0;left:0;right:72px;border-radius:16px;background:var(--pg);border:1.5px solid color-mix(in srgb,var(--c) 45%,var(--pg));display:flex;z-index:1;overflow:hidden}
 .pg[data-w=t]{--c:var(--tc);left:72px;right:0;flex-direction:row-reverse}
-.pg.on{z-index:2;box-shadow:0 0 24px -4px var(--c),0 16px 40px rgba(0,0,0,.45)}
-.sp{flex:none;width:72px;border:0;border-radius:18px 0 0 18px;background:none;color:var(--c);padding:16px 0;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:18px;font-weight:700}
-.pg[data-w=t] .sp{border-radius:0 18px 18px 0}.sp svg{width:36px;height:36px;stroke-width:1.7}.sp b{font-size:32px;line-height:1.1;color:var(--pi)}.sp:hover{background:rgba(255,255,255,.07)}.sp:active{background:rgba(255,255,255,.16)}
-#todo .sp{color:var(--c)}#todo .pg.on .sp{background:var(--c);color:#0b1220}.pg.on .sp b{color:inherit}.sp:focus-visible{outline:3px solid var(--pi);outline-offset:-6px}
+.pg.on{z-index:2;border-color:var(--c);box-shadow:0 0 14px -4px var(--c),0 16px 40px rgba(0,0,0,.45)}
+.sp{flex:none;width:72px;border:0;border-radius:0;background:none;color:var(--c);padding:16px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:16px;font-weight:700}
+.sp svg{width:32px;height:32px;stroke-width:1.7}.sp b{font-size:28px;line-height:1.1;color:var(--pi)}.sp:hover{background:rgba(255,255,255,.07)}.sp:active{background:rgba(255,255,255,.16)}
+#todo .sp{color:var(--c)}#todo .pg.on .sp{background:color-mix(in srgb,var(--c) 14%,var(--pg));box-shadow:inset 4px 0 var(--c)}#todo .pg.on[data-w=t] .sp{box-shadow:inset -4px 0 var(--c)}.sp:focus-visible{outline:3px solid var(--pi);outline-offset:-6px}
 .bd{flex:1;min-width:0;display:flex;flex-direction:column}.pg:not(.on) .bd{visibility:hidden}
-.bd ul{flex:1;min-height:0;overflow:auto;margin:0;padding:8px 16px;list-style:none}.bd li{display:flex;align-items:stretch;border-bottom:1px solid var(--pl)}.bd li:last-child{border-bottom:0}
-#todo button{color:var(--pi)}#todo .it{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px;border:0;border-radius:10px;background:none;text-align:left;font-size:18px;font-weight:700;line-height:1.35}
-#todo .it:hover,#todo .rm:hover{background:rgba(255,255,255,.07)}#todo .it:active{background:rgba(255,255,255,.16)}
-#todo .it small{display:block;font-size:15px;font-weight:400;color:var(--ps)}#todo .t{flex:1;min-width:0;overflow-wrap:anywhere}
-.bx,.ln{flex:none;width:28px;height:28px;display:grid;place-items:center}.bx{border:2px solid var(--c);border-radius:8px}.bx svg{width:22px;height:22px;stroke-width:3;opacity:0}.ln{color:var(--ps)}
+.bd ul{flex:1;min-height:0;overflow:auto;margin:0;padding:0;list-style:none}.bd li{display:flex;align-items:stretch;border-bottom:1px solid var(--pl);padding:0 12px 0 16px}
+#todo button{color:var(--pi)}#todo .it{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;border:0;border-radius:0;background:none;text-align:left;font-size:17px;font-weight:700;line-height:1.35}
+.bd li:hover{background:rgba(255,255,255,.04)}#todo .rm:hover{background:rgba(255,255,255,.07)}#todo .it:active{background:rgba(255,255,255,.1)}
+#todo .it small{display:block;font-size:14px;font-weight:400;color:var(--ps)}#todo .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.bx,.ln{flex:none;width:28px;height:28px;display:grid;place-items:center}.bx{border:2px solid var(--c);border-radius:8px}.bx svg{width:22px;height:22px;stroke-width:3;opacity:0}.ln{color:var(--ps);background:rgba(255,255,255,.07);border-radius:8px}.ln svg{width:18px;height:18px}
 [aria-checked=true] .bx{background:var(--c);color:#0b1220}[aria-checked=true] .bx svg{opacity:1}
 #todo .off{font-weight:400;color:var(--ps)}#todo .done .tx{text-decoration:line-through}
 /* 〆切：過ぎた・今日＝塗りの札と左の帯、3日以内＝枠の札、先の物＝うすい字。色のほかに、文と形でも分かれる */
-#todo em{flex:none;font-style:normal;font-size:15px;font-weight:400;color:var(--ps);white-space:nowrap}#todo :is(.u1,.u2,.u3) em{border:2px solid #ffd166;color:#ffd166;border-radius:8px;padding:2px 8px;font-weight:700}#todo .u2 em{background:#ffd166;color:#241a00}#todo .u3 em{background:#ff9c8f;border-color:#ff9c8f;color:#2a0a05}
-.bd :is(.u2,.u3){box-shadow:inset 5px 0 #ffd166;background:rgba(255,209,102,.09);border-radius:6px}.bd .u3{box-shadow:inset 5px 0 #ff9c8f;background:rgba(255,156,143,.1)}
-#todo .du{flex:none;min-width:44px;padding:0 4px;border:0;background:none;color:var(--ps);display:flex;align-items:center;justify-content:center}#todo .du:hover{background:rgba(255,255,255,.07)}
-#todo .rm{flex:none;width:44px;padding:0;border:0;background:none;color:var(--ps)}#todo .none{display:block;padding:16px 8px;border:0;color:var(--ps);font-size:16px}#todo .none button{display:block;margin-top:8px;background:none;border-color:var(--ps)}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:12px 16px;border-bottom:1px solid var(--pl)}.top p{flex:1;margin:0;font-size:18px;font-weight:700;min-width:0}.top small{order:9;flex-basis:100%;font-size:14px;color:var(--ps)}.top small:empty{display:none}
+/* 〆切の札は、どの行も同じ幅・同じ位置。左に暦の絵、右に文。押すと、行の下で変えられる */
+#todo em{flex:none;width:124px;height:32px;display:flex;align-items:center;gap:6px;padding:0 10px;border:1.5px solid transparent;border-radius:8px;background:rgba(255,255,255,.07);font-style:normal;font-size:14px;font-weight:700;color:var(--pi);white-space:nowrap}#todo em svg{flex:none;width:18px;height:18px}#todo em.no{background:none;border:1.5px dashed color-mix(in srgb,var(--ps) 45%,var(--pg));color:var(--ps);font-weight:400}#todo .it em{margin-right:44px}#todo .du:hover em{border:1.5px solid var(--pi)}#todo .du:active em,#todo .du[aria-expanded=true] em{outline:2px solid var(--c);outline-offset:1px}#todo :is(.u1,.u2,.u3) em{border-color:#ffd166;color:#ffd166;background:none}#todo .u2 em{background:#ffd166;color:#241a00}#todo .u3 em{background:#ff9c8f;border-color:#ff9c8f;color:#2a0a05}
+.bd :is(.u2,.u3){box-shadow:inset 5px 0 #ffd166;background:rgba(255,209,102,.07)}.bd .u3{box-shadow:inset 5px 0 #ff9c8f;background:rgba(255,156,143,.1)}
+#todo .du{flex:none;min-width:44px;padding:0 0 0 8px;border:0;background:none;color:var(--ps);display:flex;align-items:center;justify-content:flex-end}
+#todo .rm{flex:none;width:44px;padding:0;border:0;background:none;color:color-mix(in srgb,var(--ps) 75%,var(--pg));font-size:14px}#todo .none{display:block;padding:16px;border:0;color:var(--ps);font-size:16px}#todo .none button{display:block;margin-top:8px;background:none;border-color:var(--ps)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 64px 8px 16px;min-height:60px;border-bottom:1px solid var(--pl)}.top p{flex:1;margin:0;font-size:18px;font-weight:700;min-width:0}.top small{order:9;flex-basis:100%;font-size:14px;color:var(--ps)}.top small:empty{display:none}
 #todo .picking #todox,#todo.picking #todox{display:none}#todo .top button{display:flex;align-items:center;gap:6px}#todo :is(.top,#pick .ph) button{background:none;border:2px solid var(--ps);white-space:nowrap}
-.bd form{margin:0;border-top:1px solid var(--pl);padding:12px 16px}.ad{display:flex;gap:8px}.bd input{font:inherit;font-size:17px;min-height:48px;padding:0 12px;border:2px solid var(--ps);border-radius:10px;background:#0b1220;color:var(--pi);min-width:0;color-scheme:dark}.ad input{flex:1}.bd input::placeholder{color:var(--ps);opacity:1}.bd :is(input,button):focus-visible{outline:3px solid var(--c);outline-offset:2px}
-#todo .ad button{width:96px;background:var(--c);color:#0b1220;border:0;font-weight:700}#todo .ad button:disabled{opacity:.4}
-.when{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-bottom:12px}.when[hidden]{display:none}.when b{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ps);min-width:0;overflow-wrap:anywhere}.when b svg{flex:none}.when.ed{outline:2px solid var(--c);outline-offset:2px;border-radius:8px;margin-bottom:12px;padding:4px}.when.ed b{color:var(--pi);flex-basis:100%}#todo .when .seg button{padding:0;width:64px}#todo .when .seg button{background:none;border-color:var(--ps)}#todo .when .seg button[aria-pressed=true]{background:var(--c);color:#0b1220;border-color:var(--c)}
-#todox{position:absolute;right:16px;bottom:16px}#todo #todox{background:var(--pg);border:2px solid var(--ps)}
-@media(max-width:1130px){#todo{padding-bottom:76px}}
+.bd form{margin:0;border-top:1px solid var(--pl);padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:12px;align-items:center;background:rgba(255,255,255,.03)}.ad{display:contents}.ad input{grid-column:1/-1;grid-row:1}.when{grid-column:1;grid-row:2}.ad button{grid-column:2;grid-row:2;align-self:start}.bd input{font:inherit;font-size:17px;min-height:48px;padding:0 12px;border:2px solid var(--ps);border-radius:10px;background:#0b1220;color:var(--pi);min-width:0;color-scheme:dark}.bd input::placeholder{color:var(--ps);opacity:1}.bd :is(input,button):focus-visible{outline:3px solid var(--c);outline-offset:2px}
+#todo .ad button{width:96px;height:44px;background:var(--c);color:#0b1220;border:0;font-weight:700}#todo .ad button:disabled{opacity:.4}
+.when{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.when[hidden]{display:none}.when b{display:flex;align-items:center;gap:6px;font-size:15px;color:var(--ps);min-width:0;overflow-wrap:anywhere}.when b svg{flex:none}.bd li:has(.ed){flex-wrap:wrap;background:rgba(255,255,255,.05)}.when.ed{flex-basis:100%;padding:0 0 12px 40px}#todo .when .seg button{padding:0;width:64px}#todo .when .seg button{background:none;border-width:1.5px;border-color:color-mix(in srgb,var(--ps) 60%,var(--pg))}#todo .when .seg button[aria-pressed=true]{background:var(--c);color:#0b1220;border-color:var(--c)}
+#todo #todox{position:absolute;top:8px;right:84px;z-index:3;width:44px;padding:0;background:none;border:0;font-size:18px;color:var(--ps)}#todo #todox:hover{background:rgba(255,255,255,.09)}
 #tsay{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);margin:0;max-width:calc(100% - 260px);padding:8px 16px;border-radius:10px;background:#ffd166;color:#241a00;font-weight:700;z-index:4}#tsay:empty{display:none}
-#pick{position:absolute;inset:0 72px 0 0;z-index:3;background:var(--pg);border:2px solid var(--kc);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}#pick h2{font-size:20px;margin:0}#pick .ph button{width:112px!important}#pick .sub{margin:0;font-size:14px;color:var(--ps)}
+#pick{position:absolute;inset:0 72px 0 0;z-index:3;background:var(--pg);border:1.5px solid var(--kc);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}#pick h2{font-size:20px;margin:0}#pick .ph button{width:112px!important}#pick .sub{margin:0;font-size:14px;color:var(--ps)}
 #kids{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#kids p{grid-column:1/-1}#todo #kids button{display:flex;align-items:center;gap:8px;height:60px;padding:0 10px;background:#0b1220;border:2px solid var(--pl);border-radius:12px;font-size:17px;text-align:left}#kids b{width:26px;text-align:right;font-size:20px}#kids span{flex:1;min-width:0;overflow:hidden;font-weight:400;white-space:nowrap}#kids i{font-style:normal;font-weight:700;width:1.1em}
 #todo #kids button[aria-pressed=true]{background:var(--kc);border-color:var(--kc);color:#0b1220}#todo #kids button:active{background:rgba(63,224,255,.4)}
-@media(max-width:760px){#todo{padding:8px 8px 64px}.pg{right:52px}.pg[data-w=t]{left:52px}.sp{width:52px}#pick{right:0}#kids{grid-template-columns:repeat(3,1fr)}}
+/* 狭い画面：背を上のつまみにして、紙は幅いっぱいに使う */
+@media(max-width:760px){#todo{padding:8px}#deck{height:100%}.pg,.pg[data-w=t]{left:0;right:0;flex-direction:column;background:none;border:0;box-shadow:none!important;border-radius:0;pointer-events:none;overflow:visible}.pg :is(.sp,.bd){pointer-events:auto}#todo .sp{width:calc(50% - 2px);height:56px;padding:0;flex-direction:row;justify-content:center;gap:8px;border-radius:14px 14px 0 0;background:var(--pg)}.pg[data-w=t] .sp{margin-left:auto}#todo .pg.on .sp,#todo .pg.on[data-w=t] .sp{box-shadow:inset 0 4px var(--c)}.sp svg{width:26px;height:26px}.sp b{font-size:22px}.bd{min-height:0;background:var(--pg);border:1.5px solid var(--c);border-radius:0 0 14px 14px}#todo #todox{top:64px;right:8px}.bd li{padding:0 4px 0 12px}#todo .it{font-size:16px}#todo em{width:112px;padding:0 8px}.when.ed{padding-left:0;padding-right:8px}.bd form{grid-template-columns:minmax(0,1fr) 72px;gap:8px;padding:12px}#todo .ad button{width:72px}.top{padding-left:12px}#absgo,#note1{width:100px}.top p{flex-basis:100%}#pick{right:0}#kids{grid-template-columns:repeat(3,1fr)}}
 /* 時間割と、明日の連絡帳 */
 #tt .in{max-width:1180px}#tt h3{font-size:18px;margin:24px 0 4px}.nt{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;margin-top:8px}#ntpaper .sheet{border:1px solid var(--line);border-radius:8px}
 .side2{display:grid;gap:12px;align-content:start}.days{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.days b{font-size:20px}.days button{padding:0}#ntwarn{color:var(--hot);font-size:15px}.full #ntwarn li{border:0}
@@ -103,7 +105,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 .ft{display:flex;align-items:flex-start;gap:8px;margin:8px 0 12px}.q{margin-left:auto;border:0!important;padding:0!important;flex:none;max-width:100%}.q>summary{width:44px;height:44px;min-height:44px!important;display:grid!important;place-items:center;border-radius:50%;color:var(--sub);cursor:pointer;list-style:none;font-weight:700}.q>summary:hover{background:rgba(127,165,220,.22)}.q[open]{flex:1}.q[open]>summary{margin-left:auto}.q p{margin:0!important}.two .q[open]{grid-column:1/-1}
 summary::-webkit-details-marker{display:none}
 .ros .fold{display:block}.ros .fold details{border:0;padding:0}.ros .fold p{display:flex;align-items:center;justify-content:space-between}
-@media(max-width:760px){.when b{flex-basis:100%}#todo .when .seg{width:100%}#todo .when .seg button{flex:1 1 0;width:auto;min-width:44px;white-space:nowrap}}
+@media(max-width:760px){.when>b{display:none}#todo .when .seg{width:100%}#todo .when .seg button{flex:1 1 0;width:auto;min-width:44px;white-space:nowrap}}
 #ros #rosout details{border:0;padding:0}#ros #rosout>details{border-top:1px dashed var(--line)}
 #absgo,#note1{width:112px;justify-content:center}
 /* 登校日の暦：登校日＝明るい面、休み＝沈んだ面と「休み」の字、その日だけ変えた日＝太い枠 */
@@ -119,7 +121,7 @@ summary::-webkit-details-marker{display:none}
 <details id="rosin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M12 10v6M9.500 13.500 12 16l2.500-2.500"/></svg>名簿を貼る</summary><textarea id="rospaste" aria-label="名簿を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><button id="roshw" type="button">宿題チェックの名簿をもとにする</button><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">CSSで「名簿」→自分の組→「名簿の管理」→「席替え用にコピー」。使うのは番号・氏名・よみ・性別・メールだけです。4月は、校務システムの全校の名簿をそのまま貼ると、学習BASEの全学級も入れ替わります。住所・電話などの列は、読まずに捨てます</p></details></div></details>
 <details id="rosone" hidden><summary><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-3.500 2.500-6 6-6 1.500 0 2.800.4 3.800 1.200M14.500 18h6.500M18.500 15.500 21 18l-2.500 2.500"/></svg>転入・転出</summary><div id="oneout"></div></details>
 <details id="rosyear"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.500" width="16" height="15" rx="2.500"/><path d="M4 10h16M8.500 3v4M15.500 3v4M9 15.500l2 2 4-4"/></svg>年度替わりの前の点検</summary><div class="ft"><button id="yeargo" type="button">点検する</button><details class="q"><summary aria-label="何をするか" title="何をするか">？</summary><p class="sub">3月に一度押すと、4月に止まりそうな所が出ます。見るだけで、どのシートにも書きません</p></details></div><p id="yearsay" role="status"></p><div id="yearout"></div></details>
-<p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="todo" aria-label="ToDo" hidden><div id="deck" role="tablist"><article id="pgk" class="pg" data-w="k"><button type="button" id="spk" class="sp" role="tab" data-sp="k" aria-controls="bdk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800"/></svg><span>児童</span><b>－</b></button><div id="bdk" class="bd" role="tabpanel" aria-labelledby="spk"><div class="top"><p id="absT">欠席</p><small id="absL"></small><small id="absS" role="status"></small><button type="button" id="absgo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 19c0-3 2.500-5 6-5M15 14l6 6M21 14l-6 6"/></svg>欠席</button><button type="button" id="note1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16"/></svg>連絡帳</button></div><ul></ul><form data-f="k"><div id="whenk" class="when" hidden></div><div class="ad"><input id="txk" data-tx="k" type="text" maxlength="60" autocomplete="off" aria-label="児童のToDoを足す" placeholder="ToDoを足す（例：12番 手紙を渡す）"><button id="addk" class="main" disabled>足す</button></div></form></div></article><article id="pgt" class="pg" data-w="t"><button type="button" id="spt" class="sp" role="tab" data-sp="t" aria-controls="bdt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3"/></svg><span>教師</span><b>－</b></button><div id="bdt" class="bd" role="tabpanel" aria-labelledby="spt"><ul></ul><form data-f="t"><div id="whent" class="when" hidden></div><div class="ad"><input id="txt" data-tx="t" type="text" maxlength="60" autocomplete="off" aria-label="教師のToDoを足す" placeholder="ToDoを足す（例：出張の旅費を申請する）"><button id="addt" class="main" disabled>足す</button></div></form></div></article><div id="pick" hidden><div class="ph"><h2 id="pickT"></h2><button type="button" id="pickx">閉じる</button></div><div id="kids"></div><p class="sub" id="pickS"></p></div></div><button type="button" id="todox">閉じる</button><p id="tsay" role="status"></p></section>
+<p class="fld"><button id="rosdel" type="button" hidden>校務盤から名簿を消す</button></p></div></section><section id="todo" aria-label="ToDo" hidden><div id="deck" role="tablist"><article id="pgk" class="pg" data-w="k"><button type="button" id="spk" class="sp" role="tab" data-sp="k" aria-controls="bdk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800"/></svg><span>児童</span><b>－</b></button><div id="bdk" class="bd" role="tabpanel" aria-labelledby="spk"><div class="top"><p id="absT">欠席</p><small id="absL"></small><small id="absS" role="status"></small><button type="button" id="absgo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3"/><path d="M4 19c0-3 2.500-5 6-5M15 14l6 6M21 14l-6 6"/></svg>欠席</button><button type="button" id="note1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 4v16"/></svg>連絡帳</button></div><ul></ul><form data-f="k"><div class="ad"><input id="txk" data-tx="k" type="text" maxlength="60" autocomplete="off" aria-label="児童のToDoを足す" placeholder="ToDoを足す（例：12番 手紙を渡す）"><button id="addk" class="main" disabled>足す</button></div><div id="whenk" class="when" hidden></div></form></div></article><article id="pgt" class="pg" data-w="t"><button type="button" id="spt" class="sp" role="tab" data-sp="t" aria-controls="bdt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3"/></svg><span>教師</span><b>－</b></button><div id="bdt" class="bd" role="tabpanel" aria-labelledby="spt"><div class="top"><p id="topT"></p></div><ul></ul><form data-f="t"><div class="ad"><input id="txt" data-tx="t" type="text" maxlength="60" autocomplete="off" aria-label="教師のToDoを足す" placeholder="ToDoを足す（例：出張の旅費を申請する）"><button id="addt" class="main" disabled>足す</button></div><div id="whent" class="when" hidden></div></form></div></article><div id="pick" hidden><div class="ph"><h2 id="pickT"></h2><button type="button" id="pickx">閉じる</button></div><div id="kids"></div><p class="sub" id="pickS"></p></div><button type="button" id="todox" aria-label="閉じる" title="閉じる">✕</button></div><p id="tsay" role="status"></p></section>
 <section id="tt" class="full" aria-label="時間割と連絡帳" hidden><div class="in"><div class="ph"><h2>明日の連絡帳</h2><button id="ttx" aria-label="閉じる">✕</button></div>
 <div class="nt"><div id="ntpaper"></div><div class="side2"><div class="days"><button type="button" id="ntprev" aria-label="前の日">◀</button><b id="ntday" role="status"></b><button type="button" id="ntnext" aria-label="次の日">▶</button></div><ul id="ntwarn"></ul><textarea id="nthw" maxlength="300" aria-label="宿題に書き足す" placeholder="宿題に足す"></textarea><textarea id="ntit" maxlength="300" aria-label="持ち物に書き足す" placeholder="持ち物に足す"></textarea><button type="button" id="ntgym" role="switch" aria-checked="true"><span>体操服</span><i aria-hidden="true"></i></button><div class="two"><button type="button" id="ntwin" data-tier="main" class="main">大きく映す</button><button type="button" id="ntprint" data-tier="small" aria-label="印刷する" title="印刷する"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5 9h14a1.500 1.500 0 0 1 1.500 1.500v5A1.500 1.500 0 0 1 19 17h-2M7 14h10v6H7z"/></svg></button><button type="button" id="ntcopy" data-tier="small" aria-label="文をコピーする" title="文をコピーする"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M5 15.500A1.500 1.500 0 0 1 4 14V5.500A1.500 1.500 0 0 1 5.500 4H14a1.500 1.500 0 0 1 1.500 1"/></svg></button><details class="q"><summary aria-label="書き足し方" title="書き足し方">？</summary><p class="sub">1行に1つ。「下（した）じき」のように書くと、読みがなになります。ほかの読みがなは、担当の学年に合わせて付けます</p></details></div><p id="ntsay" role="status"></p></div></div>
 <details id="ttin"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.500"/><path d="M4 9.500h16M9.500 9.500V20M14.800 9.500V20M4 14.800h16"/></svg>時間割を貼る</summary><textarea id="ttpaste" aria-label="時間割を貼る所" placeholder="ここに貼る（Ctrl＋V）"></textarea><div class="ft"><details class="q"><summary aria-label="貼り方" title="貼り方">？</summary><p class="sub">週案の左の「時数集計表へコピー」→「5日まとめてコピー」を押し、上の枠を押して Ctrl＋V</p></details></div><div id="ttpre"></div></details>
@@ -3119,7 +3121,7 @@ function stat(l) {
     : l.seat
       ? seatSay(l)
     : l.a === "abs" && l.st === "done"
-      ? why("abs")
+      ? (unseen() ? "まだ確かめていません" : DAY.abs && DAY.abs.length ? DAY.abs.length + "人" : "なし")
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
@@ -4617,7 +4619,7 @@ function due(v) {
   if (!v) return ["", 0, "9"];
   var t = DAY.today, d = v[0] === "w" ? plus(t, +v[1] - (dayOf(t) || 7)) : v, n = Math.round((Date.parse(d) - Date.parse(t)) / 864e5);
   if (v[0] === "w") return ["毎週" + DOW[+v[1]], n <= 0 ? 2 : n <= 1 ? 1 : 0, d];
-  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日 " + mdw(v) : mdw(v) + "まで", n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
+  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
 }
 function away(n) { return (DAY.abs || []).indexOf(n) >= 0; }
 /* 1ページ分の行。c＝残りに数えるか */
@@ -4682,8 +4684,8 @@ function row(o) {
   var u = o.done ? 0 : o.now || 0;
   return '<li class="u' + u + '"><button type="button" class="it' + (o.off || o.done ? " off" : "") + (o.done ? " done" : "") + '" ' + o.at + (o.box ? ' role="checkbox" aria-checked="' + !!o.done + '"' : "") + ">" +
     (o.box ? '<span class="bx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>' : '<span class="ln" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>') +
-    '<span class="t"><span class="tx">' + esc(o.t) + "</span>" + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.e && !o.id ? "<em>" + esc(o.e) + "</em>" : "") + "</button>" +
-    (o.id ? '<button type="button" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える">' + (o.e ? "<em>" + esc(o.e) + "</em>" : CAL) + '</button><button type="button" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + "</li>";
+    '<span class="t"><span class="tx">' + esc(o.t) + "</span>" + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.e && !o.id ? "<em>" + CAL + esc(o.e) + "</em>" : "") + "</button>" +
+    (o.id ? '<button type="button" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える" title="〆切を変える" aria-expanded="' + editing2(o.id) + '"><em' + (o.e ? "" : ' class="no"') + ">" + CAL + (o.e ? esc(o.e) : "〆切") + '</em></button><button type="button" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + (editing2(o.id) ? '<div class="when ed">' + whenHtml("e", item(o.id).due || "") + "</div>" : "") + "</li>";
 }
 function pageDraw(w) {
   var ul = $("pg" + w).querySelector("ul"), top = ul.scrollTop, a = document.activeElement, key = a && ul.contains(a) && ["ret", "todo", "jump", "due"].map(function (x) { return a.dataset[x] ? "[data-" + x + '="' + a.dataset[x] + '"]' : ""; }).join("");
@@ -4691,6 +4693,7 @@ function pageDraw(w) {
   if (!DAY) { ul.innerHTML = '<li class="none">読み込み中<span class="ldots" aria-hidden="true"></span></li>'; return; }
   var v = lines(w), miss = w === "k" && (!DAY.sheet || DAY.err);
   ul.innerHTML = (miss ? '<li class="none">' + esc(DAY.err || "宿題チェックの、記録のスプレッドシートのURLを登録すると、宿題・提出物・欠席の ToDo が自動で出ます") + (DAY.sheet ? "" : '<button type="button" data-edit="hw">登録する</button>') + "</li>" : "") + v.map(row).join("") + (!v.length && !miss ? '<li class="none">いまは、ありません</li>' : "");
+  if (w === "t") $("topT").textContent = mdw(DAY.today) + (urgSay("t") ? "　" + urgSay("t") : "");
   ul.scrollTop = top; if (key) { var b = ul.querySelector(key); if (b) b.focus({ preventScroll: true }); }
 }
 function absDraw() {
@@ -4727,28 +4730,37 @@ function typed(w) {
   var v = $("tx" + w).value.replace(/^\s+/, ""), m = w === "k" && /^([0-9０-９]{1,2})(?:\s*番\s*|[\s　]+)(\S.*)$/.exec(v), n = m ? +m[1].normalize("NFKC") : 0;
   return n ? { no: n, t: m[2].trim() } : { no: 0, t: v.trim() };
 }
-/* 〆切の欄。いつも見えていて、足す時にそのまま選べる。行の〆切を押すと、その ToDo の〆切を変える欄になる（EDIT） */
-var EDIT = null, WIDE = { k: "", t: "" } /* 日・曜日を選んでいる途中 */;
+/* 〆切の欄。足す欄の下にいつも見えている。行の〆切の札を押すと、同じ欄がその行のすぐ下に開き、押すとすぐ変わる（EDIT）。欄の名前：k・t＝足す欄、e＝行の下 */
+var EDIT = null, WIDE = { k: "", t: "", e: "" } /* 日・曜日を選んでいる途中 */;
 function item(id) { return DAY && DAY.todo.list.filter(function (x) { return String(x.id) === String(id); })[0]; }
+function editing2(id) { return !!EDIT && !!id && String(EDIT.id) === String(id); }
+function whenHtml(p, at) {
+  var t = DAY.today, kind = WIDE[p] || (!at ? "" : at[0] === "w" ? "w" : at === t ? "0" : at === plus(t, 1) ? "1" : "d");
+  return '<div class="seg" role="group" aria-label="〆切">' +
+    [["", "なし"], ["0", "今日"], ["1", "あす"], ["d", kind === "d" && at && at[0] !== "w" ? md(at) : "日付"], ["w", at[0] === "w" ? "毎週" + DOW[+at[1]] : "毎週"]].map(function (x) { return '<button type="button" data-when="' + x[0] + '" data-p="' + p + '" aria-pressed="' + (x[0] === kind) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    (WIDE[p] === "d" ? '<input type="date" aria-label="〆切の日" data-date="' + p + '" min="' + t + '" value="' + (at[0] === "w" ? "" : at) + '">' : "") +
+    (WIDE[p] === "w" ? '<div class="seg" role="group" aria-label="曜日">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-dow="' + i + '" data-p="' + p + '" aria-pressed="' + (at === "w" + i) + '">' + DOW[i] + "</button>"; }).join("") + "</div>" : "");
+}
+function whenDraw(p) { if (p === "e") pageDraw(EDIT.w); else formDraw(p); }
+function whenBox(p) { return p === "e" ? document.querySelector(".when.ed") : $("when" + p); }
 function formDraw(w) {
-  var v = typed(w), box = $("when" + w), t = DAY && DAY.today, o = EDIT && EDIT.w === w ? item(EDIT.id) : null, at = o ? o.due || "" : WHEN[w];
-  $("add" + w).disabled = !v.t || !DAY; box.hidden = !DAY; if (box.hidden) return;
-  var kind = WIDE[w] || (!at ? "" : at[0] === "w" ? "w" : at === t ? "0" : at === plus(t, 1) ? "1" : "d"), a = document.activeElement, key = a && box.contains(a) && a.dataset.when;
-  box.className = "when" + (o ? " ed" : "");
-  box.innerHTML = "<b>" + CAL + (o ? "「" + esc(o.t) + "」の〆切" : "〆切") + '</b><div class="seg" role="group" aria-label="〆切">' +
-    [["", "なし"], ["0", "今日"], ["1", "あす"], ["d", kind === "d" && at && at[0] !== "w" ? md(at) : "日付"], ["w", at[0] === "w" ? "毎週" + DOW[+at[1]] : "毎週"]].map(function (x) { return '<button type="button" data-when="' + x[0] + '" data-p="' + w + '" aria-pressed="' + (x[0] === kind) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
-    (WIDE[w] === "d" ? '<input type="date" aria-label="〆切の日" data-date="' + w + '" min="' + t + '" value="' + (at[0] === "w" ? "" : at) + '">' : "") +
-    (WIDE[w] === "w" ? '<div class="seg" role="group" aria-label="曜日">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-dow="' + i + '" data-p="' + w + '" aria-pressed="' + (at === "w" + i) + '">' + DOW[i] + "</button>"; }).join("") + "</div>" : "") +
-    (o ? '<button type="button" class="rm" data-duex aria-label="〆切を変えるのをやめる">✕</button>' : "");
+  var box = $("when" + w), a = document.activeElement, key = a && box.contains(a) && a.dataset.when;
+  $("add" + w).disabled = !typed(w).t || !DAY; box.hidden = !DAY; if (box.hidden) return;
+  box.innerHTML = "<b>" + CAL + "〆切</b>" + whenHtml(w, WHEN[w]);
   if (key !== false && key != null) { var b = box.querySelector('[data-when="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
 }
-/* 〆切を決める。EDIT の時はその ToDo へすぐ保存し、そうでなければ、次に足す ToDo に付ける */
-function setDue(w, v) {
-  WIDE[w] = "";
-  var o = EDIT && EDIT.w === w ? item(EDIT.id) : null;
-  if (!o) { WHEN[w] = v; formDraw(w); return; }
-  var had = o.due || "", id = o.id; EDIT = null; o.due = v; dayTook(DAY); formDraw(w);
-  var b = document.querySelector('#pg' + w + ' [data-due="' + id + '"]'); if (b) b.focus({ preventScroll: true });
+/* 行の下の欄を開く・閉じる */
+function dueEdit(x) {
+  var was = EDIT; EDIT = x; WIDE.e = ""; if (was && (!x || was.w !== x.w)) pageDraw(was.w); if (x) pageDraw(x.w);
+  var b = x ? whenBox("e").querySelector("[aria-pressed=true]") : was && document.querySelector('[data-due="' + was.id + '"]'); if (b) b.focus({ preventScroll: true });
+  if (x) whenBox("e").scrollIntoView({ block: "nearest" });
+}
+/* 〆切を決める。行の下の欄なら、その ToDo へすぐ保存する。足す欄なら、次に足す ToDo に付ける */
+function setDue(p, v) {
+  WIDE[p] = ""; if (p !== "e") { WHEN[p] = v; formDraw(p); return; }
+  var o = EDIT && item(EDIT.id); if (!o) { EDIT = null; return; }
+  var had = o.due || "", id = o.id; o.due = v; dueEdit(null); dayTook(DAY);
+  var b = document.querySelector('[data-due="' + id + '"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); } /* 並びが変わっても、見失わない */
   if (had !== v) send("apiTodo", [{ id: id, due: v }], function () { var x = item(id); if (x) x.due = had; });
 }
 var sayT;
@@ -4764,7 +4776,7 @@ function turn(w, quiet) {
 }
 var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */
 function todo(w, abs) {
-  EDIT = null; WIDE = { k: "", t: "" };
+  EDIT = null; WIDE = { k: "", t: "", e: "" };
   if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
@@ -4840,10 +4852,9 @@ $("todo").addEventListener("click", function (e) {
     if (d.drop) { DAY.todo.list = all.filter(function (x) { return x !== o; }); dayTook(DAY); send("apiTodo", [{ id: o.id, drop: 1 }], function () { DAY.todo.list = all; }); }
     else { var had = o.done; if (had) delete o.done; else o.done = DAY.today; dayTook(DAY); send("apiTodo", [{ id: o.id, done: !had }], function () { if (had) o.done = had; else delete o.done; }); }
   }
-  else if (d.due) { var x2 = item(d.due); if (!x2 || /^tmp/.test(d.due)) return; EDIT = EDIT && String(EDIT.id) === d.due ? null : { id: x2.id, w: x2.w }; WIDE[x2.w] = ""; formDraw(x2.w); if (EDIT) $("when" + x2.w).querySelector("[aria-pressed=true]").focus({ preventScroll: true }); }
-  else if ("duex" in d) { var e2 = EDIT; EDIT = null; WIDE[e2.w] = ""; formDraw(e2.w); }
+  else if (d.due) { var x2 = item(d.due); if (!x2 || /^tmp/.test(d.due)) return; dueEdit(editing2(d.due) ? null : { id: x2.id, w: x2.w }); }
   else if (d.when !== undefined) {
-    if (d.when === "d" || d.when === "w") { WIDE[d.p] = d.when; formDraw(d.p); var q = $("when" + d.p).querySelector("input"); if (q) { q.focus({ preventScroll: true }); try { q.showPicker(); } catch (x) {} } }
+    if (d.when === "d" || d.when === "w") { WIDE[d.p] = d.when; whenDraw(d.p); var q = whenBox(d.p).querySelector("input") || whenBox(d.p).querySelector("[data-dow]"); if (q) { q.focus({ preventScroll: true }); try { if (q.showPicker) q.showPicker(); } catch (x) {} } }
     else setDue(d.p, d.when === "0" ? DAY.today : d.when === "1" ? plus(DAY.today, 1) : "");
   }
   else if (d.dow) setDue(d.p, "w" + d.dow);
@@ -5277,7 +5288,7 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
-  if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); if (!$("todo").hidden) $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
+  if (LATER) $("pickx").click(); else if (EDIT && !$("todo").hidden && $("pick").hidden) dueEdit(null); else if (!$("pick").hidden) { pick(false); if (!$("todo").hidden) $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
   else if (!$("ros").hidden) { roster(false); $("cfg").focus(); } else if (!$("apps").hidden) { manage(false); $("cfg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });

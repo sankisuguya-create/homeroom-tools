@@ -13,7 +13,7 @@ function due(v) {
   if (!v) return ["", 0, "9"];
   var t = DAY.today, d = v[0] === "w" ? plus(t, +v[1] - (dayOf(t) || 7)) : v, n = Math.round((Date.parse(d) - Date.parse(t)) / 864e5);
   if (v[0] === "w") return ["毎週" + DOW[+v[1]], n <= 0 ? 2 : n <= 1 ? 1 : 0, d];
-  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日 " + mdw(v) : mdw(v) + "まで", n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
+  return [n < 0 ? md(v) + " 過ぎた" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
 }
 function away(n) { return (DAY.abs || []).indexOf(n) >= 0; }
 /* 1ページ分の行。c＝残りに数えるか */
@@ -78,8 +78,8 @@ function row(o) {
   var u = o.done ? 0 : o.now || 0;
   return '<li class="u' + u + '"><button type="button" class="it' + (o.off || o.done ? " off" : "") + (o.done ? " done" : "") + '" ' + o.at + (o.box ? ' role="checkbox" aria-checked="' + !!o.done + '"' : "") + ">" +
     (o.box ? '<span class="bx" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>' : '<span class="ln" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></span>') +
-    '<span class="t"><span class="tx">' + esc(o.t) + "</span>" + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.e && !o.id ? "<em>" + esc(o.e) + "</em>" : "") + "</button>" +
-    (o.id ? '<button type="button" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える">' + (o.e ? "<em>" + esc(o.e) + "</em>" : CAL) + '</button><button type="button" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + "</li>";
+    '<span class="t"><span class="tx">' + esc(o.t) + "</span>" + (o.s ? "<small>" + esc(o.s) + "</small>" : "") + "</span>" + (o.e && !o.id ? "<em>" + CAL + esc(o.e) + "</em>" : "") + "</button>" +
+    (o.id ? '<button type="button" class="du" data-due="' + o.id + '" aria-label="' + esc(o.t) + "の〆切" + (o.e ? "　" + esc(o.e) : "") + 'を変える" title="〆切を変える" aria-expanded="' + editing2(o.id) + '"><em' + (o.e ? "" : ' class="no"') + ">" + CAL + (o.e ? esc(o.e) : "〆切") + '</em></button><button type="button" class="rm" data-drop="' + o.id + '" aria-label="' + esc(o.t) + 'を消す">✕</button>' : "") + (editing2(o.id) ? '<div class="when ed">' + whenHtml("e", item(o.id).due || "") + "</div>" : "") + "</li>";
 }
 function pageDraw(w) {
   var ul = $("pg" + w).querySelector("ul"), top = ul.scrollTop, a = document.activeElement, key = a && ul.contains(a) && ["ret", "todo", "jump", "due"].map(function (x) { return a.dataset[x] ? "[data-" + x + '="' + a.dataset[x] + '"]' : ""; }).join("");
@@ -87,6 +87,7 @@ function pageDraw(w) {
   if (!DAY) { ul.innerHTML = '<li class="none">読み込み中<span class="ldots" aria-hidden="true"></span></li>'; return; }
   var v = lines(w), miss = w === "k" && (!DAY.sheet || DAY.err);
   ul.innerHTML = (miss ? '<li class="none">' + esc(DAY.err || "宿題チェックの、記録のスプレッドシートのURLを登録すると、宿題・提出物・欠席の ToDo が自動で出ます") + (DAY.sheet ? "" : '<button type="button" data-edit="hw">登録する</button>') + "</li>" : "") + v.map(row).join("") + (!v.length && !miss ? '<li class="none">いまは、ありません</li>' : "");
+  if (w === "t") $("topT").textContent = mdw(DAY.today) + (urgSay("t") ? "　" + urgSay("t") : "");
   ul.scrollTop = top; if (key) { var b = ul.querySelector(key); if (b) b.focus({ preventScroll: true }); }
 }
 function absDraw() {
@@ -123,28 +124,37 @@ function typed(w) {
   var v = $("tx" + w).value.replace(/^\s+/, ""), m = w === "k" && /^([0-9０-９]{1,2})(?:\s*番\s*|[\s　]+)(\S.*)$/.exec(v), n = m ? +m[1].normalize("NFKC") : 0;
   return n ? { no: n, t: m[2].trim() } : { no: 0, t: v.trim() };
 }
-/* 〆切の欄。いつも見えていて、足す時にそのまま選べる。行の〆切を押すと、その ToDo の〆切を変える欄になる（EDIT） */
-var EDIT = null, WIDE = { k: "", t: "" } /* 日・曜日を選んでいる途中 */;
+/* 〆切の欄。足す欄の下にいつも見えている。行の〆切の札を押すと、同じ欄がその行のすぐ下に開き、押すとすぐ変わる（EDIT）。欄の名前：k・t＝足す欄、e＝行の下 */
+var EDIT = null, WIDE = { k: "", t: "", e: "" } /* 日・曜日を選んでいる途中 */;
 function item(id) { return DAY && DAY.todo.list.filter(function (x) { return String(x.id) === String(id); })[0]; }
+function editing2(id) { return !!EDIT && !!id && String(EDIT.id) === String(id); }
+function whenHtml(p, at) {
+  var t = DAY.today, kind = WIDE[p] || (!at ? "" : at[0] === "w" ? "w" : at === t ? "0" : at === plus(t, 1) ? "1" : "d");
+  return '<div class="seg" role="group" aria-label="〆切">' +
+    [["", "なし"], ["0", "今日"], ["1", "あす"], ["d", kind === "d" && at && at[0] !== "w" ? md(at) : "日付"], ["w", at[0] === "w" ? "毎週" + DOW[+at[1]] : "毎週"]].map(function (x) { return '<button type="button" data-when="' + x[0] + '" data-p="' + p + '" aria-pressed="' + (x[0] === kind) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+    (WIDE[p] === "d" ? '<input type="date" aria-label="〆切の日" data-date="' + p + '" min="' + t + '" value="' + (at[0] === "w" ? "" : at) + '">' : "") +
+    (WIDE[p] === "w" ? '<div class="seg" role="group" aria-label="曜日">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-dow="' + i + '" data-p="' + p + '" aria-pressed="' + (at === "w" + i) + '">' + DOW[i] + "</button>"; }).join("") + "</div>" : "");
+}
+function whenDraw(p) { if (p === "e") pageDraw(EDIT.w); else formDraw(p); }
+function whenBox(p) { return p === "e" ? document.querySelector(".when.ed") : $("when" + p); }
 function formDraw(w) {
-  var v = typed(w), box = $("when" + w), t = DAY && DAY.today, o = EDIT && EDIT.w === w ? item(EDIT.id) : null, at = o ? o.due || "" : WHEN[w];
-  $("add" + w).disabled = !v.t || !DAY; box.hidden = !DAY; if (box.hidden) return;
-  var kind = WIDE[w] || (!at ? "" : at[0] === "w" ? "w" : at === t ? "0" : at === plus(t, 1) ? "1" : "d"), a = document.activeElement, key = a && box.contains(a) && a.dataset.when;
-  box.className = "when" + (o ? " ed" : "");
-  box.innerHTML = "<b>" + CAL + (o ? "「" + esc(o.t) + "」の〆切" : "〆切") + '</b><div class="seg" role="group" aria-label="〆切">' +
-    [["", "なし"], ["0", "今日"], ["1", "あす"], ["d", kind === "d" && at && at[0] !== "w" ? md(at) : "日付"], ["w", at[0] === "w" ? "毎週" + DOW[+at[1]] : "毎週"]].map(function (x) { return '<button type="button" data-when="' + x[0] + '" data-p="' + w + '" aria-pressed="' + (x[0] === kind) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
-    (WIDE[w] === "d" ? '<input type="date" aria-label="〆切の日" data-date="' + w + '" min="' + t + '" value="' + (at[0] === "w" ? "" : at) + '">' : "") +
-    (WIDE[w] === "w" ? '<div class="seg" role="group" aria-label="曜日">' + [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" data-dow="' + i + '" data-p="' + w + '" aria-pressed="' + (at === "w" + i) + '">' + DOW[i] + "</button>"; }).join("") + "</div>" : "") +
-    (o ? '<button type="button" class="rm" data-duex aria-label="〆切を変えるのをやめる">✕</button>' : "");
+  var box = $("when" + w), a = document.activeElement, key = a && box.contains(a) && a.dataset.when;
+  $("add" + w).disabled = !typed(w).t || !DAY; box.hidden = !DAY; if (box.hidden) return;
+  box.innerHTML = "<b>" + CAL + "〆切</b>" + whenHtml(w, WHEN[w]);
   if (key !== false && key != null) { var b = box.querySelector('[data-when="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
 }
-/* 〆切を決める。EDIT の時はその ToDo へすぐ保存し、そうでなければ、次に足す ToDo に付ける */
-function setDue(w, v) {
-  WIDE[w] = "";
-  var o = EDIT && EDIT.w === w ? item(EDIT.id) : null;
-  if (!o) { WHEN[w] = v; formDraw(w); return; }
-  var had = o.due || "", id = o.id; EDIT = null; o.due = v; dayTook(DAY); formDraw(w);
-  var b = document.querySelector('#pg' + w + ' [data-due="' + id + '"]'); if (b) b.focus({ preventScroll: true });
+/* 行の下の欄を開く・閉じる */
+function dueEdit(x) {
+  var was = EDIT; EDIT = x; WIDE.e = ""; if (was && (!x || was.w !== x.w)) pageDraw(was.w); if (x) pageDraw(x.w);
+  var b = x ? whenBox("e").querySelector("[aria-pressed=true]") : was && document.querySelector('[data-due="' + was.id + '"]'); if (b) b.focus({ preventScroll: true });
+  if (x) whenBox("e").scrollIntoView({ block: "nearest" });
+}
+/* 〆切を決める。行の下の欄なら、その ToDo へすぐ保存する。足す欄なら、次に足す ToDo に付ける */
+function setDue(p, v) {
+  WIDE[p] = ""; if (p !== "e") { WHEN[p] = v; formDraw(p); return; }
+  var o = EDIT && item(EDIT.id); if (!o) { EDIT = null; return; }
+  var had = o.due || "", id = o.id; o.due = v; dueEdit(null); dayTook(DAY);
+  var b = document.querySelector('[data-due="' + id + '"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); } /* 並びが変わっても、見失わない */
   if (had !== v) send("apiTodo", [{ id: id, due: v }], function () { var x = item(id); if (x) x.due = had; });
 }
 var sayT;
@@ -160,7 +170,7 @@ function turn(w, quiet) {
 }
 var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */
 function todo(w, abs) {
-  EDIT = null; WIDE = { k: "", t: "" };
+  EDIT = null; WIDE = { k: "", t: "", e: "" };
   if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; render(); go(); $("cfg").focus({ preventScroll: true }); return; }
   panel(false); manage(false); roster(false); table(false);
   $("todo").hidden = false; say(""); turn(w, true);
@@ -236,10 +246,9 @@ $("todo").addEventListener("click", function (e) {
     if (d.drop) { DAY.todo.list = all.filter(function (x) { return x !== o; }); dayTook(DAY); send("apiTodo", [{ id: o.id, drop: 1 }], function () { DAY.todo.list = all; }); }
     else { var had = o.done; if (had) delete o.done; else o.done = DAY.today; dayTook(DAY); send("apiTodo", [{ id: o.id, done: !had }], function () { if (had) o.done = had; else delete o.done; }); }
   }
-  else if (d.due) { var x2 = item(d.due); if (!x2 || /^tmp/.test(d.due)) return; EDIT = EDIT && String(EDIT.id) === d.due ? null : { id: x2.id, w: x2.w }; WIDE[x2.w] = ""; formDraw(x2.w); if (EDIT) $("when" + x2.w).querySelector("[aria-pressed=true]").focus({ preventScroll: true }); }
-  else if ("duex" in d) { var e2 = EDIT; EDIT = null; WIDE[e2.w] = ""; formDraw(e2.w); }
+  else if (d.due) { var x2 = item(d.due); if (!x2 || /^tmp/.test(d.due)) return; dueEdit(editing2(d.due) ? null : { id: x2.id, w: x2.w }); }
   else if (d.when !== undefined) {
-    if (d.when === "d" || d.when === "w") { WIDE[d.p] = d.when; formDraw(d.p); var q = $("when" + d.p).querySelector("input"); if (q) { q.focus({ preventScroll: true }); try { q.showPicker(); } catch (x) {} } }
+    if (d.when === "d" || d.when === "w") { WIDE[d.p] = d.when; whenDraw(d.p); var q = whenBox(d.p).querySelector("input") || whenBox(d.p).querySelector("[data-dow]"); if (q) { q.focus({ preventScroll: true }); try { if (q.showPicker) q.showPicker(); } catch (x) {} } }
     else setDue(d.p, d.when === "0" ? DAY.today : d.when === "1" ? plus(DAY.today, 1) : "");
   }
   else if (d.dow) setDue(d.p, "w" + d.dow);

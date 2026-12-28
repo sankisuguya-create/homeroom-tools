@@ -208,7 +208,7 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape") return;
   if (arr) { arrangeEsc(); return; }
-  if (LATER) $("pickx").click(); else if (!$("pick").hidden) { pick(false); if (!$("todo").hidden) $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
+  if (LATER) $("pickx").click(); else if (EDIT && !$("todo").hidden && $("pick").hidden) dueEdit(null); else if (!$("pick").hidden) { pick(false); if (!$("todo").hidden) $("absgo").focus(); } else if (!$("todo").hidden) todo(""); else if (!$("tt").hidden) table(false);
   else if (!$("ros").hidden) { roster(false); $("cfg").focus(); } else if (!$("apps").hidden) { manage(false); $("cfg").focus(); } else if (!$("panel").hidden) { panel(false); $("cfg").focus(); } else if (sel) home(); else if (BACK) flip(false);
 });
 $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n || null; hot = null; kb = true; lift(); go(); });

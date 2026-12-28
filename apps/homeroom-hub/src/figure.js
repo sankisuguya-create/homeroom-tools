@@ -786,7 +786,7 @@ function stat(l) {
     : l.seat
       ? seatSay(l)
     : l.a === "abs" && l.st === "done"
-      ? why("abs")
+      ? (unseen() ? "まだ確かめていません" : DAY.abs && DAY.abs.length ? DAY.abs.length + "人" : "なし")
     : l.how === "plan"
       ? "まだ作っていません"
       : l.how === "hand"
