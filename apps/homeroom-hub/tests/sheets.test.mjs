@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8'), S = JSON.parse(read('../sheets.json'));
 const NOTE = n => read('../../note-assessment/src/' + n), SOC = read('../../sociometry/src/Code.gs');
-const HUB = Object.fromEntries(['read', 'roster', 'move', 'seat'].map(n => [n, read(`../src/server/${n}.gs`).replace(/\/\*[\s\S]*?\*\//g, '')]));
+const HUB = Object.fromEntries(['read', 'roster', 'move', 'seat', 'mate'].map(n => [n, read(`../src/server/${n}.gs`).replace(/\/\*[\s\S]*?\*\//g, '')]));
 const pick = (src, re) => { const m = src.match(re); assert.ok(m, '定義が見つからない：' + re); return vm.runInNewContext('(' + m[1] + ')'); };
 const same = (a, b, what) => assert.equal(JSON.stringify(a), JSON.stringify(b), what + ' の形が変わっています。先に校務盤（src/server）を新しい形に対応させ、sheets.json と links.json の番号を直してください');
 const head = (real, want, what) => same((real || []).slice(0, want.length), want, what);
@@ -27,7 +27,7 @@ test('人間関係分析：本物のシートの見出しと合っている', ()
   const made = pick(HUB.roster, /var SOC = (\{.*\});/); for (const k in made) same(made[k], S.soc[k], '校務盤が作る「' + k + '」');
 });
 test('校務盤が使うシートは、全部 sheets.json に載っている', () => {
-  const all = new Set(Object.values(S).flatMap(o => typeof o === 'object' ? Object.keys(o) : [])), own = new Set(['ハブ連携', '運用ログ']), used = new Set();
+  const all = new Set(Object.values(S).flatMap(o => typeof o === 'object' ? Object.keys(o) : [])), own = new Set(['ハブ連携', '運用ログ', 'facts', 'catalog' /* 学習BASE。見出しの名前で読み、無ければ止まる。約束は向こうの links.json と試験 */]), used = new Set();
   for (const src of Object.values(HUB)) {
     for (const m of src.matchAll(/(?:tab\(\w+, *|sheet\(|getSheetByName\()"([^"]+)"/g)) used.add(m[1].replace(/_$/, ''));
     for (const m of src.matchAll(/(?:need\(|edit\(|keep: |must: |empty: )(\[[^\]]*\])/g)) JSON.parse(m[1]).forEach(n => used.add(n));

@@ -550,7 +550,7 @@ var SeatEngine = (function () {
   }
 
   /* 材料から計算の形を作る。
-     input = { tpl, kids:[番号], sep:[[a,b,種類]], clique:[[番号…]], wants:{番号:[番号…]}, front:[番号], sex:{番号:'M'|'F'},
+     input = { tpl, kids:[番号], sep:[[a,b,種類]], clique:[[番号…]], wants:{番号:[番号…]}, mutual:[[a,b,1＝選び合った・0.5＝片方が未回答で分からない]], front:[番号], sex:{番号:'M'|'F'},
                useSex, rounds:[{cells:[[n,班,x,y]]}]（新しい順・全部の回）, fixed:{机:番号} } */
   // 条件の強さ：0なし・1弱・2中・3強・4必ず（言葉は CSS のクラス分けとそろえる）。base＝中の時の重さ。must＝「必ず」を選べる。css＝CSS から取り込んだ時だけ使う
   var LV = [0, 0.4, 1, 2.5], LEVELS = ['なし', '弱', '中', '強', '必ず'];
@@ -560,6 +560,7 @@ var SeatEngine = (function () {
     { k: 'front', label: '前の方の席にする', d: 4, base: 60, must: 1 },
     { k: 'tall', label: '背の高い児童が、前をふさがない', d: 2, base: 10 },
     { k: 'hist', label: '初めての組を同じ班・隣にする', d: 2, base: 12 },
+    { k: 'mix', label: '選び合っていない2人を同じ班・隣にする', d: 0, base: 12 },   // 初めは「なし」（試しに入れた条件。docs/design.md）
     { k: 'want', label: '孤立しやすい児童の班に、挙げた相手', d: 2, base: 25 },
     { k: 'clique', label: '閉じたグループを分ける', d: 2, base: 15 },
     { k: 'sex', label: '男女を混ぜる', d: 2, base: 3 },
@@ -597,6 +598,18 @@ var SeatEngine = (function () {
         if (same && Math.abs(dd - W) <= 3) { HS[u] += wt.hist * f; HS[v] = HS[u]; metS[u] = metS[v] = 1; }   // 隣は机の幅ちょうど（前後は72、斜めは約108）
       }
     });
+    /* 選び合っていない2人を同じ班に：選び合った2人が同じ班・隣にいる時に費用をかける（裏返し）。
+       別の班で近いだけなら費用は無い。選び合った相手がだれも近く（同じ班か、通路を挟んだ席）にいない児童には、逆に費用をかける＝班では新しい相手、近くには話せる相手 */
+    var MX = new Float64Array(N * N), mate = [], mut = [];
+    if (wt.mix) {
+      var pal = {};
+      (inp.mutual || []).forEach(function (p) {
+        var x = idx[p[0]], y = idx[p[1]]; if (x == null || y == null || sepK[Math.min(p[0], p[1]) + '-' + Math.max(p[0], p[1])]) return;
+        MX[x * N + y] = MX[y * N + x] = wt.mix * p[2]; if (p[2] < 1) return;
+        mut.push(p); (pal[x] = pal[x] || []).push(y); (pal[y] = pal[y] || []).push(x);
+      });
+      Object.keys(pal).forEach(function (k) { mate.push([+k, pal[k]]); });
+    }
     var wants = [];
     inp.kids.forEach(function (n, k) {
       var w = ((inp.wants || {})[n] || []).filter(function (x) { return idx[x] != null && !sepK[Math.min(n, x) + '-' + Math.max(n, x)]; }).map(function (x) { return idx[x]; });
@@ -615,7 +628,7 @@ var SeatEngine = (function () {
       if (key === 'k3' && wt.k3) for (var a = 0; a < N; a++) for (var b = a + 1; b < N; b++) if (v[a] && v[b]) add(inp.kids[a], inp.kids[b], wt.k3 * (v[a] + v[b]) / 2);
     });
     var smart = null, weak = null; inp.kids.forEach(function (n, k) { if (!css[n]) return; if (css[n].k7) { smart = smart || new Uint8Array(N); smart[k] = 1; } if (css[n].k1) { weak = weak || new Uint8Array(N); weak[k] = 1; } });
-    return { soft: soft, tall: tall, useTall: anyTall && wt.tall > 0, HB: HB, HS: HS, metB: metB, metS: metS, past: (inp.rounds || []).length, L: L, wt: wt, att: att, smart: wt.k1 && wt.k7 && smart && weak ? smart : null, weak: weak, N: N, kids: inp.kids.slice(), idx: idx, nr: prep(inp.tpl), PW: PW, wants: wants, front: front,
+    return { soft: soft, tall: tall, useTall: anyTall && wt.tall > 0, MX: MX, mate: mate, mut: mut, HB: HB, HS: HS, metB: metB, metS: metS, past: (inp.rounds || []).length, L: L, wt: wt, att: att, smart: wt.k1 && wt.k7 && smart && weak ? smart : null, weak: weak, N: N, kids: inp.kids.slice(), idx: idx, nr: prep(inp.tpl), PW: PW, wants: wants, front: front,
       sex: sex, mfOn: sexSeats(inp.tpl).some(Boolean), useSex: !!inp.useSex && wt.sex > 0, sepK: sepK, sep: sep, clique: inp.clique || [], hist: hist, fixed: inp.fixed || {} };
   }
 
@@ -624,12 +637,18 @@ var SeatEngine = (function () {
     var c = 0, nr = m.nr, S = nr.S, P = nr.pairs, N = m.N, i, k;
     for (i = 0; i < P.length; i++) { var a = seat[P[i][0]], b = seat[P[i][1]]; if (a >= 0 && b >= 0) {
       var ab = a * N + b, near = P[i][2]; c += near * m.PW[ab];
+      if (near >= 1) c += near * m.MX[ab];
       if (near >= 1) c += near > 1 ? m.HB[ab] + m.HS[ab] : m.HB[ab]; else c += 0.15 * m.HB[ab];   // 同じ班だった組が、通路を挟んで近いだけなら軽く
     } }
     for (i = 0; i < m.wants.length; i++) {
       var me = pos[m.wants[i][0]], top = 0, w = m.wants[i][1];
       for (k = 0; k < w.length; k++) top = Math.max(top, nr.m[me * S + pos[w[k]]]);
       if (top < 1) c += m.wt.want * (top > 0 ? 0.4 : 1);   // 同じ班なら満たす。別の班で近いだけなら一部だけ
+    }
+    for (i = 0; i < m.mate.length; i++) {
+      var mp = pos[m.mate[i][0]], ml = m.mate[i][1], any = false;
+      for (k = 0; k < ml.length && !any; k++) any = nr.m[mp * S + pos[ml[k]]] > 0;
+      if (!any) c += m.wt.mix * 1.5;
     }
     for (k = 0; k < N; k++) if (m.front[k] && nr.tr[pos[k]] >= 2) c += m.wt.front;
     if (m.L.front) for (k = 0; k < N; k++) if (m.soft[k] && nr.tr[pos[k]] >= 2) c += 30;   // 視力「できれば前」
@@ -739,6 +758,11 @@ var SeatEngine = (function () {
     if (cq) put('clique', '閉じたグループの2人が同じ班：' + cq + '組');
     var hs = L.hist ? m.hist.filter(function (p) { return sameB(p[0], p[1]); }) : [];
     if (hs.length) put('hist', '前回も同じ班：' + hs.length + '組（' + hs.slice(0, 3).map(function (p) { return lab(p[0]) + '・' + lab(p[1]); }).join('、') + (hs.length > 3 ? '…' : '') + '）');
+    if (L.mix) {   // 名前は出さず、数だけ（画面が投影されていることがある）
+      var mx = m.mut.filter(function (p) { return sameB(p[0], p[1]); }).length, al = m.mate.filter(function (w) { return !w[1].some(function (k) { return nearN(m.kids[w[0]], m.kids[k]) > 0; }); });
+      if (mx) put('mix', '選び合っている2人が同じ班：' + mx + '組（全部で' + m.mut.length + '組）');
+      if (al.length) { put('mix', '選び合った相手が、近くにいない児童：' + al.length + '人'); al.forEach(function (w) { bad[m.kids[w[0]]] = 1; }); }
+    }
     if (m.useSex) {
       var sum = {}, uneven = 0;
       seats.forEach(function (n, i) { if (!n) return; var s = m.sex[m.idx[n]]; if (s) sum[nr.block[i]] = (sum[nr.block[i]] || 0) + s; });
@@ -762,7 +786,7 @@ var SeatEngine = (function () {
       }
     });
     // 守れた条件（材料のあるものだけ）
-    var has = { sep: m.sep.some(function (p) { return p[3] === 'sep'; }), far: m.sep.some(function (p) { return p[3] === 'far'; }), front: m.front.some(function (v) { return v; }), tall: m.useTall, hist: m.hist.length, want: m.wants.length, clique: m.clique.length, sex: m.useSex };
+    var has = { sep: m.sep.some(function (p) { return p[3] === 'sep'; }), far: m.sep.some(function (p) { return p[3] === 'far'; }), front: m.front.some(function (v) { return v; }), tall: m.useTall, hist: m.hist.length, want: m.wants.length, mix: m.mut.length, clique: m.clique.length, sex: m.useSex };
     m.att.forEach(function (A) { has[A.k] = true; });
     ITEMS.forEach(function (it) { if (L[it.k] && has[it.k] && !out.some(function (o) { return o.k === it.k; })) good.push(it.label); });
     // 初めての組：これまでの記録で、同じ班・隣に一度もなっていない組の数
@@ -950,7 +974,7 @@ var SeatView = (function () {
     return id ? rs.filter(function (r) { return r.id < id; }) : rs;
   }
   function inputFor(p) {
-    return { tpl: p.tpl, kids: kidsOf(), sep: CTX.sep, clique: CTX.clique, wants: CTX.wants, front: (CTX.seats && CTX.seats.front) || [], traits: traits(),
+    return { tpl: p.tpl, kids: kidsOf(), sep: CTX.sep, clique: CTX.clique, wants: CTX.wants, mutual: CTX.mutual, front: (CTX.seats && CTX.seats.front) || [], traits: traits(),
       w: ST.w, css: CD ? CD.data : null, far: CD ? CD.far : [], sex: sexOf(), useSex: sexKnown(), rounds: roundsFor(p), fixed: p.fixed || {} };
   }
 
@@ -1875,7 +1899,7 @@ var SeatView = (function () {
     setInterval(function () { if (mon && mon.win.closed) mon = null; }, 1000);
   }
 
-  /* ctx = { term, kids:[{n,name,short}], sex:{番号:'M'|'F'}, sep:[[a,b,種類]], clique:[[…]], wants:{番号:[…]}, seats:{rounds,front,tpls},
+  /* ctx = { term, kids:[{n,name,short}], sex:{番号:'M'|'F'}, sep:[[a,b,種類]], clique:[[…]], wants:{番号:[…]}, mutual:[[a,b,強さ]], seats:{rounds,front,tpls},
              save(plan), drop(id), setTraits(rows), saveTpl(name, json) } */
   function mount(ctx) {
     CTX = ctx; CTX.byN = {}; CTX.frontSet = {}; CTX.all = ctx.kids;

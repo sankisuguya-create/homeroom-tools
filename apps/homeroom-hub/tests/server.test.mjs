@@ -592,3 +592,29 @@ test('祝日・長い休み・例外の決まりは、宿題チェックと同�
   const c = createContext({}); runInContext(readFileSync(HWD, 'utf8') + ';this.D = Domain;', c); const H = makeGas(code).ctx, off = ['2027-06-01'], on = ['2026-05-16', '2026-08-06', '2026-11-03'], cal = H.HubDay.calOf({ '臨時の休み': '20270601', '臨時の登校日': '20260516 20260806 20261103' }), rule = { breaks: c.D.OPEN.breaks, on, off }; let n = 0;
   for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2036, 0, 1); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay() % 6 === 0; assert.equal(w || H.HubDay.rest(d), w || c.D.isHoliday(d), d); assert.equal(H.HubDay.shut(d, cal), !!c.D.dayShut(d, rule), d); n++; } assert.ok(n > 3600);
 });
+
+/* ---- グループ分けの材料 ---- */
+const BASE_HEAD = ['week', 'lid', 'grade', 'cls', 'no', 'app', 'skill', 'n', 'ok', 'tn', 'sl', 'sl2', 'mis', 'sess'];
+test('グループ分けの材料：離す・避ける・近づけるを、わけを付けずに番号だけで返す', () => {
+  const soc = socBook(many(6).map(k => [k[0], k[1]]), [['1学期', '6', ''], ['2学期', '6', '']], [['1学期', '5', '6'], ['1学期', '6', '5'], ['2学期', '1', '2'], ['2学期', '2', '1'], ['2学期', '3', '1'], ['2学期', '3', '4'], ['2学期', '4', '']]);
+  const nk = t => { let h = 0x811C9DC5; for (const c of t.normalize('NFKC').replace(/\s+/g, '')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return 'k' + h.toString(36); };
+  soc['観察'] = [['学期', '児童A', '児童B', '種類', '確かさ', 'メモ', '記入日'], ['1学期', '1', '6', '犬猿', '', '', ''], ['2学期', '3', '4', '犬猿', '', 'ないしょ', ''], ['2学期', '2', '5', 'ついたり離れたり', '', '', ''], ['2学期', '1', '3', '思い', '確か', '', '']];
+  soc['席の取り込み'] = [['児童番号', '照合', '性別', '学力しんどさ', '長欠・不登校傾向', '問題行動', '賢い', '離す（番号）'], ['5', nk(many(6)[4][1]), '', '0', '0', '2', '0', '6'], ['2', 'k別人', '', '0', '0', '0', '0', '6']];
+  soc['席'] = [['回（決めた日時）', 'テンプレート', '児童番号', '班', 'x', 'y'], ...[1, 2, 3].map(n => ['2026/04/10 08:00', '標準', String(n), '0', '0', '0']), ['2026/05/10 08:00', '標準', '1', '0', '0', '0'], ['2026/05/10 08:00', '標準', '4', '0', '0', '0']];
+  const w = world({ soc }), r = plain(w.g.ctx.apiMates());
+  assert.deepEqual(r.far.map(String).sort(), ['3,4', '5,6']); assert.deepEqual(r.near, [[3, 1]]); // 3番は1番と4番を挙げ、4番は離す相手。番号の替わった2番の「離す」は当てない
+  assert.deepEqual(r.soft.map(String).sort(), ['1,2,1.45', '1,3,0.75', '1,4,1', '2,3,0.75']); assert.deepEqual(r.n, { far: 2, seat: 2, ask: true });
+  assert.ok(!/犬猿|相互|ないしょ|児童|組子|[ぁ-ん]/.test(JSON.stringify(r))); assert.deepEqual(w.g.wrote, []); assert.ok(!Object.values(w.g.props).some(v => /"far"|"near"/.test(v)));
+  assert.match(plain(makeGas(code).ctx.apiMates()).why, /未登録/); const v = world({ soc: socBook([]) }); v.b.soc.$name = '人間関係 2025年度'; assert.match(plain(v.g.ctx.apiMates()).why, /2025年度/);
+});
+test('学習BASEの材料：自分の学級の直近4週だけを見て、難しい技能に進んだ児童を低く見ない', () => {
+  const rows = [], add = (week, no, skill, n, ok, cls = '1') => rows.push([week, 'L' + no, '5', cls, String(no), 'tamath', skill, String(n), String(ok), '', '', '', '{}', '1']);
+  for (let n = 1; n <= 8; n++) add('2026-03-30', n, 'a', 20, 0); // 古い週
+  for (let n = 1; n <= 8; n++) add('2026-05-11', n, 'a', 20, n === 1 ? 20 : n === 8 ? 8 : 16);
+  for (let n = 1; n <= 5; n++) add('2026-05-11', n, 'b', 20, n === 1 ? 16 : 10); // 難しい技能。1番は学級の中では高い
+  add('2026-05-11', 9, 'a', 20, 0, '2');
+  const base = { facts_2026: [BASE_HEAD, ...rows], catalog: [['app', 'version', 'title', 'updated', 'json'], ['tamath', '1', '算数', '', JSON.stringify({ title: '算数タイムアタック', skills: [{ key: 'a', label: 'たし算' }, { key: 'b', label: '分数' }] })]] };
+  const at = (b, ros) => world({ base: b }, { roster: JSON.stringify({ v: 'a', fy: 2026, grade: 5, cls: 1, at: '', rows: many(8), sent: {}, ...ros }) }), r = plain(at(base).g.ctx.apiSkills()); assert.ok(r.list, r.why);
+  assert.deepEqual(r.list.map(x => x.t), ['算数タイムアタック', 'たし算', '分数']); const all = r.list[0]; assert.equal(Math.max(...Object.values(all.lv)), all.lv[1]); assert.equal(Math.min(...Object.values(all.lv)), all.lv[8]); assert.deepEqual(all.weak[8], ['たし算']); assert.deepEqual(all.weak[2], ['分数']); assert.ok(!all.weak[1] && !all.lv[9]);
+  assert.deepEqual(at(base).g.wrote, []); assert.match(plain(at({}).g.ctx.apiSkills()).why, /集計がまだ/); assert.match(plain(at(base, { cls: 3 }).g.ctx.apiSkills()).why, /足りません/); assert.match(plain(at({ facts_2026: [['week', 'lid']] }).g.ctx.apiSkills()).why, /形が変わって/);
+});

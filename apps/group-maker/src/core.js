@@ -37,12 +37,79 @@
     return { cost: c, apart: a, prev: p };
   }
 
+  /* ---- 目的のある組み方（docs/design.md「目的を選ぶ」） ----
+     aim: { pairs:[[id,id,重み]] 同じ組なら足す, near:[[a,b]] aと同じ組に b のだれか1人もいなければ足す, wNear,
+            level:{id:-2〜2} 組ごとの合計を0に寄せる, weak:{id:[技能]} つまずきの重なる児童を集める } */
+  function ready(ids, apart, aim) {
+    var n = ids.length, at = {}, m = { n: n, w: new Float64Array(n * n), bad: new Uint8Array(n * n), want: [], wNear: aim.wNear == null ? 4 : aim.wNear, lv: null, wk: null };
+    ids.forEach(function (id, i) { at[id] = i; });
+    function each(list, f) { (list || []).forEach(function (p) { var a = at[p[0]], b = at[p[1]]; if (a == null || b == null || a === b) return; f(a * n + b, p); f(b * n + a, p); }); }
+    each(apart, function (k) { m.bad[k] = 1; }); each(aim.pairs, function (k, p) { m.w[k] += p[2]; });
+    var want = {}; (aim.near || []).forEach(function (p) { var a = at[p[0]], b = at[p[1]]; if (a != null && b != null && !m.bad[a * n + b]) (want[a] = want[a] || []).push(b); });
+    m.want = Object.keys(want).map(function (a) { return [+a, want[a]]; });
+    if (aim.level) { m.lv = new Float64Array(n); ids.forEach(function (id, i) { m.lv[i] = aim.level[id] || 0; }); }
+    if (aim.weak) {   // 2人の重なり：1＝同じつまずきがある、2＝どちらもつまずきがあるが重ならない
+      m.wk = new Uint8Array(n * n);
+      for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) { var x = aim.weak[ids[i]], y = aim.weak[ids[j]]; if (x && y && x.length && y.length) m.wk[i * n + j] = m.wk[j * n + i] = x.some(function (s) { return y.indexOf(s) >= 0; }) ? 1 : 2; }
+      m.has = ids.map(function (id) { return !!(aim.weak[id] && aim.weak[id].length); });
+    }
+    return m;
+  }
+  function aimCost(m, gs) {
+    var c = 0, n = m.n, g, i, j, k;
+    for (g = 0; g < gs.length; g++) {
+      var a = gs[g], sum = 0, top = false;
+      for (i = 0; i < a.length; i++) {
+        var pal = false;
+        for (j = 0; j < a.length; j++) if (j !== i) { k = a[i] * n + a[j]; if (j > i) c += (m.bad[k] ? W_APART : 0) + m.w[k] + (m.wk && m.wk[k] === 2 ? 1 : 0); if (m.wk && m.wk[k] === 1) pal = true; }
+        if (m.wk && m.has[a[i]] && !pal) c += 3;                 // つまずきの重なる相手が、組に1人もいない
+        if (m.lv) { sum += m.lv[a[i]]; if (m.lv[a[i]] > 0.3) top = true; }
+      }
+      if (m.lv) c += 4 * sum * sum / a.length + (top ? 0 : 6);    // 力の合計をそろえ、教えられる児童を1人は置く
+    }
+    for (i = 0; i < m.want.length; i++) for (g = 0; g < gs.length; g++) if (gs[g].indexOf(m.want[i][0]) >= 0) { if (!m.want[i][1].some(function (b) { return gs[g].indexOf(b) >= 0; })) c += m.wNear; break; }
+    return c;
+  }
+  // 目的のある組み方で、よい案を探す（初めからやり直しながら入れ替える。毎回ちがう案になるよう、出発はくじ）
+  function solve(ids, size, opt) {
+    var rand = opt.rand || Math.random, m = ready(ids, opt.apart, opt.aim), sz = sizes(ids.length, size), best = null, bc = Infinity, i, j, t;
+    for (var rep = 0; rep < 5; rep++) {
+      var a = ids.map(function (_, k) { return k; }), s = sz.slice(), gs = [], at = 0;
+      for (i = a.length - 1; i > 0; i--) { j = Math.floor(rand() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+      for (i = s.length - 1; i > 0; i--) { j = Math.floor(rand() * (i + 1)); t = s[i]; s[i] = s[j]; s[j] = t; }
+      s.forEach(function (x) { gs.push(a.slice(at, at + x)); at += x; });
+      var cur = aimCost(m, gs);
+      for (var it = 0; it < 5000 && cur > 0 && gs.length > 1; it++) {
+        var T = 3 * Math.pow(0.02, it / 5000), g1 = Math.floor(rand() * gs.length), g2 = Math.floor(rand() * gs.length); if (g1 === g2) continue;
+        var i1 = Math.floor(rand() * gs[g1].length), i2 = Math.floor(rand() * gs[g2].length);
+        t = gs[g1][i1]; gs[g1][i1] = gs[g2][i2]; gs[g2][i2] = t;
+        var nx = aimCost(m, gs);
+        if (nx <= cur || rand() < Math.exp((cur - nx) / T)) cur = nx; else { gs[g2][i2] = gs[g1][i1]; gs[g1][i1] = t; }
+      }
+      if (cur < bc) { bc = cur; best = gs.map(function (g) { return g.slice(); }); }
+      if (bc <= 0) break;
+    }
+    return { groups: best.map(function (g) { return g.map(function (k) { return ids[k]; }); }), cost: bc };
+  }
+  // 案の見立て（教師の画面だけに出す）。met＝避けたい2人が入った数、low＝上の児童がいない組、share＝組ごとの重なるつまずき
+  function check(groups, aim) {
+    var soft = pairSet((aim.pairs || []).filter(function (p) { return p[2] >= 0.5; })), out = { met: 0, all: 0, low: [], share: [] };
+    groups.forEach(function (g, i) {
+      pairsOf([g]).forEach(function (p) { out.all++; if (soft[key(p[0], p[1])]) out.met++; });
+      if (aim.level && !g.some(function (id) { return aim.level[id] > 0.3; })) out.low.push(i);
+      var n = {}; if (aim.weak) g.forEach(function (id) { (aim.weak[id] || []).forEach(function (s) { n[s] = (n[s] || 0) + 1; }); });
+      out.share.push(Object.keys(n).filter(function (s) { return n[s] > 1; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 2));
+    });
+    return out;
+  }
+
   // ids をランダムに組へ分け、離す組合せ・前回の相手が同じ組にならないよう入れ替えで直す。
   // opt: { apart:[[id,id]], prev:[[id,id]], rand: ()=>[0,1) }
   // 返り値: { groups:[[id]], apart: 守れなかった離す組合せの数, prev: 前回と同じ相手の組の数 }
   function make(ids, size, opt) {
     opt = opt || {};
     var rand = opt.rand || Math.random, apart = pairSet(opt.apart), prev = pairSet(opt.prev);
+    if (opt.aim && ids.length) { var r = solve(ids, size, opt), k0 = cost(r.groups, apart, prev); return { groups: r.groups, apart: k0.apart, prev: k0.prev }; }
     var a = ids.slice();
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rand() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
     var sz = sizes(a.length, size), groups = [], at = 0;
@@ -147,7 +214,7 @@
     return out;
   }
 
-  var api = { MIN: MIN, MAX: MAX, sizes: sizes, make: make, pairsOf: pairsOf, labels: labels, splitName: splitName,
+  var api = { MIN: MIN, MAX: MAX, sizes: sizes, make: make, check: check, pairsOf: pairsOf, labels: labels, splitName: splitName,
     noSpaceCount: noSpaceCount, parseRoster: parseRoster, groupName: groupName, key: key };
   g.GroupCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
