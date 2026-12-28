@@ -5403,27 +5403,42 @@ function redraw() {
   rebuild(); fly(true); if (arr) grid();
   var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
 }
-/* 新しい席があれば届ける。様子を読むたびに確かめ、変わった時だけ描き直す */
+/* 新しい席があれば届ける。様子を読むのと同時に頼み、変わった時だけ描き直す。
+   描き直すのは、様子がそろった後（先に描くと、後の描き直しで「届きました」の光が消える） */
+var seatGot = null;
 function seatSync() {
   if (!Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; })) return;
-  call("apiSeatSync", [], function (r) {
-    if (JSON.stringify(r) === JSON.stringify(BOOT.seat)) return;
-    BOOT.seat = r; redraw();
-    if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; }); /* 光は、届いた時の1回だけ */
-  });
+  call("apiSeatSync", [], function (r) { seatGot = [r]; seatTook(); });
 }
-/* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと */
+function seatTook() {
+  if (reading || !seatGot) return;
+  var r = seatGot[0]; seatGot = null;
+  if (JSON.stringify(r) === JSON.stringify(BOOT.seat)) return;
+  BOOT.seat = r; redraw();
+  if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; }); /* 光は、届いた時の1回だけ */
+}
+/* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと。
+   スプレッドシート1冊ずつを同時に頼む（1回にまとめると、冊数の分だけ順に待つ）。
+   はじめは、届いた冊から出す。読み直しは、全部そろってから替える（新しい冊と前の冊が混ざると、届いている線が一瞬「まだ」になる） */
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
-  var list = Object.keys(NODES).filter(function (i) { return NODES[i].sheet; }).map(function (i) { return { id: i, read: NODES[i].read || (NODES[i].give ? "quiet" : ""), sheet: NODES[i].sheet }; });
+  var books = {}, next = {}, first = !Object.keys(STATUS).length, at = "", bad = "", left;
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give ? "quiet" : ""), sheet: n.sheet }); });
   dayRead();
-  if (!list.length) { $("now").hidden = true; return; }
+  left = Object.keys(books).length; if (!left) { $("now").hidden = true; return; }
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます");
-  call("apiStatus", [list], function (r) {
-    reading = false; readAt = Date.now(); STATUS = r.apps || {};
-    redraw(); seatSync();
-    $("now").textContent = r.at + " の様子";
-  }, function (t) { reading = false; readAt = Date.now(); $("now").textContent = "読めません"; toast(t); });
+  Object.keys(books).forEach(function (k) {
+    function took(apps) {
+      Object.keys(apps).forEach(function (i) { next[i] = apps[i]; });
+      if (--left) { if (first && at) { STATUS = next; redraw(); } return; }
+      reading = false; readAt = Date.now();
+      if (at) { STATUS = next; redraw(); }
+      seatTook();
+      $("now").textContent = at ? at + " の様子" : "読めません"; if (bad) toast(bad);
+    }
+    call("apiStatus", [books[k]], function (r) { at = r.at; took(r.apps || {}); }, function (t) { var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
+  });
+  seatSync();
 }
 
 /* 見た目の設定：先生ごとに、アカウントの側で覚える */

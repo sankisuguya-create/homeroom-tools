@@ -7,10 +7,8 @@ const Master = (function(){
   const KEY = "master";
   const TTL = 300;
 
-  function load(){
-    const c = cache_().get(KEY);
-    if(c) return JSON.parse(c);
-
+  function load(){ return kept_(KEY, load_); }
+  function load_(){
     const subj = {};
 
     /* 教科マスタ */
@@ -74,7 +72,7 @@ const Master = (function(){
     return s.units.filter(u => no >= u.from && no <= u.to)[0] || null;
   }
 
-  function clearCache(){ cache_().remove(KEY); }
+  function clearCache(){ dropKept_(KEY); }
 
   return {load, subjectNames, subject, isOpen, unitOf, clearCache};
 })();

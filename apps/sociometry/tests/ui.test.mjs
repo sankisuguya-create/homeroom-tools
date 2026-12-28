@@ -429,7 +429,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(await p.locator('#apEmpty').isHidden() && await p.locator('#nodeLayer circle.node').count() === 3, '帯の「関係図へ」で結果を見る（保存を待って読み直す）');
 
   // 転入・転出（設定のタブ。名簿を貼る画面には出さない）
-  await p.click('#roClose').catch(() => {});
+  if (await p.isVisible('#roClose')) await p.click('#roClose');
   ok(await p.locator('#apRosterBtn').count() === 0, '上の段に「名簿」は無い（たまの操作は設定のタブ）');
   await p.click('.ap-tabs [data-tab=setting]');
   ok(await p.locator('#vSetting').isVisible() && await p.locator('#roIn').isVisible() && await p.$eval('#apTerm button', b => b.disabled), '設定：開くと転入が出る。上の学期は選べない');

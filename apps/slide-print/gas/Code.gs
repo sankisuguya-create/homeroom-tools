@@ -17,18 +17,20 @@ function apiListFiles(input) {
   if (!m) throw new Error('フォルダのURLを貼ってください');
   var folder = DriveApp.getFolderById(m[1]);
   var it = folder.getFilesByType(MimeType.GOOGLE_SLIDES);
-  var me = Session.getActiveUser().getEmail();
+  var mine = {};   // 所有者が自分（＝提出済み）のもの。1件ずつ所有者を聞くと人数分待つので、1回で探す。探せなければ印を付けないだけ
+  try {
+    var own = folder.searchFiles("mimeType = '" + MimeType.GOOGLE_SLIDES + "' and 'me' in owners");
+    while (own.hasNext()) mine[own.next().getId()] = true;
+  } catch (e) {}
   var list = [];
   while (it.hasNext()) {
     var f = it.next();
-    var owner = '';
-    try { owner = f.getOwner().getEmail(); } catch (e) {}
-    var name = f.getName();
+    var id = f.getId(), name = f.getName();
     var dash = name.indexOf(' - ');
     // 提出すると所有者が教師に移る（返却で児童に戻る）。所有者では並べない。
     // 「氏名 - 元ファイル名」でない名前は、教師の元ファイル（雛形）とみなす。
-    list.push({ id: f.getId(), name: name, label: dash > 0 ? name.slice(0, dash) : name,
-      template: dash <= 0, mine: !!me && owner === me });
+    list.push({ id: id, name: name, label: dash > 0 ? name.slice(0, dash) : name,
+      template: dash <= 0, mine: !!mine[id] });
   }
   list.sort(function (a, b) {
     return (a.template - b.template) || a.label.localeCompare(b.label, 'ja', { numeric: true });
@@ -54,11 +56,13 @@ function apiThumbs(fileId, which, size) {
   }) };
 }
 
+// 画像取得は1人毎分60回まで。画面が同時に4件頼むので、上限に当たったら、次の1分に入るまで待つ（最長で約1分半）
 function retry_(fn) {
+  var wait = [5, 10, 15, 20, 30];
   for (var i = 0; ; i++) {
     try { return fn(); } catch (e) {
-      if (!/429|rate|quota/i.test(e.message) || i === 3) throw e;
-      Utilities.sleep(5000 * (i + 1));
+      if (!/429|rate|quota/i.test(e.message) || i === wait.length) throw e;
+      Utilities.sleep(1000 * wait[i] + Math.floor(Math.random() * 3000));   // 4件が同時にやり直さないよう、少しずらす
     }
   }
 }

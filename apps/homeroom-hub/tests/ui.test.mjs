@@ -6,8 +6,11 @@ import { sampleBook } from './gas-mock.mjs';
 const req = createRequire(import.meta.url);
 let pw; try { pw = req('playwright'); } catch { pw = req(execSync('npm root -g').toString().trim() + '/playwright'); }
 const browser = await pw.chromium.launch();
-const only = process.argv[2] || ''; // flow・size・rest・font・seat・move・roster を書くと、その部分だけ。書かなければ全部
-const part = n => !only || only === n;
+/* 引数：部分の名前（flow など）でその部分だけ、1〜3 でその組だけ（GitHub の検査は、3つの組を同時に流す）。無ければ全部。
+   新しい部分は、必ずどれかの組に入れる（入っていないと、ここで止まる） */
+const GROUPS = [['todo', 'font'], ['flow', 'size', 'rest'], ['zoom', 'feed', 'seat', 'roster', 'move']], only = process.argv[2] || '';
+if (only && !GROUPS[only - 1] && !GROUPS.flat().includes(only)) throw new Error('知らない部分：' + only);
+const part = n => { if (!GROUPS.flat().includes(n)) throw new Error('どの組にも入っていない部分：' + n); return !only || only === n || (GROUPS[only - 1] || []).includes(n); };
 let ng = 0;
 const ok = (name, v, got) => { if (!v) ng++; console.log((v ? '  ○ ' : '  × ') + name + (v ? '' : ' → ' + JSON.stringify(got))); };
 const wait = (p, ms = 650) => p.waitForTimeout(ms);
@@ -66,6 +69,19 @@ console.log('自動でつながった時（「ハブ連携」シート）');
   books[ID3]['ハブ連携'][4][2] = '7'; await p.evaluate(() => document.querySelector('#now').click()); await wait(p); ok('戻って読み直すと「届きました」', /届きました/.test(await p.getAttribute('.mini[data-l="css>x1"]', 'aria-label')), await p.getAttribute('.mini[data-l="css>x1"]', 'aria-label'));
   books[ID3]['ハブ連携'].push(['止めた', 'css', '12番が<b>違います']); await p.evaluate(() => document.querySelector('#now').click()); await wait(p); await p.click('.mini[data-l="css>x1"]'); ok('止まった時は、理由が見える', /1件も書かずに止まっています.*12番が<b>違います/.test(await p.textContent('#note')), await p.textContent('#note'));
   ok('ハブは1件も書いていない', !g.wrote.length); ok('エラーなし', !errors.length, errors); await close(); }
+
+console.log('様子を読む速さ：スプレッドシート1冊ずつを、同時に頼む');
+{ const pr = urls(ALL); pr.app_css = JSON.stringify({ url: 'https://example.com/css', sheet: ID2 }); pr.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x', sheet: ID3, links: [{ to: 'css', dir: 'from', what: '名簿' }] });
+  const books = structuredClone(linked), g = gas(pr, books), { p, errors, close } = await open(browser, g);
+  // 返事を手で返せるようにして、頼み方と、届いた順の出方を見る
+  await p.evaluate(() => { const real = google.script.run, make = (y, z) => ({ withSuccessHandler: f => make(f, z), withFailureHandler: f => make(y, f), hubCall: (v, name, a) => { const box = { name, a }; real.withSuccessHandler(r => { box.go = () => y(r); box.no = () => z(new Error('時間切れ')); held.push(box); }).hubCall(v, name, a); } }); window.held = []; google.script.run = make(); });
+  const again = async () => { await p.evaluate(() => { held.length = 0; document.querySelector('#now').click(); }); await wait(p, 300); }, give = (id, how = 'go') => p.evaluate(([i, h]) => held.find(x => x.name === 'apiStatus' && x.a[0].some(a => a.id === i))[h](), [id, how]), txt = () => p.textContent('#now'), left = () => p.evaluate(() => [HUB_TEST.NODES.hw.left, HUB_TEST.LINKS['css>x1'].st, HUB_TEST.NODES.x1.err || '']);
+  await again(); const q = await p.evaluate(() => held.filter(x => x.name === 'apiStatus').map(x => x.a[0].map(a => a.id).sort().join()).sort());
+  ok('1冊に1回ずつ、同じ冊のアプリはまとめて頼む', q.join('/') === 'css/hw,once/x1', q);
+  books[ID3]['ハブ連携'][4][2] = '7'; books[ID2]['ハブ連携'][1][2] = '8'; await give('css'); await give('hw'); ok('読み直しは、そろうまで前の様子のまま（新旧を混ぜない）', /読んでいます/.test(await txt()) && String(await left()) === '3,wait,', await left()); await give('x1'); ok('そろうと、時刻が出る', /9:30 の様子/.test(await txt()), await txt());
+  await again(); await give('css'); await give('hw'); await give('x1', 'no'); ok('1冊だけ読めない時は、その冊だけ「読めない」にし、ほかは出す', /9:30 の様子/.test(await txt()) && (await left())[0] === 3 && /時間切れ/.test((await left())[2]), await left());
+  await again(); for (const i of ['css', 'hw', 'x1']) await give(i, 'no'); ok('全部読めない時は、前の様子を残して知らせる', (await txt()) === '読めません' && (await left())[0] === 3, [await txt(), await left()]);
+  ok('エラーなし', !errors.length, errors); await close(); }
 
 console.log('足す・まとめる・しまう・消す');
 { const g = gas(), { p, errors, close } = await open(browser, g);
@@ -185,7 +201,7 @@ console.log('名簿：1回貼って、配る');
     await p.click('[data-onego]'); await wait(p, 700); t = await p.textContent('#oneout'); ok('　入れると、一覧に出て、名簿からも外れる', note['名簿'][5][5] === '2026-04-30' && /今年度の転入・転出転出5番 児童05（4\/30まで）取り消す/.test(t) && /転出を入れました/.test(t) && /30人/.test(await p.textContent('#rosnow')), t);
     await p.click('[data-undo=unout]'); await wait(p, 400); await p.click('[data-onego]'); await wait(p, 700); ok('　取り消せる', note['名簿'][5][5] === '' && /31人/.test(await p.textContent('#rosnow')) && !(await p.$('[data-undo]')));
     await p.click('[data-one=in]'); ok('1人の転入：次の番号が入っている', (await p.inputValue('#onef [name=no]')) === '32'); await p.fill('#onef [name=name]', '転入 <b>花</b>'); await p.fill('#onef [name=date]', '2026-05-01'); await p.click('#onef button'); await wait(p, 400); ok('　名前の文字は命令として働かない', !(await p.$('#oneout h3 b')) && await p.isVisible('[data-onego]'));
-    await p.fill('#onef [name=name]', '直 子'); ok('　直したら、確かめ直すまで入れられない', await p.isDisabled('[data-onego]')); await p.click('#yeargo', { trial: true }).catch(() => {}); await p.click('#rosyear summary'); await p.click('#yeargo'); await wait(p, 400); t = await p.textContent('#rosyear'); ok('年度替わりの点検が出る', /年4月までに直す所が|準備ができています/.test(t) && /ここでは確かめられないこと/.test(t), t); await p.locator('#rosyear').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/hub-year.png' });
+    await p.fill('#onef [name=name]', '直 子'); ok('　直したら、確かめ直すまで入れられない', await p.isDisabled('[data-onego]')); await p.click('#rosyear summary'); await p.click('#yeargo'); await wait(p, 400); t = await p.textContent('#rosyear'); ok('年度替わりの点検が出る', /年4月までに直す所が|準備ができています/.test(t) && /ここでは確かめられないこと/.test(t), t); await p.locator('#rosyear').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/hub-year.png' });
     ok('　横にはみ出さず、押せる物は44px以上', await p.evaluate(() => { const r = document.querySelector('#ros .in'); return r.scrollWidth <= r.clientWidth + 1 && [...document.querySelectorAll('#ros button,#ros input,#ros select,#ros summary')].filter(e => e.checkVisibility()).every(e => e.getBoundingClientRect().height >= 43.5); })); }
   if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary');
   await p.fill('#rospaste', '学年\t組\t番号\t氏名\n3\t1\t1\t甲 一\n3\t2\t1\t乙 二'); await wait(p, 200); ok('学年の名簿なら、組を選べる', (await p.locator('[data-set]').count()) === 2); await p.click('[data-set="1"]'); await wait(p, 300); ok('　選んだ組だけになる', /3年2組　1人/.test(await p.textContent('#rosout')));
