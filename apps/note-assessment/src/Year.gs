@@ -80,6 +80,7 @@ function archiveYear(){
       ["× いま記録の書き込みが重なっています。少し待ってからもう一度実行してください"]);
   }
   try{
+    resetKept_();
     return archiveYear_();
   }finally{
     lock.releaseLock();
@@ -253,7 +254,7 @@ function apiYearTurn(x, sig){
   const lock = LockService.getScriptLock();
   if(sig && !lock.tryLock(30000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
   try{
-    Roster.clearCache();
+    resetKept_(); Roster.clearCache();      /* 二度押し：待っている間に、もう一方が年度を進めている */
     const p = turnPlan_(x || {});
     if(!sig) return {ok:true, say:p.say, stop:p.stop, sig:p.stop ? "" : p.sig};
     if(p.stop) throw new Error(p.stop);
@@ -293,9 +294,9 @@ function apiPast(year, name, args){
   if(!Object.prototype.hasOwnProperty.call(READ, name)) return {ok:false, why:"過年度は見るだけです。直せません"};
   const y = Number(year);
   if(pastYears_().indexOf(y) < 0) return {ok:false, why: y + "年度の名簿の控えがありません"};
-  PAST = y; PAST_CACHE = {};
+  PAST = y; PAST_CACHE = {}; resetKept_();
   try{ return READ[name].apply(null, Array.isArray(args) ? args : []); }
-  finally{ PAST = 0; PAST_CACHE = {}; }
+  finally{ PAST = 0; PAST_CACHE = {}; resetKept_(); }
 }
 
 /* ------------------------------------------------------------------

@@ -48,6 +48,7 @@ jobs:
         run: |
           node apps/icon-maker/tests/test-app.mjs
           node apps/note-assessment/scripts/localcheck.js
+          node apps/note-assessment/scripts/speedcheck.js
       - name: 計算とサーバーのテスト
         run: node --test apps/child-support/tests/engine.test.mjs apps/child-support/tests/gas.test.mjs apps/child-support/tests/paste.test.mjs apps/classroom-clock/tests/core.test.mjs apps/group-maker/tests/core.test.mjs apps/sociometry/tests/core.test.mjs apps/homeroom-hub/tests/model.test.mjs apps/homeroom-hub/tests/server.test.mjs apps/homeroom-hub/tests/loader.test.mjs apps/homeroom-hub/tests/sheets.test.mjs apps/update-board/tests/core.test.mjs shared/icons/tab-icon.test.mjs
       - name: 校務盤と、別のリポジトリのアプリ（宿題チェック・学習BASE）のシートの形が合っているか
@@ -66,8 +67,9 @@ jobs:
             run: |
               node apps/child-support/tests/ui.test.mjs
               node --test apps/child-support/tests/gas-ui.test.mjs
-          - name: ノート評価・時計・グループ分け・人間関係分析・更新の一覧
+          - name: ノート評価・時計・グループ分け・人間関係分析・更新の一覧・スライド印刷
             run: |
+              node apps/slide-print/tests/ui.test.mjs
               node apps/note-assessment/scripts/flowcheck.js
               node apps/classroom-clock/tests/ui.test.mjs
               node apps/group-maker/tests/ui.test.mjs

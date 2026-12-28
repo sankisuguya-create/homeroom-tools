@@ -158,10 +158,11 @@ const Store = (function(){
      **シートは読まない。** 29人ぶんの記録はすでにキャッシュにあるので、
      そこから組み直す。1人でも欠けていれば数がずれるので、そのときだけ読む。 */
   function lessonStats(subject){
-    const cs = cache_();
-    const c  = cs.get(statKey(subject));
-    if(c) return JSON.parse(c);
-
+    const c = cache_().get(statKey(subject));
+    return c ? JSON.parse(c) : statsOf_(subject);
+  }
+  function statsOf_(subject){
+    const cs   = cache_();
     const ids  = Roster.every().map(st => String(st.id));
     const keys = ids.map(id => keyOf(subject, id));
     const got  = cs.getAll(keys) || {};
@@ -180,9 +181,15 @@ const Store = (function(){
      実施日は持たないので、**学級の入力そのものを実施の証拠に使う**。
      3人以上が入れている最大の No までを、済んだ授業とみなす。
      1人の押し間違いで線が飛ばないよう、1人では足りないことにしてある。 */
-  function taughtUpTo(subject){
+  function taughtUpTo(subject){ return topOf_(lessonStats(subject)); }
+  /* 全教科ぶん。{教科: 番号}。学級集計は1回でまとめて取る（教科の数だけ往復しない） */
+  function taughtAll(subjects){
+    const got = cache_().getAll(subjects.map(statKey)) || {}, out = {};
+    subjects.forEach(s => { const c = got[statKey(s)]; out[s] = topOf_(c ? JSON.parse(c) : statsOf_(s)); });
+    return out;
+  }
+  function topOf_(st){
     const need = Math.min(3, Roster.all().length || 1);
-    const st = lessonStats(subject);
     let top = 0;
     Object.keys(st).forEach(no => { if(st[no][0] >= need && Number(no) > top) top = Number(no); });
     return top;
@@ -349,9 +356,13 @@ const Store = (function(){
       const sh   = sheet();
       const cs   = cache_();
       const iKey = idxKey(studentId), bKey = subject + "|" + no;
+      resetKept_();                                      // 待っている間に、先生が解除を出したかもしれない
 
-      let idx = JSON.parse(cs.get(iKey) || "null");
-      if(idx === null){ idxBuild_(); idx = JSON.parse(cs.get(iKey) || "{}"); }
+      const got = cs.getAll([iKey, IDX_BUILT]) || {};
+      const built = Number(got[IDX_BUILT] || 0);
+      let idx = JSON.parse(got[iKey] || "null");
+      const fresh = idx === null;
+      if(fresh){ idxBuild_(); idx = JSON.parse(cs.get(iKey) || "{}"); }
       let hit = idx[bKey] || 0;
 
       /* 索引が当たったら、キー列＋記号＋保存時刻を1回の getRange でまとめて読む。
@@ -372,7 +383,7 @@ const Store = (function(){
           hit = idx[bKey] || 0;
           if(hit) hitRow = sh.getRange(hit, 1, 1, 5).getValues()[0];
         }
-      }else if(sh.getLastRow() > Number(cs.get(IDX_BUILT) || 0)){
+      }else if(!fresh && sh.getLastRow() > built){
         /* 索引を作ったあとに行が増えている。手で足された行かもしれないので作り直す。 */
         idxBuild_();
         idx = JSON.parse(cs.get(iKey) || "{}");
@@ -438,6 +449,7 @@ const Store = (function(){
     const lock = LockService.getScriptLock();
     if(!lock.tryLock(20000)) return {ok:false, why:"こんでいます。もう一度おしてください"};
     try{
+      resetKept_();
       const sh   = sheet();
       const last = sh.getLastRow();
       const at   = new Date();
@@ -518,5 +530,5 @@ const Store = (function(){
      教師画面で「どのマスが貫通で直されたか」を出すために、削らない形も返す。 */
   function rawAll(subject, useCache){ return useCache ? rawAllCached(subject) : loadAll_(subject); }
 
-  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo};
+  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
 })();

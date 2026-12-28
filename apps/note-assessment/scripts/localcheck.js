@@ -226,7 +226,8 @@ let ng = 0;
 
 /* GAS と同じで、トップレベルの const はコンテキストのプロパティにならない
    （後続のファイルからは見えるが、外からは見えない）。式として評価して確かめる。 */
-const ev = expr => vm.runInContext(expr, sandbox);
+/* GAS は呼び出しごとに変数が消える。1回の中で使い回す分（Config.gs の kept_）も、式ごとに捨てる */
+const ev = expr => vm.runInContext("typeof resetKept_ === 'function' && resetKept_();" + expr, sandbox);
 const ok = (label, expr, show) => {
   let val, err = null;
   try { val = (typeof expr === "string") ? ev(expr) : expr; }

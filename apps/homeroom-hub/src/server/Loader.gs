@@ -9,7 +9,7 @@ var HUB_FILES = ["server.js", "Index.html", "Clock.html", "Group.html"];
 var HUB_NOW = null; /* いま動いている一式：{ rel: { ver, at, files }, text: { 名前: 中身 }, by: 取り方 } */
 
 function doGet(e) {
-  try { hubStart_(""); return hubOpen_(e); }
+  try { hubStart_("", e && e.parameter && e.parameter.app ? ["server.js"] : ["server.js", "Index.html"]); return hubOpen_(e); }
   catch (err) {
     console.error(err && err.stack || err);
     var t = String(err && err.message || err).replace(/[<>&]/g, "");
@@ -18,28 +18,34 @@ function doGet(e) {
 }
 /* 画面からの呼び出しは、全部ここを通る。ver＝その画面の版。画面と同じ版で動かすので、開いている間に新しい版が出ても食い違わない */
 function hubCall(ver, name, args) {
-  hubStart_(ver);
+  hubStart_(ver, ["server.js"]); /* 押すたびに通るので、画面のファイル（全部の8割）は取り出さない */
   if (!/^api[A-Z]\w{0,40}$/.test(String(name)) || typeof globalThis[name] !== "function") throw new Error("サーバーに " + name + " がありません。画面を開き直してください");
   return globalThis[name].apply(null, Array.isArray(args) ? args : []);
 }
 /* 配る人がエディタで動かす：承認をもらい、いまの版を記録に出す */
 function hubCheck() {
-  CacheService.getScriptCache().remove("hub:rel"); hubStart_("");
+  CacheService.getScriptCache().remove("hub:rel"); hubStart_("", HUB_FILES);
   console.log("校務盤は動きます。版 " + HUB_NOW.rel.ver + "（" + HUB_NOW.rel.at + "）・" + HUB_NOW.by + (hubProp_("HUB_PIN") ? "・固定中" : "・自動"));
   console.log("戻せる版：\n" + hubList_().map(function (r) { return r.at + "  " + r.ver; }).join("\n"));
 }
 
-function hubFile_(name) { return HUB_NOW.text[name + ".html"]; }
+/* 画面のファイル。まだ取り出していなければ、ここで取り出す */
+function hubFile_(name) {
+  var n = name + ".html", t = HUB_NOW.text;
+  if (t[n] === undefined) try { t[n] = hubTexts_(HUB_NOW.rel, [n])[n]; }
+  catch (e) { var copy = hubCopy_(); if (!copy || copy.rel.ver !== HUB_NOW.rel.ver) throw e; t[n] = copy.text[n]; }
+  return t[n];
+}
 function hubProp_(k) { return String(PropertiesService.getScriptProperties().getProperty(k) || "").trim(); }
 function hubJson_(s) { try { return JSON.parse(s); } catch (e) { return null; } }
 function hubSha_(t) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t, Utilities.Charset.UTF_8).map(function (b) { return ("0" + (b & 255).toString(16)).slice(-2); }).join(""); }
 function hubGood_(r) { return !!r && /^[0-9a-f]{40}$/.test(String(r.ver)) && !!r.files && HUB_FILES.every(function (n) { return /^[0-9a-f]{64}$/.test(String(r.files[n])); }); }
 function hubList_() { return (hubJson_(hubProp_("HUB_LIST")) || []).filter(hubGood_); }
 
-function hubStart_(ver) {
+function hubStart_(ver, want) {
   var again = "校務盤が新しくなりました。画面を開き直してください", rel = ver ? hubList_().filter(function (r) { return r.ver === ver; })[0] : hubRelease_(), text, by = "";
   if (!rel) throw new Error(again); /* 画面が古すぎる。違う版のサーバー側では動かさない */
-  try { text = hubTexts_(rel); }
+  try { text = hubTexts_(rel, want); }
   catch (e) {
     var copy = hubCopy_(); if (!copy) throw e;
     if (ver && copy.rel.ver !== ver) throw new Error(again);
@@ -52,8 +58,9 @@ function hubStart_(ver) {
 
 /* 使う版。5分覚える。前に受け取った版より古い物は使わない（GitHub の側の一時保存で、古い物が返ることがある） */
 function hubRelease_() {
-  var c = CacheService.getScriptCache(), hit = hubJson_(c.get("hub:rel")), pin = hubProp_("HUB_PIN"), list = hubList_(), why = "", rel = null;
+  var c = CacheService.getScriptCache(), hit = hubJson_(c.get("hub:rel")), pin = hubProp_("HUB_PIN"), list, why = "", rel = null;
   if (hubGood_(hit) && (!pin || pin === hit.ver)) return hit;
+  list = hubList_();
   if (pin) {
     rel = list.filter(function (r) { return r.ver === pin; })[0];
     if (!rel) throw new Error("スクリプト プロパティ HUB_PIN の版が、戻せる版の中にありません（hubCheck の記録に出ます。消すと自動に戻ります）");
@@ -71,17 +78,25 @@ function hubRelease_() {
   return rel;
 }
 
-/* 一式の中身。縮めて、9万字ずつ一時保存する（1件10万バイトまで） */
-function hubTexts_(rel) {
-  var c = CacheService.getScriptCache(), out = {}, need = [], put = {}, head = c.getAll(HUB_FILES.map(function (n) { return "hub:" + rel.files[n]; }));
-  HUB_FILES.forEach(function (n) {
-    var key = "hub:" + rel.files[n], k = Number(head[key] || 0), keys = [], got, s = "";
-    for (var i = 0; i < k; i++) keys.push(key + ":" + i);
-    got = k ? c.getAll(keys) : {};
-    for (i = 0; i < k; i++) { if (!got[keys[i]]) { k = 0; break; } s += got[keys[i]]; }
-    if (k) try { out[n] = hubUnzip_(s); } catch (e) { k = 0; }
-    if (!k) need.push(n);
+/* 一時保存にある分を取り出す。個数と、はじめの3つまでを1回の往復で取る（いまの大きさなら、これで全部そろう） */
+function hubCached_(c, rel, names) {
+  var key = function (n, i) { return "hub:" + rel.files[n] + (i === undefined ? "" : ":" + i); }, keys = [], more = [], out = {}, got, rest;
+  names.forEach(function (n) { keys.push(key(n), key(n, 0), key(n, 1), key(n, 2)); });
+  got = c.getAll(keys);
+  names.forEach(function (n) { for (var i = 3; i < Number(got[key(n)] || 0); i++) more.push(key(n, i)); });
+  rest = more.length ? c.getAll(more) : {};
+  names.forEach(function (n) {
+    var k = Number(got[key(n)] || 0), s = "", x;
+    for (var i = 0; i < k; i++) { x = (i < 3 ? got : rest)[key(n, i)]; if (!x) return; s += x; }
+    if (k) try { out[n] = hubUnzip_(s); } catch (e) { /* 壊れていたら、取り直す */ }
   });
+  return out;
+}
+/* want の中身。一時保存に1つでも無ければ、一式をそろえ直す（写しは、いつも一式で残す）。縮めて、9万字ずつ一時保存する（1件10万バイトまで） */
+function hubTexts_(rel, want) {
+  var c = CacheService.getScriptCache(), has = function (n) { return out[n] !== undefined; }, out = hubCached_(c, rel, want), need, put = {};
+  if (want.every(has)) return out;
+  out = hubCached_(c, rel, HUB_FILES); need = HUB_FILES.filter(function (n) { return !has(n); });
   if (!need.length) return out;
   var res;
   try { res = UrlFetchApp.fetchAll(need.map(function (n) { return { url: "https://cdn.jsdelivr.net/gh/" + HUB_REPO + "@" + rel.ver + HUB_DIR + "dist/auto/" + n, muteHttpExceptions: true }; })); }
