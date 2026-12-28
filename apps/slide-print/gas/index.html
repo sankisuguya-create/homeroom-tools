@@ -167,10 +167,16 @@ $('pdf').onclick=function(){if(!stale())makePdf()};
 var jspdfP=null;
 function loadJsPdf(){return jspdfP||(jspdfP=new Promise(function(ok,ng){var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';sc.onload=function(){ok(window.jspdf.jsPDF)};sc.onerror=function(){jspdfP=null;ng(new Error('PDFの部品を読み込めません（ネットワーク）'))};document.head.appendChild(sc)}))}
 function loadImg(src){return new Promise(function(ok,ng){var i=new Image();i.onload=function(){ok(i)};i.onerror=function(){ng(new Error('画像を読み込めません'))};i.src=src})}
+// n件の仕事を、同時に4つまで進める。1件ずつ待つと、人数×1件の時間がかかる。one(i) は失敗を投げない
+var AT_ONCE=4;
+function pool(n,one){var i=0;async function w(){while(i<n)await one(i++)}var a=[];for(var k=0;k<Math.min(AT_ONCE,n);k++)a.push(w());return Promise.all(a)}
 async function makePdf(){
   var btn=$('pdf');btn.disabled=true;
   try{
     var sheets=layout(),total=0,done=0;sheets.forEach(function(s){total+=s.items.length});
+    // 画像は、描く順の4件先まで先に頼んでおく
+    var srcs=[],got=[];sheets.forEach(function(s){s.items.forEach(function(it){srcs.push(it.img.src)})});
+    function image(i){for(var j=i;j<Math.min(i+AT_ONCE,srcs.length);j++)if(!got[j]){got[j]=run('apiImage',srcs[j]);got[j].catch(function(){})}var p=got[i];got[i]=1;return p}
     var JsPDF=await loadJsPdf(),doc=null,PX=150/25.4,GAP=4,NM=document.body.classList.contains('shownm');
     for(var si=0;si<sheets.length;si++){
       var sh=sheets[si],cv=document.createElement('canvas');
@@ -182,7 +188,7 @@ async function makePdf(){
         msg('PDFを作っています '+(++done)+' / '+total,false,true);
         if(NM){g.fillStyle='#000';g.font=Math.round(3.5*PX)+'px sans-serif';g.textBaseline='top';g.fillText(it.label,x*PX,y*PX);top=5}
         // 画像はサーバー経由で取り直す（Googleの画像はそのままでは canvas に描けないため）
-        var data=await run('apiImage',it.img.src),im=await loadImg(data);
+        var data=await image(done-1),im=await loadImg(data);
         var aw=cw,ah=ch-top,sc=Math.min(aw/im.width,ah/im.height),dw=im.width*sc,dh=im.height*sc;
         g.drawImage(im,(x+(aw-dw)/2)*PX,(y+top+(ah-dh)/2)*PX,dw*PX,dh*PX);
       }
@@ -234,15 +240,19 @@ async function load(keepOff){
     var r=await run('apiListFiles',$('url').value);
     if(!r.files.length)throw new Error('このフォルダにスライドがありません');
     var firstErr='',ng=0,loads=[],n=r.files.length,t0=Date.now(),size=which==='all'?'MEDIUM':'LARGE';
-    for(var i=0;i<n;i++){
-      var f=r.files[i];
-      var eta=i>=2?Math.ceil((Date.now()-t0)/i*(n-i)/1000):0;
-      msg('読み込み中 '+(i+1)+' / '+n+(eta>=20?'（あと約'+(eta>=60?Math.round(eta/60)+'分':eta+'秒')+'）':''),false,true);
+    var done=0,next=0,res=[],picked=which;
+    function prog(){
+      var eta=done>=AT_ONCE?Math.ceil((Date.now()-t0)/done*(n-done)/1000):0;
+      msg('読み込み中 '+done+' / '+n+(eta>=20?'（あと約'+(eta>=60?Math.round(eta/60)+'分':eta+'秒')+'）':''),false,true);
+      fill.style.width=(done/n*100)+'%';
+    }
+    // 届いた順ではなく、名簿の順に並べる（前の人が届くまで、後の人は待たせておく）
+    function draw(f,r2){
       try{
-        var r2=await run('apiThumbs',f.id,which,size);
-        if(!r2.items.length)throw new Error(which+'枚目がありません（全'+r2.total+'枚）');
+        if(r2.error)throw r2.error;
+        if(!r2.items.length)throw new Error(picked+'枚目がありません（全'+r2.total+'枚）');
         r2.items.forEach(function(t){
-          var d=card(f.label+(which==='all'?' '+t.no+'/'+r2.total:''));
+          var d=card(f.label+(picked==='all'?' '+t.no+'/'+r2.total:''));
           d.dataset.key=f.id+':'+t.no;
           if(f.template){d.classList.add('skip');tag(d,'元ファイル？')}else if(f.mine)tag(d,'提出済');
           if(keepOff)d.classList.toggle('skip',!!keepOff[d.dataset.key]);
@@ -251,8 +261,13 @@ async function load(keepOff){
           loads.push(new Promise(function(ok){img.onload=img.onerror=ok}));
         });
       }catch(e){ng++;var em=String(e&&e.message||e);if(!firstErr)firstErr=em;var d=card(f.label);d.classList.add('err');d.appendChild(document.createTextNode(em.indexOf('枚目')>=0?em:'読み込めません：'+em));}
-      fill.style.width=((i+1)/n*100)+'%';
     }
+    prog();
+    await pool(n,async function(i){
+      try{res[i]=await run('apiThumbs',r.files[i].id,picked,size)}catch(e){res[i]={error:e}}
+      done++;prog();
+      while(next<n&&res[next]){draw(r.files[next],res[next]);next++}
+    });
     await Promise.all(loads);
     loadedAt=Date.now();lastFolder=r.folder;saveHist($('url').value.trim(),r.folder);
     var people=r.files.filter(function(f){return !f.template}).length;
