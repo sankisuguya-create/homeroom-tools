@@ -1,35 +1,29 @@
-/* きょうの帯：盤の手前の長い辺に置く1本のノード。朝から帰りまでに見る5つを、裏へ回さずに読めるようにする。
+/* きょうの帯：盤の手前の長い辺に置く1本のノード。朝から帰りまでに見る4つを、裏へ回さずに読めるようにする。
+   ToDo の中身は裏の盤だけに置き、帯には数と、今日が期限の1件だけを出す（同じ一覧を2か所に出さない）。
    残っている所は明るく、済んだ所・無い所は地に溶かす。何か残っている間は、ほかのノードと同じ高さだけ上がる。
    番号までを出し、名前は出さない */
-var BANDS5 = [["day", 1], ["abs", 0.75], ["left", 1.15], ["me", 1.1], ["next", 1.5]], bandOn = null /* 指している所 */;
+var DAYBAR = [["day", 1.1], ["abs", 0.85], ["todo", 1.3], ["next", 1.5]], bandOn = null /* 指している所 */;
 function few(a) { return a.length > 5 ? a.length + "人" : a.join("・") + "番"; }
-/* 5つの中身：{ head 見出し, main, sub, on 目を引くか, go 押した時 } */
+/* 4つの中身：{ head 見出し, main, sub, on 目を引くか, go 押した時 } */
 function bandParts() {
   var d = DAY, n = d && d.note, out = [], none = d && !d.sheet ? "宿題チェックが未登録" : d && d.err ? "読めません" : "";
   function add(k, head, main, sub, on) { out.push({ k: k, head: head, main: main, sub: sub || "", on: !!on }); }
-  if (!d) return ["きょう", "欠席", "まだ", "私のToDo", "明日の連絡帳"].map(function (h, i) { return { k: BANDS5[i][0], head: h, main: "－", sub: "", on: false }; });
+  if (!d) return ["きょう", "欠席", "ToDo", "明日の連絡帳"].map(function (h, i) { return { k: DAYBAR[i][0], head: h, main: "－", sub: "", on: false }; });
   var t = ttOn(d.today, n), row = t ? t.row.slice(1).join(" ").trim() : "";
   add("day", "きょう " + mdw(d.today), row || (dayOf(d.today) % 6 ? n && n.tt ? "－" : "時間割を貼る" : "休み"), row && !t.same ? md(t.at) + "の週の時間割" : "", !!row);
   var back = (d.back || []).filter(function (b) { return !d.todo.ret[d.today + "/" + b.no]; }).map(function (b) { return b.no; });
   add("abs", "欠席", none || (d.abs && d.abs.length ? few(d.abs) : "なし"), back.length ? "休み明け " + few(back) : "", !none && ((d.abs && d.abs.length) || back.length));
-  var a = [], rest = function (f) { return f.filter(function (x) { return !away(x); }); };
-  if (d.hw && d.hw.left.length) a.push("宿題 " + few(d.hw.left));
-  (d.forms || []).forEach(function (f) { var r = rest(f.left); if (r.length) a.push(f.name + " " + few(r)); });
-  d.todo.list.forEach(function (x) { if (x.w === "k" && !x.done && !(x.no && away(x.no))) a.push((x.no ? x.no + "番 " : "") + x.t); });
-  function more(v) { return v.length > 2 ? v[1] + " ほか" + (v.length - 2) + "件" : v[1] || ""; }
-  add("left", "まだ" + (a.length ? "　" + a.length + "件" : ""), none && !a.length ? none : a[0] || (d.hw && !/そろいました/.test(d.hw.say) ? d.hw.say.replace(/^きょうは、/, "") : "全員そろった"), more(a), a.length);
-  var me = lines("t").filter(function (x) { return !x.done; }).sort(function (x, y) { return (y.now ? 1 : 0) - (x.now ? 1 : 0); });
-  var say = me.map(function (x) { return x.t; }), soon = me.filter(function (x) { return x.now; }).length;
-  add("me", "私のToDo" + (me.length ? "　" + me.length + "件" + (soon ? "（期限 " + soon + "）" : "") : ""), say[0] || "なし", more(say), me.length);
+  var c = LEFT || { k: 0, t: 0 }, now = lines("t").concat(lines("k")).filter(function (x) { return x.now && x.c && !x.done && !x.off; });
+  add("todo", "ToDo（裏の盤）", c.k + c.t ? [c.k ? "児童 " + c.k : "", c.t ? "私 " + c.t : ""].filter(Boolean).join("　") : "残りなし", now.length ? now[0].e + "：" + now[0].t.replace(/　まだ.*/, "") + (now.length > 1 ? " ほか" + (now.length - 1) + "件" : "") : "", c.k + c.t);
   var l = n ? noteLines(n) : { hw: [], it: [] }, brief = l.hw.map(function (s) { return s.replace("ドリル", "").replace(/　?〔\d+〕(?=　[①-㊿])/, "").replace(/[〔〕]/g, "").replace("　", " "); });
   add("next", n ? (n.date === plus(d.today, 1) ? "明日 " : "次 ") + mdw(n.date) : "明日", none || brief.join("／") || "宿題なし", l.it.map(function (s) { return s.replace(/[〔〕]/g, "").replace("　", " "); }).join("／"), !none && (brief.length || l.it.length));
   return out;
 }
 function bandSay(i) { var p = bandParts()[i]; return p.head + "：" + p.main + (p.sub ? "　" + p.sub : ""); }
-/* 5つの置き場（盤の座標） */
+/* 4つの置き場（盤の座標） */
 function bandCells() {
-  var b = BOARD.band, all = BANDS5.reduce(function (s, x) { return s + x[1]; }, 0), x = b.x0;
-  return BANDS5.map(function (v) { var w = ((b.x1 - b.x0) * v[1]) / all, o = { x0: x, x1: x + w, y0: b.y0, y1: b.y1, x: x + w / 2, y: (b.y0 + b.y1) / 2 }; x += w; return o; });
+  var b = BOARD.band, all = DAYBAR.reduce(function (s, x) { return s + x[1]; }, 0), x = b.x0;
+  return DAYBAR.map(function (v) { var w = ((b.x1 - b.x0) * v[1]) / all, o = { x0: x, x1: x + w, y0: b.y0, y1: b.y1, x: x + w / 2, y: (b.y0 + b.y1) / 2 }; x += w; return o; });
 }
 function bandH() { return LEFT && LEFT.k + LEFT.t ? 15 : 0; }
 function slab(b, r, o) {
@@ -81,10 +75,10 @@ function bandAt(X, Y) {
   return i < 0 ? null : i;
 }
 function bandGo(i) {
-  var k0 = BANDS5[i][0]; bandOn = null;
-  if (k0 === "abs" && DAY && DAY.sheet) todo("k", true); else if (k0 === "abs" || k0 === "left") todo("k"); else if (k0 === "me") todo("t"); else table(true);
+  var k0 = DAYBAR[i][0]; bandOn = null;
+  if (k0 === "abs" && DAY && DAY.sheet) todo("k", true); else if (k0 === "abs") todo("k"); else if (k0 === "todo") $("flip").click(); else table(true);
 }
-/* 縦長の狭い画面：盤の上の字は小さすぎるので、同じ5つを、盤の下に押せる行で並べる */
+/* 縦長の狭い画面：盤の上の字は小さすぎるので、同じ4つを、盤の下に押せる行で並べる */
 function listed() { return narrow() && H > 560; }
 function bandList() {
   var e = $("today"), on = listed() && !sel && !arr && !BACK && $("first").hidden; e.hidden = !on; if (!on) return;

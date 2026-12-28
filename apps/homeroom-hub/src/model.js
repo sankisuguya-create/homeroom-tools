@@ -7,8 +7,8 @@ var HubModel = (function () {
     return Object.prototype.hasOwnProperty.call(o, k);
   }
 
-  /* 右の列に CSS を入れる前の、はじめの場所 */
-  var OLD = { css: "-2,-1", plan: "2,0", clock: "2,1", map: "2,2", print: "2,3" };
+  /* 右の列の段を細かくする前の、はじめの場所 */
+  var OLD = { clock: "2,1", map: "2,2", print: "2,3" };
   function build(catalog, saved, board) {
     saved = saved || {};
     var seats = (board && board.at) || {};
@@ -26,6 +26,7 @@ var HubModel = (function () {
         spot: a.id /* だれの席に座っているか。先生の配置は、席の名前で覚える */,
         same: a.same || "",
         beside: a.beside || "",
+        row0: a.row,
         read: a.read || "",
         give: !!a.give,
         feed: !!(a.give || a.feed),
@@ -93,9 +94,9 @@ var HubModel = (function () {
         n.url = n.url || all[s].url;
         n.sheet = n.sheet || all[s].sheet;
       }
-      n.side = n.beside && board && board.side ? board.side[id] || "" : "";
-      /* 前の版で覚えた配置（side が無い）で、はじめの場所のままだった物は、新しいはじめの場所へ移す。先生が動かした物は、そのまま */
-      if (own(seats, n.spot) && !(!board.side && own(OLD, n.spot) && seats[n.spot] + "" === OLD[n.spot])) {
+      n.want = n.beside && board && board.edge && own(board.edge, id) ? board.edge[id] : n.row0; /* 右端の、どの段か */
+      /* 前の版で覚えた配置（edge が無い）で、はじめの場所のままだった物は、新しいはじめの場所へ移す。先生が動かした物は、そのまま */
+      if (own(seats, n.spot) && !(!board.edge && own(OLD, n.spot) && seats[n.spot] + "" === OLD[n.spot])) {
         n.cell = seats[n.spot];
         n.set = true;
       }

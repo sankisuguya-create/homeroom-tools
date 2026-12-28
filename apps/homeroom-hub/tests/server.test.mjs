@@ -115,9 +115,9 @@ test('最初の画面に、登録を安全に埋め込む', () => {
 });
 
 test('配置：広さと置き場を覚え、読めない物は書かない。null ではじめに戻す', () => {
-  const g = makeGas(code), b = { area: [-3, 2, -1, 2], at: { hw: [-3, 2] }, side: { ros: 'n' } };
+  const g = makeGas(code), b = { area: [-3, 2, -1, 2], at: { hw: [-3, 2] }, edge: { ros: 2 } };
   assert.deepEqual(plain(g.ctx.apiSaveBoard({ ...b, 余分: 1 })).board, b);
-  for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }, { ...b, side: { ros: 'x' } }, { ...b, side: { 'A b': 'n' } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
+  for (const bad of [{}, { area: [-9, 2, 0, 0], at: {} }, { area: [1, 0, 0, 0], at: {} }, { area: b.area, at: { hw: [0.5, 1] } }, { area: b.area, at: { 'A b': [0, 0] } }, { ...b, edge: { ros: 'x' } }, { ...b, edge: { ros: 0.5 } }, { ...b, edge: { 'A b': 1 } }]) assert.throws(() => g.ctx.apiSaveBoard(bad));
   assert.deepEqual(JSON.parse(g.props.board), b); assert.equal(plain(g.ctx.apiSaveBoard(null)).board, null); assert.equal(g.props.board, undefined);
 });
 

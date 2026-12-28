@@ -90,11 +90,12 @@ function apiSaveBoard(board) {
     if (++n > HUB_MAX_APPS * 2) throw new Error("置き場が多すぎます。");
     at[id] = board.at[id];
   });
-  var side = {}; Object.keys(board.side || {}).forEach(function (id) {
-    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || !/^[nsew]$/.test(board.side[id]) || Object.keys(side).length > 9) throw new Error("小さなノードの向きが読めません。");
-    side[id] = board.side[id];
+  var edge = {}; Object.keys(board.edge || {}).forEach(function (id) {
+    var r = board.edge[id];
+    if (!/^[a-z][a-z0-9]{0,19}$/.test(id) || typeof r !== "number" || r % 1 || Math.abs(r) > 16 || Object.keys(edge).length > 9) throw new Error("小さなノードの置き場が読めません。");
+    edge[id] = r;
   });
-  props.setProperty("board", JSON.stringify({ area: a, at: at, side: side }));
+  props.setProperty("board", JSON.stringify({ area: a, at: at, edge: edge }));
   return hubBoot_();
 }
 

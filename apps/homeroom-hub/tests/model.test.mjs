@@ -26,7 +26,7 @@ function sound(m, name, most = 28) {
       assert.ok(Math.abs(p[0] - q[0]) < 1e-6 || Math.abs(p[1] - q[1]) < 1e-6, `${name}: ${k} が斜め`);
       for (let t = 0; t <= 60; t++) {
         const x = p[0] + (q[0] - p[0]) * t / 60, y = p[1] + (q[1] - p[1]) * t / 60;
-        assert.ok(x > m.board.x0 && x < m.board.x1 && y > m.board.y0 && y < m.board.y1, `${name}: ${k} が板の外`);
+        assert.ok(x > m.board.x0 && x < ((m.links[k] && (m.nodes[l.a].isle || m.nodes[l.b].isle)) ? m.board.x2 : m.board.x1) && y > m.board.y0 && y < m.board.y1, `${name}: ${k} が板の外`);
         for (const i2 of ids) { const n = m.nodes[i2]; assert.ok(Math.max(Math.abs(x - n.x), Math.abs(y - n.y)) > n.w / 2 + 4, `${name}: ${k} が ${i2} の上を通る`); }
       }
       seg.push({ k, p, q });
@@ -35,7 +35,7 @@ function sound(m, name, most = 28) {
   for (const [k, l] of Object.entries(m.links)) if (l.quiet) assert.ok(!l.raw, `${name}: ${k} が表に引かれている`); else walk(k, l, seg);
   for (const t of m.ties) walk(t.a + '=' + t.b, t, seg);
   /* 脇に付くノードは、相手のすぐ隣にいて、板に載っている */
-  for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(Math.abs(n.x - c.x) + Math.abs(n.y - c.y) === 155, `${name}: ${i} が ${n.beside} の脇にいない`); } }
+  for (const i of ids) { const n = m.nodes[i]; assert.ok(n.x - n.w / 2 > m.board.x0 && n.x + n.w / 2 < (n.isle ? m.board.x2 : m.board.x1) && !!n.isle === n.x > m.board.x1, `${name}: ${i} が板の外`); if (n.beside && m.nodes[n.beside]) { const c = m.nodes[n.beside]; assert.ok(n.y === c.y && c.isle && c.x > n.x, `${name}: ${n.beside} の島が ${i} の真横にない`); } }
   let over = 0;
   for (const s of seg) for (const t of seg) if (s.k < t.k && !(m.links[s.k] && m.links[s.k].feed && m.links[t.k] && m.links[t.k].feed)) { /* 名簿の線どうしは、幹を一緒に通る */
     const v = Math.abs(s.p[0] - s.q[0]) < 1e-6, u = Math.abs(t.p[0] - t.q[0]) < 1e-6; if (v !== u) continue;
@@ -44,14 +44,14 @@ function sound(m, name, most = 28) {
   }
   assert.ok(over < most, `${name}: 線が ${Math.round(over)} 重なる`);
 }
-const stay = (m, name) => { for (const i in m.nodes) if (base.nodes[i] && !m.nodes[i].moved) assert.deepEqual([m.nodes[i].x, m.nodes[i].y], [base.nodes[i].x, base.nodes[i].y], `${name}: ${i} が動いた`); };
+const stay = (m, name) => { for (const i in m.nodes) if (base.nodes[i] && !m.nodes[i].isle && !m.nodes[i].paste && !m.nodes[i].moved) assert.deepEqual([m.nodes[i].x, m.nodes[i].y], [base.nodes[i].x, base.nodes[i].y], `${name}: ${i} が動いた`); };
 const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]) => ({ to, dir, what: '名簿' })) });
 
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 14);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed), '名簿の線のほかに、自動の線は無い');
-  assert.deepEqual(JSON.parse(JSON.stringify(base.board)), { x0: -666, x1: 723, y0: -391, y1: 547, area: [-2, 2, -1, 1], band: { x0: -640, x1: 697, y0: 397, y1: 521 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(base.board)), { x0: -666, x1: 779, x2: 979, y0: -391, y1: 547, area: [-2, 2, -1, 1], edge: 727, rows: [0, 1, 2, 3, 4], band: { x0: -640, x1: 753, y0: 397, y1: 521 } });
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
@@ -59,8 +59,8 @@ test('アプリを1つずつ15個まで足しても、前からあるアプリ�
   let was = base;
   for (let i = 0; i < 15; i++) {
     saved['x' + String(100 + i)] = app('追加' + i, kinds[i % 5], [to[i % 5], i % 2 ? 'to' : 'from'], ...(i % 4 === 0 ? [['soc', 'to']] : []));
-    const m = make(saved); sound(m, '追加' + (i + 1), 29); /* 混み合うと、中心のまわりで1目盛りだけ重なることがある */ stay(m, '追加' + (i + 1));
-    for (const id in was.nodes) assert.deepEqual([m.nodes[id].x, m.nodes[id].y], [was.nodes[id].x, was.nodes[id].y], `${i + 1}個目で ${id} が動いた`);
+    const m = make(saved); sound(m, '追加' + (i + 1), 33); /* 混み合うと、CSS の口元で1目盛りと口までの長さ（32）だけ重なることがある */ stay(m, '追加' + (i + 1));
+    for (const id in was.nodes) if (!was.nodes[id].isle && !was.nodes[id].paste) assert.deepEqual([m.nodes[id].x, m.nodes[id].y], [was.nodes[id].x, was.nodes[id].y], `${i + 1}個目で ${id} が動いた`);
     was = m;
   }
 });
@@ -82,7 +82,7 @@ test('まとめる：線は付け替わり、二重の線は1本になり、自�
 });
 test('名簿のもと（CSS）をまとめると、まとめた先が役目と置き場を引き継ぎ、名簿のノードも脇に付いて来る', () => {
   const m = make({ x1: app('新しい名簿', 'send'), css: { st: 'into', into: 'x1' } });
-  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.core); assert.deepEqual([...m.nodes.x1.cell], [2, 0]); assert.ok(m.links['x1>seat']); assert.equal(m.nodes.ros.beside, 'x1');
+  sound(m, '中心の交代'); stay(m, '中心の交代'); assert.ok(m.nodes.x1.core); assert.ok(m.nodes.x1.isle); assert.ok(m.links['x1>seat']); assert.equal(m.nodes.ros.beside, 'x1');
 });
 test('中心をしまっても、全部しまっても、輪になっていても止まらない', () => {
   sound(make({ css: { st: 'rest' } }), '中心なし');
@@ -118,23 +118,22 @@ test('つながりの状態：両方に記録がある時だけ自動として�
 const dice = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 function shuffled(area, r) {
   const free = [...HubLayout.slots(area)].map(c => [...c]), at = {};
-  for (const a of CAT.apps.filter(a => !a.beside).sort(() => r() - .5)) {
+  for (const a of CAT.apps.filter(a => !a.beside && !CAT.apps.some(b => b.beside === a.id)).sort(() => r() - .5)) {
     const ok = free.filter(c => HubLayout.fits(c, area)); if (!ok.length) continue;
     const c = ok[Math.floor(r() * ok.length)]; free.splice(free.indexOf(c), 1); at[a.id] = c;
   }
-  return { area, at, side: { ros: 'nesw'[Math.floor(r() * 4)], tt: 'nesw'[Math.floor(r() * 4)] } };
+  return { area, at, edge: { ros: Math.floor(r() * 5), tt: Math.floor(r() * 5) } };
 }
-test('小さなノード：選んだ側に付く。ふさがっている側なら、空いている側へ', () => {
-  const at = { css: [-1, -1], plan: [2, 1] }, put = side => make({}, CAT, { area: [-2, 2, -2, 2], at: { ...at, once: [-2, 0] }, side });
-  for (const [w, x, y] of [['n', 0, -155], ['e', 155, 0], ['s', 0, 155], ['w', -155, 0]]) { const m = put({ ros: w }), a = m.nodes.ros, c = m.nodes.css; sound(m, '名簿を' + w, 60); assert.deepEqual([a.at, a.x - c.x, a.y - c.y], [w, x, y]); }
-  const m = make({}, CAT, { area: [-2, 2, -1, 1], at: { css: [2, 0], plan: [2, 1] }, side: { tt: 'n' } }); sound(m, '上がふさがる', 60); assert.notEqual(m.nodes.tt.at, 'n');
-  assert.ok(m.board.band.y0 >= Math.max(...Object.values(m.nodes).map(n => n.y + n.w / 2)), '帯がアプリにかからない');
+test('小さなノード：右端の選んだ段に付き、相手の島が真横に来る。ふさがっている・無い段なら、空いている段へ', () => {
+  const put = edge => make({}, CAT, { area: [-2, 2, -1, 1], at: {}, edge }), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); return [m.nodes.ros.row, m.nodes.tt.row]; };
+  assert.deepEqual(rows({}), [0, 1]); assert.deepEqual(rows({ ros: 3, tt: 0 }), [3, 0]); assert.deepEqual(rows({ ros: 2, tt: 2 }), [2, 0]); assert.deepEqual(rows({ ros: 9 }), [0, 1]);
+  const m = put({}); assert.ok(m.board.band.y0 >= Math.max(...Object.values(m.nodes).map(n => n.y + n.w / 2)), '帯がアプリにかからない');
+  for (const area of [[-2, 1, -1, 1], [-3, 4, -2, 2], [-2, 2, 0, 0]]) sound(make({}, CAT, { area, at: {}, edge: {} }), String(area), 60);
 });
-test('前の版で覚えた配置：はじめの場所のままなら、CSS は右の列へ移る。動かした物は動かない', () => {
+test('前の版で覚えた配置：道具が、はじめの場所のままなら新しい場所へ移る。動かした物は動かない', () => {
   const at = { css: [-2, -1], plan: [2, 0], clock: [2, 1], map: [2, 2], print: [2, 3], note: [-1, -1] }, m = make({}, CAT, { area: [-2, 2, -1, 1], at });
-  sound(m, '前の版', 60); assert.deepEqual(['css', 'plan', 'print', 'note'].map(i => m.nodes[i].cell + ''), ['2,0', '2,1', '2,4', '-1,-1']);
-  assert.equal(make({}, CAT, { area: [-2, 2, -1, 1], at: { ...at, css: [-2, 1] } }).nodes.css.cell + '', '-2,1');
-  assert.equal(make({}, CAT, { area: [-2, 2, -1, 1], at: { css: [-2, -1] }, side: {} }).nodes.css.cell + '', '-2,-1');
+  sound(m, '前の版', 60); assert.deepEqual(['clock', 'map', 'print', 'note'].map(i => m.nodes[i].cell + ''), ['2,2', '2,3', '2,4', '-1,-1']); assert.ok(m.nodes.css.isle && m.nodes.plan.isle);
+  assert.equal(make({}, CAT, { area: [-2, 2, -1, 1], at: { ...at, clock: [-2, -1] } }).nodes.clock.cell + '', '-2,-1');
 });
 test('先生が決めた配置：どこへ動かしても、置いた場所のまま、線はアプリの上を通らずにつながる', () => {
   const r = dice(7), areas = [[-2, 2, -1, 1], [-3, 3, -1, 1], [-2, 2, -2, 2], [-2, 1, -2, 1], [-4, 4, -2, 2]];
@@ -161,8 +160,4 @@ test('盤を広げても縮めても、アプリは動かない。広げた所�
 test('しまったアプリの席に別のアプリを置いてから戻しても、置いたアプリは動かず、戻した方が空きへ入る', () => {
   const m = make({}, CAT, { area: [-2, 2, -1, 1], at: { note: [1, 1], x9: [1, 0] } });
   assert.deepEqual([...m.nodes.note.cell], [1, 1]); assert.notDeepEqual([...m.nodes.base.cell], [1, 1]); sound(m, '席の取り合い', 60);
-});
-test('中心の交代：引き継いだ席も、先生が動かせる', () => {
-  const m = make({ x1: app('新しい名簿', 'send'), css: { st: 'into', into: 'x1' } }, CAT, { area: [-2, 3, -1, 1], at: { css: [3, 0] } });
-  assert.deepEqual([...m.nodes.x1.cell], [3, 0]); assert.equal(m.nodes.x1.spot, 'css'); sound(m, '中心を動かす');
 });

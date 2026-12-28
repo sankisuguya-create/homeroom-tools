@@ -122,7 +122,7 @@ function joints() {
   JOINT = {};
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i];
-    if (l.quiet) return;
+    if (l.quiet || bridge(l)) return;
     [
       [l.a, l.raw[0], l.raw[1]],
       [l.b, l.raw[l.raw.length - 1], l.raw[l.raw.length - 2]],
@@ -352,6 +352,7 @@ function drawBack(time) {
   }
   g.stroke();
   g.restore();
+  drawIsles(g);
   bonds().forEach(function (b) {
     if (off[b.a] || off[b.b]) return;
     [-7, 7].forEach(function (o) {
@@ -372,7 +373,7 @@ function drawBack(time) {
   }
   Object.keys(LINKS)
     .filter(function (i) {
-      return !LINKS[i].quiet;
+      return !LINKS[i].quiet && !bridge(LINKS[i]);
     })
     .sort(function (a, b) {
       return rank(a) - rank(b);
@@ -397,7 +398,7 @@ function drawBack(time) {
     pit(g, s);
   });
   ids.forEach(function (i) {
-    hole(g, i);
+    if (!NODES[i].isle || off[i]) hole(g, i); /* 島では、台の上にじかに乗る */
   });
   ids.forEach(function (i) {
     if ((i === sel && cam.f > 0.01 && !off[i]) || AIR[i]) return;
@@ -414,7 +415,7 @@ function drawBack(time) {
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
-      if (!LINKS[i].quiet && LINKS[i].amp > 0) hidden(LINKS[i]); /* 光の粒が通る線だけ */
+      if (!LINKS[i].quiet && !bridge(LINKS[i]) && LINKS[i].amp > 0) hidden(LINKS[i]); /* 光の粒が通る線だけ */
     });
     if (sel && mode === "near" && !leaving) soften();
   }
@@ -868,7 +869,7 @@ function render() {
         .map(function (i) {
           return '<button data-n="' + i + '">' + esc(name(i)) + (off[i] ? "（未接続）" : why(i) ? "。" + esc(why(i)) : "") + "</button>";
         })
-        .join("") + (listed() ? [] : BANDS5).map(function (x, i) { return '<button data-band="' + i + '">' + esc(bandSay(i)) + "</button>"; }).join("");
+        .join("") + (listed() ? [] : DAYBAR).map(function (x, i) { return '<button data-band="' + i + '">' + esc(bandSay(i)) + "</button>"; }).join("");
   if (!sel) {
     u.innerHTML = "";
     wires = [];

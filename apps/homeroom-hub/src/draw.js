@@ -132,14 +132,12 @@ function fitAll(v) {
     b = v.tilt * RAD,
     X = 0,
     Y = 0,
-    m = arr ? inset() : [0, 0, listed() ? 5 * 48 + 8 : 0, 0]; /* 上・右・下・左に空ける幅 */
-  var cx = (BOARD.x0 + BOARD.x1) / 2,
+    m = arr ? inset() : [0, 0, listed() ? DAYBAR.length * 48 + 8 : 0, 0]; /* 上・右・下・左に空ける幅 */
+  var xr = v.tilt < 0 ? BOARD.x1 : BOARD.x2 /* 島まで入れる。裏の盤に島は無い */,
+    cx = (BOARD.x0 + xr) / 2,
     cy = (BOARD.y0 + BOARD.y1) / 2,
-    hw = (BOARD.x1 - BOARD.x0) / 2 + 4,
+    hw = (xr - BOARD.x0) / 2 + 4,
     hh = (BOARD.y1 - BOARD.y0) / 2 + 6;
-  function wide(q) {
-    return [Math.abs(q[0] * Math.cos(a)) + Math.abs(q[1] * Math.sin(a)), (Math.abs(q[0] * Math.sin(a)) + Math.abs(q[1] * Math.cos(a))) * Math.sin(b)];
-  }
   [
     [1, 1],
     [1, -1],
@@ -150,11 +148,6 @@ function fitAll(v) {
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
   var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - (arr ? 4 : 16)) / Y);
-  if (arr) {
-    /* 盤の外へ出る孔（端の＋と－と同じ幅まで使える）も、画面に収める */
-    var r = wide(reach());
-    z = Math.min(z, ((W - m[1] - m[3]) / 2 + 50) / r[0], ((H - m[0] - m[2]) / 2 + 50) / r[1]);
-  }
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2, k: z, f: 0 };
 }
 /* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
@@ -167,7 +160,7 @@ function zoomed(f) {
       c = (a + b) / 2;
     return Math.max(c - r, Math.min(c + r, v));
   };
-  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x1), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
+  view.at = [lim(view.at ? view.at[0] : f.x, BOARD.x0, BOARD.x2), lim(view.at ? view.at[1] : f.y, BOARD.y0, BOARD.y1)];
   f.x = view.at[0];
   f.y = view.at[1];
   f.k *= z;
@@ -354,15 +347,6 @@ function deep() {
 function pit(g, s) {
   var p = round(s, s.w + 5, s.w * 0.2 + 2),
     paper = pal.paper;
-  if (s.x - s.w / 2 < BOARD.x0 || s.x + s.w / 2 > BOARD.x1 || s.y - s.w / 2 < BOARD.y0 || s.y + s.w / 2 > BOARD.band.y0) {
-    /* 盤の外へ出る孔は、置いた時に盤が延びる。先に、継ぎ足す板を見せる */
-    shape(g, round(s, s.w + 28, s.w * 0.24), 0);
-    g.fillStyle = pal.board;
-    g.fill();
-    g.strokeStyle = pal.line;
-    g.lineWidth = 1;
-    g.stroke();
-  }
   shape(g, p, 0);
   g.fillStyle = paper ? "#8c9bb0" : "#050f20";
   g.fill();

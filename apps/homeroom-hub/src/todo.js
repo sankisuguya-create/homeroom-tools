@@ -39,9 +39,9 @@ function lines(w) {
 }
 function counts() {
   if (DAY) LEFT = { k: 0, t: 0 }, ["k", "t"].forEach(function (w) { LEFT[w] = lines(w).filter(function (x) { return x.c && !x.done && !x.off; }).length; });
-  $("flip").textContent = BACK ? "表へ戻る" : "ToDo" + (LEFT ? "　" + (LEFT.k + LEFT.t) : "");
+  $("flip").textContent = BACK ? "表へ戻る" : "裏のToDo";
   $("flip").setAttribute("aria-pressed", BACK);
-  var a = DAY && DAY.abs; $("absb").textContent = "欠席" + (a ? "　" + a.length + "人" : "");
+  var a = DAY && DAY.abs; $("absb").textContent = "欠席を入れる"; $("absb").title = a ? "きょうの欠席 " + a.length + "人" : "";
 }
 /* 様子を取り込んで、描き直す */
 function dayTook(d) {
