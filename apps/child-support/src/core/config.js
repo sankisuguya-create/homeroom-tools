@@ -330,6 +330,13 @@
   // 児童ID：英数字（と - _）20文字まで。学校のメールの番号（8桁）が多いが、桁数は決めない（利用者の判断 2026-11）
   CONFIG.isKidId = function (id) { return /^[A-Za-z0-9_-]{1,20}$/.test(String(id)); };
 
+  // 児童のメール：8桁の番号＋「@」＋児童のドメイン。番号だけでも、全体でも受け取り、いつも全体の形で返す。どちらでもなければ空
+  // （教員のアドレスや、先頭の0が落ちて7桁になった番号を、児童のメールとして覚えない）
+  CONFIG.kidMail = function (v) {
+    var s = String(v == null ? '' : v).normalize('NFKC').replace(/\s/g, '').toLowerCase(), m = s.match(/^(\d{8})(?:@(.+))?$/);
+    return m && (!m[2] || m[2] === CONFIG.STUDENT_DOMAIN) ? m[1] + '@' + CONFIG.STUDENT_DOMAIN : '';
+  };
+
   // 目安箱：送る前に、個人を指す語が入っていないかを調べる（名簿の名前、8桁の番号、仮の番号、メール）。見つかった語を返す
   // 名前は「姓名」「姓」「名」で照らす。短い語の取り違えを減らすため、漢字を含む語は2文字以上、かなだけの語は3文字以上
   CONFIG.piiHits = function (text, names, ids) {

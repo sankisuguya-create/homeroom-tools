@@ -28,6 +28,7 @@
     document.body.dataset.screen = screen; // 名簿とクラス分けは背景を黒にする（app.css）
     crumb();
     if (screen === 'menu') {
+      App.menuFresh();
       // 設定（項目の名前・頭文字・重み、担任と学級）もここで読む。担任なら初めはその学年を選ぶ
       var FY0 = App.pf().fiscalYear, vfy = st.viewFy || FY0;
       // 一度読んだ学年の一覧があれば、背景と同時にすぐメニューを出し、届いた新しい一覧で描き直す（戻る時に背景だけ先に変わらない）
@@ -67,7 +68,7 @@
     p.catch(function () { if (BOOT[key] && BOOT[key].p === p) delete BOOT[key]; }); // 失敗は覚えない
     return p;
   }
-  App.preload = function (grade, done) { if (grade == null) return; bootFor(grade).then(function () { if (done) done(); }, function () { /* 開く時に読み直す */ }); };
+  App.preload = function (grade, done, fail) { if (grade == null) return; bootFor(grade).then(function () { if (done) done(); }, function () { if (fail) fail(); /* 開く時に読み直す */ }); };
   // 先読みが届いていれば、その学年のデータ（届いていなければ null）。メニューの件数に使う
   var READY = {};
   App.bootCached = function (grade) { var key = (App.mode || '') + ':' + grade, c = BOOT[key]; return c && c.gen === App.saveGen && READY[key] && READY[key].p === c.p ? READY[key].d : null; };

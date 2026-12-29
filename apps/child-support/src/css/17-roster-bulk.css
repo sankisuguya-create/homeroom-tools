@@ -5,6 +5,22 @@
 table.bulk td{padding:3px 4px}
 table.bulk [data-bks]{min-width:9.5em}
 table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;min-height:30px;box-sizing:border-box}
+/* 児童のメール */
+.mldlg{max-width:min(720px,96vw)}
+.mlwrap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+table.ml{width:100%}
+table.ml .l{text-align:left}
+table.ml th:not(.l){width:4em}
+table.ml td{padding:3px 8px}
+table.ml thead th{position:sticky;top:0;z-index:1}
+table.ml input{font:inherit;width:9em;padding:3px 6px;min-height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;font-variant-numeric:tabular-nums}
+.mlo{user-select:text;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mlng{color:var(--alert)}
+tr.chg .mlo{font-weight:700}
+.mldlg .warnbox{font-weight:400}.mldlg .warnbox ul{margin:4px 0 0}
+.mldlg #mlpaste{width:100%;box-sizing:border-box;font:inherit}
+.mlin{display:flex;align-items:center;gap:4px}.mlin input{width:9em}
+.kmail{margin:-4px 0 6px;font-size:.9rem;color:var(--sub)}.kmail span{color:var(--ink);user-select:text}
 /* 児童の情報の窓：外字の置き換え */
 .gjbox{border:1px solid #E3B341;background:#FFF8E1;border-radius:6px;padding:8px 10px;margin:6px 0;font-size:.9rem}
 .gjbox .rbar{flex-wrap:wrap;gap:10px;margin-top:6px}

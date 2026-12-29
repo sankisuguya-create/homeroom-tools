@@ -32,6 +32,8 @@
     var t0 = new Date(), td = t0.getFullYear() + '-' + ('0' + (t0.getMonth() + 1)).slice(-2) + '-' + ('0' + t0.getDate()).slice(-2);
     return { due: (d.incidents || []).filter(function (x) { return g.Report.closeDue(x, td); }).length, chips: chips, recent: items.slice(0, 5).map(function (x) { return x.h; }) };
   };
+  var MF = null; // 先読みに失敗した学年（骨組みのまま待たせず、「もう一度」を出す）
+  App.menuFresh = function () { MF = null; };
   App.screens.menu = {
     render: function () {
       var st = App.st, FY0 = App.pf().fiscalYear, vfy = st.viewFy || FY0, off = vfy - FY0, dg = st.grade + off, now = !off;
@@ -46,7 +48,12 @@
       var v = App.myView(), d = now && App.bootCached ? App.bootCached(st.grade) : null, sm = d ? App.menuSummary(d, v) : null;
       var EMPTY = '<div class="big bslot" aria-hidden="true"></div>'; // 無い機能の場所は空けておく（ほかのボタンの幅と位置を変えない）
       var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { inc: NOCHIP, split: NOCHIP };
-      var recent = sm && v.recent ? '<section class="mrecent"><h2>最近の記録</h2>' + (sm.recent.length ? sm.recent.join('') : '<p class="note">まだありません</p>') + '</section>' : '';
+      // 最近の記録：届く前・0件・読めない時も、いつも5行分の場所を取る（下の設定などのボタンを動かさない）
+      var fail = MF && MF.g === st.grade && MF.gen === App.saveGen;
+      var row5 = function (a, cls) { while (a.length < 5) a.push('<div class="mrow ' + cls + '" aria-hidden="true"><span class="tg">事案</span><span class="md">0</span><span class="mt"><i style="width:' + [22, 15, 19, 13, 17][a.length] + 'em"></i></span><span class="note">0</span></div>'); return a.join(''); };
+      var recent = !v.recent || !now ? '' : '<section class="mrecent"' + (sm || fail ? '' : ' aria-busy="true"') + '><h2>最近の記録' + (sm || fail ? '' : '<span class="vh">：読み込み中</span>') + '</h2>' +
+        (sm ? row5(sm.recent.length ? sm.recent.slice() : ['<div class="mrow msay"><span class="note">まだありません</span></div>'], 'mpad')
+          : fail ? row5(['<div class="mrow msay"><span class="note">読み込めませんでした</span><button class="linkbtn" id="mretry">もう一度</button></div>'], 'mpad') : row5([], 'msk')) + '</section>';
       // 名前が登録されていない先生には、記録に出す名前を1回だけ聞く（あとで設定の「利用者と担任」でも直せる）
       var askName = App.me && !App.me.name && !App.st.nameLater ? '<div class="notebox mname"><label for="mnm">記録に出すあなたの名前（事案の「最後に書いた人」などに出ます）</label><input id="mnm" maxlength="20" placeholder="例：山田" autocomplete="off" value="' + App.esc(App.$('mnm') ? App.$('mnm').value : '') + '"><button class="btn primary" id="mnmok">登録</button><button class="btn" id="mnmno">あとで</button></div>' : '';
       App.$('main').innerHTML = '<div class="menu">' + warn + askName +
@@ -65,10 +72,11 @@
         '<span class="sp"></span><span class="note" id="mfull">' + App.esc(App.fullName || 'CSS（児童理解支援システム）') + '</span>' +
         '<button class="linkbtn" data-go="suggest">目安箱</button><span class="note" id="mbuild">版：' + App.esc(App.buildLabel()) + '</span></section></div>'; // 貼った版を GitHub の dist と照らす
       // 件数と最近の記録は、学年のデータ（先読み）が届いてから出す
-      if (now && !sm && App.bootCached && st.grade != null) { var g0 = st.grade; App.preload(g0, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff() && App.bootCached(g0)) App.screens.menu.render(); }); } // 届いた分が使える時だけ描き直す（間に保存があれば描き直さず、読み直しも起こさない）
+      if (now && !sm && !fail && App.bootCached && st.grade != null) { var g0 = st.grade; App.preload(g0, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff() && App.bootCached(g0)) App.screens.menu.render(); }, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff()) { MF = { g: g0, gen: App.saveGen }; App.screens.menu.render(); } }); } // 届いた分が使える時だけ描き直す（間に保存があれば描き直さず、読み直しも起こさない）
     },
     input: function (t) { if (t.id === 'mfy') { App.st.viewFy = +t.value; App.$('main').innerHTML = '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>'; App.go('menu'); } }, // 読み直す間は古い一覧を押させない // 年度を変えたら、その年度の学年の一覧を読み直す
     click: function (t) {
+      if (t.closest('#mretry')) { MF = null; App.screens.menu.render(); return true; }
       if (t.closest('#mnmno')) { App.st.nameLater = true; App.screens.menu.render(); return true; }
       if (t.closest('#mnmok')) {
         var nm = (App.$('mnm').value || '').trim(); if (!nm) { App.$('mnm').focus(); return true; }
@@ -81,7 +89,7 @@
       var ri = t.closest('[data-rinc]');
       if (t.closest('#mdue')) { App.st.incFocus = { due: true }; App.go('incidents'); return true; }
       if (ri) { App.st.incFocus = { sel: +ri.dataset.rinc }; App.go('incidents'); return true; }
-      if (gb) { var cg = +gb.dataset.g - App.viewOff(); App.preload(cg); App.st.grade = cg; App.st.gradeChosen = true; App.screens.menu.render(); return true; } // 見ている年度の学年を、今年度の学年に直して持つ
+      if (gb) { MF = null; var cg = +gb.dataset.g - App.viewOff(); App.preload(cg); App.st.grade = cg; App.st.gradeChosen = true; App.screens.menu.render(); return true; } // 見ている年度の学年を、今年度の学年に直して持つ
       return false;
     }
   };

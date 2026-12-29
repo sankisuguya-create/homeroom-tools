@@ -1034,10 +1034,17 @@ table.icopy td:nth-child(2),table.icopy th{white-space:nowrap}
 .mchip.red{border-color:var(--alert);color:var(--alert)}
 .mrecent{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
 .mrecent h2{margin:0 0 4px}
-.mrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--soft);padding:7px 2px;font:inherit;cursor:pointer;min-height:34px}
+.mrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--soft);padding:7px 2px;font:inherit;cursor:pointer;min-height:38px;box-sizing:border-box} /* 38px は札（.tg）の入った行の高さ。札の無い行・骨組みの行も揃える */
 .mrow:first-of-type{border-top:0}.mrow:hover{background:var(--soft)}
 .mrow .note{margin-left:auto}
 .mrow .tg{font-size:.75rem;padding:1px 7px;border-radius:9px;border:1.5px solid;white-space:nowrap;min-width:5.5em;text-align:center;box-sizing:border-box}
+div.mrow{cursor:default}div.mrow:hover{background:none}
+/* 届く前の骨組み（.msk）と、5行に足りない分の空き（.mpad）：本物と同じ作りの行なので、高さが同じになる */
+.mpad{visibility:hidden}
+.msk>*{visibility:hidden}
+.msk .mt{visibility:visible;color:transparent}.msk .mt::before{content:'\3000'}.msk .mt i{display:inline-block;max-width:100%;height:.7em;border-radius:4px;background:var(--line);opacity:.6}
+.msay .note{margin-left:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mrow .tg.t3{color:var(--alert)}.mrow .tg.t1{color:var(--link)}
 .mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .mfoot .sp{flex:1}
@@ -1070,6 +1077,22 @@ body.busyshow .save{visibility:hidden}
 table.bulk td{padding:3px 4px}
 table.bulk [data-bks]{min-width:9.5em}
 table.bulk input,table.bulk select{font:inherit;font-size:14px;padding:3px 5px;min-height:30px;box-sizing:border-box}
+/* 児童のメール */
+.mldlg{max-width:min(720px,96vw)}
+.mlwrap{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
+table.ml{width:100%}
+table.ml .l{text-align:left}
+table.ml th:not(.l){width:4em}
+table.ml td{padding:3px 8px}
+table.ml thead th{position:sticky;top:0;z-index:1}
+table.ml input{font:inherit;width:9em;padding:3px 6px;min-height:30px;box-sizing:border-box;border:1px solid var(--line);border-radius:4px;font-variant-numeric:tabular-nums}
+.mlo{user-select:text;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mlng{color:var(--alert)}
+tr.chg .mlo{font-weight:700}
+.mldlg .warnbox{font-weight:400}.mldlg .warnbox ul{margin:4px 0 0}
+.mldlg #mlpaste{width:100%;box-sizing:border-box;font:inherit}
+.mlin{display:flex;align-items:center;gap:4px}.mlin input{width:9em}
+.kmail{margin:-4px 0 6px;font-size:.9rem;color:var(--sub)}.kmail span{color:var(--ink);user-select:text}
 /* 児童の情報の窓：外字の置き換え */
 .gjbox{border:1px solid #E3B341;background:#FFF8E1;border-radius:6px;padding:8px 10px;margin:6px 0;font-size:.9rem}
 .gjbox .rbar{flex-wrap:wrap;gap:10px;margin-top:6px}
@@ -1392,7 +1415,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 .rvkid{border:1px solid var(--line);border-radius:8px;padding:8px 16px 16px;margin:0;min-width:0}
 .rvkid legend{font-weight:700;padding:0 8px}
 /* いじめの解消の確認：メニューの見出しの行の右・事案を見る画面 */
-.mh2{display:flex;align-items:center;min-height:32px}
+.mh2{display:flex;align-items:center;min-height:34px} /* .mdue（33.2px）が後から出ても、下を動かさない */
 .mdue{margin-left:auto;min-height:32px;border-color:var(--alert);color:var(--alert);font-weight:700}
 .ist.st-due{border-color:var(--alert);color:var(--alert);font-weight:700}
 .iclose{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:6px 0}
@@ -1744,6 +1767,13 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   CONFIG.isTempId = function (id) { return /^[NT]\d{7}$/.test(String(id)); };
   // 児童ID：英数字（と - _）20文字まで。学校のメールの番号（8桁）が多いが、桁数は決めない（利用者の判断 2026-11）
   CONFIG.isKidId = function (id) { return /^[A-Za-z0-9_-]{1,20}$/.test(String(id)); };
+
+  // 児童のメール：8桁の番号＋「@」＋児童のドメイン。番号だけでも、全体でも受け取り、いつも全体の形で返す。どちらでもなければ空
+  // （教員のアドレスや、先頭の0が落ちて7桁になった番号を、児童のメールとして覚えない）
+  CONFIG.kidMail = function (v) {
+    var s = String(v == null ? '' : v).normalize('NFKC').replace(/\s/g, '').toLowerCase(), m = s.match(/^(\d{8})(?:@(.+))?$/);
+    return m && (!m[2] || m[2] === CONFIG.STUDENT_DOMAIN) ? m[1] + '@' + CONFIG.STUDENT_DOMAIN : '';
+  };
 
   // 目安箱：送る前に、個人を指す語が入っていないかを調べる（名簿の名前、8桁の番号、仮の番号、メール）。見つかった語を返す
   // 名前は「姓名」「姓」「名」で照らす。短い語の取り違えを減らすため、漢字を含む語は2文字以上、かなだけの語は3文字以上
@@ -2725,7 +2755,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   'use strict';
   // 見出しの言い換え（小文字・空白なしで比べる）
   var NAMES = {
-    id: ['児童id', 'id', '児童番号', '学籍番号', 'アカウント', 'メール', 'メールアドレス', 'email', '生徒コード'],
+    id: ['児童id', 'id', '児童番号', '学籍番号', '生徒コード'],
+    mail: ['メール', 'メールアドレス', 'アカウント', 'email', 'メールの番号', '児童メール'], // 児童IDの列が無い時は、児童IDにも使う
     name: ['名前', '氏名', '児童名', 'なまえ'],
     kana: ['よみ', '読み', 'ふりがな', 'フリガナ', 'かな', 'カナ', 'よみがな', 'ヨミ'],
     sex: ['性別', '男女'],
@@ -2740,7 +2771,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     addr: ['住所'], pref: ['都道府県'], city: ['市区町村'], town: ['町番地', '町名番地', '町名'], apt: ['アパート/マンション名', 'アパート・マンション名', '建物名'],
     fname: ['正式名前'], fkana: ['正式名前ふりがな'], fsei: ['正式姓'], fmei: ['正式名'], fseiK: ['正式姓ふりがな'], fmeiK: ['正式名ふりがな']
   };
-  var LABEL = { birth: '生年月日', sib: '兄弟', id: '児童ID', id2: '児童ID', name: '名前', kana: 'よみ', sex: '性別', cls: '組', no: '番号', grade: '学年', addr: '住所', pref: '都道府県', city: '市区町村', town: '町番地', apt: '建物名',
+  var LABEL = { mail: 'メール', birth: '生年月日', sib: '兄弟', id: '児童ID', id2: '児童ID', name: '名前', kana: 'よみ', sex: '性別', cls: '組', no: '番号', grade: '学年', addr: '住所', pref: '都道府県', city: '市区町村', town: '町番地', apt: '建物名',
     sei: '姓', mei: '名', seiK: '姓よみ', meiK: '名よみ', fname: '正式名前', fkana: '正式よみ', fsei: '正式姓', fmei: '正式名', fseiK: '正式姓よみ', fmeiK: '正式名よみ' };
   // 名前・よみとして使える列（どれか1つでもあればよい）
   var NAME_ROLES = ['name', 'sei', 'fname', 'fsei'];
@@ -2841,6 +2872,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var body = header ? all.slice(1) : all, roles = header ? headRoles : guess(body);
     var col = {};
     roles.forEach(function (r, c) { if (r && col[r] == null) col[r] = c; });
+    // メールの列だけがある表：@ の前を児童IDにする。両方ある表は、左にある方を児童IDとする（貼り直した時に、前と違う番号で二重に足さない）
+    var idByCode = col.id != null;
+    if (col.mail != null && (col.id == null || col.mail < col.id)) { col.id = col.mail; idByCode = false; }
+    var kidMail = g.CONFIG.kidMail, mails = {}, mailBad = [], nAuto = 0;
     var errors = [], rows = [], seen = {}, m = 0, f = 0, skipped = { grade: 0, blank: 0 }, nsp = 0;
     if (!opt.tempId && col.id == null && col.id2 == null) errors.push(LABEL.id + 'の列が見つかりません');
     if (!NAME_ROLES.some(function (r) { return col[r] != null; })) errors.push(LABEL.name + 'の列が見つかりません');
@@ -2886,14 +2921,75 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var town = cell(r, 'town'), addr = cell(r, 'addr') || (cell(r, 'pref') + cell(r, 'city') + town + (cell(r, 'apt') ? ' ' + cell(r, 'apt') : '')).trim();
       if (addr) { o.addr = addr.slice(0, 200); o.area = areaOf(town); }
       var bd = birthOf(cell(r, 'birth')); if (bd) o.birth = bd;
+      // メール：メールの列（番号だけでもよい）から。列が無ければ、児童IDが8桁の数字の時にそこから作る（mailAuto）。生徒管理コードからは作らない
+      var rm = cell(r, 'mail'), ml = kidMail(rm || (col.mail == null && idByCode ? cell(r, 'id') : ''));
+      if (rm && !ml) mailBad.push(name);
+      else if (ml && mails[ml]) { mailBad.push(name); }
+      else if (ml) { mails[ml] = 1; o.mail = ml; if (!rm) { o.mailAuto = true; nAuto++; } }
       rows.push(o);
     });
     // 番号が無ければ貼った順に振る
     if (col.no == null) { var byCls = {}; rows.forEach(function (x) { x.no = (byCls[x.cls] = (byCls[x.cls] || 0) + 1); }); }
-    return { roles: roles, header: header, rows: rows, errors: errors, counts: { m: m, f: f }, skipped: skipped, sp: nsp };
+    return { roles: roles, header: header, rows: rows, errors: errors, counts: { m: m, f: f }, skipped: skipped, sp: nsp, mail: { n: Object.keys(mails).length, auto: nAuto, bad: mailBad } };
   }
 
-  g.Paste = { parseRoster: parseRoster, LABEL: LABEL };
+  // 名簿にいる児童に、貼った表のメールの番号（8桁）を当てる。番号だけの1列でも、番号・名前などの付いた表でもよい。
+  // kids：[{ id, name, raw（外字のままの名前）, cls, no }]（画面の並び＝組・番号の順）。opt.grade：その学年
+  // 当て方は 児童ID → 名前 → 組・番号 の順で、表にある物を使う。どれも無い1列だけの表は、行数が人数と同じ時だけ上から当てる
+  // （1人でも抜けていると後ろが全員ずれ、ほかの児童のメールになる。ずれは8桁の数字を見ても気づけない）
+  // 戻り値：{ set: 児童ID → メール, how: 'id'|'name'|'no'|'order', bad: [読めなかった児童のわけ], miss: [名簿と合わない行], err }
+  function parseMails(text, kids, opt) {
+    var kidMail = g.CONFIG.kidMail, out = { set: {}, how: '', bad: [], miss: [], err: '' }, all = splitRows(text);
+    if (!all.length) return out;
+    var near = function (v) { var s = toHalf(v); return /@/.test(s) || /^\d{5,9}$/.test(s); };
+    var header = !all[0].some(near) && !all[0].some(isSmallInt), body = header ? all.slice(1) : all, roles = header ? all[0].map(roleOfHeader) : [];
+    var w = Math.max.apply(null, all.map(function (r) { return r.length; })), cols = []; for (var c = 0; c < w; c++) cols.push(c);
+    // 埋まっているマスのうち、f に合う割合が半分以上の列か
+    var most = function (c, f) { var v = body.map(function (r) { return String(r[c] || '').trim(); }).filter(Boolean); return v.length > 0 && v.filter(f).length * 2 >= v.length; };
+    var byId = {}, byName = {}, byNo = {}, nm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, ''); };
+    kids.forEach(function (k) {
+      byId[k.id] = k; byNo[k.cls + ':' + k.no] = k;
+      [nm(k.name), nm(k.raw)].forEach(function (n, i, a) { if (n && a.indexOf(n) === i) (byName[n] = byName[n] || []).push(k); });
+    });
+    var isKid = function (v) { return !!byId[idOf(v)] && idOf(v).length >= 5; };
+    var cand = cols.filter(function (c) { return roles[c] !== 'birth' && most(c, near); });
+    var named = cand.filter(function (c) { return roles[c] === 'mail'; }); if (named.length) cand = named.slice(0, 1);
+    if (cand.length > 1) { var at = cand.filter(function (c) { return most(c, function (v) { return /@/.test(v); }); }); if (at.length === 1) cand = at; }
+    if (cand.length > 1) { var rest = cand.filter(function (c) { return !most(c, isKid); }); if (rest.length) cand = rest; }
+    if (!cand.length) { out.err = '8桁の番号の列が見つかりません'; return out; }
+    if (cand.length > 1) { out.err = '番号の列が2つ以上あり、どれがメールか分かりません。メールの列だけを残すか、見出しを「メール」にして貼ってください'; return out; }
+    var mc = cand[0], ic = cols.filter(function (c) { return (c !== mc || most(c, isKid)) && most(c, isKid); })[0];
+    var sei = roles.indexOf('sei'), mei = roles.indexOf('mei');
+    var isName = function (v) { return !!byName[nm(v)]; }, nc = cols.filter(function (c) { return c !== mc && (roles[c] === 'name' || most(c, isName)); })[0];
+    var nameOf = nc != null ? function (r) { return r[nc]; } : sei >= 0 && mei >= 0 ? function (r) { return (r[sei] || '') + (r[mei] || ''); } : null;
+    // 組・番号：見出しから。見出しが無ければ、小さな数の列の最後が番号、その左が組、その左が学年
+    var small = cols.filter(function (c) { return c !== mc && most(c, isSmallInt); }), role = function (k, i) { var x = roles.indexOf(k); return x >= 0 && x !== mc ? x : header ? -1 : small.length > i ? small[small.length - 1 - i] : -1; };
+    var noC = role('no', 0), clC = role('cls', 1), grC = role('grade', 2), one = kids.every(function (k) { return k.cls === kids[0].cls; });
+    out.how = ic != null ? 'id' : nameOf ? 'name' : noC >= 0 && (clC >= 0 || one) ? 'no' : 'order';
+    if (out.how === 'order' && noC >= 0) { out.err = '組の列がありません。組を選んでから貼るか、組の列も一緒に貼ってください'; return out; }
+    if (out.how === 'order' && body.length !== kids.length) { out.err = '番号だけの列は、名簿の順に人数分そろっている時だけ使えます（名簿は' + kids.length + '人、貼った行は' + body.length + '行）。出席番号か名前の列も一緒に貼ってください'; return out; }
+    var who = {}, twice = {};
+    body.forEach(function (r, i) {
+      var raw = toHalf(r[mc] || ''), k = null, cls = clC >= 0 ? clsOf(r[clC] || '') - 1 : -1, no = noC >= 0 ? +toHalf(r[noC] || '') : 0;
+      if (!raw) return;
+      if (grC >= 0 && opt && opt.grade > 0 && gradeOf(r[grC] || '') != null && gradeOf(r[grC]) !== opt.grade) return; // 全校の表：ほかの学年の行
+      if (cls >= 0 && one && kids[0].cls >= 0 && cls !== kids[0].cls) return; // 学年の表：ほかの組の行
+      if (out.how === 'id') k = byId[idOf(r[ic] || '')];
+      else if (out.how === 'name') { var l = byName[nm(nameOf(r))] || []; if (l.length > 1) l = l.filter(function (x) { return x.no === no && (one || x.cls === cls); }); k = l.length === 1 ? l[0] : null; }
+      else if (out.how === 'no') k = byNo[(clC >= 0 ? cls : kids[0].cls) + ':' + no];
+      else k = kids[i];
+      if (!k) { out.miss.push(String((nameOf && nameOf(r)) || (no ? no + '番' : raw)).slice(0, 20)); return; }
+      var lab = k.no + '番 ' + k.name, m = kidMail(raw);
+      if (!m) { out.bad.push(lab + '「' + raw.slice(0, 24) + '」は8桁の番号ではありません'); return; }
+      if (out.set[k.id] && out.set[k.id] !== m) { out.bad.push(lab + 'の行が2つあります'); twice[k.id] = 1; return; }
+      if (who[m] && who[m] !== k) { out.bad.push(lab + 'と' + who[m].no + '番 ' + who[m].name + 'が同じ番号です'); twice[k.id] = twice[who[m].id] = 1; return; }
+      who[m] = k; out.set[k.id] = m;
+    });
+    Object.keys(twice).forEach(function (id) { delete out.set[id]; }); // どちらが正しいか決められない児童には入れない
+    return out;
+  }
+
+  g.Paste = { parseRoster: parseRoster, parseMails: parseMails, LABEL: LABEL };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 /* ▲ src/core/paste.js ここまで ▲ */
 /* ▼ src/core/zip.js から。直すのは src のほう ▼ */
@@ -2990,7 +3086,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         var male = R() < .5, sn = pick(SUR), gn = male ? pick(GM) : pick(GF);
         var id = String(20000000 + entry * 1000 + i + 1);
         var ar0 = pick(C.AREAS);
-        S.kids[id] = { id: id, name: sn[0] + ' ' + gn[0], kana: sn[1] + ' ' + gn[1], male: male, area: ar0, addr: '見本県見本市' + ar0 + '町' + (1 + i % 5) + '丁目' + (1 + i % 20) + '-' + (1 + i % 9), birth: (entry - 7 + (i % 3 === 0 ? 1 : 0)) + '/' + (1 + i % 12) + '/' + (1 + i % 28) }; // 住所・生年月日は作りもの（カードの見本）
+        S.kids[id] = { id: id, name: sn[0] + ' ' + gn[0], kana: sn[1] + ' ' + gn[1], male: male, area: ar0, addr: '見本県見本市' + ar0 + '町' + (1 + i % 5) + '丁目' + (1 + i % 20) + '-' + (1 + i % 9), birth: (entry - 7 + (i % 3 === 0 ? 1 : 0)) + '/' + (1 + i % 12) + '/' + (1 + i % 28), mail: grade === 2 ? '' : C.kidMail(String(30000000 + entry * 1000 + i + 1)) }; // 住所・生年月日は作りもの（カードの見本）
         ids.push(id);
         var a = {};
         C.ATTRS.forEach(function (at) { a[at.k] = R() < P_ATTR[at.k] ? Math.min(at.max, 1 + Math.floor(R() * R() * 3)) : 0; });
@@ -3441,7 +3537,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     revokeDevice: function () { return later({ ok: true }); },
     readLog: function () { return later([{ at: new Date().toISOString(), by: 'demo@' + C.TEACHER_DOMAIN, action: 'boot', n: '5' }]); },
     updateKids: function (fy, grade, list) { var self = this; return list.reduce(function (pr, x) { return pr.then(function () { return self.updateKid(fy, grade, x.id, x); }); }, Promise.resolve()).then(function () { return { ok: true, n: list.length }; }); },
-    updateKid: function (fy, grade, id, x) { gen(); var r = yearRows(fy, grade).filter(function (y) { return y.id === id; })[0]; if (!r) return Promise.reject(new Error('名簿にいない児童です')); r.cls = x.cls; r.no = x.no; var k = S.kids[id]; k.name = x.name; k.kana = x.kana; if (x.male !== undefined) k.male = x.male; ['birth', 'addr', 'area'].forEach(function (f) { if (x[f] !== undefined) k[f] = x[f]; }); if (x.sp !== undefined) { if (x.sp) { r.a.sp = 1; r.a.spn = x.spn || ''; } else { delete r.a.sp; delete r.a.spn; } } return later({ ok: true }); },
+    updateKid: function (fy, grade, id, x) { gen(); var r = yearRows(fy, grade).filter(function (y) { return y.id === id; })[0]; if (!r) return Promise.reject(new Error('名簿にいない児童です')); r.cls = x.cls; r.no = x.no; var k = S.kids[id]; k.name = x.name; k.kana = x.kana; if (x.male !== undefined) k.male = x.male; ['birth', 'addr', 'area'].forEach(function (f) { if (x[f] !== undefined) k[f] = x[f]; }); if (x.mail !== undefined) k.mail = C.kidMail(x.mail); if (x.sp !== undefined) { if (x.sp) { r.a.sp = 1; r.a.spn = x.spn || ''; } else { delete r.a.sp; delete r.a.spn; } } return later({ ok: true }); },
+    setMails: function (list) { gen();
+      var want = {}; list.forEach(function (x) { want[x.id] = C.kidMail(x.mail); });
+      var own = {}, dup = ''; Object.keys(S.kids).forEach(function (id) { var m = want.hasOwnProperty(id) ? want[id] : S.kids[id].mail; if (m && own[m]) dup = S.kids[own[m]].name + 'と' + S.kids[id].name; if (m) own[m] = id; });
+      if (dup) return Promise.reject(Object.assign(new Error('同じメールになる児童がいるため、保存していません：' + dup), { noRetry: true }));
+      list.forEach(function (x) { S.kids[x.id].mail = want[x.id]; }); return later({ n: list.length }); },
     setKidClass: function (fy, grade, id, cls) { gen(); var cur = yearRows(fy, grade), max = 0, row = null; cur.forEach(function (r) { if (r.id === id) row = r; else if (r.cls === cls && r.no > max) max = r.no; }); if (row && row.cls !== cls) { row.cls = cls; row.no = max + 1; } return later({ cls: cls }); },
     leftKids: function (fy, grade) { gen(); return later((S.left || []).filter(function (x) { return x.leftGrade + (fy - x.leftFy) === grade; })); },
     restoreKid: function (fy, grade, id, cls) { gen(); var x = (S.left || []).filter(function (y) { return y.id === id; })[0]; if (!x) return Promise.reject(new Error('転出児童の一覧にいません')); var cur = yearRows(fy, grade), max = 0; cur.forEach(function (r) { if (r.cls === cls && r.no > max) max = r.no; }); cur.push({ id: id, cls: cls, no: max + 1, a: x.a || {} }); S.left = S.left.filter(function (y) { return y.id !== id; }); return later({ cls: cls }); },
@@ -3462,7 +3563,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       cur.forEach(function (r) { byId[r.id] = r; });
       rows.forEach(function (x) {
         classes[x.cls] = 1;
-        S.kids[x.id] = { id: x.id, name: x.name, kana: x.kana, male: x.male, area: x.addr ? (x.area || '') : (S.kids[x.id] || {}).area || '', addr: x.addr || (S.kids[x.id] || {}).addr || '', birth: x.birth || (S.kids[x.id] || {}).birth || '' };
+        S.kids[x.id] = { id: x.id, name: x.name, kana: x.kana, male: x.male, area: x.addr ? (x.area || '') : (S.kids[x.id] || {}).area || '', addr: x.addr || (S.kids[x.id] || {}).addr || '', birth: x.birth || (S.kids[x.id] || {}).birth || '', mail: x.mailAuto ? (S.kids[x.id] || {}).mail || x.mail : x.mail || (S.kids[x.id] || {}).mail || '' };
         var sbs = x.sib ? C.normSibs(x.sib.map(function (b) { return { r: b.r === '?' ? (b.g >= grade ? '兄' : '弟') : b.r, g: b.g, n: b.n, id: b.id || '' }; })) : null;
         if (byId[x.id]) { byId[x.id].cls = x.cls; byId[x.id].no = x.no; if (x.sp) { byId[x.id].a.sp = 1; byId[x.id].a.spn = x.sp; } if (sbs) byId[x.id].a.sib = sbs; updated++; }
         else { var a = {}; C.ATTRS.forEach(function (at) { a[at.k] = 0; }); if (x.sp) { a.sp = 1; a.spn = x.sp; } if (sbs) a.sib = sbs; cur.push({ id: x.id, cls: x.cls, no: x.no, a: a }); added++; }
@@ -3524,7 +3625,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
 (function (g) {
   'use strict';
   var C = g.CONFIG;
-  var PAGE_BUILD = 'BUILD_fd4956cdd24e';
+  var PAGE_BUILD = 'BUILD_7bcf59f5b5de';
   var planVer = {}; // 学年 → 読み込んだ時の案の版（同時保存の検知に使う）
   var pairsVer = {}, incRev = {}; // つける・離すの版、事案ごとの版（ほかの先生が先に直していたら上書きしない）
   var conflict = function (who, what) { var e = new Error((who ? (g.App && g.App.who ? g.App.who(who) : who) : 'ほかの先生') + ' が' + what + 'を先に保存しました。メニューから開き直してください（この画面の変更は保存されていません）'); e.noRetry = true; return e; };
@@ -3676,6 +3777,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     leftKids: function (fy, grade) { return call('apiLeftKids', fy, grade); },
     restoreKid: function (fy, grade, id, cls) { return call('apiRestoreKid', fy, grade, id, cls); },
     updateKid: function (fy, grade, id, x) { return call('apiUpdateKid', fy, grade, id, x); },
+    setMails: function (list) { return call('apiSetMails', list); },
     setKidClass: function (fy, grade, id, cls) { return call('apiSetKidClass', fy, grade, id, cls); },
     removeKids: function (fy, grade, ids, reason) { return call('apiRemoveKids', fy, grade, ids, reason); },
     importRoster: function (fy, grade, rows, opt) { return call('apiImportRoster', fy, grade, rows, opt || {}); },
@@ -4209,6 +4311,8 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var t0 = new Date(), td = t0.getFullYear() + '-' + ('0' + (t0.getMonth() + 1)).slice(-2) + '-' + ('0' + t0.getDate()).slice(-2);
     return { due: (d.incidents || []).filter(function (x) { return g.Report.closeDue(x, td); }).length, chips: chips, recent: items.slice(0, 5).map(function (x) { return x.h; }) };
   };
+  var MF = null; // 先読みに失敗した学年（骨組みのまま待たせず、「もう一度」を出す）
+  App.menuFresh = function () { MF = null; };
   App.screens.menu = {
     render: function () {
       var st = App.st, FY0 = App.pf().fiscalYear, vfy = st.viewFy || FY0, off = vfy - FY0, dg = st.grade + off, now = !off;
@@ -4223,7 +4327,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var v = App.myView(), d = now && App.bootCached ? App.bootCached(st.grade) : null, sm = d ? App.menuSummary(d, v) : null;
       var EMPTY = '<div class="big bslot" aria-hidden="true"></div>'; // 無い機能の場所は空けておく（ほかのボタンの幅と位置を変えない）
       var NOCHIP = '<span class="mchips"></span>', chips = sm ? sm.chips : { inc: NOCHIP, split: NOCHIP };
-      var recent = sm && v.recent ? '<section class="mrecent"><h2>最近の記録</h2>' + (sm.recent.length ? sm.recent.join('') : '<p class="note">まだありません</p>') + '</section>' : '';
+      // 最近の記録：届く前・0件・読めない時も、いつも5行分の場所を取る（下の設定などのボタンを動かさない）
+      var fail = MF && MF.g === st.grade && MF.gen === App.saveGen;
+      var row5 = function (a, cls) { while (a.length < 5) a.push('<div class="mrow ' + cls + '" aria-hidden="true"><span class="tg">事案</span><span class="md">0</span><span class="mt"><i style="width:' + [22, 15, 19, 13, 17][a.length] + 'em"></i></span><span class="note">0</span></div>'); return a.join(''); };
+      var recent = !v.recent || !now ? '' : '<section class="mrecent"' + (sm || fail ? '' : ' aria-busy="true"') + '><h2>最近の記録' + (sm || fail ? '' : '<span class="vh">：読み込み中</span>') + '</h2>' +
+        (sm ? row5(sm.recent.length ? sm.recent.slice() : ['<div class="mrow msay"><span class="note">まだありません</span></div>'], 'mpad')
+          : fail ? row5(['<div class="mrow msay"><span class="note">読み込めませんでした</span><button class="linkbtn" id="mretry">もう一度</button></div>'], 'mpad') : row5([], 'msk')) + '</section>';
       // 名前が登録されていない先生には、記録に出す名前を1回だけ聞く（あとで設定の「利用者と担任」でも直せる）
       var askName = App.me && !App.me.name && !App.st.nameLater ? '<div class="notebox mname"><label for="mnm">記録に出すあなたの名前（事案の「最後に書いた人」などに出ます）</label><input id="mnm" maxlength="20" placeholder="例：山田" autocomplete="off" value="' + App.esc(App.$('mnm') ? App.$('mnm').value : '') + '"><button class="btn primary" id="mnmok">登録</button><button class="btn" id="mnmno">あとで</button></div>' : '';
       App.$('main').innerHTML = '<div class="menu">' + warn + askName +
@@ -4242,10 +4351,11 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         '<span class="sp"></span><span class="note" id="mfull">' + App.esc(App.fullName || 'CSS（児童理解支援システム）') + '</span>' +
         '<button class="linkbtn" data-go="suggest">目安箱</button><span class="note" id="mbuild">版：' + App.esc(App.buildLabel()) + '</span></section></div>'; // 貼った版を GitHub の dist と照らす
       // 件数と最近の記録は、学年のデータ（先読み）が届いてから出す
-      if (now && !sm && App.bootCached && st.grade != null) { var g0 = st.grade; App.preload(g0, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff() && App.bootCached(g0)) App.screens.menu.render(); }); } // 届いた分が使える時だけ描き直す（間に保存があれば描き直さず、読み直しも起こさない）
+      if (now && !sm && !fail && App.bootCached && st.grade != null) { var g0 = st.grade; App.preload(g0, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff() && App.bootCached(g0)) App.screens.menu.render(); }, function () { if (App.st.screen === 'menu' && App.st.grade === g0 && !App.viewOff()) { MF = { g: g0, gen: App.saveGen }; App.screens.menu.render(); } }); } // 届いた分が使える時だけ描き直す（間に保存があれば描き直さず、読み直しも起こさない）
     },
     input: function (t) { if (t.id === 'mfy') { App.st.viewFy = +t.value; App.$('main').innerHTML = '<div class="empty">読み込み中<span class="ldots" aria-hidden="true"></span></div>'; App.go('menu'); } }, // 読み直す間は古い一覧を押させない // 年度を変えたら、その年度の学年の一覧を読み直す
     click: function (t) {
+      if (t.closest('#mretry')) { MF = null; App.screens.menu.render(); return true; }
       if (t.closest('#mnmno')) { App.st.nameLater = true; App.screens.menu.render(); return true; }
       if (t.closest('#mnmok')) {
         var nm = (App.$('mnm').value || '').trim(); if (!nm) { App.$('mnm').focus(); return true; }
@@ -4258,7 +4368,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var ri = t.closest('[data-rinc]');
       if (t.closest('#mdue')) { App.st.incFocus = { due: true }; App.go('incidents'); return true; }
       if (ri) { App.st.incFocus = { sel: +ri.dataset.rinc }; App.go('incidents'); return true; }
-      if (gb) { var cg = +gb.dataset.g - App.viewOff(); App.preload(cg); App.st.grade = cg; App.st.gradeChosen = true; App.screens.menu.render(); return true; } // 見ている年度の学年を、今年度の学年に直して持つ
+      if (gb) { MF = null; var cg = +gb.dataset.g - App.viewOff(); App.preload(cg); App.st.grade = cg; App.st.gradeChosen = true; App.screens.menu.render(); return true; } // 見ている年度の学年を、今年度の学年に直して持つ
       return false;
     }
   };
@@ -4801,8 +4911,9 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       App.ddItem('resvB', '転出入の予約…', '日付を決めておくと、その日に自動で名簿に足す・外す（全学年）') +
       (edit ? App.ddItem('ncPlus', '組を増やす（' + (nc + 1) + '組にする）', '空の組を足す（クラス分けの基にもなる）', nc >= C.MAX_CLASSES) + App.ddItem('ncMinus', '最後の組を減らす（' + Math.max(1, nc - 1) + '組にする）', '児童のいない最後の組だけ減らせる', nc <= 1 || Y.rows.some(function (r) { return r.cls === nc - 1; })) : '') +
       (edit ? App.ddItem('bulkB', bulkLabel(), '組・番号・名前・よみ・性別・住所を表で直す（兄弟は窓）') : '') +
+      App.ddItem('mailB', '児童のメール…', edit ? 'メールを見る・直す。8桁の番号の列を貼ると、まとめて入る' : 'メールを見る（直す時はロックを外す）') +
       App.ddItem('rprint', '個人票を印刷…', R.scope === 'grade' ? '学年の全員の個人票を、組ごとに印刷する' : 'この組の個人票を印刷する') +
-      (seatOpen() ? App.ddItem('seatCopy', '席替え用にコピー', '校務盤の「名簿」か、ソシオメトリ分析の「席替え」に貼る。番号・名前・性別と、問題行動・学力しんどさ・賢い・長欠の程度、この組の中の「離す」だけ（経緯・備考・事案は入れない）') : '') +
+      (seatOpen() ? App.ddItem('seatCopy', '名簿をコピー', '校務盤の「名簿」か、ソシオメトリ分析の「席替え」に貼る。番号・名前・性別・メールと、問題行動・学力しんどさ・賢い・長欠の程度、この組の中の「離す」だけ（経緯・備考・事案は入れない）') : '') +
       App.ddItem('acadB', '学力（点数・順位）…', 'クラス分けテストの点数・学力の順位（「賢い」と学力の段を決める）') +
       (edit ? '' : '<div class="note" style="padding:6px 10px">名簿を貼る・児童登録は、ロックを外すと出ます</div>')) : '');
     h += '</div><div class="layout">' + (R.scope === 'school' ? schoolTable() : R.scope === 'cls' && R.cls === -1 ? '<div class="nonewrap">' + table(Y, edit) + noneExtra(Y) + '</div>' : table(Y, edit)) + '</div>';
@@ -4951,8 +5062,9 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       (memo || sib.length ? '<div class="mt">' + esc(memo) + '</div>' : '') + (sib.length ? '<div class="msibs">' + sib.map(function (x) { return '<span class="spill">' + esc(x) + '</span>'; }).join('') + '</div>' : '') + '</td>';
   }
 
-  // 席替え用にコピー：ソシオメトリ分析（担任の権限で動く別のアプリ）の「席替え」に貼る表。
+  // 名簿をコピー：ソシオメトリ分析（担任の権限で動く別のアプリ）の「席替え」に貼る表。
   // 渡すのは程度（0〜2）と、同じ組の中の「離す」（「離したい」は入れない）だけ。経緯の文・備考・事案・よみ・児童IDは入れない。
+  // 右端のメールは、校務盤の「名簿」が受け取って各アプリに配る（席替えの側は読まない）。
   // 見出しは k1〜 を付ける（設定で項目の名前を変えても、受け取る側が列を間違えない）
   var SEAT_KEYS = ['k1', 'k2', 'k3', 'k7'];
   // 終わりに、この組の転出入の予約（今年度・まだ反映していない分）を付ける：校務盤が名簿と一緒に取り込む。
@@ -4978,10 +5090,10 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     var clean = function (t) { return String(t == null ? '' : t).replace(/[\t\r\n]+/g, ' '); };
     rows.forEach(function (r) { no[r.id] = r.no; });
     var out = [['CSS席替え', C.gradeLabel(Y.grade) + (cls + 1) + '組', Y.fy + '年度'],
-      ['番号', '名前', '性別'].concat(SEAT_KEYS.map(function (k) { return k + ':' + clean(C.ATTRS.filter(function (a) { return a.k === k; })[0].label); }), '離す')];
+      ['番号', '名前', '性別'].concat(SEAT_KEYS.map(function (k) { return k + ':' + clean(C.ATTRS.filter(function (a) { return a.k === k; })[0].label); }), '離す', 'メール')];
     rows.forEach(function (r) {
       var s = d.kids[r.id], far = pairsOf(r.id).filter(function (p) { return p.t === 'far' && !(p.lv | 0); }).map(function (p) { return no[p.a === r.id ? p.b : p.a]; }).filter(function (n) { return n; });
-      out.push([r.no, clean(s.name), s.male ? '男' : '女'].concat(SEAT_KEYS.map(function (k) { return r.a[k] | 0; }), far.join(',')));
+      out.push([r.no, clean(s.name), s.male ? '男' : '女'].concat(SEAT_KEYS.map(function (k) { return r.a[k] | 0; }), far.join(','), s.mail || ''));
     });
     var rv = resvRows(rows, Y.grade, cls, Y.fy).map(function (x) { return x.map(clean); });
     return { text: out.concat(rv).map(function (x) { return x.join('\t'); }).join('\n'), n: rows.length, rv: rv.length };
@@ -5152,7 +5264,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   function recordHtml(kid, curFy, canAdd) {
     var d = D(), esc = App.esc;
     var s = d.kids[kid];
-    var h = '<aside class="dlg pane kidpop" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + 'の記録"><button class="btn kx" data-act="close" aria-label="閉じる">閉じる<kbd>Esc</kbd></button><h2>' + esc(s.name) + ' <span class="id">' + s.id + '・' + (s.male ? '男' : '女') + '</span></h2>' +
+    var h = '<aside class="dlg pane kidpop" role="dialog" aria-modal="true" aria-label="' + esc(s.name) + 'の記録"><button class="btn kx" data-act="close" aria-label="閉じる">閉じる<kbd>Esc</kbd></button><h2>' + esc(s.name) + ' <span class="id">' + s.id + '・' + (s.male ? '男' : '女') + '</span></h2>' + (s.mail ? '<div class="kmail">メール <span>' + esc(s.mail) + '</span></div>' : '') +
       '<section><h3>経年の記録</h3><table class="h"><thead><tr><th>年度</th><th>学年-組-番</th>' +
       C.ATTRS.map(function (at) { return '<th>' + App.mark(at, 1) + '</th>'; }).join('') + '<th>事案<br><small>(被害)</small></th><th class="hm">備考</th></tr></thead><tbody>';
     d.years.slice().sort(function (a, b) { return a.fy - b.fy; }).forEach(function (y) {
@@ -5185,7 +5297,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
   // 既存の名簿の範囲をコピーして貼る。見出しで列を読み、読めた結果と誤りをその場で見せてから取り込む
   function pasteDialog() {
     var d = D(), fy = editableFy(), grade = fy === d.fy ? d.grade : d.grade + 1, esc = App.esc;
-    var P = { text: '', cls: R.scope === 'cls' ? R.cls : 0, res: null, sa: {} }; // sa：特別支援学級の児童の交流級（児童ID か名前 → 組）
+    var P = { text: '', cls: R.scope === 'cls' ? R.cls : 0, res: null, sa: {}, noAuto: false }; // noAuto：児童IDの8桁からメールを作らない。sa：特別支援学級の児童の交流級（児童ID か名前 → 組）
     var spKey = function (x) { return x.id || x.name; };
     // 特別支援学級の児童に交流級を当てる：選んだ組、まだなら組を順に回して仮に当てる（画面で直せる）
     var applySp = function (r) {
@@ -5204,13 +5316,16 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       var hasCls = r.roles.indexOf('cls') >= 0, used = r.roles.filter(Boolean), unused = r.roles.length - used.length;
       // 名前・よみの部品（姓・名・正式名前など）は「名前」「よみ」にまとめて見せる
       var GROUP = { id2: 'id', pref: 'addr', city: 'addr', town: 'addr', apt: 'addr', sei: 'name', mei: 'name', fname: 'name', fsei: 'name', fmei: 'name', seiK: 'kana', meiK: 'kana', fkana: 'kana', fseiK: 'kana', fmeiK: 'kana' }, shown = [];
-      ['id', 'grade', 'cls', 'no', 'name', 'kana', 'sex', 'birth', 'addr', 'sib'].forEach(function (k) { if (used.some(function (x) { return (GROUP[x] || x) === k; })) shown.push(g.Paste.LABEL[k]); });
+      ['id', 'grade', 'cls', 'no', 'name', 'kana', 'sex', 'birth', 'addr', 'sib', 'mail'].forEach(function (k) { if (used.some(function (x) { return (GROUP[x] || x) === k; })) shown.push(g.Paste.LABEL[k]); });
       var h = '<div class="rbar"><span class="lab">読み取った列</span>' + shown.map(function (x) { return '<span class="tab" style="cursor:default">' + x + '</span>'; }).join('') + (unused ? '<span class="note">ほかの' + unused + '列は読みません</span>' : '') + '</div>';
       if (r.skipped.grade || r.skipped.blank) h += '<div class="note">読み飛ばした行：' + [r.skipped.grade ? 'ほかの学年 ' + r.skipped.grade + '行' : '', r.skipped.blank ? '名前の無い行 ' + r.skipped.blank + '行' : ''].filter(Boolean).join('・') + '</div>';
       if (!hasCls) h += '<div class="rbar"><span class="lab">組の列が無いので、この組に入れる</span>' + [0, 1, 2, 3].map(function (k) {
         return '<button class="tab" data-pcls="' + k + '" aria-selected="' + (P.cls === k) + '"><span class="band" style="background:' + App.classColor(k).c + '"></span>' + (k + 1) + '組</button>';
       }).join('') + '</div>';
       h += '<div><b>' + r.rows.length + '人</b>（男' + r.counts.m + '・女' + r.counts.f + '）を ' + fy + '年度 ' + C.gradeLabel(grade) + ' に取り込みます。' + (grade === 0 ? '児童IDの無い児童には仮の番号を振ります。' : '') + '同じ児童IDの児童は上書きし、入力済みの配慮項目は消しません。</div>';
+      if (r.mail.auto) h += '<label class="chk"><input type="checkbox" id="pmail"' + (P.noAuto ? '' : ' checked') + '>児童IDの8桁の番号からメールを作る（' + r.mail.auto + '人。例：' + esc(r.rows.filter(function (x) { return x.mailAuto; })[0].mail) + '）。すでにメールのある児童は変えません</label>';
+      else if (r.mail.n) h += '<div class="note">メール ' + r.mail.n + '人分を入れます（番号だけの時は @' + C.STUDENT_DOMAIN + ' を付けます）</div>';
+      if (r.mail.bad.length) h += '<div class="warnbox" style="font-weight:400">メールが8桁の番号でないか、ほかの児童と同じため、メールだけ入れない児童：' + esc(r.mail.bad.slice(0, 6).join('、')) + (r.mail.bad.length > 6 ? ' ほか' + (r.mail.bad.length - 6) + '人' : '') + '</div>';
       if (r.errors.length) h += '<div class="warnbox">✕ ' + r.errors.length + '件 取り込めない行があります<ul style="margin:4px 0 0;font-weight:400;color:var(--ink)">' +
         r.errors.slice(0, 6).map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + (r.errors.length > 6 ? '<li>ほか' + (r.errors.length - 6) + '件</li>' : '') + '</ul></div>';
       // 特別支援学級の児童：通常の学級とは別に並べ、交流級を選ぶ（取り込むと、その組の名簿に「特別支援学級」の印つきで入る）
@@ -5236,7 +5351,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
           '<div id="psum">' + summary() + '</div>' +
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok" id="okbtn"' + (P.res && P.res.rows.length ? '' : ' disabled') + '>取り込む（' + (P.res ? P.res.rows.length : 0) + '人）<kbd>Ctrl+Enter</kbd></button></div></div></div>';
       },
-      input: function (t) { if (t.id === 'ptxt') { P.text = t.value; clearTimeout(P.tm); if (P.text.length > 5000) P.tm = setTimeout(refresh, 300); else refresh(); } }, // 全校分などの大きな表は、打ち終わってから読む（貼るたびに固まらない）
+      input: function (t) { if (t.id === 'pmail') P.noAuto = !t.checked; if (t.id === 'ptxt') { P.text = t.value; clearTimeout(P.tm); if (P.text.length > 5000) P.tm = setTimeout(refresh, 300); else refresh(); } }, // 全校分などの大きな表は、打ち終わってから読む（貼るたびに固まらない）
       click: function (t) {
         var x = t.closest('[data-pcls]'); if (x) { P.cls = +x.dataset.pcls; refresh(); return true; }
         x = t.closest('[data-spa]'); if (x) { var q = x.dataset.spa, i = q.lastIndexOf(':'); P.sa[q.slice(0, i)] = +q.slice(i + 1); refresh(); return true; }
@@ -5245,6 +5360,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       onOk: function () {
         if (!P.res || !P.res.rows.length) return;
         var rows = P.res.rows.map(function (x) { if (!x.sp) return x; var y = Object.assign({}, x); var c0 = P.sa[spKey(x)]; y.cls = c0 >= -1 ? c0 : -1; return y; }); // 特別支援学級の児童は交流級の組に入れる
+        if (P.noAuto) rows.forEach(function (x) { if (x.mailAuto) { delete x.mail; delete x.mailAuto; } });
         App.closeDlg();
         // 書く前に差分を見せる。別の学年・年度の表の疑いがある時は、語を打って確かめる
         App.pf().importRoster(fy, grade, rows, { dry: true }).then(function (df) { importConfirm(fy, grade, rows, df); }, function (e) { App.toast(String(e && e.message || e)); });
@@ -5311,11 +5427,76 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       }
     });
   }
+  // ===== 児童のメール =====
+  // 番号（8桁）と共通の「@…」でできているので、打つ・貼るのは番号だけ。ロック中は見るだけ
+  function mailNo(m) { return String(m || '').split('@')[0]; }
+  function mailDialog() {
+    var d = D(), esc = App.esc, fy = R.fy, Y = yearOf(fy), edit = fy === editableFy() && !LOCK, grade = R.scope !== 'cls';
+    var rows = Y.rows.filter(function (r) { return grade || r.cls === R.cls; }).sort(function (a, b) { return a.cls - b.cls || a.no - b.no; });
+    var typed = {}, pasted = {}, P = null, text = '';
+    var was = function (id) { return mailNo((d.kids[id] || {}).mail); };
+    var val = function (id) { return typed[id] != null ? typed[id] : pasted[id] != null ? pasted[id] : was(id); };
+    var changed = function () { return rows.filter(function (r) { return C.kidMail(val(r.id)) !== C.kidMail(was(r.id)) || (val(r.id).trim() && !C.kidMail(val(r.id))); }); };
+    var out = function (id) { var v = val(id).trim(), m = C.kidMail(v); return m ? esc(m) : v ? '<b class="mlng">8桁の番号ではありません</b>' : '<span class="note">なし</span>'; };
+    var byId = function () { return rows.filter(function (r) { return !val(r.id).trim() && /^\d{8}$/.test(r.id); }); };
+    var HOW = { id: '児童IDで当てました', name: '名前で当てました', no: '出席番号で当てました', order: '名簿の順に、上から当てました。児童とメールの組み合わせを、最初と最後の児童で確かめてください' };
+    var result = function () {
+      if (!text.trim() || !P) return '';
+      if (P.err) return '<div class="warnbox">' + esc(P.err) + '</div>';
+      var n = Object.keys(P.set).length, li = P.bad.concat(P.miss.length ? ['名簿と合わない行 ' + P.miss.length + '行：' + P.miss.slice(0, 5).join('、') + (P.miss.length > 5 ? ' ほか' : '')] : []);
+      return '<div' + (P.how === 'order' ? ' class="notebox"' : '') + '><b>' + n + '人分</b>を' + HOW[P.how] + '。</div>' +
+        (li.length ? '<div class="warnbox">入れていない分があります<ul>' + li.slice(0, 8).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + (li.length > 8 ? '<li>ほか' + (li.length - 8) + '件</li>' : '') + '</ul></div>' : '');
+    };
+    var info = function () { var n = rows.filter(function (r) { return C.kidMail(val(r.id)); }).length; return 'メールあり ' + n + '人・なし ' + (rows.length - n) + '人'; };
+    var paint = function (skip) { // 表を作り直さない（打っている欄が切れないように）
+      rows.forEach(function (r) { var el = document.querySelector('[data-ml="' + r.id + '"]'), o = document.querySelector('[data-mlo="' + r.id + '"]'); if (el && el !== skip) el.value = val(r.id); if (o) o.innerHTML = out(r.id); if (el) el.closest('tr').classList.toggle('chg', C.kidMail(val(r.id)) !== C.kidMail(was(r.id))); });
+      var n = changed().length, b = App.$('mlok'); App.$('mlinfo').textContent = info(); App.$('mlres').innerHTML = result(); b.disabled = !n; b.textContent = '保存する（' + n + '人）';
+      App.$('mlid').hidden = !byId().length; App.dlgDirty = n > 0;
+    };
+    App.openDlg({
+      noEnter: true, focus: edit ? 'mlpaste' : null,
+      html: function () {
+        return '<div class="pop" data-close="1"><div class="dlg mldlg" role="dialog" aria-modal="true" aria-label="児童のメール"><h2>児童のメール（' + C.gradeLabel(Y.grade) + (grade ? '' : R.cls < 0 ? ' クラスなし' : (R.cls + 1) + '組') + '）</h2>' +
+          (edit ? '<label class="ctxl">まとめて貼る：8桁の番号の列（出席番号や名前の列が付いていてもよい）<textarea id="mlpaste" rows="3" placeholder="スプレッドシートの範囲をコピーして、ここに貼り付けます"></textarea></label><div id="mlres"></div>' : '') +
+          '<div class="rbar"><span id="mlinfo">' + info() + '</span>' + (edit ? '<button type="button" class="btn" id="mlid"' + (byId().length ? '' : ' hidden') + ' title="児童IDが8桁の数字で、メールの無い児童に入れる">児童IDと同じ番号を入れる</button>' : '<span class="note">直す時は、名簿の「🔒 ロック中」を外します</span>') + '</div>' +
+          '<div class="mlwrap"><table class="r ro ml"><thead><tr>' + (grade ? '<th>組</th>' : '') + '<th>番号</th><th class="l">名前</th>' + (edit ? '<th>8桁の番号</th>' : '') + '<th class="l">メール</th></tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr>' + (grade ? '<td>' + (r.cls < 0 ? 'なし' : r.cls + 1) + '</td>' : '') + '<td>' + r.no + '</td><td class="l">' + esc((d.kids[r.id] || {}).name) + '</td>' +
+            (edit ? '<td><input data-ml="' + esc(r.id) + '" value="' + esc(val(r.id)) + '" inputmode="numeric" maxlength="60" autocomplete="off" aria-label="' + esc((d.kids[r.id] || {}).name) + 'のメールの番号"></td>' : '') + '<td class="l mlo" data-mlo="' + esc(r.id) + '">' + out(r.id) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+          '<div class="acts"><button class="btn" data-act="close">' + (edit ? 'やめる' : '閉じる') + '<kbd>Esc</kbd></button>' + (edit ? '<button class="btn primary" id="mlok" disabled>保存する（0人）</button>' : '') + '</div></div></div>';
+      },
+      input: function (t) {
+        App.$('toast').hidden = true; // 断られた時の知らせは閉じるまで残り、保存のボタンに重なる。直し始めたら消す
+        if (t.id === 'mlpaste') {
+          text = t.value; pasted = {}; typed = {};
+          P = g.Paste.parseMails(text, rows.map(function (r) { var s = d.kids[r.id] || {}; return { id: r.id, name: s.name, raw: s.nameRaw, cls: r.cls, no: r.no }; }), { grade: Y.grade });
+          if (!P.err) Object.keys(P.set).forEach(function (id) { pasted[id] = mailNo(P.set[id]); });
+          paint(); return;
+        }
+        if (t.dataset && t.dataset.ml) { typed[t.dataset.ml] = t.value; paint(t); }
+      },
+      click: function (t) {
+        if (t.closest('#mlid')) { byId().forEach(function (r) { typed[r.id] = r.id; }); paint(); return true; }
+        if (!t.closest('#mlok')) return false;
+        var ch = changed(), seen = {}, nm = function (id) { return (d.kids[id] || {}).name; }, ng = ch.filter(function (r) { return val(r.id).trim() && !C.kidMail(val(r.id)); })[0], dup = '';
+        if (ng) { App.toast(nm(ng.id) + ' のメールが、8桁の番号ではありません'); return true; }
+        rows.forEach(function (r) { var m = C.kidMail(val(r.id)); if (!m) return; if (seen[m]) dup = nm(seen[m]) + ' と ' + nm(r.id); seen[m] = r.id; });
+        if (dup) { App.toast(dup + ' が同じ番号です'); return true; }
+        var list = ch.map(function (r) { return { id: r.id, mail: C.kidMail(val(r.id)) }; });
+        if (!list.length) return true;
+        App.save(function () { return App.pf().setMails(list); }).then(function () { // 断られた時は窓を残す（貼った分を失わない）
+          list.forEach(function (x) { d.kids[x.id].mail = x.mail; });
+          App.closeDlg(); render(); App.toast(list.length + '人のメールを保存しました');
+        });
+        App.dlgDirty = true;
+        return true;
+      }
+    });
+  }
   function kidEditDialog(id) {
     var d = D(), fy = editableFy(), Y = yearOf(fy), r = Y && Y.rows.filter(function (y) { return y.id === id; })[0], s = d.kids[id], esc = App.esc;
     if (!r || !s) return;
     var nc = yearNc(Y, 1);
-    var F = { name: s.name, kana: s.kana || '', male: !!s.male, cls: r.cls, no: r.no, birth: s.birth || '', addr: s.addr || '', area: s.area || '', sp: !!(r.a && r.a.sp), spn: (r.a && r.a.spn) || '' };
+    var F = { name: s.name, kana: s.kana || '', male: !!s.male, cls: r.cls, no: r.no, birth: s.birth || '', addr: s.addr || '', area: s.area || '', mail: mailNo(s.mail), sp: !!(r.a && r.a.sp), spn: (r.a && r.a.spn) || '' };
     var dupOf = function () { return Y.rows.filter(function (y) { return y.id !== id && y.cls === F.cls && y.no === F.no; }).map(function (y) { return (d.kids[y.id] || {}).name; })[0]; };
     var dupHtml = function () { var dup = dupOf(); return dup && F.cls >= 0 ? '<div class="warnbox" style="font-weight:400">' + (F.cls + 1) + '組の' + F.no + '番には、すでに ' + esc(dup) + ' がいます（このまま保存すると同じ番号が2人になります）</div>' : ''; };
     var inp = function (lab, idA, val, max, ph, w) { return '<label class="setrow">' + lab + '<input id="' + idA + '" value="' + esc(val) + '" maxlength="' + max + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + (w ? ' style="width:' + w + '"' : '') + '></label>'; };
@@ -5341,6 +5522,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
           '<div id="kedup">' + dupHtml() + '</div>' +
           '<div class="kegrid">' + inp('生年月日', 'kebirth', F.birth, 20, '例：2018/4/2') + inp('町名（住所の偏りに使う）', 'kearea', F.area, 40, '例：中央') + '</div>' +
           inp('住所', 'keaddr', F.addr, 200, '例：大阪府西市中央三丁目5-2') +
+          '<label class="setrow">メール<span class="mlin"><input id="kemail" value="' + esc(F.mail) + '" maxlength="60" inputmode="numeric" placeholder="8桁の番号"><span>@' + C.STUDENT_DOMAIN + '</span></span></label>' +
           '<div class="rbar"><span class="lab">特別支援学級</span><button class="lv" data-kesp="1" aria-pressed="' + F.sp + '">在籍</button><button class="lv" data-kesp="0" aria-pressed="' + !F.sp + '">なし</button>' +
           (F.sp ? '<label style="margin-left:10px">学級名 <input id="kespn" value="' + esc(F.spn) + '" maxlength="20" placeholder="例：ひまわり" style="width:9em"></label>' : '') + '</div>' +
           '<div class="rbar"><button class="btn" id="kememo">兄弟・備考を直す…</button><span class="note">' + esc(r.a && r.a.sib && r.a.sib.length ? '兄弟：' + C.sibText(r.a.sib) : '兄弟の登録なし') + '</span></div>' +
@@ -5348,7 +5530,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
           '<div class="acts"><button class="btn" data-act="close">やめる<kbd>Esc</kbd></button><button class="btn primary" data-act="ok">保存する</button></div></div></div>';
       },
       input: function (t) {
-        var m = { kename: 'name', kekana: 'kana', kebirth: 'birth', kearea: 'area', keaddr: 'addr', kespn: 'spn' }[t.id];
+        var m = { kename: 'name', kekana: 'kana', kebirth: 'birth', kearea: 'area', keaddr: 'addr', kemail: 'mail', kespn: 'spn' }[t.id];
         if (m) { F[m] = t.value; return; }
         if (t.id === 'keno') { F.no = Math.max(1, Math.min(99, +t.value || 1)); var kd = App.$('kedup'); if (kd) kd.innerHTML = dupHtml(); } // 打つたびに窓を作り直さない（2桁を打つ途中でカーソルが飛ばないように）
       },
@@ -5373,10 +5555,12 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       },
       onOk: function () {
         if (!F.name.trim()) { App.toast('名前を入れてください'); return; }
+        if (F.mail.trim() && !C.kidMail(F.mail)) { App.toast('メールは8桁の番号で入れてください'); return; }
         var x = { name: App.rawIf(s, 'name', F.name.trim()), kana: App.rawIf(s, 'kana', F.kana.trim()), male: F.male, cls: F.cls, no: F.no, birth: F.birth.trim(), addr: F.addr.trim(), area: F.area.trim(), sp: F.sp, spn: F.sp ? F.spn.trim() : '' };
+        if (C.kidMail(F.mail) !== (s.mail || '')) x.mail = C.kidMail(F.mail); // 直した時だけ送る
         App.closeDlg();
         App.save(function () { return App.pf().updateKid(fy, Y.grade, id, x); }).then(function () {
-          s.name = x.name; s.kana = x.kana; s.male = x.male; s.birth = x.birth; s.addr = x.addr; s.area = x.area; r.cls = x.cls; r.no = x.no;
+          s.name = x.name; s.kana = x.kana; s.male = x.male; s.birth = x.birth; s.addr = x.addr; s.area = x.area; if (x.mail !== undefined) s.mail = x.mail; r.cls = x.cls; r.no = x.no;
           if (x.sp) { r.a.sp = 1; if (x.spn) r.a.spn = x.spn; else delete r.a.spn; } else { delete r.a.sp; delete r.a.spn; }
           render(); App.toast('直しました');
         });
@@ -5536,7 +5720,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
         App.closeDlg();
         App.save(function () { return App.pf().importRoster(fy, grade, rows); }).then(function (r) {
           return App.reload().then(function () {
-            App.toast((r.backupError ? '⚠ ' + r.backupError + '。' : '') + '取り込みました：追加' + r.added + '人・更新' + r.updated + '人' + (r.relinked ? '・付け替え' + r.relinked + '人' : '') + (r.missing.length ? '。貼った中にいない児童（名簿には残っています）：' + r.missing.slice(0, 5).join('、') + (r.missing.length > 5 ? ' ほか' + (r.missing.length - 5) + '人' : '') : ''));
+            App.toast((r.backupError ? '⚠ ' + r.backupError + '。' : '') + '取り込みました：追加' + r.added + '人・更新' + r.updated + '人' + (r.relinked ? '・付け替え' + r.relinked + '人' : '') + ((r.mailDup || []).length ? '。メールがほかの児童と同じため、入れていない児童：' + r.mailDup.slice(0, 5).join('、') : '') + (r.missing.length ? '。貼った中にいない児童（名簿には残っています）：' + r.missing.slice(0, 5).join('、') + (r.missing.length > 5 ? ' ほか' + (r.missing.length - 5) + '人' : '') : ''));
           });
         });
       }
@@ -5609,6 +5793,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
       if ((x = t.closest('[data-kid]'))) { R.kid = x.dataset.kid; R.form = null; render(); return true; }
       if (t.closest('#paste')) { pasteDialog(); return true; }
       if (t.closest('#resvB')) { if (PN) { App.toast('先に名簿の欄の変更を保存してください'); return true; } App.reserveDialog(); return true; }
+      if (t.closest('#mailB')) { mailDialog(); return true; }
       if (t.closest('#moveB')) { moveDialog(); return true; }
       if (t.closest('#rprint')) { App.printRosterCards(R.fy, R.scope === 'grade' ? null : R.cls); return true; }
       if (t.closest('#noneLeft')) { moveDialog('left'); return true; }
@@ -9596,6 +9781,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     document.body.dataset.screen = screen; // 名簿とクラス分けは背景を黒にする（app.css）
     crumb();
     if (screen === 'menu') {
+      App.menuFresh();
       // 設定（項目の名前・頭文字・重み、担任と学級）もここで読む。担任なら初めはその学年を選ぶ
       var FY0 = App.pf().fiscalYear, vfy = st.viewFy || FY0;
       // 一度読んだ学年の一覧があれば、背景と同時にすぐメニューを出し、届いた新しい一覧で描き直す（戻る時に背景だけ先に変わらない）
@@ -9635,7 +9821,7 @@ body.trying .tree{background:rgba(246,239,228,.72)}
     p.catch(function () { if (BOOT[key] && BOOT[key].p === p) delete BOOT[key]; }); // 失敗は覚えない
     return p;
   }
-  App.preload = function (grade, done) { if (grade == null) return; bootFor(grade).then(function () { if (done) done(); }, function () { /* 開く時に読み直す */ }); };
+  App.preload = function (grade, done, fail) { if (grade == null) return; bootFor(grade).then(function () { if (done) done(); }, function () { if (fail) fail(); /* 開く時に読み直す */ }); };
   // 先読みが届いていれば、その学年のデータ（届いていなければ null）。メニューの件数に使う
   var READY = {};
   App.bootCached = function (grade) { var key = (App.mode || '') + ':' + grade, c = BOOT[key]; return c && c.gen === App.saveGen && READY[key] && READY[key].p === c.p ? READY[key].d : null; };

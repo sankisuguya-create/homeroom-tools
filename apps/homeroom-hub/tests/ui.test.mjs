@@ -55,7 +55,7 @@ console.log('いまの様子と、押した時');
   await p.mouse.click(q[0], q[1] + s); ok('「開く」で、登録したURLが開く', (await p.evaluate(() => opened[0])) === 'https://example.com/note');
   for (const [y, t] of [[17, 52], [73, 52], [130, 40], [200, 60], [290, 35], [0, 90]]) { await p.evaluate(v => HUB_TEST.setView(...v), [y, t]); await wait(p, 80); a = await aim(p); ok(`角度 ${y}・${t} でも押し違いなし`, a.bad.length === 0, a.bad.slice(0, 3)); }
   await p.evaluate(() => document.querySelector('#home').click()); await wait(p); await focus(p, 'seat');
-  await p.click('.mini[data-l="ros>seat"]'); ok('手で貼る線は、やり方を伝える', /席替え用にコピー/.test(await p.textContent('#note')));
+  await p.click('.mini[data-l="ros>seat"]'); ok('手で貼る線は、やり方を伝える', /名簿をコピー/.test(await p.textContent('#note')));
   await p.click('#note [data-go]'); ok('そこから、写すもと（CSS）を開ける', (await p.evaluate(() => opened[opened.length - 1])) === 'https://example.com/css', await p.evaluate(() => opened));
   ok('エラーなし', !errors.length, errors); await close(); }
 
@@ -241,6 +241,10 @@ console.log('名簿：1回貼って、配る');
     await p.fill('#onef [name=name]', '直 子'); ok('　直したら、確かめ直すまで入れられない', await p.isDisabled('[data-onego]')); await p.click('#rosyear summary'); await p.click('#yeargo'); await wait(p, 400); t = await p.textContent('#rosyear'); ok('年度替わりの点検が出る', /年4月までに直す所が|準備ができています/.test(t) && /ここでは確かめられないこと/.test(t), t); await p.locator('#rosyear').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/hub-year.png' });
     ok('　横にはみ出さず、押せる物は44px以上', await p.evaluate(() => { const r = document.querySelector('#ros .in'); return r.scrollWidth <= r.clientWidth + 1 && [...document.querySelectorAll('#ros button,#ros input,#ros select,#ros summary')].filter(e => e.checkVisibility()).every(e => e.getBoundingClientRect().height >= 43.5); })); }
   if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary');
+  { const keep = g.props.roster, CSS = ['CSS席替え\t3年1組\t2026年度', '番号\t名前\t性別\tk1:学力しんどさ\tk2:長欠・不登校傾向\tk3:問題行動\tk7:賢い\t離す\tメール', '1\t児童01\t男\t2\t0\t0\t0\t\t31000001@kyoiku.edu.nishi.or.jp', '2\t児童02\t女\t0\t0\t0\t0\t1\t', '転出入の予約\t\t転出\t2027-03-20\t2\t児童02\t女'].join('\n');
+    await p.fill('#rospaste', CSS); await wait(p, 400); const s = await p.evaluate(() => HUB_TEST.ROS.draft); ok('CSS のコピーのメールの列を読む。メールの無い児童は、持っているアプリから補う', s.rows.map(r => r[4]).join('/') === '31000001@kyoiku.edu.nishi.or.jp/s02@example.com' && s.mv.length === 1, s);
+    await p.fill('#rospaste', paste(31).split('\n').map((l, i) => i === 1 ? l + '\tメール' : i > 1 ? l + '\t' + (31000000 + i - 1) + '@kyoiku.edu.nishi.or.jp' : l).join('\n')); await wait(p, 400); await p.click('#rosgo'); await wait(p, 400);
+    ok('　反映すると、名簿のノードがメールごと覚える', JSON.parse(g.props.roster).rows[4][4] === '31000005@kyoiku.edu.nishi.or.jp', JSON.parse(g.props.roster).rows[4]); g.props.roster = keep; if (!(await p.isVisible('#rospaste'))) await p.click('#rosin summary'); }
   await p.fill('#rospaste', '学年\t組\t番号\t氏名\n3\t1\t1\t甲 一\n3\t2\t1\t乙 二'); await wait(p, 200); ok('学年の名簿なら、組を選べる', (await p.locator('[data-set]').count()) === 2); await p.click('[data-set="1"]'); await wait(p, 300); ok('　選んだ組だけになる', /3年2組　1人/.test(await p.textContent('#rosout')));
   await p.fill('#rospaste', '番号\t氏名\n1\t甲 一\n2\t<b>乙</b>'); await wait(p, 200); ok('学年と組が無ければ聞く', await p.isVisible('#rosgc')); ok('　名前の文字は命令として働かない', !(await p.$('#rosout td b'))); await p.fill('#rosgc [name=g]', '３'); await p.click('#rosgc button'); await wait(p, 300); ok('　全角でも読む', /3年1組　2人/.test(await p.textContent('#rosout')));
   { const H = '生徒管理コード\t生徒コード\t学年\t組\t番号\t指導要録番号\t特別支援学級\t特別支援学級番号\t姓\t名\t姓ふりがな\t名ふりがな\t正式姓\t正式名\t正式姓ふりがな\t正式名ふりがな\t名前\tふりがな\t正式名前\t正式名前ふりがな\t性別\t郵便番号\t町番地\t電話番号1\t緊急下校先\t兄弟1', row = (id, g, c, n, a, b, full = '') => ['1', id, g, c, n, '99', '', '', a, b, a && 'やま', a && 'だ', '', '', '', '', full, full && 'さとう はな', '', '', '男', '000-0000', '1-1', '000-000-0000', '祖母宅', '"兄 3年\n山田 一郎"'].join('\t');

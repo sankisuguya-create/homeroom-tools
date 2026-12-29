@@ -4,7 +4,8 @@
   'use strict';
   // 見出しの言い換え（小文字・空白なしで比べる）
   var NAMES = {
-    id: ['児童id', 'id', '児童番号', '学籍番号', 'アカウント', 'メール', 'メールアドレス', 'email', '生徒コード'],
+    id: ['児童id', 'id', '児童番号', '学籍番号', '生徒コード'],
+    mail: ['メール', 'メールアドレス', 'アカウント', 'email', 'メールの番号', '児童メール'], // 児童IDの列が無い時は、児童IDにも使う
     name: ['名前', '氏名', '児童名', 'なまえ'],
     kana: ['よみ', '読み', 'ふりがな', 'フリガナ', 'かな', 'カナ', 'よみがな', 'ヨミ'],
     sex: ['性別', '男女'],
@@ -19,7 +20,7 @@
     addr: ['住所'], pref: ['都道府県'], city: ['市区町村'], town: ['町番地', '町名番地', '町名'], apt: ['アパート/マンション名', 'アパート・マンション名', '建物名'],
     fname: ['正式名前'], fkana: ['正式名前ふりがな'], fsei: ['正式姓'], fmei: ['正式名'], fseiK: ['正式姓ふりがな'], fmeiK: ['正式名ふりがな']
   };
-  var LABEL = { birth: '生年月日', sib: '兄弟', id: '児童ID', id2: '児童ID', name: '名前', kana: 'よみ', sex: '性別', cls: '組', no: '番号', grade: '学年', addr: '住所', pref: '都道府県', city: '市区町村', town: '町番地', apt: '建物名',
+  var LABEL = { mail: 'メール', birth: '生年月日', sib: '兄弟', id: '児童ID', id2: '児童ID', name: '名前', kana: 'よみ', sex: '性別', cls: '組', no: '番号', grade: '学年', addr: '住所', pref: '都道府県', city: '市区町村', town: '町番地', apt: '建物名',
     sei: '姓', mei: '名', seiK: '姓よみ', meiK: '名よみ', fname: '正式名前', fkana: '正式よみ', fsei: '正式姓', fmei: '正式名', fseiK: '正式姓よみ', fmeiK: '正式名よみ' };
   // 名前・よみとして使える列（どれか1つでもあればよい）
   var NAME_ROLES = ['name', 'sei', 'fname', 'fsei'];
@@ -120,6 +121,10 @@
     var body = header ? all.slice(1) : all, roles = header ? headRoles : guess(body);
     var col = {};
     roles.forEach(function (r, c) { if (r && col[r] == null) col[r] = c; });
+    // メールの列だけがある表：@ の前を児童IDにする。両方ある表は、左にある方を児童IDとする（貼り直した時に、前と違う番号で二重に足さない）
+    var idByCode = col.id != null;
+    if (col.mail != null && (col.id == null || col.mail < col.id)) { col.id = col.mail; idByCode = false; }
+    var kidMail = g.CONFIG.kidMail, mails = {}, mailBad = [], nAuto = 0;
     var errors = [], rows = [], seen = {}, m = 0, f = 0, skipped = { grade: 0, blank: 0 }, nsp = 0;
     if (!opt.tempId && col.id == null && col.id2 == null) errors.push(LABEL.id + 'の列が見つかりません');
     if (!NAME_ROLES.some(function (r) { return col[r] != null; })) errors.push(LABEL.name + 'の列が見つかりません');
@@ -165,12 +170,73 @@
       var town = cell(r, 'town'), addr = cell(r, 'addr') || (cell(r, 'pref') + cell(r, 'city') + town + (cell(r, 'apt') ? ' ' + cell(r, 'apt') : '')).trim();
       if (addr) { o.addr = addr.slice(0, 200); o.area = areaOf(town); }
       var bd = birthOf(cell(r, 'birth')); if (bd) o.birth = bd;
+      // メール：メールの列（番号だけでもよい）から。列が無ければ、児童IDが8桁の数字の時にそこから作る（mailAuto）。生徒管理コードからは作らない
+      var rm = cell(r, 'mail'), ml = kidMail(rm || (col.mail == null && idByCode ? cell(r, 'id') : ''));
+      if (rm && !ml) mailBad.push(name);
+      else if (ml && mails[ml]) { mailBad.push(name); }
+      else if (ml) { mails[ml] = 1; o.mail = ml; if (!rm) { o.mailAuto = true; nAuto++; } }
       rows.push(o);
     });
     // 番号が無ければ貼った順に振る
     if (col.no == null) { var byCls = {}; rows.forEach(function (x) { x.no = (byCls[x.cls] = (byCls[x.cls] || 0) + 1); }); }
-    return { roles: roles, header: header, rows: rows, errors: errors, counts: { m: m, f: f }, skipped: skipped, sp: nsp };
+    return { roles: roles, header: header, rows: rows, errors: errors, counts: { m: m, f: f }, skipped: skipped, sp: nsp, mail: { n: Object.keys(mails).length, auto: nAuto, bad: mailBad } };
   }
 
-  g.Paste = { parseRoster: parseRoster, LABEL: LABEL };
+  // 名簿にいる児童に、貼った表のメールの番号（8桁）を当てる。番号だけの1列でも、番号・名前などの付いた表でもよい。
+  // kids：[{ id, name, raw（外字のままの名前）, cls, no }]（画面の並び＝組・番号の順）。opt.grade：その学年
+  // 当て方は 児童ID → 名前 → 組・番号 の順で、表にある物を使う。どれも無い1列だけの表は、行数が人数と同じ時だけ上から当てる
+  // （1人でも抜けていると後ろが全員ずれ、ほかの児童のメールになる。ずれは8桁の数字を見ても気づけない）
+  // 戻り値：{ set: 児童ID → メール, how: 'id'|'name'|'no'|'order', bad: [読めなかった児童のわけ], miss: [名簿と合わない行], err }
+  function parseMails(text, kids, opt) {
+    var kidMail = g.CONFIG.kidMail, out = { set: {}, how: '', bad: [], miss: [], err: '' }, all = splitRows(text);
+    if (!all.length) return out;
+    var near = function (v) { var s = toHalf(v); return /@/.test(s) || /^\d{5,9}$/.test(s); };
+    var header = !all[0].some(near) && !all[0].some(isSmallInt), body = header ? all.slice(1) : all, roles = header ? all[0].map(roleOfHeader) : [];
+    var w = Math.max.apply(null, all.map(function (r) { return r.length; })), cols = []; for (var c = 0; c < w; c++) cols.push(c);
+    // 埋まっているマスのうち、f に合う割合が半分以上の列か
+    var most = function (c, f) { var v = body.map(function (r) { return String(r[c] || '').trim(); }).filter(Boolean); return v.length > 0 && v.filter(f).length * 2 >= v.length; };
+    var byId = {}, byName = {}, byNo = {}, nm = function (s) { return String(s || '').normalize('NFKC').replace(/\s/g, ''); };
+    kids.forEach(function (k) {
+      byId[k.id] = k; byNo[k.cls + ':' + k.no] = k;
+      [nm(k.name), nm(k.raw)].forEach(function (n, i, a) { if (n && a.indexOf(n) === i) (byName[n] = byName[n] || []).push(k); });
+    });
+    var isKid = function (v) { return !!byId[idOf(v)] && idOf(v).length >= 5; };
+    var cand = cols.filter(function (c) { return roles[c] !== 'birth' && most(c, near); });
+    var named = cand.filter(function (c) { return roles[c] === 'mail'; }); if (named.length) cand = named.slice(0, 1);
+    if (cand.length > 1) { var at = cand.filter(function (c) { return most(c, function (v) { return /@/.test(v); }); }); if (at.length === 1) cand = at; }
+    if (cand.length > 1) { var rest = cand.filter(function (c) { return !most(c, isKid); }); if (rest.length) cand = rest; }
+    if (!cand.length) { out.err = '8桁の番号の列が見つかりません'; return out; }
+    if (cand.length > 1) { out.err = '番号の列が2つ以上あり、どれがメールか分かりません。メールの列だけを残すか、見出しを「メール」にして貼ってください'; return out; }
+    var mc = cand[0], ic = cols.filter(function (c) { return (c !== mc || most(c, isKid)) && most(c, isKid); })[0];
+    var sei = roles.indexOf('sei'), mei = roles.indexOf('mei');
+    var isName = function (v) { return !!byName[nm(v)]; }, nc = cols.filter(function (c) { return c !== mc && (roles[c] === 'name' || most(c, isName)); })[0];
+    var nameOf = nc != null ? function (r) { return r[nc]; } : sei >= 0 && mei >= 0 ? function (r) { return (r[sei] || '') + (r[mei] || ''); } : null;
+    // 組・番号：見出しから。見出しが無ければ、小さな数の列の最後が番号、その左が組、その左が学年
+    var small = cols.filter(function (c) { return c !== mc && most(c, isSmallInt); }), role = function (k, i) { var x = roles.indexOf(k); return x >= 0 && x !== mc ? x : header ? -1 : small.length > i ? small[small.length - 1 - i] : -1; };
+    var noC = role('no', 0), clC = role('cls', 1), grC = role('grade', 2), one = kids.every(function (k) { return k.cls === kids[0].cls; });
+    out.how = ic != null ? 'id' : nameOf ? 'name' : noC >= 0 && (clC >= 0 || one) ? 'no' : 'order';
+    if (out.how === 'order' && noC >= 0) { out.err = '組の列がありません。組を選んでから貼るか、組の列も一緒に貼ってください'; return out; }
+    if (out.how === 'order' && body.length !== kids.length) { out.err = '番号だけの列は、名簿の順に人数分そろっている時だけ使えます（名簿は' + kids.length + '人、貼った行は' + body.length + '行）。出席番号か名前の列も一緒に貼ってください'; return out; }
+    var who = {}, twice = {};
+    body.forEach(function (r, i) {
+      var raw = toHalf(r[mc] || ''), k = null, cls = clC >= 0 ? clsOf(r[clC] || '') - 1 : -1, no = noC >= 0 ? +toHalf(r[noC] || '') : 0;
+      if (!raw) return;
+      if (grC >= 0 && opt && opt.grade > 0 && gradeOf(r[grC] || '') != null && gradeOf(r[grC]) !== opt.grade) return; // 全校の表：ほかの学年の行
+      if (cls >= 0 && one && kids[0].cls >= 0 && cls !== kids[0].cls) return; // 学年の表：ほかの組の行
+      if (out.how === 'id') k = byId[idOf(r[ic] || '')];
+      else if (out.how === 'name') { var l = byName[nm(nameOf(r))] || []; if (l.length > 1) l = l.filter(function (x) { return x.no === no && (one || x.cls === cls); }); k = l.length === 1 ? l[0] : null; }
+      else if (out.how === 'no') k = byNo[(clC >= 0 ? cls : kids[0].cls) + ':' + no];
+      else k = kids[i];
+      if (!k) { out.miss.push(String((nameOf && nameOf(r)) || (no ? no + '番' : raw)).slice(0, 20)); return; }
+      var lab = k.no + '番 ' + k.name, m = kidMail(raw);
+      if (!m) { out.bad.push(lab + '「' + raw.slice(0, 24) + '」は8桁の番号ではありません'); return; }
+      if (out.set[k.id] && out.set[k.id] !== m) { out.bad.push(lab + 'の行が2つあります'); twice[k.id] = 1; return; }
+      if (who[m] && who[m] !== k) { out.bad.push(lab + 'と' + who[m].no + '番 ' + who[m].name + 'が同じ番号です'); twice[k.id] = twice[who[m].id] = 1; return; }
+      who[m] = k; out.set[k.id] = m;
+    });
+    Object.keys(twice).forEach(function (id) { delete out.set[id]; }); // どちらが正しいか決められない児童には入れない
+    return out;
+  }
+
+  g.Paste = { parseRoster: parseRoster, parseMails: parseMails, LABEL: LABEL };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -6,8 +6,8 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-vm.runInThisContext(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', 'paste.js'), 'utf8'));
-const { parseRoster } = globalThis.Paste;
+for (const f of ['config.js', 'paste.js']) vm.runInThisContext(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'core', f), 'utf8'));
+const { parseRoster, parseMails } = globalThis.Paste;
 
 test('見出しの名前で列を読む（順番が違っても、言い換えでも）', () => {
   const r = parseRoster('氏名\t男女\t児童ID\t出席番号\tふりがな\n山田 太郎\t男\t20250001\t1\tやまだ たろう\n佐藤 花\t女\t20250002\t2\tさとう はな', 0);
@@ -113,4 +113,42 @@ test('兄弟：「学年-組-番号 名前」を兄弟1・兄弟2…の列から
 test('生年月日：形をそろえる', () => {
   const r = parseRoster('児童ID\t名前\t生年月日\n1\tA\t2018年4月2日\n2\tB\t２０１７－１２－０１\n3\tC\tH30.4.2', 0);
   assert.deepEqual(r.rows.map(x => x.birth), ['2018/4/2', '2017/12/1', 'H30.4.2']);
+});
+
+// ===== 児童のメール =====
+const AT = '@kyoiku.edu.nishi.or.jp';
+const KIDS = [['20250011', '山田 太郎', 0, 1], ['20250012', '佐藤 花', 0, 2], ['20250013', '森 空', 0, 3]].map(([id, name, cls, no]) => ({ id, name, cls, no }));
+test('メールの形：8桁の番号だけでも全体でもよい。桁の違う番号・教員のアドレスは受け取らない', () => {
+  const m = globalThis.CONFIG.kidMail;
+  assert.equal(m('31000001'), '31000001' + AT); assert.equal(m(' ３１００ 0001 '), '31000001' + AT); assert.equal(m('00123456' + AT.toUpperCase()), '00123456' + AT);
+  for (const x of ['', null, '1234567', '123456789', '31000001@edu.nishi.or.jp', 'yamada@edu.nishi.or.jp', '31000001@example.com']) assert.equal(m(x), '', String(x));
+});
+test('メール：番号だけの1列は、人数がそろっている時だけ名簿の順に当てる', () => {
+  const r = parseMails('31000001\n31000002\n31000003\n', KIDS);
+  assert.equal(r.how, 'order'); assert.deepEqual(r.set, { 20250011: '31000001' + AT, 20250012: '31000002' + AT, 20250013: '31000003' + AT });
+  assert.deepEqual(parseMails('メール\n31000001\n31000002\n31000003', KIDS).set, r.set, '見出しがあってもよい');
+  for (const t of ['31000001\n31000003', '31000001\n\n31000003', '31000001\n31000002\n31000003\n31000004']) { const x = parseMails(t, KIDS); assert.match(x.err, /人数分そろっている時だけ/); assert.deepEqual(x.set, {}, '1人でもずれるなら誰にも入れない'); }
+});
+test('メール：名前・出席番号・児童IDの列があれば、並びが違っても、抜けていても当てる', () => {
+  let r = parseMails('佐藤　花\t31000002\n山田太郎\t31000001\n転校 生\t31000009', KIDS); assert.equal(r.how, 'name'); assert.deepEqual(r.set, { 20250012: '31000002' + AT, 20250011: '31000001' + AT }); assert.deepEqual(r.miss, ['転校 生']);
+  r = parseMails('番号\tアカウント\n3\t31000003\n1\t31000001', KIDS); assert.equal(r.how, 'no'); assert.deepEqual(Object.keys(r.set).sort(), ['20250011', '20250013']);
+  r = parseMails('1\t31000001\n2\t31000002', KIDS); assert.equal(r.how, 'no', '見出しの無い出席番号'); assert.equal(Object.keys(r.set).length, 2);
+  r = parseMails('児童ID\tメール\n20250013\t31000003', KIDS); assert.equal(r.how, 'id'); assert.deepEqual(r.set, { 20250013: '31000003' + AT });
+  r = parseMails('20250013\n20250011', KIDS); assert.equal(r.how, 'id', '番号が児童IDと同じ学校では、番号だけで当てる'); assert.deepEqual(r.set, { 20250013: '20250013' + AT, 20250011: '20250011' + AT });
+  r = parseMails('学年\t組\t番号\t姓\t名\t生年月日\tメール\n4\t1\t1\t山田\t太郎\t20160402\t31000001\n4\t2\t1\t別\t組\t20160402\t31000007\n5\t1\t2\t佐藤\t花\t20150402\t31000008', KIDS, { grade: 4 });
+  assert.deepEqual([r.how, r.set, r.miss], ['name', { 20250011: '31000001' + AT }, []], '全校の表：ほかの学年・組の行と、8桁の生年月日を取り違えない');
+});
+test('メール：8桁でない・重なる番号は、その児童にだけ入れずに知らせる', () => {
+  let r = parseMails('1\t31000001\n2\t1000002\n3\t31000003', KIDS); assert.deepEqual(Object.keys(r.set), ['20250011', '20250013']); assert.match(r.bad.join(), /2番 佐藤 花「1000002」は8桁/);
+  r = parseMails('1\t31000001\n2\t31000001\n3\t31000003', KIDS); assert.deepEqual(Object.keys(r.set), ['20250013'], 'どちらの番号か決められないので、2人とも入れない'); assert.match(r.bad.join(), /同じ番号/);
+  const two = [...KIDS, { id: '20250021', name: '山田 太郎', cls: 1, no: 1 }];
+  assert.deepEqual(parseMails('山田太郎\t31000001\n森空\t31000003', two).set, { 20250013: '31000003' + AT }, '同姓同名は名前だけでは当てない');
+  assert.match(parseMails('1\t31000001\n2\t31000002', two).err, /組の列/, '学年で貼る時は組も要る');
+  assert.match(parseMails('31000001\t41000001\n31000002\t41000002\n31000003\t41000003', KIDS).err, /2つ以上/); assert.match(parseMails('あいう', KIDS).err, /見つかりません/);
+});
+test('名簿の貼り付け：児童IDの8桁からメールを作る。メールの列があればそちらを使う', () => {
+  let r = parseRoster('児童ID\t氏名\n20250001\t甲 一\nA123\t乙 二', 0); assert.deepEqual(r.rows.map(x => [x.mail, x.mailAuto]), [['20250001' + AT, true], [undefined, undefined]]); assert.equal(r.mail.auto, 1);
+  r = parseRoster('児童ID\t氏名\tメール\n20250001\t甲 一\t31000001\n20250002\t乙 二\t\n20250003\t丙 三\t3100', 0); assert.deepEqual(r.rows.map(x => [x.id, x.mail, x.mailAuto]), [['20250001', '31000001' + AT, undefined], ['20250002', undefined, undefined], ['20250003', undefined, undefined]]); assert.deepEqual(r.mail.bad, ['丙 三']); assert.deepEqual(r.errors, [], 'メールが読めなくても、児童は取り込む');
+  r = parseRoster('メール\t氏名\n31000001' + AT + '\t甲 一', 0); assert.deepEqual([r.rows[0].id, r.rows[0].mail, r.rows[0].mailAuto], ['31000001', '31000001' + AT, undefined], 'メールの列だけなら、@ の前を児童IDにする');
+  r = parseRoster('生徒管理コード\t氏名\n20250001\t甲 一', 0); assert.deepEqual([r.rows[0].id, r.rows[0].mail], ['20250001', undefined], '生徒管理コードはメールの番号とは限らない');
 });

@@ -334,6 +334,13 @@
   // 児童ID：英数字（と - _）20文字まで。学校のメールの番号（8桁）が多いが、桁数は決めない（利用者の判断 2026-11）
   CONFIG.isKidId = function (id) { return /^[A-Za-z0-9_-]{1,20}$/.test(String(id)); };
 
+  // 児童のメール：8桁の番号＋「@」＋児童のドメイン。番号だけでも、全体でも受け取り、いつも全体の形で返す。どちらでもなければ空
+  // （教員のアドレスや、先頭の0が落ちて7桁になった番号を、児童のメールとして覚えない）
+  CONFIG.kidMail = function (v) {
+    var s = String(v == null ? '' : v).normalize('NFKC').replace(/\s/g, '').toLowerCase(), m = s.match(/^(\d{8})(?:@(.+))?$/);
+    return m && (!m[2] || m[2] === CONFIG.STUDENT_DOMAIN) ? m[1] + '@' + CONFIG.STUDENT_DOMAIN : '';
+  };
+
   // 目安箱：送る前に、個人を指す語が入っていないかを調べる（名簿の名前、8桁の番号、仮の番号、メール）。見つかった語を返す
   // 名前は「姓名」「姓」「名」で照らす。短い語の取り違えを減らすため、漢字を含む語は2文字以上、かなだけの語は3文字以上
   CONFIG.piiHits = function (text, names, ids) {
@@ -1312,7 +1319,7 @@
 // 役目は「読み込み（学年ごとに1回）と保存」だけ。計算と描画はブラウザ側（docs/design.md §5）。
 // コメントは GAS 上で消えることがあるので、意味を持たせない（principles/gas-javascript-notes.md §1）。
 
-var SERVER_BUILD = 'BUILD_fd4956cdd24e';
+var SERVER_BUILD = 'BUILD_7bcf59f5b5de';
 var DB_PROP = 'CLASS_SPLIT_DB_ID';
 
 // ===== 画面 =====
@@ -1532,7 +1539,7 @@ function setup() {
   try { ensureIcon_(); } catch (e) { /* アイコンは selfTest で確かめる */ }
   return ss.getUrl();
 }
-var ROSTER_HEAD = ['id8', 'name', 'kana', 'sex', 'grade', 'class', 'no', 'addr', 'area', 'birth']; // addr：住所の全文、area：町名（地区の偏りに使う）
+var ROSTER_HEAD = ['id8', 'name', 'kana', 'sex', 'grade', 'class', 'no', 'addr', 'area', 'birth', 'mail']; // addr：住所の全文、area：町名（地区の偏りに使う）、mail：児童のメール（CONFIG.kidMail の形）
 var TABLES_ = [
   { name: 'settings', head: ['key', 'json'] },
   { name: 'decisions', head: ['fy', 'grade', 'plan', 'by', 'at', 'undone', 'names'] }, // names：A組から順の組の番号（例 2,1,3）。空＝仮（A組＝1組…）
@@ -1546,7 +1553,7 @@ var TABLES_ = [
   // 目安箱：アプリへの意見。送った人は残さない（at・開いていた画面・本文だけ）
   { name: 'suggestions', head: ['at', 'screen', 'text'] },
   // 転出児童：出戻りに備えて残す（転出した年度・その時の学年と組）。年度替わりの削除で消える
-  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth'] },
+  { name: 'left', head: ['fy', 'grade', 'id8', 'name', 'kana', 'sex', 'cls', 'no', 'addr', 'area', 'at', 'by', 'birth', 'mail'] },
   // 転出入の予約：1人1行。gid＝一緒に予約した家庭、kind＝in・out、when＝動かす日時（2027-01-08T05:00）、grade・cls＝その日の学年と組（1〜。0＝未定）、
   // sib＝在校の兄弟の児童ID、status＝空（待ち）・done・err。済んだら生年月日・住所・兄弟を空にし、60日で行を消す
   { name: 'reserve', head: ['rid', 'gid', 'kind', 'when', 'id8', 'grade', 'cls', 'name', 'kana', 'sex', 'birth', 'addr', 'sib', 'by', 'made', 'status', 'msg', 'done_at'] }
@@ -1875,7 +1882,7 @@ function setSetting_(key, value) {
 function rosterRows_(fy) {
   return read_('roster_' + fy).rows.filter(function (r) { return String(r.id8); }).map(function (r) {
     return { id: String(r.id8), name: String(r.name), kana: String(r.kana || ''), male: String(r.sex) === '男',
-      grade: +r.grade, cls: (+r['class']) - 1, no: +r.no, addr: String(r.addr || ''), area: String(r.area || ''), birth: dateText_(r.birth) };
+      grade: +r.grade, cls: (+r['class']) - 1, no: +r.no, addr: String(r.addr || ''), area: String(r.area || ''), birth: dateText_(r.birth), mail: CONFIG.kidMail(r.mail) };
   });
 }
 // 生年月日：シートが日付として読んだ時も 2018/4/2 の形の文字にそろえる
@@ -1962,7 +1969,7 @@ var apiBoot_ = api_('apiBoot', function (grade) {
     var rows = rosterRows_(fy).filter(function (r) { return r.grade === gy; });
     if (!rows.length) continue;
     years.push({ fy: fy, grade: gy, rows: rows.map(function (r) {
-      kids[r.id] = { id: r.id, name: r.name, kana: r.kana, male: r.male, area: r.area, addr: r.addr, birth: r.birth };
+      kids[r.id] = { id: r.id, name: r.name, kana: r.kana, male: r.male, area: r.area, addr: r.addr, birth: r.birth, mail: r.mail || (kids[r.id] || {}).mail || '' }; // メールは年度で変わらないので、その年度の行に無ければ前の年度のもの
       idset[r.id] = 1;
       return { id: r.id, cls: r.cls, no: r.no, a: am[r.id] || emptyAttrs_() };
     }) });
@@ -2116,6 +2123,10 @@ var apiImportRoster_ = api_('apiImportRoster', function (fy, grade, rows, opt) {
       else added.push(o);
     });
     append_(name, ROSTER_HEAD, added);
+    // メール：メールの列から読んだ物は書き換え、児童IDの8桁から作った物（mailAuto）は空いている児童にだけ入れる
+    var ml = {}; rows.forEach(function (x) { var m = CONFIG.kidMail(x.mail); if (m) ml[String(x.id)] = { m: m, fill: !!x.mailAuto }; });
+    var mailDup = setMails_(ml, true).dup;
+    t = read_(name);
     // 兄弟（校務システムの「学年-組-番号 名前」）：続柄が分からない（'?'）兄弟は、今年度の名簿の同じ学年・組・番号の児童の性別で決める。配慮項目の表の sib に書く
     var sibRows = rows.filter(function (x) { return x.sib && x.sib.length; });
     if (sibRows.length) {
@@ -2156,7 +2167,7 @@ var apiImportRoster_ = api_('apiImportRoster', function (fy, grade, rows, opt) {
     }
     var missing = t.rows.filter(function (r) { return +r.grade === grade && classes[(+r['class']) - 1] && !ids[String(r.id8)]; }).map(function (r) { return String(r.name); });
     log_(by, 'importRoster', rows.length);
-    return { added: added.length, updated: updated, missing: missing, relinked: relinked, backupError: bkErr };
+    return { added: added.length, updated: updated, missing: missing, relinked: relinked, mailDup: mailDup, backupError: bkErr };
   });
 });
 
@@ -2225,7 +2236,7 @@ var apiRemoveKids_ = api_('apiRemoveKids', function (fy, grade, ids, reason) {
       var keep = rosterRows_(fy).filter(function (r) { return r.grade === grade && set[r.id]; });
       removeRows_('left', function (r) { return set[String(r.id8)]; });
       ensureCols_('left', TABLES_[8].head); // 生年月日の列が無い古い表にも足す
-      append_('left', TABLES_[8].head, keep.map(function (r) { return { fy: fy, grade: grade, id8: r.id, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女', cls: r.cls + 1, no: r.no, addr: plainText_(r.addr, 200), area: plainText_(r.area, 40), at: new Date().toISOString(), by: by, birth: plainText_(r.birth, 20) }; }));
+      append_('left', TABLES_[8].head, keep.map(function (r) { return { fy: fy, grade: grade, id8: r.id, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女', cls: r.cls + 1, no: r.no, addr: plainText_(r.addr, 200), area: plainText_(r.area, 40), at: new Date().toISOString(), by: by, birth: plainText_(r.birth, 20), mail: r.mail }; }));
     }
     var k = removeRows_('roster_' + fy, function (r) { return +r.grade === grade && set[String(r.id8)]; });
     if (reason === 'mistake') removeRows_('attrs_' + fy, function (r) { return set[String(r.id8)]; });
@@ -2258,7 +2269,7 @@ var apiRestoreKid_ = api_('apiRestoreKid', function (fy, grade, id, cls) {
     var t = read_(name), max = 0, dup = false;
     t.rows.forEach(function (r) { if (String(r.id8) === id) dup = true; if (+r.grade === grade && +r['class'] === cls + 1 && +r.no > max) max = +r.no; });
     if (dup) throw userError_('すでに名簿にいます');
-    append_(name, ROSTER_HEAD, [{ id8: id, name: String(lr.name), kana: String(lr.kana), sex: String(lr.sex), grade: grade, 'class': cls + 1, no: max + 1, addr: String(lr.addr || ''), area: String(lr.area || ''), birth: dateText_(lr.birth) }]);
+    append_(name, ROSTER_HEAD, [{ id8: id, name: String(lr.name), kana: String(lr.kana), sex: String(lr.sex), grade: grade, 'class': cls + 1, no: max + 1, addr: String(lr.addr || ''), area: String(lr.area || ''), birth: dateText_(lr.birth), mail: CONFIG.kidMail(lr.mail) }]);
     ensureCols_('attrs_' + fy, attrsHead_());
     var has = read_('attrs_' + fy).rows.some(function (r) { return String(r.id8) === id; });
     if (!has && +lr.fy !== fy) {
@@ -2267,7 +2278,7 @@ var apiRestoreKid_ = api_('apiRestoreKid', function (fy, grade, id, cls) {
     }
     // 決定の後に予約で転出した児童は、今年度の名簿からも外れている。今年度にも元の組・番号で戻す
     if (fy === FY + 1 && +lr.fy === FY && !read_('roster_' + FY).rows.some(function (r) { return String(r.id8) === id; })) {
-      append_('roster_' + FY, ROSTER_HEAD, [{ id8: id, name: String(lr.name), kana: String(lr.kana), sex: String(lr.sex), grade: +lr.grade, 'class': +lr.cls, no: +lr.no, addr: String(lr.addr || ''), area: String(lr.area || ''), birth: dateText_(lr.birth) }]);
+      append_('roster_' + FY, ROSTER_HEAD, [{ id8: id, name: String(lr.name), kana: String(lr.kana), sex: String(lr.sex), grade: +lr.grade, 'class': +lr.cls, no: +lr.no, addr: String(lr.addr || ''), area: String(lr.area || ''), birth: dateText_(lr.birth), mail: CONFIG.kidMail(lr.mail) }]);
     }
     removeRows_('left', function (r) { return String(r.id8) === id; });
     log_(by, 'restoreKid', 1);
@@ -2497,7 +2508,7 @@ function reserveOut_(x, by) {
   var r = hit.r;
   ensureCols_('left', TABLES_[8].head);
   removeRows_('left', function (q) { return String(q.id8) === id; });
-  append_('left', TABLES_[8].head, [{ fy: hit.fy, grade: r.grade, id8: id, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女', cls: r.cls + 1, no: r.no, addr: plainText_(r.addr, 200), area: plainText_(r.area, 40), at: new Date().toISOString(), by: by, birth: plainText_(r.birth, 20) }]);
+  append_('left', TABLES_[8].head, [{ fy: hit.fy, grade: r.grade, id8: id, name: plainText_(r.name, 40), kana: plainText_(r.kana, 60), sex: r.male ? '男' : '女', cls: r.cls + 1, no: r.no, addr: plainText_(r.addr, 200), area: plainText_(r.area, 40), at: new Date().toISOString(), by: by, birth: plainText_(r.birth, 20), mail: r.mail }]);
   [FY, FY + 1].forEach(function (fy) { if (rosterRows_(fy).some(function (q) { return q.id === id; })) removeRows_('roster_' + fy, function (q) { return String(q.id8) === id; }); });
   if (hit.fy === FY && read_('pairs_' + FY + '_' + r.grade).sh) removeRows_('pairs_' + FY + '_' + r.grade, function (q) { return String(q.a) === id || String(q.b) === id; });
   return '';
@@ -2564,6 +2575,7 @@ function updateKidIn_(by, fy, grade, id, x) {
     t.rows.forEach(function (r) { if (+r.grade === grade && String(r.id8) === id) row = r; });
     if (!row) throw userError_('名簿にいない児童です');
     ensureCols_('roster_' + fy, ROSTER_HEAD); t = read_('roster_' + fy); t.rows.forEach(function (r) { if (+r.grade === grade && String(r.id8) === id) row = r; });
+    if (x.mail !== undefined) { var ml = {}; ml[id] = { m: mailOf_(x.mail) }; setMails_(ml); } // 重なっていれば、ほかの欄を書く前に止まる
     var o = { name: plainText_(name, 40), kana: plainText_(String(x.kana || '').trim(), 60), 'class': cls + 1, no: no };
     // 性別・生年月日・住所・町名は、送られてきた時だけ書く（古い画面から送られても消さない）
     if (x.male !== undefined) o.sex = x.male ? '男' : '女';
@@ -2589,6 +2601,48 @@ var apiUpdateKids_ = api_('apiUpdateKids', function (fy, grade, list) {
   var by = requireTeacher_();
   if (!Array.isArray(list) || list.length > 300) throw userError_('保存する内容が違います');
   return withLock_(function () { list.forEach(function (x) { updateKidIn_(by, fy, grade, x.id, x); }); log_(by, 'updateKids', list.length); return { ok: true, n: list.length }; });
+});
+
+// ===== 児童のメール =====
+// 児童ごとに1つで、年度が替わっても変わらない。だから今年度と来年度の名簿の両方に書く（決定の後も、どちらの年度からも同じに見える）
+function mailOf_(v) {
+  var m = CONFIG.kidMail(v);
+  if (!m && String(v == null ? '' : v).trim()) throw userError_('メールは8桁の番号で入れてください（' + String(v).trim().slice(0, 40) + '）');
+  return m;
+}
+// want：児童ID → { m: メール（空なら消す）, fill: 空いている時だけ入れる }。全校の中で同じメールが2人になる時は、1人も書かずに断る。
+// skip なら、重なる児童だけを飛ばして名前を返す（名簿の取り込みは、メールのために止めない）。1人ずつ書かず、列をまとめて書く
+function setMails_(want, skip) {
+  var FY = CONFIG.fiscalYear(), dup = [], n = 0, jobs = [];
+  [FY, FY + 1].forEach(function (fy) {
+    var name = 'roster_' + fy;
+    if (!read_(name).rows.some(function (r) { return want.hasOwnProperty(String(r.id8)); })) return;
+    ensureCols_(name, ROSTER_HEAD);
+    var t = read_(name), was = t.rows.map(function (r) { return String(r.mail || ''); });
+    var next = t.rows.map(function (r, i) { var w = want.hasOwnProperty(String(r.id8)) ? want[String(r.id8)] : null; return !w || (w.fill && was[i]) ? was[i] : w.m; });
+    next.forEach(function (m, i) {
+      if (!m || m === was[i]) return;
+      var j = next.findIndex(function (q, k) { return q === m && k !== i; });
+      if (j < 0) return;
+      dup.push(String(t.rows[i].name) + 'と' + String(t.rows[j].name)); next[i] = was[i];
+    });
+    jobs.push({ t: t, was: was, next: next });
+  });
+  if (dup.length && !skip) throw userError_('同じメールになる児童がいるため、保存していません：' + dup.slice(0, 5).join('、'));
+  jobs.forEach(function (j) {
+    var ch = j.next.filter(function (m, i) { return m !== j.was[i]; }).length; if (!ch) return;
+    n = Math.max(n, ch);
+    j.t.sh.getRange(2, j.t.head.indexOf('mail') + 1, j.next.length, 1).setValues(j.next.map(function (m) { return [m]; }));
+    dirty_(j.t.name);
+  });
+  return { n: n, dup: dup };
+}
+// 名簿の画面の「児童のメール」：直した児童をまとめて1回で書く
+var apiSetMails_ = api_('apiSetMails', function (list) {
+  var by = requireTeacher_(), want = {};
+  if (!Array.isArray(list) || !list.length || list.length > 300) throw userError_('保存する内容が違います');
+  list.forEach(function (x) { want[String(x.id)] = { m: mailOf_(x.mail) }; });
+  return withLock_(function () { var r = setMails_(want); log_(by, 'setMails', r.n); return { n: r.n }; });
 });
 
 // 組を移す（特別支援学級の児童の交流級を振り分ける）：番号はその組の最後。直せる年度だけ
@@ -3170,7 +3224,7 @@ var apiDecide_ = api_('apiDecide', function (grade, plan) {
     ensureCols_('roster_' + nfy, ROSTER_HEAD);
     append_('roster_' + nfy, ROSTER_HEAD, rows.map(function (r) {
       var s = info[r.id];
-      return { id8: r.id, name: s.name, kana: s.kana, sex: s.male ? '男' : '女', grade: grade + 1, 'class': r.cls + 1, no: r.no, addr: s.addr || '', area: s.area || '', birth: s.birth || '' };
+      return { id8: r.id, name: s.name, kana: s.kana, sex: s.male ? '男' : '女', grade: grade + 1, 'class': r.cls + 1, no: r.no, addr: s.addr || '', area: s.area || '', birth: s.birth || '', mail: s.mail || '' };
     }));
     ensureCols_('attrs_' + nfy, attrsHead_());
     append_('attrs_' + nfy, attrsHead_(), rows.map(function (r) { var o = { id8: r.id }; CONFIG.ATTRS.forEach(function (at) { o[at.k] = r.a[at.k]; if ((at.side || at.ctx) && r.a[at.k + '_t']) o[at.k + '_t'] = plainText_(r.a[at.k + '_t'], 1000); if (at.ctx && r.a[at.k + '_i']) o[at.k + '_i'] = r.a[at.k + '_i'].join(','); }); if (r.a.sp) o.sp = 1; if (r.a.memo) o.memo = plainText_(r.a.memo, 400); if (r.a.sib && r.a.sib.length) o.sib = JSON.stringify(r.a.sib); return o; }));
@@ -3735,6 +3789,7 @@ function apiSuggestions() { return apiSuggestions_.apply(null, arguments); }
 function apiPruneLog() { return apiPruneLog_.apply(null, arguments); }
 function apiClearSuggestions() { return apiClearSuggestions_.apply(null, arguments); }
 function apiRemoveKids() { return apiRemoveKids_.apply(null, arguments); }
+function apiSetMails() { return apiSetMails_.apply(null, arguments); }
 function apiSetKidClass() { return apiSetKidClass_.apply(null, arguments); }
 function apiLeftKids() { return apiLeftKids_.apply(null, arguments); }
 function apiRestoreKid() { return apiRestoreKid_.apply(null, arguments); }

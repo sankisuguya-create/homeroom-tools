@@ -822,11 +822,11 @@ var SeatEngine = (function () {
     return out;
   }
 
-  /* CSS（児童理解支援システム）の「席替え用にコピー」を読む。1行目＝CSS席替え・組・年度、2行目＝見出し、3行目から児童。
+  /* CSS（児童理解支援システム）の「名簿をコピー」を読む。1行目＝CSS席替え・組・年度、2行目＝見出し、3行目から児童。
      列は見出しの k1〜（CSS で項目の名前を変えても同じ）で探す。照合は番号と名前の両方。番号が違っても名前が1人だけ合えば使う */
   function parseCss(text, kids) {
     var rows = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.split('\t').map(function (c) { return c.trim(); }); });
-    if (!rows.length || rows[0][0] !== 'CSS席替え' || !rows[1]) return { error: 'CSS の「席替え用にコピー」の内容ではありません。CSS の名簿で組を開き、「名簿の管理」→「席替え用にコピー」を押してから貼ってください。' };
+    if (!rows.length || rows[0][0] !== 'CSS席替え' || !rows[1]) return { error: 'CSS の「名簿をコピー」の内容ではありません。CSS の名簿で組を開き、「名簿の管理」→「名簿をコピー」を押してから貼ってください。' };
     var col = {}; rows[1].forEach(function (h, i) { col[h.split(':')[0]] = i; });
     if (col['番号'] == null || col['名前'] == null) return { error: '見出しの行を読めません。CSS でもう一度コピーしてください。' };
     var byN = {}, byName = {}, data = {}, map = {}, miss = [], raw = [], hit = {};
@@ -1353,7 +1353,7 @@ var SeatView = (function () {
     var el = $('seCssState'), out = [];
     $('seCssOff').hidden = !CD; $('seCssText').placeholder = CD ? '新しい内容を貼ると、置き換わる' : 'ここに貼る';
     if (ST.cssErr) out.push(ST.cssErr);
-    if (!CD) { if (!ST.cssErr) out.push('CSS の名簿で組を開き、「名簿の管理」→「席替え用にコピー」を押して、下に貼る。程度だけを担任のシートに残し、次に貼った時に置き換える。'); }
+    if (!CD) { if (!ST.cssErr) out.push('CSS の名簿で組を開き、「名簿の管理」→「名簿をコピー」を押して、下に貼る。程度だけを担任のシートに残し、次に貼った時に置き換える。'); }
     else {
       var c = function (k) { return kidsOf().filter(function (n) { return CD.data[n] && CD.data[n][k]; }).length; };
       out.push(CD.title + '　' + CD.n + '／' + CTX.all.length + '人' + (ST.cssSave === 1 ? '（保存中…）' : ST.cssSave === 2 ? '（シートに保存できませんでした。この画面を閉じると消えます）' : CD.at ? '（' + CD.at + ' に取り込み）' : ''));

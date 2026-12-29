@@ -945,7 +945,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   // CSS から取り込む
   const pasteCss = (t) => p.evaluate(t => { const dt = new DataTransfer(); dt.setData('text/plain', t); document.getElementById('seCssText').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, t);
   await pasteCss('1\t佐藤');
-  ok(/席替え用にコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 7, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
+  ok(/名簿をコピー/.test(await p.textContent('#seCssState')) && await p.locator('#seW select').count() === 7, 'CSS：ほかの内容を貼ったら、手順を示して取り込まない');
   const cssText = ['CSS席替え\t4年1組\t2026年度', '番号\t名前\t性別\tk1:学力しんどさ\tk2:長欠・不登校傾向\tk3:問題行動\tk7:賢い\t離す']
     .concat(Array.from({ length: 21 }, (_, i) => [i + 1, SEI[i] + '　' + MEI[i % MEI.length], i % 2 ? '女' : '男', i === 2 ? 1 : 0, 0, i < 3 ? 2 : 0, i === 5 ? 1 : 0, i === 0 ? '10' : i === 9 ? '1' : ''].join('\t')), ['30\t別組 花子\t女\t0\t0\t2\t0\t']).join('\n');
   await pasteCss(cssText);

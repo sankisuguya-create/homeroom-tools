@@ -946,7 +946,46 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
   await p.close();
 }
-// 席替え用にコピー：程度と同じ組の「離す」だけ。経緯・備考・児童IDは入れない
+// 児童のメール：見る・打つ・貼る・断られても貼った分を失わない
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + DIST); await p.click('[data-g="2"]'); await p.click('[data-go="roster"]'); await p.waitForSelector('td.nm'); await p.click('.rbar [data-cls="0"]');
+  if (/編集中/.test(await p.textContent('#rlock'))) await p.click('#rlock');
+  await mclick(p, '#mailB'); await p.waitForSelector('.mldlg');
+  ok(await p.locator('[data-ml],#mlpaste,#mlok').count() === 0, '児童のメール：ロック中は見るだけ'); await p.keyboard.press('Escape');
+  await p.click('#rlock'); await mclick(p, '#mailB'); await p.waitForSelector('#mlpaste');
+  const n = await p.locator('[data-ml]').count(), nums = Array.from({ length: n }, (_, i) => String(50000001 + i));
+  await p.fill('#mlpaste', nums.slice(1).join('\n')); ok(/人数分そろっている時だけ/.test(await p.textContent('#mlres')) && await p.isDisabled('#mlok'), '児童のメール：番号だけの列が1人足りないと入れない');
+  await p.fill('#mlpaste', nums.join('\n')); ok(await p.textContent('#mlok') === '保存する（' + n + '人）' && await p.locator('.mlo').first().textContent() === '50000001@kyoiku.edu.nishi.or.jp', '児童のメール：8桁の番号だけの列を貼ると、メールになって並ぶ');
+  await p.locator('[data-ml]').nth(1).fill('1234'); await p.click('#mlok'); ok(await p.locator('.mldlg').count() === 1 && /8桁の番号ではありません/.test(await p.locator('.mlo').nth(1).textContent()), '児童のメール：8桁でなければ保存しない');
+  await p.locator('[data-ml]').nth(1).fill('50000001'); await p.click('#mlok'); ok(await p.locator('.mldlg').count() === 1 && /同じ番号/.test(await p.textContent('#toast')), '児童のメール：同じ番号が2人いれば保存しない');
+  const other = await p.evaluate(async () => { const b = await App.pf().boot(4); return Object.values(b.kids)[0].mail.split('@')[0]; });
+  await p.locator('[data-ml]').nth(1).fill(other); await p.click('#mlok'); await p.waitForFunction(() => /保存していません/.test(document.getElementById('toast').textContent));
+  ok(await p.locator('.mldlg').count() === 1 && await p.locator('[data-ml]').nth(2).inputValue() === '50000003', '児童のメール：ほかの学年の児童と重なって断られても、貼った分は残る');
+  await p.locator('[data-ml]').nth(1).fill('50000002'); await p.click('#mlok'); await p.waitForSelector('.mldlg', { state: 'detached' });
+  await p.locator('td.nm').first().click({ position: { x: 10, y: 8 } }); ok(/50000001@kyoiku/.test(await p.textContent('.kidpop .kmail')), '児童の記録の窓にメールが出る'); await p.keyboard.press('Escape');
+  await p.locator('[data-kedit]').first().click(); ok(await p.inputValue('#kemail') === '50000001', '✎ の窓に8桁の番号が出る'); await p.fill('#kemail', '60000001'); await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => /直しました/.test(document.getElementById('toast').textContent));
+  ok(await p.evaluate(() => Object.values(App.st.data.kids).some(k => k.mail === '60000001@kyoiku.edu.nishi.or.jp')), '✎ の窓でも、番号だけでメールを直せる');
+  await mclick(p, '#paste'); await p.fill('#ptxt', '児童ID\t氏名\t性別\n70000001\t新 一\t男'); ok(await p.isChecked('#pmail') && /70000001@kyoiku/.test(await p.textContent('#psum')), '名簿を貼る：児童IDの8桁からメールを作ることを、取り込む前に見せる');
+  await p.uncheck('#pmail'); await p.click('#okbtn'); await p.click('.dlg [data-act="ok"]'); await p.waitForFunction(() => /取り込みました/.test(document.getElementById('toast').textContent)); ok(await p.evaluate(() => App.st.data.kids['70000001'].mail) === '', '名簿を貼る：印を外せば作らない');
+  ok(!errs.length, '画面のエラーなし ' + errs.join(' / '));
+  await p.close();
+}
+// メニュー：学年のデータが届く前・届いた後・読めない時で、下のボタンが動かない
+{
+  const p = await newPage({ viewport: { width: 1366, height: 768 } });
+  await p.goto('file://' + DIST); await p.waitForSelector('button.mrow');
+  await p.evaluate(() => { const pf = App.pf(), r = pf.boot; window.gate = []; pf.boot = g => new Promise((s, j) => gate.push(bad => bad ? j(new Error('x')) : r.call(pf, g).then(s, j))); });
+  const pos = () => p.evaluate(() => ['.bigs3', '.mrecent', '.mfoot'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.height].map(Math.round); }).join());
+  const out = async bad => { await p.evaluate(b => gate.splice(0).forEach(f => f(b)), bad); await p.waitForTimeout(250); };
+  for (const g of ['4', '2', '0']) { await p.click('[data-g="' + g + '"]'); const a = await pos(), sk = await p.locator('.msk').count(); await out(false); const b = await pos(); ok(sk === 5 && a === b && await p.locator('.msk').count() === 0, 'メニュー（' + g + '年）：骨組みから本物に替わっても、下のボタンが動かない（' + a + ' → ' + b + '）'); }
+  ok(/まだありません/.test(await p.textContent('.mrecent')), '記録が無い学年は「まだありません」');
+  await p.click('[data-g="3"]'); const a = await pos(); await out(true); ok(/読み込めませんでした/.test(await p.textContent('.mrecent')) && a === await pos() && await p.evaluate(() => gate.length) === 0, '読めない時は、骨組みのままにせず知らせる。くり返し読みに行かない');
+  await p.click('#mretry'); await out(false); ok(await p.locator('button.mrow').count() === 5 && a === await pos(), '「もう一度」で読み直せる');
+  await p.close();
+}
+// 名簿をコピー：程度と同じ組の「離す」だけ。経緯・備考・児童IDは入れない
 {
   const p = await newPage({ viewport: { width: 1366, height: 768 } });
   const errs = []; p.on('pageerror', e => errs.push(e.message));
@@ -958,7 +997,7 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     rs[0].a.k3 = 2; rs[0].a.k3_t = '経緯のひみつ'; rs[1].a.memo = '備考のひみつ';
     d.pairs.push({ t: 'far', a: rs[0].id, b: rs[1].id, lv: 0, memo: '離すわけ' }, { t: 'far', a: rs[2].id, b: rs[3].id, lv: 1 });
     const out = Y.rows.find(r => r.cls === 1); d.pairs.push({ t: 'far', a: rs[4].id, b: out.id, lv: 0 });
-    return { n: rs.length, ids: rs.map(r => r.id), first: d.kids[rs[0].id].name, soft: rs[3].no, last: rs[rs.length - 1].no };
+    return { n: rs.length, mail: d.kids[rs[0].id].mail, ids: rs.map(r => r.id), first: d.kids[rs[0].id].name, soft: rs[3].no, last: rs[rs.length - 1].no };
   });
   await p.evaluate(() => {
     const d = App.st.data, rs = d.years.find(y => y.fy === d.fy).rows.filter(r => r.cls === 0).sort((a, b) => a.no - b.no), day = d.fy + 1 + '-03-1', pf = App.pf(), real = pf.reserveList;
@@ -967,13 +1006,14 @@ for (const [w, h] of [[1366, 768], [1920, 1080]]) {
   });
   await mclick(p, '#seatCopy'); await p.waitForFunction(() => window.__copied);
   const t = await p.evaluate(() => window.__copied), L = t.split('\n').map(x => x.split('\t'));
-  ok(L[0][0] === 'CSS席替え' && L[0][1] === '4年1組' && L.length === want.n + 4, '席替え用にコピー：この組の人数分（' + L[0].join('・') + '）');
-  ok(L[1].join() === '番号,名前,性別,k1:学力しんどさ,k2:長欠・不登校傾向,k3:問題行動,k7:賢い,離す', '席替え用にコピー：見出し ' + L[1].join());
-  ok(L[2][1] === want.first && L[2][5] === '2' && L[2][7].split(',').includes(L[3][0]) && !L[4][7].split(',').includes(String(want.soft)), '席替え用にコピー：程度と「離す」（「離したい」は入れない）');
-  ok(L.slice(-2).map(r => [r[0], r[1], r[2], r[3].slice(5), r[4], r[5]].join()).join('/') === '転出入の予約,,転出,03-12,' + want.last + ',末 児/転出入の予約,,転入,03-15,' + want.last + ',新井 空', '席替え用にコピー：この組の、まだの転出入の予約が日付の順に付く ' + JSON.stringify(L.slice(-2)));
-  ok(!/ひみつ|離すわけ/.test(t) && !want.ids.some(id => t.includes(id)), '席替え用にコピー：経緯・備考・児童IDは入れない');
+  ok(L[0][0] === 'CSS席替え' && L[0][1] === '4年1組' && L.length === want.n + 4, '名簿をコピー：この組の人数分（' + L[0].join('・') + '）');
+  ok(L[1].join() === '番号,名前,性別,k1:学力しんどさ,k2:長欠・不登校傾向,k3:問題行動,k7:賢い,離す,メール', '名簿をコピー：見出し ' + L[1].join());
+  ok(L[2][1] === want.first && L[2][5] === '2' && L[2][7].split(',').includes(L[3][0]) && !L[4][7].split(',').includes(String(want.soft)), '名簿をコピー：程度と「離す」（「離したい」は入れない）');
+  ok(L.slice(-2).map(r => [r[0], r[1], r[2], r[3].slice(5), r[4], r[5]].join()).join('/') === '転出入の予約,,転出,03-12,' + want.last + ',末 児/転出入の予約,,転入,03-15,' + want.last + ',新井 空', '名簿をコピー：この組の、まだの転出入の予約が日付の順に付く ' + JSON.stringify(L.slice(-2)));
+  ok(!/ひみつ|離すわけ/.test(t) && !want.ids.some(id => t.includes(id)), '名簿をコピー：経緯・備考・児童IDは入れない');
+  ok(/^\d{8}@kyoiku\.edu\.nishi\.or\.jp$/.test(want.mail) && L[2][8] === want.mail, '名簿をコピー：右端に児童のメール（校務盤の名簿に渡す） ' + L[2][8]);
   await p.click('.rbar [data-scope="grade"]');
-  ok(await p.locator('#seatCopy').count() === 0, '席替え用にコピー：学年の表示では出さない（自分の組だけを渡す）');
+  ok(await p.locator('#seatCopy').count() === 0, '名簿をコピー：学年の表示では出さない（自分の組だけを渡す）');
   ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
   await p.close();
 }

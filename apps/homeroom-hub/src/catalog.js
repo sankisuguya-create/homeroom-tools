@@ -43,7 +43,7 @@ var HUB_CATALOG = {
       what: "組の名簿",
       icons: ["paste"],
       how: "hand",
-      note: "CSSの「名簿の管理」で「席替え用にコピー」を押し、校務盤の「名簿」に貼ります",
+      note: "CSSの「名簿の管理」で「名簿をコピー」を押し、校務盤の「名簿」に貼ります",
     },
     {
       /* 出どころは CSS だが、盤の中では、CSS とつながるのは名簿だけに見せる（利用者の注文） */
@@ -52,7 +52,7 @@ var HUB_CATALOG = {
       what: "配慮・離す組合せ",
       icons: ["care", "apart"],
       how: "hand",
-      note: "CSSの「席替え用にコピー」を押して、席替えに貼ります",
+      note: "CSSの「名簿をコピー」を押して、席替えに貼ります",
       quiet: true,
     },
     {

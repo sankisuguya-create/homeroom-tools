@@ -14,7 +14,7 @@ var HubPaste = (function () {
       else { cell += ch; head = false; } }
     row.push(cell.trim()); rows.push(row); return rows; }
   /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
-  /* CSS の「席替え用にコピー」の終わりに付く行：転出入の予約／（空）／転出・転入／日付／番号／名前／性別 */
+  /* CSS の「名簿をコピー」の終わりに付く行：転出入の予約／（空）／転出・転入／日付／番号／名前／性別 */
   var MARK = "転出入の予約";
   function read(text) {
     var all = cells(text).filter(function (r) { return r.some(Boolean); }), mv = all.filter(function (r) { return r[0] === MARK; }), v = all.filter(function (r) { return r[0] !== MARK; }), out = parse(v);

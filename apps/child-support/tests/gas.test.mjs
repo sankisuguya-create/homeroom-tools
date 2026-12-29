@@ -855,6 +855,31 @@ for (const [label, src] of [['そのまま', CODE], ['コメントを消した�
     assert.equal(hit('A1', ''), 'B1'); assert.equal(hit('A1', '', ['B1']), '', '同じ住所を入れ終えたら、同じ姓に広げない');
     assert.equal(hit('B2', ''), 'A1', '同じ住所がいなければ同じ姓'); assert.equal(hit('A1', '田'), 'B2');
   });
+  test(`児童のメール（${label}）：書く・重なりは断る・取り込み・年度替わり・転出と出戻りで失わない`, () => {
+    const { ok, imp, kid, boot, sheet, call, FY } = start(), AT = '@kyoiku.edu.nishi.or.jp';
+    imp(3, [Object.assign(kid('A1', '甲 一', 1), { mail: '31000001' }), kid('A2', '乙 二', 2)]); imp(5, [kid('E1', '丙 三', 1)]);
+    const mail = (g, id, fy) => boot(g, fy).b.kids[id].mail, col = () => sheet('roster_' + FY).map(r => r.mail || '').join();
+    assert.equal(mail(3, 'A1'), '31000001' + AT, '番号だけで届いても、全体の形で書く'); assert.equal(mail(3, 'A2'), '');
+    assert.equal(ok('apiSetMails', [{ id: 'A2', mail: '00000002' }]).n, 1); assert.equal(mail(3, 'A2'), '00000002' + AT, '先頭の0が残る');
+    const before = col();
+    assert.match(call('apiSetMails', [{ id: 'A2', mail: '31000009' }, { id: 'E1', mail: '31000001' }]).err, /同じメール.*甲 一/); assert.equal(col(), before, '重なる時は1人も書かない（ほかの学年とも比べる）');
+    assert.match(call('apiSetMails', [{ id: 'A2', mail: '1234567' }]).err, /8桁/); assert.match(call('apiSetMails', [{ id: 'A2', mail: 'sensei@edu.nishi.or.jp' }]).err, /8桁/);
+    assert.equal(ok('apiSetMails', [{ id: 'A1', mail: '00000002' }, { id: 'A2', mail: '31000001' }]).n, 2, '2人の入れ替えはできる');
+    ok('apiSetMails', [{ id: 'A1', mail: '31000001' + AT }, { id: 'A2', mail: '' }]); assert.equal(mail(3, 'A2'), '', '空にすると消える');
+    // 貼り直し：メールの列の無い名簿では消えない。児童IDから作った物は、空いている児童にだけ入る。重なる児童は飛ばして知らせる
+    imp(3, [kid('A1', '甲 一', 1), kid('A2', '乙 二', 2)]); assert.equal(mail(3, 'A1'), '31000001' + AT);
+    const r = ok('apiImportRoster', FY, 3, [Object.assign(kid('A1', '甲 一', 1), { mail: '99999999', mailAuto: true }), Object.assign(kid('A2', '乙 二', 2), { mail: '31000001', mailAuto: true })]);
+    assert.equal(mail(3, 'A1'), '31000001' + AT); assert.equal(mail(3, 'A2'), ''); assert.equal(r.mailDup.length, 1); assert.equal(r.updated, 2);
+    // ✎ の窓：メールを送らない保存では消えない
+    ok('apiUpdateKid', FY, 3, 'A1', { name: '甲 一', cls: 0, no: 1 }); assert.equal(mail(3, 'A1'), '31000001' + AT);
+    ok('apiUpdateKid', FY, 3, 'A2', { name: '乙 二', cls: 0, no: 2, mail: '31000002' }); assert.equal(mail(3, 'A2'), '31000002' + AT);
+    assert.match(call('apiUpdateKid', FY, 3, 'A2', { name: '直 前', cls: 0, no: 2, mail: '31000001' }).err, /同じメール/); assert.equal(boot(3).b.kids.A2.name, '乙 二', '断る時は、ほかの欄も書かない');
+    // 決定で来年度に写り、決定の後に直すと両方の年度に入る
+    ok('apiDecide', 3, { name: '案', assign: { A1: 0, A2: 0 } }); const next = () => Object.fromEntries(sheet('roster_' + (FY + 1)).map(x => [x.id8, x.mail])); assert.deepEqual(next(), { A1: '31000001' + AT, A2: '31000002' + AT });
+    ok('apiSetMails', [{ id: 'A1', mail: '31000005' }]); assert.equal(next().A1, '31000005' + AT); assert.equal(sheet('roster_' + FY).find(x => x.id8 === 'A1').mail, '31000005' + AT);
+    // 転出 → 出戻り
+    ok('apiRemoveKids', FY + 1, 4, ['A1'], 'leave'); assert.equal(sheet('left')[0].mail, '31000005' + AT); ok('apiRestoreKid', FY + 1, 4, 'A1', 0); assert.equal(next().A1, '31000005' + AT);
+  });
   test(`転出入の予約（${label}）：家庭ごとの転入・転出、二重にしない、断る入力、個人情報の後始末`, () => {
     const { ok, imp, kid, boot, sheet, fire, soon, call, ctx, cache, drive, FY, db } = start();
     imp(5, [kid('E1', '会田 兄', 1)]); imp(2, [kid('Y1', '会田 妹', 1, [{ r: '?', g: 5, cls: 1, no: 1, n: '会田 兄' }])]); imp(3, [kid('C1', '三年 子', 1)]);

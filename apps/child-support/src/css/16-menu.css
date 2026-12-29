@@ -10,10 +10,17 @@
 .mchip.red{border-color:var(--alert);color:var(--alert)}
 .mrecent{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
 .mrecent h2{margin:0 0 4px}
-.mrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--soft);padding:7px 2px;font:inherit;cursor:pointer;min-height:34px}
+.mrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--soft);padding:7px 2px;font:inherit;cursor:pointer;min-height:38px;box-sizing:border-box} /* 38px は札（.tg）の入った行の高さ。札の無い行・骨組みの行も揃える */
 .mrow:first-of-type{border-top:0}.mrow:hover{background:var(--soft)}
 .mrow .note{margin-left:auto}
 .mrow .tg{font-size:.75rem;padding:1px 7px;border-radius:9px;border:1.5px solid;white-space:nowrap;min-width:5.5em;text-align:center;box-sizing:border-box}
+div.mrow{cursor:default}div.mrow:hover{background:none}
+/* 届く前の骨組み（.msk）と、5行に足りない分の空き（.mpad）：本物と同じ作りの行なので、高さが同じになる */
+.mpad{visibility:hidden}
+.msk>*{visibility:hidden}
+.msk .mt{visibility:visible;color:transparent}.msk .mt::before{content:'\3000'}.msk .mt i{display:inline-block;max-width:100%;height:.7em;border-radius:4px;background:var(--line);opacity:.6}
+.msay .note{margin-left:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .mrow .tg.t3{color:var(--alert)}.mrow .tg.t1{color:var(--link)}
 .mfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .mfoot .sp{flex:1}
