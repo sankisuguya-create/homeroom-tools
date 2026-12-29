@@ -69,18 +69,40 @@ function pack() {
   t.hidden = false; t.value = PACK.text; t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
   $("packsay").textContent = ok ? "コピーしました（" + day(PACK.day) + "・" + Math.round(PACK.text.length / 10000) + "万字）" : "できました。もう一度「控えをコピーする」を押してください";
 }
-/* 「名前 URL」の行をまとめて読む。一覧に無い名前は入れずに知らせる */
+/* 「名前 URL」「名前 URL シートのURL」「名前 しまう」の行をまとめて読む。同じアプリの行が分かれていても、合わせる。読めない行は入れずに知らせる。
+   URL を書いたアプリは使う物なので、しまってあれば盤に戻す */
 function bulk() {
-  var map = {}, lost = [], n = 0, norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); };
+  var map = {}, lost = [], norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); }, all = every();
+  var find = function (id) { return all.filter(function (x) { return x.id === id; })[0]; }, of = function (id) { return map[id] || (map[id] = copy(id)); };
   $("paste").value.split(/\r?\n/).forEach(function (l) {
-    var m = /^(.*?)[\s:：,、]*(https:\/\/\S+)\s*$/.exec(l.trim()); if (!m) { if (l.trim()) lost.push(l.trim().slice(0, 12)); return; }
-    var a = every().filter(function (x) { return norm(x.name) === norm(m[1]) && x.kind !== "out"; })[0]; if (!a) { lost.push(m[1].trim().slice(0, 12) || "名前なし"); return; }
-    if (!map[a.id]) n++; map[a.id] = copy(a.id); map[a.id].url = m[2];
+    l = l.trim(); if (!l) return;
+    var urls = l.match(/https:\/\/\S+/g) || [], off = !urls.length && /^(.+?)[\s:：,、]+しまう$/.exec(l), name = off ? off[1] : l.split("https://")[0].replace(/[\s:：,、]+$/, "");
+    var a = (urls.length || off) && all.filter(function (x) { return norm(x.name) === norm(name) && x.kind !== "out"; })[0];
+    if (!a) { lost.push(name.slice(0, 12) || "名前なし"); return; }
+    if (off) { of(a.id).st = "rest"; return; }
+    /* アプリのURLを先に入れる（足したアプリは、アプリのURLがある時だけ、スプレッドシートを記録のシートとみなす） */
+    var book = function (u) { return /^https:\/\/docs\.google\.com\/(a\/[^/]+\/)?spreadsheets\//.test(u); };
+    urls.sort(function (x, y) { return book(x) - book(y); }).forEach(function (u) {
+      var to = a.same ? find(a.same) : a, had = (map[to.id] || copy(to.id)).url, sheet = book(u) && (to.read || to.give || (to.custom && had && !book(had)));
+      var d = of(sheet ? to.id : a.id); d[sheet ? "sheet" : "url"] = u;
+      if (d.st === "rest") delete d.st;
+    });
   });
-  var tail = lost.length ? "　一覧に無い行：" + lost.join("・") : "";
-  if (!n) { $("bulk").textContent = "「宿題チェック　https://…」のように、1行に1つずつ貼ってください" + tail; return; }
+  var ids = Object.keys(map), rest = ids.filter(function (i) { return map[i].st === "rest"; }).length, n = ids.length - rest, tail = lost.length ? "　読めなかった行：" + lost.join("・") : "";
+  if (!ids.length) { $("bulk").textContent = "「宿題チェック　https://…」のように、1行に1つずつ貼ってください" + tail; return; }
+  var say = [n ? n + "件を登録しました" : "", rest ? rest + "件をしまいました" : ""].filter(Boolean).join("。");
   busy($("bulk"), "保存しています");
-  call("apiSaveApps", [map], function (b) { took(b, n + "件を登録しました"); $("paste").value = ""; $("bulk").textContent = n + "件を登録しました" + tail; list(); }, function (t) { $("bulk").textContent = t; });
+  call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, say); $("paste").value = ""; $("bulk").textContent = say + tail; list(); }, function (t) { $("bulk").textContent = t; });
+}
+/* ほかの先生に渡す文。記録のシートの URL は入れない。しまったアプリは「しまう」と書く */
+function share() {
+  var mine = [];
+  $("paste").value = every().map(function (a) {
+    var s = BOOT.apps[a.id] || {}; if (s.st === "rest") return a.custom ? "" : a.name + "　しまう";
+    if (s.url && a.solo) mine.push(a.name); return s.url ? a.name + "　" + s.url : "";
+  }).filter(Boolean).join("\n");
+  $("paste").select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+  $("bulk").textContent = !$("paste").value ? "登録したURLが、まだありません" : (ok ? "コピーしました。" : "上の文字をコピーしてください。") + "記録のシートのURLは入っていません" + (mine.length ? "。" + mine.join("と") + "は自分の学級の物です。渡す前に、相手の学級のURLに替えるか、消してください" : "");
 }
 $("rows").addEventListener("submit", function (e) { e.preventDefault(); save(); });
 $("rows").addEventListener("change", function (e) { if (e.target.name === "into") grab(); });
@@ -90,11 +112,7 @@ $("apps").addEventListener("click", function (e) {
   else if (b.id === "add") { editing = "new"; draft = { kind: "send", links: [] }; list(); $("rows").querySelector("form").scrollIntoView({ block: "center" }); $("rows").querySelector("input").focus({ preventScroll: true }); }
   else if (b.id === "bulkgo") bulk();
   else if (b.id === "packgo") pack();
-  else if (b.id === "share") {
-    $("paste").value = every().filter(function (a) { return (BOOT.apps[a.id] || {}).url; }).map(function (a) { return a.name + "　" + BOOT.apps[a.id].url; }).join("\n");
-    $("paste").select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
-    $("bulk").textContent = !$("paste").value ? "登録したURLが、まだありません" : (ok ? "コピーしました。" : "上の文字をコピーしてください。") + "記録のシートのURLは入っていません";
-  }
+  else if (b.id === "share") share();
   else if (d.row !== undefined) { var same = editing === d.row; editing = same ? null : d.row; draft = editing ? copy(d.row) : null; list(); var r = $("rows").querySelector('[data-row="' + d.row + '"]'); if (r) r.focus({ preventScroll: true }); }
   else if (d.st !== undefined) { grab(); draft.st = d.st; list(); }
   else if (d.tie !== undefined) { grab(); (draft.links = draft.links || []).push({ to: "css", dir: "from", what: "" }); list(); }

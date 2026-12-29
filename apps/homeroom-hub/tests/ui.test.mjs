@@ -46,6 +46,19 @@ console.log('初めて開いた時');
     ok('　エラーなし', !errs.length, errs); await q.close(); }
   ok('エラーなし', !errors.length, errors); await close(); }
 
+console.log('ほかの先生に渡す文を貼る');
+{ const g = gas({ app_note: JSON.stringify({ url: 'https://example.com/note' }) }), { p, errors, close } = await open(browser, g), app = i => JSON.parse(g.props['app_' + i] || '{}'), D = 'https://docs.google.com/spreadsheets/d/', put = async t => { await p.fill('#paste', t); await p.click('#bulkgo'); await wait(p, 300); return p.textContent('#bulk'); };
+  await menu(p, '#reg'); await p.click('#apps summary');
+  let t = await put(`宿題チェック　https://example.com/hw2　${D}${ID}/edit?gid=0#gid=0\n席替え ${D}${ID2}/edit\n人間関係分析：https://example.com/soc\n週案　${D}${ID3}/edit\n学習BASE　しまう\nノート評価：しまう`);
+  ok('シートのURLと「しまう」も、1回で入る', app('hw').url === 'https://example.com/hw2' && app('hw').sheet === ID && app('base').st === 'rest' && app('note').st === 'rest' && app('note').url === 'https://example.com/note' && t === '3件を登録しました。2件をしまいました', [g.props, t]);
+  ok('　分かれた行は合わさり、同じ登録の画面のシートは、もとのアプリに入る', app('soc').url === 'https://example.com/soc' && app('soc').sheet === ID2 && !g.props.app_seat, g.props);
+  ok('　記録のシートの欄が無いアプリは、開く先になる', app('plan').url === `${D}${ID3}/edit` && !app('plan').sheet, app('plan'));
+  await p.click('#share'); t = await p.inputValue('#paste'); ok('渡す文に、記録のシートのURLは入らず、しまったアプリが入る', !t.includes(ID + '/') && !t.includes(ID2) && /学習BASE　しまう/.test(t) && /ノート評価　しまう/.test(t), t);
+  t = await p.textContent('#bulk'); ok('　自分の学級の物だけを知らせる', /宿題チェックは自分の学級の物/.test(t) && !/ノート評価/.test(t), t);
+  const same = JSON.stringify(g.props); t = await put(`宿題チェック　${D}みじかい\nCSS　https://example.com/css`); ok('　1件でも読めないURLがあれば、1件も入れない', JSON.stringify(g.props) === same && /読めません/.test(t), t);
+  t = await put('ノート評価　https://example.com/note\n学習BASE　https://example.com/base'); ok('　URLを書くと、しまったアプリが盤に戻る', !app('note').st && !app('base').st && t === '2件を登録しました', [app('note'), t]);
+  ok('エラーなし', !errors.length, errors); await close(); }
+
 console.log('いまの様子と、押した時');
 { const g = gas(), { p, errors, close } = await open(browser, g);
   let a = await aim(p); ok('部品の押し違いなし（' + a.n + '点）', !a.bad.length, a.bad);

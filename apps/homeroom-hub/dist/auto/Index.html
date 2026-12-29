@@ -132,7 +132,7 @@ body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:n
 <div class="calb"><div id="calbrk"></div><p id="calsay" role="status"></p><details class="q"><summary aria-label="登校日の決め方" title="登校日の決め方">？</summary><p class="sub">土日と祝日は、はじめから休みです。日を押すと、登校と休みが替わります。長い休みは毎年くり返します。宿題チェックの係の画面・宿題の割り当ても、この決まりに従います</p></details></div></div></details></div></section><section id="apps" class="full" aria-label="アプリの管理" hidden><div class="in"><div class="ph"><h2>アプリの管理</h2><button id="appsx" aria-label="閉じる">✕</button></div>
 <ul id="rows"></ul>
 <div class="tools"><button id="add" type="button">一覧に無いアプリを足す</button>
-<details><summary>URLをまとめて貼る・ほかの先生に渡す</summary><p class="sub">1行に1つ、「宿題チェック　https://…」の形で貼ります</p><textarea id="paste" aria-label="アプリの名前とURL"></textarea><p class="fld"><button id="bulkgo" type="button" class="main">この内容で登録する</button><button id="share" type="button">登録したURLをコピーする</button></p><p id="bulk" role="status"></p></details>
+<details><summary>URLをまとめて貼る・ほかの先生に渡す</summary><p class="sub">1行に1つ、「宿題チェック　https://…」の形で貼ります。続けて記録のシートのURLも書けます。使わないアプリは「ノート評価　しまう」</p><textarea id="paste" aria-label="アプリの名前とURL"></textarea><p class="fld"><button id="bulkgo" type="button" class="main">この内容で登録する</button><button id="share" type="button">登録したURLをコピーする</button></p><p id="bulk" role="status"></p></details>
 <details id="packs"><summary>GitHubが止まった時の控え（配る人だけ）</summary><p class="sub">いま動いている版を、1つの文にしてコピーします。校務盤のApps Scriptに「Spare」という名前のHTMLファイルを作り、中身を全部消してから貼って保存すると、GitHubにも外部にもつながらない時に、その版で動きます。学期に1回、貼り替えます</p><textarea id="packt" aria-label="控えの文" readonly hidden></textarea><p class="fld"><button id="packgo" type="button">控えをコピーする</button></p><p id="packsay" role="status"></p></details></div></div></section>
 <div id="first" hidden><p>使うアプリのURLを登録すると、図の孔にはまります</p><button class="main" data-edit="">URLを登録する</button></div><div id="stop" role="alert" hidden></div><div id="lay" hidden></div><div id="toast" role="status"></div></div>
 <script>document.documentElement.lang = "ja";</script>
@@ -143,9 +143,9 @@ var HUB_CATALOG = {
     { id: "css", name: "CSS", kind: "core" },
     { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "w3", hue: "#dcc692" },
     { id: "abs", name: "欠席を入れる", kind: "paste", edge: "w4", short: "欠席", mate: "ros", hue: "#ecab78" },
-    { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
+    { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-1, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 1], read: "notes" },
+    { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [0, 1], read: "notes" },
     { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
     { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [1, 0], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
@@ -4294,16 +4294,35 @@ function pack() {
   $("packsay").textContent = ok ? "コピーしました（" + day(PACK.day) + "・" + Math.round(PACK.text.length / 10000) + "万字）" : "できました。もう一度「控えをコピーする」を押してください";
 }
 function bulk() {
-  var map = {}, lost = [], n = 0, norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); };
+  var map = {}, lost = [], norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); }, all = every();
+  var find = function (id) { return all.filter(function (x) { return x.id === id; })[0]; }, of = function (id) { return map[id] || (map[id] = copy(id)); };
   $("paste").value.split(/\r?\n/).forEach(function (l) {
-    var m = /^(.*?)[\s:：,、]*(https:\/\/\S+)\s*$/.exec(l.trim()); if (!m) { if (l.trim()) lost.push(l.trim().slice(0, 12)); return; }
-    var a = every().filter(function (x) { return norm(x.name) === norm(m[1]) && x.kind !== "out"; })[0]; if (!a) { lost.push(m[1].trim().slice(0, 12) || "名前なし"); return; }
-    if (!map[a.id]) n++; map[a.id] = copy(a.id); map[a.id].url = m[2];
+    l = l.trim(); if (!l) return;
+    var urls = l.match(/https:\/\/\S+/g) || [], off = !urls.length && /^(.+?)[\s:：,、]+しまう$/.exec(l), name = off ? off[1] : l.split("https://")[0].replace(/[\s:：,、]+$/, "");
+    var a = (urls.length || off) && all.filter(function (x) { return norm(x.name) === norm(name) && x.kind !== "out"; })[0];
+    if (!a) { lost.push(name.slice(0, 12) || "名前なし"); return; }
+    if (off) { of(a.id).st = "rest"; return; }
+    var book = function (u) { return /^https:\/\/docs\.google\.com\/(a\/[^/]+\/)?spreadsheets\//.test(u); };
+    urls.sort(function (x, y) { return book(x) - book(y); }).forEach(function (u) {
+      var to = a.same ? find(a.same) : a, had = (map[to.id] || copy(to.id)).url, sheet = book(u) && (to.read || to.give || (to.custom && had && !book(had)));
+      var d = of(sheet ? to.id : a.id); d[sheet ? "sheet" : "url"] = u;
+      if (d.st === "rest") delete d.st;
+    });
   });
-  var tail = lost.length ? "　一覧に無い行：" + lost.join("・") : "";
-  if (!n) { $("bulk").textContent = "「宿題チェック　https://…」のように、1行に1つずつ貼ってください" + tail; return; }
+  var ids = Object.keys(map), rest = ids.filter(function (i) { return map[i].st === "rest"; }).length, n = ids.length - rest, tail = lost.length ? "　読めなかった行：" + lost.join("・") : "";
+  if (!ids.length) { $("bulk").textContent = "「宿題チェック　https://…」のように、1行に1つずつ貼ってください" + tail; return; }
+  var say = [n ? n + "件を登録しました" : "", rest ? rest + "件をしまいました" : ""].filter(Boolean).join("。");
   busy($("bulk"), "保存しています");
-  call("apiSaveApps", [map], function (b) { took(b, n + "件を登録しました"); $("paste").value = ""; $("bulk").textContent = n + "件を登録しました" + tail; list(); }, function (t) { $("bulk").textContent = t; });
+  call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, say); $("paste").value = ""; $("bulk").textContent = say + tail; list(); }, function (t) { $("bulk").textContent = t; });
+}
+function share() {
+  var mine = [];
+  $("paste").value = every().map(function (a) {
+    var s = BOOT.apps[a.id] || {}; if (s.st === "rest") return a.custom ? "" : a.name + "　しまう";
+    if (s.url && a.solo) mine.push(a.name); return s.url ? a.name + "　" + s.url : "";
+  }).filter(Boolean).join("\n");
+  $("paste").select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
+  $("bulk").textContent = !$("paste").value ? "登録したURLが、まだありません" : (ok ? "コピーしました。" : "上の文字をコピーしてください。") + "記録のシートのURLは入っていません" + (mine.length ? "。" + mine.join("と") + "は自分の学級の物です。渡す前に、相手の学級のURLに替えるか、消してください" : "");
 }
 $("rows").addEventListener("submit", function (e) { e.preventDefault(); save(); });
 $("rows").addEventListener("change", function (e) { if (e.target.name === "into") grab(); });
@@ -4313,11 +4332,7 @@ $("apps").addEventListener("click", function (e) {
   else if (b.id === "add") { editing = "new"; draft = { kind: "send", links: [] }; list(); $("rows").querySelector("form").scrollIntoView({ block: "center" }); $("rows").querySelector("input").focus({ preventScroll: true }); }
   else if (b.id === "bulkgo") bulk();
   else if (b.id === "packgo") pack();
-  else if (b.id === "share") {
-    $("paste").value = every().filter(function (a) { return (BOOT.apps[a.id] || {}).url; }).map(function (a) { return a.name + "　" + BOOT.apps[a.id].url; }).join("\n");
-    $("paste").select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
-    $("bulk").textContent = !$("paste").value ? "登録したURLが、まだありません" : (ok ? "コピーしました。" : "上の文字をコピーしてください。") + "記録のシートのURLは入っていません";
-  }
+  else if (b.id === "share") share();
   else if (d.row !== undefined) { var same = editing === d.row; editing = same ? null : d.row; draft = editing ? copy(d.row) : null; list(); var r = $("rows").querySelector('[data-row="' + d.row + '"]'); if (r) r.focus({ preventScroll: true }); }
   else if (d.st !== undefined) { grab(); draft.st = d.st; list(); }
   else if (d.tie !== undefined) { grab(); (draft.links = draft.links || []).push({ to: "css", dir: "from", what: "" }); list(); }

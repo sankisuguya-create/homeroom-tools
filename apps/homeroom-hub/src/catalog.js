@@ -11,6 +11,7 @@
            same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
            page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
            read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
+           solo … 学級ごとに別に設置するアプリ。登録した URL をほかの先生に渡す時に、自分の学級の物だと知らせる
            give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
      feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
@@ -23,9 +24,9 @@ var HUB_CATALOG = {
     { id: "css", name: "CSS", kind: "core" },
     { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "w3", hue: "#dcc692" },
     { id: "abs", name: "欠席を入れる", kind: "paste", edge: "w4", short: "欠席", mate: "ros", hue: "#ecab78" },
-    { id: "hw", name: "宿題チェック", give: true, kind: "send", cell: [-1, 0], read: "homework" },
+    { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-1, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", give: true, kind: "learn", cell: [0, 1], read: "notes" },
+    { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [0, 1], read: "notes" },
     { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
     { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [1, 0], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
