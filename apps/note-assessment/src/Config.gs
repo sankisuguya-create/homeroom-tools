@@ -27,7 +27,7 @@ function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
    **児童の記録（rec| ridx| lsn|）はここに入れない。** ロックの中で最新を読み直す物なので。
    返した値は使い回すので、呼ぶ側は書き換えない。
 ------------------------------------------------------------------ */
-const KEEP_KEYS = ["cfg", "roster", "master", "meta_all"];
+const KEEP_KEYS = ["cfg", "roster", "master", "meta_all", "final_all", "diag_ok"];
 var KEPT = {}, KEPT_TEXT = null;       // 作った値と、まとめて取った文字（まだ解いていない分）
 function kept_(key, load){
   if(KEPT[key] !== undefined) return KEPT[key];
@@ -88,7 +88,7 @@ const Config = (function(){
     cs.put("cfgYear", now, 21600);
     if(was === null || was === undefined || was === now) return;
     try{
-      Roster.clearCache(); Master.clearCache(); Meta.clearCache();
+      Roster.clearCache(); Master.clearCache(); Meta.clearCache(); Final.clearCache(); dropKept_("diag_ok");
       Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
     }catch(e){ /* 捨てられなくても、30分で切れる */ }
   }

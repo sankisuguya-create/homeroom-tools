@@ -5,10 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>グループ分け</title>
 <style id="viewCss">
-/* ▼ src/view.css から。直すのは src のほう ▼ */
-/* ---- モニターに映す面（view.js）。手元の見本とモニターの窓が同じ規則で描く ----
-   枠は色で分けない（枠線と余白で分ける）。組の数が多くても色が尽きず、色覚の型に依らない。
-   投影で淡い線は飛ぶので、枠線は濃いめ（#8C8577、地に対して 3.4:1）にする。 */
 .gv{--gv-bg:#F4F1EA;--gv-box:#FFFFFF;--gv-line:#8C8577;--gv-ink:#1D2126;--gv-head:#2C5C9E;
   position:relative;width:100%;height:100%;overflow:hidden;background:var(--gv-bg);color:var(--gv-ink);
   font-family:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif}
@@ -17,13 +13,9 @@
 .gv-head{font-weight:700;color:var(--gv-head);line-height:1.25;white-space:nowrap}
 .gv-names{flex:1;display:grid;align-content:center;justify-content:center;line-height:1.25;font-weight:700;white-space:nowrap}
 .gv-empty{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;color:#5A6470;padding:24px;text-align:center}
-/* ▲ src/view.css ここまで ▲ */
 </style>
 <style>
 
-/* ---- 操作画面（教師の手元のPCだけに出す） ----
-   部品は design/ui-patterns の型：選んだ側は白い面＋✓、2値はスイッチ（入／切の文字つき）、
-   まれな設定は「設定 ▼」の中。強い塗りは授業中にくり返す主操作「組み直す」だけ。 */
 :root{
   --paper:#EEEBE4;--surf:#FFFFFF;--track:#DED9CF;--ink:#1D2126;--sub:#535A63;--rule:#CFC9BD;
   --accent:#2C5C9E;--on:#FFFFFF;--alert:#A63B25;--focus:#2D4A6B;--off:#E6E2DA;
@@ -59,7 +51,6 @@ button,select,input,textarea{font:inherit;color:inherit}
 .btn.icon{width:48px;padding:0;font-size:22px;flex:none}
 .btn.small{height:48px;padding:0 var(--s2);font-weight:400}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2)}
-/* 人数：− 今の値 ＋ と、よく使う人数の近道 */
 .step{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:var(--s2);align-items:center}
 .step output{text-align:center;font-size:28px;font-weight:700;line-height:48px}
 .step output small{font-size:16px;margin-left:2px}
@@ -75,7 +66,6 @@ button,select,input,textarea{font:inherit;color:inherit}
 .seg button:disabled{opacity:.45;cursor:default}
 .say{font-size:14px;color:var(--ink);min-height:20px}
 .sizes-note{font-size:13px;color:var(--sub);min-height:20px}
-/* スイッチ（入／切の文字つき） */
 .sw{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);min-height:48px;cursor:pointer;border:0;background:none;padding:0;width:100%;text-align:left}
 .sw .track{flex:none;width:72px;height:36px;border-radius:18px;background:var(--track);position:relative;font-size:12px;font-weight:700;color:var(--sub)}
 .sw .track::after{content:"";position:absolute;top:3px;left:3px;width:30px;height:30px;border-radius:50%;background:var(--surf);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
@@ -91,7 +81,6 @@ details[open]>summary::after{content:"▲"}
 summary:hover{background:var(--off)}
 summary .cnt{margin-left:auto;margin-right:var(--s2);font-weight:400;color:var(--sub)}
 .body{display:flex;flex-direction:column;gap:var(--s2);padding-top:var(--s2)}
-/* 欠席：名前を押すと欠席（取り消し線＋「欠」） */
 .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s1)}
 .chips button{height:48px;min-width:0;padding:0 6px;border:0;border-radius:10px;background:var(--surf);box-shadow:inset 0 0 0 1px var(--rule);cursor:pointer;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;text-align:left}
@@ -103,7 +92,6 @@ select{height:48px;border:1px solid var(--rule);border-radius:10px;background:va
 .note.bad{color:var(--alert)}
 table.peek{border-collapse:collapse;font-size:12px;width:100%}
 table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
-/* 名簿を直す：番号・氏名・外す */
 .redit{display:flex;flex-direction:column;gap:var(--s1);max-height:360px;overflow:auto}
 .redit div{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:var(--s1);align-items:center}
 .redit input{height:48px;border:1px solid var(--rule);border-radius:10px;background:var(--surf);padding:0 var(--s2);min-width:0;width:100%}
@@ -205,7 +193,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
 </div>
 
 <script>
-/* ▼ src/core.js から。直すのは src のほう ▼ */
 // グループ分けの計算（画面に依存しない。tests/core.test.mjs が直接読む）。
 (function (g) {
   'use strict';
@@ -245,9 +232,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     return { cost: c, apart: a, prev: p };
   }
 
-  /* ---- 目的のある組み方（docs/design.md「目的を選ぶ」） ----
-     aim: { pairs:[[id,id,重み]] 同じ組なら足す, near:[[a,b]] aと同じ組に b のだれか1人もいなければ足す, wNear,
-            level:{id:-2〜2} 組ごとの合計を0に寄せる, weak:{id:[技能]} つまずきの重なる児童を集める } */
   function ready(ids, apart, aim) {
     var n = ids.length, at = {}, m = { n: n, w: new Float64Array(n * n), bad: new Uint8Array(n * n), want: [], wNear: aim.wNear == null ? 4 : aim.wNear, lv: null, wk: null };
     ids.forEach(function (id, i) { at[id] = i; });
@@ -427,8 +411,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   g.GroupCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
-/* ▲ src/core.js ここまで ▲ */
-/* ▼ src/view.js から。直すのは src のほう ▼ */
 // モニターに映す面（手元の見本とモニターの窓の両方をこれ1つで描く）。
 // 画面を格子に区切り、同じ組を1つの枠に入れる。文字の大きさは全部の枠で同じにし、
 // 一番長い名前が枠に収まる最大の大きさを、列の数を変えながら探して決める。
@@ -506,7 +488,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
 
   g.GroupView = { create: create, fit: fit, textW: textW };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
-/* ▲ src/view.js ここまで ▲ */
 (function () {
   'use strict';
   document.documentElement.lang = 'ja';
@@ -530,7 +511,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   function present() { var a = S.absent.keys; return S.roster.filter(function (s) { return a.indexOf(s.key) < 0; }); }
   function cur() { return S.hist[S.hist.length - 1] || null; }
 
-  /* ---- 前回の案：3分より長く映した案を「使った」とみなす ---- */
   function markUsed() { var c = cur(); if (c && Date.now() - shownAt >= USED_MS && (!S.used || S.used.at !== c.at)) { S.used = { at: c.at, size: c.size, groups: c.groups }; S.log = [{ at: c.at, aim: c.aim || 'lot', groups: c.groups }].concat(S.log).slice(0, 10); save(); renderPrevNote(); } }
   setInterval(markUsed, 10000);
 
@@ -545,8 +525,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     shownAt = Date.now();
     save(); render();
   }
-  /* ---- 組み方の目的 ----
-     MATE・SKILL は校務盤から受け取った材料。この画面のメモリにだけ持ち、save() には入れない（端末に残さない） */
   var MATE = null, SKILL = null, mateWhy = '', skillWhy = '', skillBusy = false;
   var FADE = 0.8; // 使った案は、1回古くなるごとに軽くする
   function scope() { var l = (SKILL && SKILL.list) || []; return l.filter(function (x) { return x.id === S.of; })[0] || l[0] || null; }
@@ -602,7 +580,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   function setAim(v) { if (v === S.aim) return; S.aim = v; save(); if ((v === 'teach' || v === 'weak') && !SKILL) { skillRead(); return; } shuffle(); }
   function back() { if (S.hist.length > 1) { S.hist.pop(); shownAt = Date.now(); save(); render(); } }
 
-  /* ---- 描く ---- */
   var noRoster = '名簿がありません。右下の「設定」から名簿を貼ってください';
   var views = [GroupView.create(document, $('pv'))], mon = null;
   function plan() {
@@ -672,7 +649,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  /* ---- 操作 ---- */
   function setSize(v) { v = Math.max(C.MIN, Math.min(C.MAX, v)); if (v === S.size) return; S.size = v; save(); shuffle(); }
   $('sizeDown').onclick = function () { setSize(S.size - 1); };
   $('sizeUp').onclick = function () { setSize(S.size + 1); };
@@ -706,9 +682,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   };
   $('apartList').onclick = function (e) { var b = e.target.closest('button'); if (b) { S.apart.splice(+b.dataset.i, 1); save(); renderApart(); } };
 
-  /* ---- 名簿を直す ----
-     児童の鍵（key）は直しても変えない：欠席・離す組合せ・今の案が同じ児童に付いたまま残る。
-     番号・氏名の書き換えでは組み直さない（見た目だけ）。足す・外すは人数が変わるので組み直す。 */
   function renderEdit() {
     var box = $('rosterEdit'); box.textContent = '';
     S.roster.forEach(function (s) {
@@ -741,7 +714,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     inp.scrollIntoView({ block: 'nearest' });
   };
 
-  /* ---- 名簿を貼る ---- */
   var parsed = null;
   $('pasteBox').addEventListener('input', function () {
     var t = this.value, out = $('pasteResult');
@@ -768,8 +740,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
     save(); renderEdit(); renderAbsent(); renderApart(); shuffle();
   };
 
-  /* ---- 校務盤の名簿（校務盤の中で開いた時だけ） ----
-     開くたびに読んで、同じにする。直すのは校務盤の側。手で貼った・直した時は切れて、手の名簿を守る */
   var hwState = ''; // ''＝校務盤の外、read＝読んでいる、ok、none＝まだ貼っていない、old＝昨年度の名簿、err
   function hwRun() { var r = window.google && google.script && google.script.run; return r && typeof r.hubCall === 'function' ? r : null; }
   function hwUi(say) {
@@ -793,7 +763,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
       hwState = 'err'; hwUi('読めませんでした：' + String((e && e.message) || e).replace(/^(Error|Exception):\s*/, '') + (S.roster.length ? '。前に読んだ名簿を使っています' : '')); render();
     }).hubCall('', 'apiRoster', []);
   }
-  /* 校務盤で入れた、きょうの欠席。前に読んだ時から変わった分だけを写す（この画面で直した分は残す） */
   function hwAway() {
     hwRun().withSuccessHandler(function (a) {
       if (!a || !S.hw) return;
@@ -820,7 +789,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   }
   $('swHw').onclick = function () { S.hw = !S.hw; save(); if (S.hw) hwRead(); else { hwUi(); render(); } };
 
-  /* ---- モニターに出す（教室の時計と同じ方式：拡張でつなぎ、映す面だけの窓をモニター側に開く） ---- */
   async function openMonitor() {
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
     var feat = 'popup,width=960,height=540', target = null, byHand = false;
@@ -851,7 +819,6 @@ table.peek td{border-bottom:1px solid var(--rule);padding:2px 4px}
   $('goMonitor').onclick = openMonitor;
   setInterval(function () { if (mon && mon.win.closed) { mon = null; syncUi(); } }, 1000);
 
-  /* ---- はじめ ---- */
   renderEdit(); renderAbsent(); renderApart(); renderPrevNote();
   if (!S.roster.length && !hwRun()) $('dSet').open = true;
   if (S.roster.length && !cur()) shuffle(); else render();

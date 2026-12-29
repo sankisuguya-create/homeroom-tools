@@ -166,7 +166,7 @@ function archiveYear_(){
      キャッシュの寿命ぶん残り続ける。全教科ぶん捨てて、次の読み取りに
      作り直させる（名簿は消していないので Roster のキャッシュは残す）。 */
   try{ Master.subjectNames(true).forEach(name => Store.dropCache(name)); }catch(e){}
-  try{ Meta.clearCache(); }catch(e){}            /* 前年度のふりかえり・解除を画面に残さない */
+  try{ Meta.clearCache(); Final.clearCache(); dropKept_("diag_ok"); }catch(e){} /* 前年度のふりかえり・解除・確定を画面に残さない */
 
   msg.push("○ 年度を " + year + " → " + (year + 1) + " に進めた");
   msg.push("△ 名簿は前年のまま残っている。新しい児童の名簿に書き換えると新年度になる");

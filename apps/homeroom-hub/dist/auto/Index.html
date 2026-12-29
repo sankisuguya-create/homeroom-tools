@@ -6,13 +6,11 @@
 <title>校務盤</title>
 <meta name="ui-layout" content="target=44; unit=8; reader=teacher">
 <style>
-/* ▼ src/style.css から。直すのは src のほう ▼ */
 *{box-sizing:border-box}:root{--bg:#0b203d;--board:#143258;--edge:#081a33;--ink:#eef5ff;--sub:#b9cce8;--line:#6d92c4;--card:#1b3e6b;--hot:#dcc692;--bad:#ff9c8f;--ok:#8fe6ff;--tube:#2f86c4;--water:#c4f0ff;--wire:#5c82b8;--cut:#ff6a55;--band:#24406b}
 body.paper{--bg:#dfe5ed;--board:#f7f9fc;--edge:#b9c5d6;--ink:#17273f;--sub:#465a77;--line:#8097b8;--card:#fff;--hot:#755a26;--bad:#b3261e;--ok:#0a6a94;--tube:#7cc3ee;--water:#0b6fb8;--wire:#7d92b0;--cut:#c0330a;--band:#4d6283}
 html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","IPAexGothic","IPAGothic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;font-weight:700;color:inherit;background:transparent;border:2px solid var(--line);border-radius:12px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 button.main{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-/* 上の帯は置かず、画面の角に、左＝名前（地にじか置き）、右＝設定（三角）だけを収める（角がいちばん図の邪魔にならない） */
 header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}
 #brand{position:absolute;left:12px;top:10px;margin:0;display:flex;gap:8px;align-items:center;font-size:15px;line-height:28px;white-space:nowrap;color:var(--ink)}#brand img{width:28px;height:28px}
 #cfg{position:absolute;right:0;top:0;width:104px;height:104px;border:0;border-radius:0;padding:12px;display:flex;justify-content:flex-end;align-items:flex-start;pointer-events:auto;background:var(--card);clip-path:polygon(0 0,100% 0,100% 100%)}#cfg svg{width:32px;height:32px;border-radius:50%}#cfg:hover{background:var(--line)}#cfg:active{background:var(--ink);color:var(--bg)}#cfg:focus-visible svg{outline:3px solid var(--hot);outline-offset:2px}
@@ -54,9 +52,7 @@ header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}
 #lay[inert]>:not(#bar){opacity:.45}
 .full .bad{color:var(--bad);font-weight:700;margin:0}#ros .in{display:grid;gap:12px}#ros .ph{margin-bottom:-4px}#ros p{margin:0}#ros h3{font-size:16px;margin:0}#ros #rosout{display:grid;gap:12px}#rossay{color:var(--hot);font-weight:700;min-height:24px}#ros details{border:1px dashed var(--line);border-radius:12px;padding:0 12px}#ros summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}#ros details>*:not(summary){margin:0 0 12px}#ros form{padding:0;display:flex;align-items:end}#ros form input{width:80px}#ros form{flex-wrap:wrap}#ros form input.w{width:200px}#ros form input.d{width:168px}#ros form select{min-height:44px}#rosone h3{margin:12px 0 0}#ros .seg2 button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#onesay,#yearsay{font-weight:700;color:var(--hot);min-height:24px}#rospaste{font:inherit;font-size:16px;color:var(--ink);background:var(--board);border:2px dashed var(--line);border-radius:10px;width:100%;height:76px;padding:8px 10px;resize:none}#ros td{padding:2px 16px 2px 0;font-size:14px}
 ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-columns:136px 1fr auto;gap:4px 12px;align-items:center;min-height:52px;padding:4px 0}.ros span{font-size:15px;color:var(--sub)}.ros .todo span,.ros .did span{color:var(--ink);font-weight:700}.ros .did span{color:var(--ok)}.ros .stop span{color:var(--bad);font-weight:700}.ros small{display:block;font-size:14px;font-weight:400;color:var(--sub)}@media(max-width:760px){.ros li{grid-template-columns:1fr auto}.ros span{grid-column:1/-1;grid-row:2}}
-/* ToDo。2枚のページを重ね、奥のページは背（見出し）だけがのぞく。児童は左、教師は右 */
 #todo{--kc:#3fe0ff;--tc:#ff9f43;--pg:#131b2c;--pi:#eef3fb;--ps:#a9b6cc;--pl:#2b3853;position:absolute;inset:0;z-index:4;background:rgba(5,9,18,.72);display:grid;place-items:center;padding:24px;color:var(--pi)}
-/* 2枚の紙を左右（--dx）と上下（--dy）にずらして重ねる。奥の紙は、はみ出した所（横の背と、上か下の帯）のどこを押しても前に出る。どちらの紙も、見出し・一覧・足す欄の3段で、端の線をそろえる */
 #deck{--dx:88px;--dy:40px;position:relative;width:min(912px,100%);height:min(752px,100%);min-width:0}
 .pg{--c:var(--kc);position:absolute;top:0;bottom:var(--dy);left:0;right:var(--dx);border-radius:16px;background:var(--pg);border:1.5px solid color-mix(in srgb,var(--c) 45%,var(--pg));display:flex;z-index:1;overflow:hidden}
 .pg[data-w=t]{--c:var(--tc);top:var(--dy);bottom:0;left:var(--dx);right:0;flex-direction:row-reverse}
@@ -73,8 +69,6 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 .bx,.ln{flex:none;width:28px;height:28px;display:grid;place-items:center}.bx{border:2px solid var(--c);border-radius:8px}.bx svg{width:22px;height:22px;stroke-width:3;opacity:0}.ln{color:var(--ps);background:rgba(255,255,255,.07);border-radius:8px}.ln svg{width:18px;height:18px}
 [aria-checked=true] .bx{background:var(--c);color:#0b1220}[aria-checked=true] .bx svg{opacity:1}
 #todo .off{font-weight:400;color:var(--ps)}#todo .done .tx{text-decoration:line-through}
-/* 〆切：過ぎた・今日＝塗りの札と左の帯、3日以内＝枠の札、先の物＝うすい字。色のほかに、文と形でも分かれる */
-/* 〆切の札は、どの行も同じ幅・同じ位置。左に暦の絵、右に文。押すと、行の下で変えられる */
 #todo em{flex:none;width:124px;height:32px;display:flex;align-items:center;gap:8px;padding:0 8px;border:1.5px solid transparent;border-radius:8px;background:rgba(255,255,255,.07);font-style:normal;font-size:14px;font-weight:700;color:var(--pi);white-space:nowrap}#todo em svg{flex:none;width:18px;height:18px}#todo em.no{background:none;border:1.5px dashed color-mix(in srgb,var(--ps) 45%,var(--pg));color:var(--ps);font-weight:400}#todo .it em{margin-right:44px}#todo .du:hover em{border:1.5px solid var(--pi)}#todo .du:active em,#todo .du[aria-expanded=true] em{outline:2px solid var(--c);outline-offset:1px}#todo :is(.u1,.u2,.u3) em{border-color:#ffd166;color:#ffd166;background:none}#todo .u2 em{background:#ffd166;color:#241a00}#todo .u3 em{background:#ff9c8f;border-color:#ff9c8f;color:#2a0a05}
 .bd :is(.u2,.u3){box-shadow:inset 5px 0 #ffd166;background:rgba(255,209,102,.07)}.bd .u3{box-shadow:inset 5px 0 #ff9c8f;background:rgba(255,156,143,.1)}
 #todo .du{flex:none;min-width:44px;padding:0 0 0 8px;border:0;background:none;color:var(--ps);display:flex;align-items:center;justify-content:flex-end}
@@ -89,9 +83,7 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 #pick{position:absolute;inset:0 var(--dx) var(--dy) 0;z-index:3;background:var(--pg);border:1.5px solid var(--kc);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}#pick h2{font-size:20px;margin:0}#pick .ph button{width:112px!important}#pick .sub{margin:0;font-size:14px;color:var(--ps)}
 #kids{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}#kids p{grid-column:1/-1}#todo #kids button{display:flex;align-items:center;gap:8px;height:60px;padding:0 10px;background:#0b1220;border:2px solid var(--pl);border-radius:12px;font-size:17px;text-align:left}#kids b{width:26px;text-align:right;font-size:20px}#kids span{flex:1;min-width:0;overflow:hidden;font-weight:400;white-space:nowrap}#kids i{font-style:normal;font-weight:700;width:1.1em}
 #todo #kids button[aria-pressed=true]{background:var(--kc);border-color:var(--kc);color:#0b1220}#todo #kids button:active{background:rgba(63,224,255,.4)}
-/* 狭い画面：ずらし方は同じ。前の紙の背だけを上の帯に替え、中身の幅を空ける */
 @media(max-width:760px){#todo{padding:8px}#deck{--dx:44px;--dy:44px;height:100%}.pg.on,.pg.on[data-w=t]{flex-direction:column}.pg.on .bd{min-height:0}#todo .pg.on .sp{width:100%;height:48px;padding:0;flex-direction:row;justify-content:center;gap:8px}#todo .pg.on .sp,#todo .pg.on[data-w=t] .sp{box-shadow:inset 0 4px var(--c)}.sp svg{width:26px;height:26px}.sp b{font-size:22px}#todo #todox{top:4px;right:var(--dx)}#deck:has(#pgt.on) #todox{right:0}.bd li{padding:0 0 0 12px}#todo .it{font-size:16px}#todo em{width:92px;gap:4px}#todo em:not(.no) svg{display:none}#todo em:not(.no){justify-content:center}.when.ed{padding-left:0;padding-right:12px}.bd form{grid-template-columns:minmax(0,1fr) 72px;gap:8px;padding:12px}#todo .ad button{width:72px}.top{padding:8px 12px;min-height:48px}#absgo,#note1{width:100px}.top p{flex-basis:100%}#pick{inset:0}#kids{grid-template-columns:repeat(3,1fr)}#todo #kids button{padding:0 6px;gap:4px;font-size:15px}#kids b{width:24px;font-size:18px}#kids i:empty{display:none}}
-/* 時間割と、次の登校日の連絡帳 */
 #tt .in{max-width:1180px}#tt h3{font-size:18px;margin:24px 0 4px}.nt{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:24px;margin-top:8px}#ntpaper .sheet{border:1px solid var(--line);border-radius:8px}
 .side2{display:grid;gap:12px;align-content:start}.days{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}.days b{font-size:20px}.days button{padding:0}#ntwarn{color:var(--hot);font-size:15px}.full #ntwarn li{border:0}
 .side2 textarea,#ttpaste{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;height:60px;resize:none}#ttpaste{height:64px;margin-top:8px}.two{display:grid;grid-template-columns:1fr 48px 48px 44px;gap:8px;position:relative}.two svg{vertical-align:middle}.two button{padding:0;display:grid;place-items:center}.side2 p{margin:0}#ntsay{min-height:24px;font-weight:700;color:var(--hot)}
@@ -101,7 +93,6 @@ ol.ros{padding:0;margin:0;list-style:none}.ros li{display:grid;grid-template-col
 #todo #kids .hold::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:5px;background:var(--kc);transform-origin:0 0;animation:hold .5s linear}@keyframes hold{from{transform:scaleX(0)}to{transform:none}}@media (prefers-reduced-motion:reduce){#todo #kids .hold::after{animation:none}}
 #kids.plan{grid-template-columns:112px repeat(5,1fr)}#todo #kids.plan .wk{border-style:dashed;border-color:var(--ps);justify-content:center;font-size:16px;padding:0}#todo #kids.plan .more{grid-column:1/-1;height:48px}
 #ntgym{display:flex;align-items:center;justify-content:space-between;padding:0 12px}#ntgym i{position:relative;width:44px;height:24px;border-radius:12px;border:2px solid currentColor;box-sizing:border-box}#ntgym i::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:currentColor;transition:transform .1s}#ntgym[aria-checked=true] i{background:var(--ink)}#ntgym[aria-checked=true] i::after{transform:translateX(20px);background:var(--card)}
-/* 小さなノードの画面：1行ずつの折りたたみ。説明は「？」の中 */
 :is(#ros,#tt) .in>details{border:0;border-top:1px solid var(--line);border-radius:0;padding:0}:is(#ros,#tt) .in>details>summary{min-height:52px;display:flex;align-items:center;gap:12px;cursor:pointer;font-weight:700;list-style:none}:is(#ros,#tt) .in>details>summary::after{content:"";margin-left:auto;margin-right:8px;width:9px;height:9px;border:solid var(--sub);border-width:0 2px 2px 0;transform:rotate(45deg)}:is(#ros,#tt) .in>details[open]>summary::after{transform:rotate(225deg)}
 #ros .in{max-width:640px;gap:0}#ros #rosout{margin-bottom:12px}#rosnow{margin-bottom:8px!important}#rossay:empty{display:none}#tt #ttin{margin-top:16px}
 .ft{display:flex;align-items:flex-start;gap:8px;margin:8px 0 12px}.q{margin-left:auto;border:0!important;padding:0!important;flex:none;max-width:100%}.q>summary{width:44px;height:44px;min-height:44px!important;display:grid!important;place-items:center;border-radius:50%;color:var(--sub);cursor:pointer;list-style:none;font-weight:700}.q>summary:hover{background:rgba(127,165,220,.22)}.q[open]{flex:1}.q[open]>summary{margin-left:auto}.q p{margin:0!important}.two .q[open]{grid-column:1/-1}
@@ -110,26 +101,21 @@ summary::-webkit-details-marker{display:none}
 @media(max-width:760px){.when>b{display:none}#todo .when .seg{width:100%}#todo .when .seg button{flex:1 1 0;width:auto;min-width:44px;white-space:nowrap}}
 #ros #rosout details{border:0;padding:0}#ros #rosout>details{border-top:1px dashed var(--line)}
 #absgo,#note1{width:112px;justify-content:center}
-/* 登校日の暦：登校日＝明るい面、休み＝沈んだ面と「休み」の字、その日だけ変えた日＝太い枠 */
 .calw{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;margin:8px 0 16px}#calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}#calg div{font-size:14px;color:var(--sub)}#calg button{padding:0;height:48px;min-width:0;display:grid;align-content:center;justify-items:center;line-height:1.2;background:var(--card);border:1px solid var(--line)}#calg button b{font-size:17px}#calg small{font-size:12px;min-height:14px;white-space:nowrap}#calg .shut{background:transparent;border-color:transparent;color:var(--sub)}#calg .shut b{font-weight:400}#calg .ex{border:3px solid var(--hot)}#calg button:disabled{opacity:.45}
 .calb{display:grid;gap:8px;align-content:start}.brk{display:flex;align-items:center;gap:8px;margin-bottom:8px}.brk b{flex:none;width:4em}.brk input{font:inherit;font-size:16px;min-height:44px;min-width:0;flex:0 1 160px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:0 8px;color-scheme:dark}.paper .brk input{color-scheme:light}#calsay{margin:0;min-height:24px;font-weight:700;color:var(--hot)}
 @media(max-width:900px){.calw{grid-template-columns:minmax(0,1fr);gap:16px}}@media(max-width:480px){.brk{flex-wrap:wrap}.brk b{width:100%}.brk input{flex:1 1 0}}
-/* 小さなノードが持ち上がった原因の操作：枠・地の色・わけの文の3つで示す（色だけに頼らない） */
 .why{display:inline-block;padding:4px 12px;border-radius:8px;background:#ffd166;color:#241a00;font-size:14px;font-weight:700;line-height:1.4;white-space:nowrap}#pickT .why{margin-left:12px;vertical-align:middle}
 :is(#ros,#tt) .in>details.lifts{border:2px solid var(--hot);border-radius:12px;padding:0 12px;margin:12px 0;background:color-mix(in srgb,var(--hot) 14%,transparent)}
 #pick.lifts #kids{outline:2px solid #ffd166;outline-offset:6px;border-radius:12px;margin:8px}
 @media(max-width:760px){#pickT .why{display:table;margin:4px 0 0}#pick.lifts #kids{margin:6px 0;outline-offset:4px}#todo #kids button{padding:0 4px;gap:3px}#kids b{width:22px}}
-/* 小さなノードの画面：右に画面、左に主役のノードとつながる相手（ほかのノードと同じ見せ方）。縦長の画面では、上の帯に主役、下に画面 */
 :is(#ros,#tt){inset:0 0 0 auto;width:var(--pane);border-left:1px solid var(--line);padding:8px 24px 40px}
 body[data-side=abs] #todo{inset:0 0 0 auto;width:var(--pane);background:var(--pg);padding:0;border-left:1px solid var(--line)}body[data-side=abs] #deck{width:100%;height:100%}body[data-side=abs] #pick{inset:0;border:0;border-radius:0;padding:16px 24px}body[data-side=abs] .picking .pg{display:none}
-body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:not(.nm){display:none} /* いまの様子は、右の画面が言う */
+body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:not(.nm){display:none}
 .band :is(#ros,#tt),.band[data-side=abs] #todo{top:var(--top);width:100%;border-left:0;border-top:1px solid var(--line)}.band :is(#ros,#tt){padding:8px 12px 40px}.band[data-side=abs] #pick{padding:12px}.band:not([data-side=""]) #ui{visibility:hidden;right:0}
 @media (prefers-reduced-motion:no-preference){:is(#ros,#tt){animation:pane .2s ease-out}}@keyframes pane{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
 .wks{grid-template-columns:44px 176px 44px}.wks small{display:block;font-size:14px;font-weight:400;color:var(--sub)}
-/* 真上の見方：困った時のわけは、左右の相手にかからない幅に。狭い画面では、線の説明を開いている間はしまう */
 @media(min-width:761px){.plan #mid{max-width:360px}}@media(max-width:760px){.plan #ui:has(#note:not(:empty)) #mid p:not(.nm){display:none}}
 #ttwk{display:flex;align-items:center;gap:16px;margin-top:8px}
-/* ▲ src/style.css ここまで ▲ */
 </style>
 <header><h1 id="brand"><img alt="">校務盤</h1><small id="spare" role="status" hidden></small><button id="cfg" aria-label="設定" title="設定" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.800v3M12 18.200v3M2.800 12h3M18.200 12h3M5.500 5.500l2.100 2.100M16.400 16.400l2.100 2.100M18.500 5.500l-2.100 2.100M7.600 16.400l-2.100 2.100"/><circle cx="12" cy="12" r="6.600"/></svg></button></header>
 
@@ -152,27 +138,6 @@ body:not([data-side=""]) #ui{right:var(--pane)}body:not([data-side=""]) #mid p:n
 <script>document.documentElement.lang = "ja";</script>
 <script>var HUB_BOOT = "__HUB_BOOT__";</script>
 <script>
-/* ▼ src/catalog.js から。直すのは src のほう ▼ */
-/* 台帳：はじめから入っているアプリと、つながり。
-   アプリを増やす・まとめる・やめる時は、この1つのファイルだけを直す（図・設定・状態の読み取りは、ここから作る）。
-     app   id は一度決めたら変えない（先生ごとの設定が id で残っているため）。やめる時は行を消さずに gone を書く
-             gone:true … 使わなくなった（図から消える） / gone:"css" … css にまとめた（つながりは css へ付け替わる）
-           cell … 図の中の置き場 [横, 縦]（中心が [0, 0]）。書かなければ、つながる相手の近くの空きに自動で入る。
-                  先生が「配置を変える」で動かした後は、先生の置き場が優先する
-           kind … core=名簿のもと（黒いつやの板） / paste=縁に付く小さなノード（名簿・時間割を貼る所と、欠席を入れる所） / send=提出・連絡 / tie=人間関係・座席 / learn=学習・評価 / tool=道具（つながりが無ければ、盤の外の床に小さく置く。置き場は決めない） / out=外のしくみ
-           beside … そのアプリから手で写す物の、置き場の小さなノード。盤の縁（edge＝e右 w左 n上 s下 と番号）に付き、相手のアプリは盤の外の離れ島に乗る。縁のどこに付くかは、先生が「配置を変える」で選ぶ
-           shine … 見た目だけ、名簿のもとと同じ黒いつやの板にする（手で写すアプリの島をそろえる）
-           short … 小さなノードの面に書く短い名前 / hue … その色。児童にあたる名簿と欠席は、似た暖かい色にする / mate … 2本の細い線で結ぶ、仲間のノード
-           same … 同じウェブアプリの別の画面。URL とシートの登録を共有する
-           page … 校務盤の中に入っているアプリ（src/server/Code.gs の HUB_PAGES の記号）。URLの登録は要らない。URLを登録すれば、そちらを開く
-           read … 現状の読み方（src/server/read.gs の READERS）。書かなければ「ハブ連携」シートだけを読む
-           give … 校務盤に貼った名簿を配る相手（src/server/roster.gs の HUB_GIVE と同じ記号）。管理画面に、シートの URL の欄が出る
-     feed  名簿の小さなノード（kind:"paste"）から名簿を受け取る（give のアプリは書かなくてもつながる）
-     link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
-           「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
-           seat … 校務盤が「いまの席」を届ける線（src/server/seat.gs の HUB_SEAT_TO と同じ相手）
-           quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
-           path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
@@ -201,7 +166,6 @@ var HUB_CATALOG = {
       note: "CSSの「名簿の管理」で「名簿をコピー」を押し、校務盤の「名簿」に貼ります",
     },
     {
-      /* 出どころは CSS だが、盤の中では、CSS とつながるのは名簿だけに見せる（利用者の注文） */
       a: "ros",
       b: "seat",
       what: "配慮・離す組合せ",
@@ -266,12 +230,6 @@ var HUB_CATALOG = {
     },
   ],
 };
-/* ▲ src/catalog.js ここまで ▲ */
-/* ▼ src/model.js から。直すのは src のほう ▼ */
-/* 台帳（catalog.js）と、先生の登録（ユーザーのプロパティ）を合わせて、図に出すアプリとつながりを決める。画面に触らない。
-   先生の登録 saved = { id: { st, into, url, sheet, name, kind, links:[{to,dir,what}], at } }（at … 足した時に決めた置き場）
-   先生の配置 board = { area:[左,右,上,下], at:{ id:[横,縦] } }
-     st … ""=使う / "rest"=しまう / "into"=ほかのアプリにまとめた（into がまとめた先） */
 var HubModel = (function () {
   function own(o, k) {
     return Object.prototype.hasOwnProperty.call(o, k);
@@ -329,11 +287,9 @@ var HubModel = (function () {
       })
       .forEach(function (id) {
         var s = saved[id];
-        /* cell は前の版の形。道具は床に置くので、置き場を持たない */
         add({ id: id, name: s.name, kind: s.kind, cell: s.kind === "tool" ? null : s.at || s.cell }, true);
       });
 
-    /* まとめた先をたどる。輪になっている・先が無い時は、図から消すだけにして止まらない */
     function real(id) {
       var seen = {};
       while (own(all, id) && own(went, id)) {
@@ -343,7 +299,6 @@ var HubModel = (function () {
       }
       return own(all, id) ? id : "";
     }
-    /* 名簿のもと（CSS）をまとめた時は、まとめた先がその置き場と役目を引き継ぐ */
     order.forEach(function (id) {
       var to = own(went, id) && real(id);
       if (to && all[id].kind === "core") {
@@ -366,7 +321,7 @@ var HubModel = (function () {
         n.url = n.url || all[s].url;
         n.sheet = n.sheet || all[s].sheet;
       }
-      n.want = board && board.edge && own(board.edge, id) ? board.edge[id] : n.edge0; /* 盤の縁の、どこか */
+      n.want = board && board.edge && own(board.edge, id) ? board.edge[id] : n.edge0;
       if (own(seats, n.spot)) {
         n.cell = seats[n.spot];
         n.set = true;
@@ -387,7 +342,6 @@ var HubModel = (function () {
       paste = order.filter(function (id) {
         return nodes[id] && nodes[id].paste && id === "ros";
       })[0];
-    /* 名簿の線：貼る所から、受け取るアプリへ */
     if (paste)
       order.forEach(function (id) {
         if (nodes[id] && nodes[id].feed) raw.push({ a: paste, b: id, what: "組の名簿", icons: ["paste"], how: "auto", feed: true });
@@ -433,7 +387,6 @@ var HubModel = (function () {
     return { nodes: nodes, links: links, away: away, real: real };
   }
 
-  /* 読んだ現状を、つながりの状態に直す。版（どんな文字でもよい）が違えば、まだ届いていない */
   function linkState(link, from, to, real) {
     function pick(list, id) {
       return (list || []).filter(function (x) {
@@ -449,11 +402,6 @@ var HubModel = (function () {
   }
   return { build: build, linkState: linkState };
 })();
-/* ▲ src/model.js ここまで ▲ */
-/* ▼ src/layout.js から。直すのは src のほう ▼ */
-/* アプリの置き場と、線の通り道を決める。画面に触らない。
-   図は1マス D の碁盤。線は D/10 刻みの細かい碁盤の上を、直角にだけ曲がって通る。
-   置き場の決まっているアプリは動かさない（先生は位置で覚えるため。動かすのは先生だけ）。新しいアプリは、つながる相手に近い空きに入れる */
 var HubLayout = (function () {
   var D = 285,
     G = D / 10,
@@ -462,24 +410,19 @@ var HubLayout = (function () {
     LANE = 2.8 * G /* 縁の小さなノードと、内側のアプリとの間。線が2本は通れる幅 */,
     GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
     RIM = 10 /* 島の、ノードのまわりの縁 */;
-  /* 縁の4つの側と、盤の外への向き */
   var OUT = { e: [1, 0], w: [-1, 0], n: [0, -1], s: [0, 1] };
-  /* 島から、縁の小さなノードへの橋か */
   function bridged(nodes, l) {
     return nodes[l.b].beside === l.a;
   }
-  /* 大きさは2つだけ：盤のアプリと離れ島のアプリ（150）、縁の小さなノードと床の道具（84） */
   var BIG = 150,
     SMALL = 84,
     STEP = 106 /* 床の道具の間 */,
     PILE = 3 /* 床の道具の、1列の数 */;
-  /* 盤の範囲 [左の列, 右の列, 上の段, 下の段] */
   var AREA = [-1, 1, -1, 1],
     LIMIT = [-8, 8, -4, 4];
   function pos(c) {
     return [c[0] * D, c[1] * D];
   }
-  /* 左右の縁で、盤の縦の範囲に収まる番号 */
   function fine(a) {
     var out = [];
     for (var j = -12; j <= 15; j++) if ((j - MID) * ROW - 75 >= a[2] * D - 96 && (j - MID) * ROW + 75 <= a[3] * D + 96) out.push(j);
@@ -490,7 +433,6 @@ var HubLayout = (function () {
     for (var x = a[0]; x <= a[1]; x++) for (var y = a[2]; y <= a[3]; y++) out.push([x, y]);
     return out;
   }
-  /* そこが、置ける場所か */
   function fits(c, a) {
     if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger)) return false;
     return c[0] >= a[0] && c[0] <= a[1] && c[1] >= a[2] && c[1] <= a[3];
@@ -506,7 +448,6 @@ var HubLayout = (function () {
       a[2] <= a[3]
     );
   }
-  /* 前の版で覚えた配置：右の列（横2）だけ段が細かく、道具が並んでいた。道具は床へ出たので、列を閉じ、残りのアプリはいちばん近い段へ移す */
   function fresh(b) {
     if (!b || b.flat) return b;
     var o = { flat: 1, at: {} };
@@ -533,7 +474,6 @@ var HubLayout = (function () {
     function key(c) {
       return c[0] + "," + c[1];
     }
-    /* 盤の縁に並ぶ小さなノードと、その相手（手で写すアプリ）。相手は盤の外の島に置くので、碁盤の置き場を持たない */
     var pets = Object.keys(nodes).filter(function (id) {
         return nodes[id].paste;
       }),
@@ -545,7 +485,6 @@ var HubLayout = (function () {
         away.push(m.id);
       }
     });
-    /* つながりの無い道具は、盤の外の床に置く。線のある道具は、線を引けるように盤に置く */
     var floor = Object.keys(nodes).filter(function (id) {
       return (
         nodes[id].tool &&
@@ -560,7 +499,6 @@ var HubLayout = (function () {
       nodes[id].cell = null;
       away.push(id);
     });
-    /* 先生が決めた置き場を先に取る。同じ場所を2つが使う時は、後のアプリを近い空きへ */
     [true, false].forEach(function (set) {
       Object.keys(nodes).forEach(function (id) {
         var n = nodes[id];
@@ -599,7 +537,6 @@ var HubLayout = (function () {
       used[key(best)] = id;
       put(n, best);
     });
-    /* 盤は、決めた範囲と、置いてある全部のアプリを含む大きさにする */
     Object.keys(nodes).forEach(function (id) {
       var c = nodes[id].cell;
       if (away.indexOf(id) >= 0) return;
@@ -609,7 +546,6 @@ var HubLayout = (function () {
       a[3] = Math.max(a[3], c[1]);
     });
     var b = { x0: a[0] * D - 96, x1: a[1] * D + 96, y0: a[2] * D - 106, y1: a[3] * D + 106, area: a };
-    /* 縁の置き場：四方の縁に、段と同じ間隔で並ぶ。名前は「側＋番号」（e0 など）。*/
     var line = {
         e: a[1] * D + 75 + LANE + 42,
         w: a[0] * D - 75 - LANE - 42,
@@ -625,15 +561,12 @@ var HubLayout = (function () {
         });
       else for (var i = -20; i <= 20; i++) if (i * ROW - 68 >= b.x0 && i * ROW + 68 <= b.x1) b.edges.push({ k: s + i, s: s, x: i * ROW, y: line[s] });
     });
-    /* 小さなノードを使う側だけ、盤を縁の分まで広げる */
     b.rim = function (s) {
       if (s === "e") b.x1 = line.e + 52;
       if (s === "w") b.x0 = line.w - 52;
       if (s === "n") b.y0 = line.n - 52;
       if (s === "s") b.y1 = line.s + 52;
     };
-    /* 先生が選んだ所を先に取る。ふさがっている・盤に無い所なら、右の縁の上から空いている所へ */
-    /* 先生が決めた所 → はじめの所 → 空いている所、の順に決める */
     [2, 1, 0].forEach(function (set) {
       pets.forEach(function (id) {
         if (set === 2 && nodes[id].want === nodes[id].edge0) return;
@@ -652,7 +585,6 @@ var HubLayout = (function () {
         b.rim(to.s);
       });
     });
-    /* 相手の島は、盤の外の真横。o＝島まで入れた範囲 */
     b.o = { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 };
     pets.forEach(function (id) {
       var n = nodes[id],
@@ -666,7 +598,6 @@ var HubLayout = (function () {
       m.x = d[0] ? (d[0] > 0 ? b.x1 : b.x0) + d[0] * far : n.x;
       m.y = d[1] ? (d[1] > 0 ? b.y1 : b.y0) + d[1] * far : n.y;
     });
-    /* 隣り合う置き場に付いた島どうしは、台がぶつかるので、縁にそって同じだけ離す（コードは、小さなノードの幅の中に収まる） */
     var isles = pets
       .map(function (id) {
         return nodes[nodes[id].beside] && { m: nodes[nodes[id].beside], d: nodes[id].outward };
@@ -691,7 +622,6 @@ var HubLayout = (function () {
       b.o.y0 = Math.min(b.o.y0, p.m.y - r);
       b.o.y1 = Math.max(b.o.y1, p.m.y + r);
     });
-    /* 床の道具：盤の右の外に、下の角から上へ3つずつ。足りなければ、その右へ列を足す。右の縁に島がいれば、その外 */
     b.pile = function () {
       var side = isles.some(function (p) {
           return p.d === OUT.e;
@@ -710,7 +640,6 @@ var HubLayout = (function () {
     return b;
   }
 
-  /* 箱の側面にある差し込み口。[口の位置, 外に出た最初の格子点, 向き, 中央からのずれ] */
   function ports(n) {
     var h = n.w / 2,
       out = [];
@@ -736,14 +665,11 @@ var HubLayout = (function () {
     });
     return out;
   }
-  /* 箱のどの辺に付いているか（向きの番号は ports と同じ） */
   function face(n, p) {
     var x = p[0] - n.x,
       y = p[1] - n.y;
     return Math.abs(x) > Math.abs(y) ? (x > 0 ? 0 : 1) : y > 0 ? 2 : 3;
   }
-  /* 線の端を、辺の中央にそろえる。1本なら中点、2本なら中点をはさんで同じ間隔。
-     端の一区間だけを横へずらす。ずらすと箱に当たる・ほかの線に重なる時は、その辺だけ元のままにする */
   function center(nodes, links, board, ties) {
     var lines = Object.keys(links)
         .map(function (j) {
@@ -794,7 +720,6 @@ var HubLayout = (function () {
       if (end) p.reverse();
       return tidy(p);
     }
-    /* 2本の線が、並んで重なっている長さ（10 より近い所） */
     function lap(p, q) {
       var most = 0;
       for (var i = 1; i < p.length; i++)
@@ -832,7 +757,7 @@ var HubLayout = (function () {
       );
     }
     Object.keys(sides).forEach(function (k) {
-      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l) || (e.l.raw.length === 2 && Math.abs(e.v - (sides[k].c ? sides[k].n.y : sides[k].n.x)) < 1); })) return; /* 橋の着く辺と、真ん中で真っすぐ結べている線のある辺は動かさない */
+      if (sides[k].ends.some(function (e) { return bridged(nodes, e.l) || (e.l.raw.length === 2 && Math.abs(e.v - (sides[k].c ? sides[k].n.y : sides[k].n.x)) < 1); })) return;
       var s = sides[k],
         at = Object.keys(s.at)
           .map(Number)
@@ -899,7 +824,6 @@ var HubLayout = (function () {
       for (var x = Math.ceil((n.x - r) / G); x <= (n.x + r) / G; x++)
         for (var y = Math.ceil((n.y - r) / G); y <= (n.y + r) / G; y++) wall[id(x, y)] = i;
     });
-    /* 線が通る細かい目を、順に渡す */
     function walk(p, each) {
       for (var i = 1; i < p.length; i++) {
         var a = p[i - 1],
@@ -913,7 +837,6 @@ var HubLayout = (function () {
         }
       }
     }
-    /* 通った所を覚えて、次の線が重ならないようにする */
     function lay(p) {
       walk(p, function (s, e) {
         spot[s] = 1;
@@ -937,13 +860,11 @@ var HubLayout = (function () {
       });
       return near;
     }
-    /* その辺に、もう付いている線の数。空いた辺の中点を先に使う */
     function busy(n, q) {
       return (mouth[n.id] || []).filter(function (p) {
         return p + "" !== q.p + "" && face(n, p) === q.d;
       }).length;
     }
-    /* 書いてある通り道が使えるのは、両端がその箱に届いていて、途中でほかの箱に当たらない時だけ */
     function touches(n, p) {
       return Math.abs(Math.max(Math.abs(p[0] - n.x), Math.abs(p[1] - n.y)) - n.w / 2 - 9) < 1;
     }
@@ -978,11 +899,11 @@ var HubLayout = (function () {
         b = nodes[l.b];
       if (l.quiet) return;
       if (l.pack) return;
-      var side = bridged(nodes, l) && [-b.outward[0], -b.outward[1]]; /* 島から、真横の小さなノードへ */
+      var side = bridged(nodes, l) && [-b.outward[0], -b.outward[1]];
       if (side || clear(l.path, a, b)) {
         l.raw = side
           ? [
-              [side[0] ? a.x + side[0] * (a.w / 2 + 9) : b.x, side[1] ? a.y + side[1] * (a.w / 2 + 9) : b.y], /* 島がずれていても、コードは真っすぐ */
+              [side[0] ? a.x + side[0] * (a.w / 2 + 9) : b.x, side[1] ? a.y + side[1] * (a.w / 2 + 9) : b.y],
               [b.x - side[0] * (b.w / 2 + 9), b.y - side[1] * (b.w / 2 + 9)],
             ]
           : l.path;
@@ -991,7 +912,6 @@ var HubLayout = (function () {
         plug(b, l.raw[l.raw.length - 1]);
       } else rest.push(j);
     });
-    /* 同じアプリの2画面を結ぶ線。横に並んでいれば真っすぐ、離れていれば、ほかの線と同じように道を探す */
     ties.forEach(function (t) {
       var a = nodes[t.a],
         b = nodes[t.b],
@@ -1023,7 +943,6 @@ var HubLayout = (function () {
       });
       return o;
     }
-    /* 束の線：1つの口から出た幹を、できるだけ一緒に通ってから分かれる。行き先が同じ束は、行き先の側から引いて裏返す */
     function trunk(k, got) {
       var back = k[0] === ">";
       tree = { edge: {}, spot: {}, laid: {}, port: "" };
@@ -1046,7 +965,6 @@ var HubLayout = (function () {
       });
       tree = null;
     }
-    /* 引き方の点数：重なり ＞ 交差 ＞ 曲がり角 ＞ 長さ。束の中は1本と数える */
     function mess(got) {
       var all = Object.keys(links).filter(function (j) { return !links[j].quiet; }).map(function (j) { return { k: links[j].pack || j, p: got.raw[j] || links[j].raw }; })
           .concat(ties.map(function (t, i) { return { k: "=" + i, p: t.raw }; })),
@@ -1079,13 +997,12 @@ var HubLayout = (function () {
       return got.n * 60 + got.cross * 16 + got.bends * 5 + len;
     }
     rest.sort(near);
-    /* 引く順を変えた案を作り、いちばんすっきりした引き方を使う。重なった線は、次の案で先に引く */
     var base = [edge, spot, mouth],
       names = Object.keys(packs).sort(),
       least = null;
     [1, 0].forEach(function (first) {
       [0, 1].forEach(function (turned) {
-        if (turned && (!first || names.length < 2 || !least.cross)) return; /* 交差が無ければ、ほかの案は要らない */
+        if (turned && (!first || names.length < 2 || !least.cross)) return;
         var line = rest.slice();
         for (var turn = 0; turn < 2 || (turn < 5 && least.n); turn++) {
           edge = same(base[0]);
@@ -1170,7 +1087,6 @@ var HubLayout = (function () {
       }
       ports(b).forEach(function (q) {
         if (!inside(q.g) || wall[id(q.g[0], q.g[1])] !== undefined) return;
-        /* 口の前で曲がって入ってもよい。盤と島の間は狭く、まっすぐ向かう幅が無い */
         for (var t = 0; t < 4; t++) if (t !== q.d) ends[id(q.g[0], q.g[1]) * 4 + t] = q;
       });
       ports(a).forEach(function (q) {
@@ -1219,7 +1135,6 @@ var HubLayout = (function () {
         }
       }
       if (best === null && tree && tree.port) {
-        /* その口からは行けない所。別の口から出す */
         var held = tree.port;
         tree.port = "";
         best = search(a, b);
@@ -1251,7 +1166,6 @@ var HubLayout = (function () {
       });
     }
   }
-  /* wide … 配置を変える間。四方の縁の孔を全部見せるので、盤をその分まで広げる（線は、使っている縁までで引く） */
   function arrange(model, board, wide) {
     board = fresh(board);
     var nodes = model.nodes,
@@ -1273,7 +1187,6 @@ var HubLayout = (function () {
   }
   return { D: D, AREA: AREA, LIMIT: LIMIT, arrange: arrange, slots: slots, fits: fits, pos: pos, goodArea: goodArea, fresh: fresh, OUT: OUT };
 })();
-/* ▲ src/layout.js ここまで ▲ */
 (function () {
 "use strict";
 var REAL = {
@@ -1291,9 +1204,7 @@ var REAL = {
 "seat": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxwYXRoIGQ9Ik0yLjYgMzguN0wzMy40IDU2LjVMMzMuNCA1NC4wTDIuNiAzNi4yek02MS40IDQwLjNMMzMuNCA1Ni41TDMzLjQgNTQuMEw2MS40IDM3Ljl6TTMwLjYgMjAuMUw2MS40IDM3LjlMMzMuNCA1NC4wTDIuNiAzNi4yek0yOS45IDIyLjFMNTcuOSAzOC4zTDU3LjkgMjQuNUwyOS45IDguNHpNNTkuMyAzNy41TDU3LjkgMzguM0w1Ny45IDI0LjVMNTkuMyAyMy43ek0zMS4zIDcuNUw1OS4zIDIzLjdMNTcuOSAyNC41TDI5LjkgOC40ek0zMS4wIDIxLjNMNTYuOCAzNi4yTDU2LjggMjUuMkwzMS4wIDEwLjN6TTE4LjcgMzEuMEwyOS4yIDM3LjFMMjkuMiAzNS4wTDE4LjcgMjkuMHpNMzcuNiAzMi4yTDI5LjIgMzcuMUwyOS4yIDM1LjBMMzcuNiAzMC4yek0yNy4xIDI0LjFMMzcuNiAzMC4yTDI5LjIgMzUuMEwxOC43IDI5LjB6TTQwLjQgMzMuOEw1MC45IDM5LjlMNDIuNSA0NC43TDMyLjAgMzguN3pNNy41IDM3LjVMMTguMCA0My41TDE4LjAgNDEuNUw3LjUgMzUuNHpNMjYuNCAzOC43TDE4LjAgNDMuNUwxOC4wIDQxLjVMMjYuNCAzNi42ek0xNS45IDMwLjZMMjYuNCAzNi42TDE4LjAgNDEuNUw3LjUgMzUuNHpNMjAuOCA0NS4xTDMxLjMgNTEuMkwzMS4zIDQ5LjJMMjAuOCA0My4xek0zOS43IDQ2LjNMMzEuMyA1MS4yTDMxLjMgNDkuMkwzOS43IDQ0LjN6TTI5LjIgMzguM0wzOS43IDQ0LjNMMzEuMyA0OS4yTDIwLjggNDMuMXpNMzIuMCAyOS44TDQyLjUgMzUuOEw0Mi41IDMxLjhMMzIuMCAyNS43ek01MC45IDMxLjBMNDIuNSAzNS44TDQyLjUgMzEuOEw1MC45IDI2Ljl6TTQwLjQgMjAuOUw1MC45IDI2LjlMNDIuNSAzMS44TDMyLjAgMjUuN3oiIGZpbGw9IiNmZmYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIuNiAzOC43TDMzLjQgNTYuNUwzMy40IDU0LjBMMi42IDM2LjJ6IiBmaWxsPSIjYzJiYmFjIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTYxLjQgNDAuM0wzMy40IDU2LjVMMzMuNCA1NC4wTDYxLjQgMzcuOXoiIGZpbGw9IiNhNTlmOTIiIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzAuNiAyMC4xTDYxLjQgMzcuOUwzMy40IDU0LjBMMi42IDM2LjJ6IiBmaWxsPSIjZjNlYWQ4IiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI5LjkgMjIuMUw1Ny45IDM4LjNMNTcuOSAyNC41TDI5LjkgOC40eiIgZmlsbD0iI2E4N2E0NSIgc3Ryb2tlPSIjMTQxNzFmIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik01OS4zIDM3LjVMNTcuOSAzOC4zTDU3LjkgMjQuNUw1OS4zIDIzLjd6IiBmaWxsPSIjOGE2MjM4IiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTMxLjMgNy41TDU5LjMgMjMuN0w1Ny45IDI0LjVMMjkuOSA4LjR6IiBmaWxsPSIjYzc5YTYzIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTMxLjAgMjEuM0w1Ni44IDM2LjJMNTYuOCAyNS4yTDMxLjAgMTAuM3oiIGZpbGw9IiMyYzZiNGMiIHN0cm9rZT0iIzJjNmI0YyIgc3Ryb2tlLXdpZHRoPSIwLjQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzQuOSAxNi41TDQ1LjMgMjIuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiAvPjxwYXRoIGQ9Ik0xOC43IDMxLjBMMjkuMiAzNy4xTDI5LjIgMzUuMEwxOC43IDI5LjB6IiBmaWxsPSIjYjA4NTUzIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTM3LjYgMzIuMkwyOS4yIDM3LjFMMjkuMiAzNS4wTDM3LjYgMzAuMnoiIGZpbGw9IiM4NzY2NDAiIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMjcuMSAyNC4xTDM3LjYgMzAuMkwyOS4yIDM1LjBMMTguNyAyOS4weiIgZmlsbD0iI2UyYWI2YiIgc3Ryb2tlPSIjMTQxNzFmIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MC40IDMzLjhMNTAuOSAzOS45TDQyLjUgNDQuN0wzMi4wIDM4Ljd6IiBmaWxsPSIjM2EzZjRiIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTcuNSAzNy41TDE4LjAgNDMuNUwxOC4wIDQxLjVMNy41IDM1LjR6IiBmaWxsPSIjYjA4NTUzIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTI2LjQgMzguN0wxOC4wIDQzLjVMMTguMCA0MS41TDI2LjQgMzYuNnoiIGZpbGw9IiM4NzY2NDAiIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMTUuOSAzMC42TDI2LjQgMzYuNkwxOC4wIDQxLjVMNy41IDM1LjR6IiBmaWxsPSIjZTJhYjZiIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTIwLjggNDUuMUwzMS4zIDUxLjJMMzEuMyA0OS4yTDIwLjggNDMuMXoiIGZpbGw9IiMzMTY4YjQiIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNMzkuNyA0Ni4zTDMxLjMgNTEuMkwzMS4zIDQ5LjJMMzkuNyA0NC4zeiIgZmlsbD0iIzI1NTA4YiIgc3Ryb2tlPSIjMTQxNzFmIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yOS4yIDM4LjNMMzkuNyA0NC4zTDMxLjMgNDkuMkwyMC44IDQzLjF6IiBmaWxsPSIjM2Y4NmU4IiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTMyLjAgMjkuOEw0Mi41IDM1LjhMNDIuNSAzMS44TDMyLjAgMjUuN3oiIGZpbGw9IiNiNDU4MDciIHN0cm9rZT0iIzE0MTcxZiIgc3Ryb2tlLXdpZHRoPSIxLjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNTAuOSAzMS4wTDQyLjUgMzUuOEw0Mi41IDMxLjhMNTAuOSAyNi45eiIgZmlsbD0iIzhiNDMwNiIgc3Ryb2tlPSIjMTQxNzFmIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MC40IDIwLjlMNTAuOSAyNi45TDQyLjUgMzEuOEwzMi4wIDI1Ljd6IiBmaWxsPSIjZTg3MTBhIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iMS43IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PC9zdmc+",
 "soc": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjI1NiIgaGVpZ2h0PSIyNTYiPjxtYXNrIGlkPSJtIiBtYXNrVW5pdHM9InVzZXJTcGFjZU9uVXNlIiB4PSIwIiB5PSIwIiB3aWR0aD0iNjQiIGhlaWdodD0iNjQiPjxwYXRoIGQ9Ik0wIDBoNjR2NjRIMHoiIGZpbGw9IiNmZmYiLz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMiAzMikgc2NhbGUoMC44KSB0cmFuc2xhdGUoLTMyIC0zNC45MDApIj48cGF0aCBkPSJNMTIuNTAwIDUxLjUwMGMwLTEyIDQtMTguNTAwIDExLjUwMC0xOC41MDBzMTEuNTAwIDYuNTAwIDExLjUwMCAxOC41MDBxMCAxLjUwMC0xLjUwMCAxLjUwMGgtMjBxLTEuNTAwIDAtMS41MDAtMS41MDB6IiBmaWxsPSIjMDAwIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iNC41MDAiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSI3LjIiIGZpbGw9IiMwMDAiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI0LjUwMCIvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMiAzMikgc2NhbGUoMC44KSB0cmFuc2xhdGUoLTMyIC0zNC45MDApIj48cGF0aCBkPSJNMzEgNTEuNTAwYzAtMTIgMy0xOC41MDAgMTAtMTguNTAwczExIDYuNTAwIDExIDE4LjUwMHEwIDEuNTAwLTEuNTAwIDEuNTAwaC0xOHEtMS41MDAgMC0xLjUwMC0xLjUwMHoiIGZpbGw9IiMwMDAiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI0LjUwMCIvPjxjaXJjbGUgY3g9IjQxIiBjeT0iMjQiIHI9IjcuMiIgZmlsbD0iIzAwMCIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjQuNTAwIi8+PC9nPjwvbWFzaz48bWFzayBpZD0iYiIgbWFza1VuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeD0iMCIgeT0iMCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cGF0aCBkPSJNMCAwaDY0djY0SDB6IiBmaWxsPSIjZmZmIi8+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzIgMzIpIHNjYWxlKDAuOCkgdHJhbnNsYXRlKC0zMiAtMzQuOTAwKSI+PHBhdGggZD0iTTEyLjUwMCA1MS41MDBjMC0xMiA0LTE4LjUwMCAxMS41MDAtMTguNTAwczExLjUwMCA2LjUwMCAxMS41MDAgMTguNTAwcTAgMS41MDAtMS41MDAgMS41MDBoLTIwcS0xLjUwMCAwLTEuNTAwLTEuNTAweiIgZmlsbD0iIzAwMCIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjQiLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSI3LjIiIGZpbGw9IiMwMDAiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI0Ii8+PC9nPjwvbWFzaz48ZyBtYXNrPSJ1cmwoI20pIj48cGF0aCBkPSJNMzIuMCA0LjBMNTEuOCAxMi4yTTMyLjAgNC4wTDUxLjggNTEuOE0zMi4wIDQuMEwxMi4yIDUxLjhNMzIuMCA0LjBMMTIuMiAxMi4yTTUxLjggMTIuMkw2MC4wIDMyLjBNNTEuOCAxMi4yTDMyLjAgNjAuME01MS44IDEyLjJMNC4wIDMyLjBNNjAuMCAzMi4wTDUxLjggNTEuOE02MC4wIDMyLjBMMTIuMiA1MS44TTYwLjAgMzIuMEwxMi4yIDEyLjJNNTEuOCA1MS44TDMyLjAgNjAuME01MS44IDUxLjhMNC4wIDMyLjBNMzIuMCA2MC4wTDEyLjIgNTEuOE0zMi4wIDYwLjBMMTIuMiAxMi4yTTEyLjIgNTEuOEw0LjAgMzIuME00LjAgMzIuMEwxMi4yIDEyLjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzViOWJmNSIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgLz48Y2lyY2xlIGN4PSIzMi4wIiBjeT0iNC4wIiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjUxLjgiIGN5PSIxMi4yIiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjYwLjAiIGN5PSIzMi4wIiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjUxLjgiIGN5PSI1MS44IiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjMyLjAiIGN5PSI2MC4wIiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjEyLjIiIGN5PSI1MS44IiByPSI0IiBmaWxsPSIjMWY2ZmUwIiAvPjxjaXJjbGUgY3g9IjQuMCIgY3k9IjMyLjAiIHI9IjQiIGZpbGw9IiMxZjZmZTAiIC8+PGNpcmNsZSBjeD0iMTIuMiIgY3k9IjEyLjIiIHI9IjQiIGZpbGw9IiMxZjZmZTAiIC8+PC9nPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDMyIDMyKSBzY2FsZSgwLjgpIHRyYW5zbGF0ZSgtMzIgLTM0LjkwMCkiPjxwYXRoIGQ9Ik0zMSA1MS41MDBjMC0xMiAzLTE4LjUwMCAxMC0xOC41MDBzMTEgNi41MDAgMTEgMTguNTAwcTAgMS41MDAtMS41MDAgMS41MDBoLTE4cS0xLjUwMCAwLTEuNTAwLTEuNTAweiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48Y2lyY2xlIGN4PSI0MS41IiBjeT0iMjQiIHI9IjcuMiIgZmlsbD0iI2ZmZiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzIgMzIpIHNjYWxlKDAuOCkgdHJhbnNsYXRlKC0zMiAtMzQuOTAwKSI+PHBhdGggZD0iTTMxIDUxLjUwMGMwLTEyIDMtMTguNTAwIDEwLTE4LjUwMHMxMSA2LjUwMCAxMSAxOC41MDBxMCAxLjUwMC0xLjUwMCAxLjUwMGgtMThxLTEuNTAwIDAtMS41MDAtMS41MDB6IiBmaWxsPSIjMTQxNzFmIiAvPjxjaXJjbGUgY3g9IjQxLjUiIGN5PSIyNCIgcj0iNy4yIiBmaWxsPSIjMTQxNzFmIiAvPjwvZz48ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgzMiAzMikgc2NhbGUoMC44KSB0cmFuc2xhdGUoLTMyIC0zNC45MDApIj48cGF0aCBkPSJNMTIuNTAwIDUxLjUwMGMwLTEyIDQtMTguNTAwIDExLjUwMC0xOC41MDBzMTEuNTAwIDYuNTAwIDExLjUwMCAxOC41MDBxMCAxLjUwMC0xLjUwMCAxLjUwMGgtMjBxLTEuNTAwIDAtMS41MDAtMS41MDB6IiBmaWxsPSIjMTQxNzFmIiBzdHJva2U9IiMxNDE3MWYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxjaXJjbGUgY3g9IjI0IiBjeT0iMjQiIHI9IjcuMiIgZmlsbD0iIzE0MTcxZiIgc3Ryb2tlPSIjMTQxNzFmIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzIgMzIpIHNjYWxlKDAuOCkgdHJhbnNsYXRlKC0zMiAtMzQuOTAwKSI+PHBhdGggZD0iTTEyLjUwMCA1MS41MDBjMC0xMiA0LTE4LjUwMCAxMS41MDAtMTguNTAwczExLjUwMCA2LjUwMCAxMS41MDAgMTguNTAwcTAgMS41MDAtMS41MDAgMS41MDBoLTIwcS0xLjUwMCAwLTEuNTAwLTEuNTAweiIgZmlsbD0iI2ZmZiIgLz48Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSI3LjIiIGZpbGw9IiNmZmYiIC8+PC9nPjwvc3ZnPg=="
 };
-/* ▼ src/draw.js から。直すのは src のほう ▼ */
-/* 図を描く部品：箱・孔・線・ミニ画面・光。Index.html の1つの閉じた範囲に、figure.js・manage.js・main.js と並べて差し込む */
-var FONT = getComputedStyle(document.body).fontFamily, /* 図の字も画面と同じ日本語フォントで描く（名前の並びは style.css だけに書く） */
+var FONT = getComputedStyle(document.body).fontFamily,
  
   $ = function (i) {
     return document.getElementById(i);
@@ -1310,7 +1221,6 @@ function hue(n) {
   if (n.paste) return n.hue || "#dcc692";
   return n.shine || (skin === "black" && n.c) ? "#14161b" : n.c ? TINT[skin][n.c][pal.paper ? 1 : 0] : pal.paper ? "#e3e9f1" : "#2a527f";
 }
-/* 図に出すアプリとつながり。main.js の rebuild() が台帳から作り直す */
 var NODES = {},
   LINKS = {},
   BOARD = { x0: -666, x1: 666, y0: -391, y1: 391 };
@@ -1333,7 +1243,6 @@ var ICON = {
 function ic(i) {
   return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[i] + "</svg>";
 }
-/* 角を丸める。束の線（lane＝中央からのずれ）は、角でも間がそろうように、内側を小さく外側を大きく曲げる */
 function bend(p, lane) {
   var o = [p[0]];
   for (var i = 1; i < p.length - 1; i++) {
@@ -1391,15 +1300,12 @@ var C, SN, ST, CT, k, quarter, tc, ts;
 function name(i) {
   return NODES[i].name;
 }
-/* まだ動いていない線：どちらかのアプリが未接続か、受け渡しをまだ作っていない */
 function dead(l) {
   return !!(off[l.a] || off[l.b] || l.how === "plan");
 }
-/* 最新の内容が届いていない線（赤く途切れる）。止まった時は、切れ目に×も付ける */
 function broken(l) {
   return !dead(l) && (l.st === "wait" || l.st === "fail");
 }
-/* 切れ目を押した時にすること。名簿は、変わる所を見せる画面を開く。取り込み画面のあるアプリは、それを開く */
 function mend(l) {
   if (l.feed) return "名簿の画面を開く";
   return l.how === "auto" && NODES[l.b].pull && NODES[l.b].url ? "取り込みの画面を開く" : "";
@@ -1417,7 +1323,6 @@ function setCam() {
   tc = Math.cos((cam.yaw - quarter) * RAD);
   ts = Math.sin((cam.yaw - quarter) * RAD);
 }
-/* 床に置いた道具は、盤の面より板の厚みだけ低い。描く・触れる間だけ、高さの原点を床へ下ろす。主役になって近寄る時は、盤の高さまで上がる */
 var LOW = 0;
 function lowOf(i) { return NODES[i] && NODES[i].floor ? -THICK * (i === sel ? 1 - cam.f : 1) : 0; }
 function onLow(i, f) { var o = LOW; LOW = lowOf(i); f(); LOW = o; }
@@ -1426,7 +1331,6 @@ function P(x, y, h) {
   y -= cam.y;
   return [cam.sx + (x * C - y * SN) * k, cam.sy + ((x * SN + y * C) * ST - ((h || 0) + LOW) * CT) * k];
 }
-/* 盤・離れ島・ToDoの小島の角を全部集め、見えている形がちょうど収まる大きさと真ん中を決める（四角く囲うと、斜めの盤のまわりの空きが無駄になる） */
 function fitShown(v, a, b) {
   var c = Math.cos(a), s = Math.sin(a), S = Math.sin(b), T = Math.cos(b), p = dockBox().concat([[BOARD.x0, BOARD.y0], [BOARD.x1, BOARD.y0], [BOARD.x0, BOARD.y1], [BOARD.x1, BOARD.y1]]), L = 1e9, M = -1e9, N = 1e9, O = -1e9;
   Object.keys(NODES).forEach(function (i) { var n = NODES[i], r = n.w / 2 + (n.rim || 4); if (n.isle || n.floor) p.push([n.x - r, n.y - r], [n.x + r, n.y - r], [n.x - r, n.y + r], [n.x + r, n.y + r]); });
@@ -1439,7 +1343,7 @@ function fitAll(v) {
     b = v.tilt * RAD,
     X = 0,
     Y = 0,
-    m = arr ? inset() : [0, 0, 0, 0]; /* 上・右・下・左に空ける幅 */
+    m = arr ? inset() : [0, 0, 0, 0];
   if (!arr) return fitShown(v, a, b);
   var o = BOARD.o,
     cx = (o.x0 + o.x1) / 2,
@@ -1455,11 +1359,10 @@ function fitAll(v) {
     X = Math.max(X, Math.abs(x * Math.cos(a) - y * Math.sin(a)));
     Y = Math.max(Y, Math.abs((x * Math.sin(a) + y * Math.cos(a)) * Math.sin(b)));
   });
-  var T = (THICK * Math.cos(b)) / 2; /* 板の厚みの半分。下へ出る分も画面に収め、その分だけ上へ寄せる */
+  var T = (THICK * Math.cos(b)) / 2;
   var z = Math.min(((W - m[1] - m[3]) / 2 - 10) / X, ((H - m[0] - m[2]) / 2 - 4) / (Y + T));
   return { yaw: v.yaw, tilt: v.tilt, x: cx, y: cy, sx: (W + m[3] - m[1]) / 2, sy: (H + m[0] - m[2]) / 2 - T * z, k: z, f: 0 };
 }
-/* 拡大縮小。view.z＝全体が収まる大きさの何倍か、view.at＝画面の真ん中に来る盤の上の点 */
 var ZOOM = [0.6, 5];
 function zoomed(f) {
   var z = view.z || 1;
@@ -1469,14 +1372,13 @@ function zoomed(f) {
       c = (a + b) / 2;
     return Math.max(c - r, Math.min(c + r, v));
   };
-  var d = dockBox(), o = BOARD.o, xs = d.map(function (p) { return p[0]; }).concat(o.x0, o.x1), ys = d.map(function (p) { return p[1]; }).concat(o.y0, o.y1); /* ToDoの小島まで寄れる */
+  var d = dockBox(), o = BOARD.o, xs = d.map(function (p) { return p[0]; }).concat(o.x0, o.x1), ys = d.map(function (p) { return p[1]; }).concat(o.y0, o.y1);
   view.at = [lim(view.at ? view.at[0] : f.x, Math.min.apply(0, xs), Math.max.apply(0, xs)), lim(view.at ? view.at[1] : f.y, Math.min.apply(0, ys), Math.max.apply(0, ys))];
   f.x = view.at[0];
   f.y = view.at[1];
   f.k *= z;
   return f;
 }
-/* 画面の (X, Y) の下にある盤の点を動かさずに、倍率を変える。(X2, Y2) は、その点を持って行く先（2本指でずらした時） */
 function zoomAt(X, Y, r, X2, Y2) {
   fly(true);
   for (var i in goal) cam[i] = goal[i];
@@ -1496,7 +1398,6 @@ function zoomAt(X, Y, r, X2, Y2) {
   view.at = z === 1 ? null : [cam.x + p[0] - q[0], cam.y + p[1] - q[1]];
   fly(true);
 }
-/* 小さなノードの画面を開いている間（BESIDE＝そのノード）。横長の画面では右に画面（PANE.w）、残りの左に主役とつながる相手。縦長の画面では、上の帯（PANE.top）に主役だけ */
 var BESIDE = "", PANE = { w: 0, top: 0 }, WANT = { tt: 1150, ros: 688, abs: 860 };
 function wide() { return W - (BESIDE ? PANE.w : 0); }
 function narrow() { return wide() <= 760; }
@@ -1507,11 +1408,11 @@ function paneSize() {
   b.style.setProperty("--pane", (band ? W : PANE.w) + "px"); b.style.setProperty("--top", PANE.top + "px");
 }
 function target() {
-  if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 62 }); /* 少し寝かせて、孔の深さと、抜いた高さが見えるようにする */
+  if (arr) return fitAll({ yaw: Math.round(homeYaw() / 90) * 90, tilt: 62 });
   if (!sel) return zoomed(fitAll(view));
   var n = NODES[sel],
     s = narrow(),
-    band = BESIDE && PANE.top; /* 縦長の画面で、上の帯に主役だけを出す時 */
+    band = BESIDE && PANE.top;
   var px = band ? PANE.top * 0.52 : Math.min(s ? wide() * 0.36 : 300, H * (s ? 0.24 : 0.36));
   var q = Math.round(view.yaw / 90) * 90;
   return {
@@ -1580,7 +1481,6 @@ function shape(g, p, h) {
     return P(q[0], q[1], h);
   });
   if (moving && a.length === 12) {
-    /* 動いている間の角は3点。直線でつながず、曲線にして丸く見せる */
     g.beginPath();
     for (var i = 0; i < 12; i += 3) {
       var s = a[i],
@@ -1598,16 +1498,13 @@ function local(n, u, v, h) {
     d = Math.sin(q);
   return P(n.x + u * c - v * d, n.y + u * d + v * c, h);
 }
-/* 高さ＝手の要り方。2＝いつもと違う手が要る（届いていない・止まった）、1＝いつもの仕事、0＝することなし（床とぴったり） */
 function missing(i) {
   return Object.keys(LINKS).filter(function (j) {
     var l = LINKS[j];
     return l.b === i && !l.feed && !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
-/* 「欠席」は、登校日の朝に持ち上がり、番号の格子を開いて確かめると、その日は下りる */
 function unseen() { return !!DAY && !DAY.err && DAY.open && !DAY.seen && SEEN !== DAY.today && has("abs"); }
-/* 「時間割」は、あすからの登校日の分が5日を切ると持ち上がり、減るほど高くなる */
 function ttShort() { return DAY && DAY.tt !== null && DAY.tt < 5 ? 5 - DAY.tt : 0; }
 function level(i) {
   var n = NODES[i];
@@ -1625,18 +1522,17 @@ function why(i) {
     }),
     a = [n.ros ? "新しい名簿が、まだ届いていません" : "", m.length ? "先に取り込む：" + m.join("・") : "", missing(i).length > m.length ? "新しい席が、まだ届いていません" : "", n.halt ? "残りがあるか分かりません" : ""].filter(Boolean).join("。"),
     v = level(i),
-    c = n.left ? n.rest || "残り" + n.left + n.unit : ""; /* rest＝何が残っているかの文。「あと3件」だけでは、何の数か分からない */
+    c = n.left ? n.rest || "残り" + n.left + n.unit : "";
   if (i === "abs") return !has(i) ? "宿題チェックが未登録です" : !DAY || DAY.err ? "きょうの欠席を入れる" : (DAY.abs && DAY.abs.length ? "きょう " + few(DAY.abs) + (unseen() ? "。" : "") : unseen() ? "" : "きょうはなし") + (unseen() ? "きょうの分をまだ確かめていません" : "");
   if (n.paste) return i === "tt" ? (BOOT.tt ? (ttShort() ? (DAY.tt ? "時間割は、あと" + DAY.tt + "日分" : "次の時間割がまだです") : "次の登校日の連絡帳を作る") : "時間割はまだ貼っていません") : rosSay();
   if (n.tool || n.out || off[i]) return "";
   return v === 2 ? a + (n.left ? "（" + c + "）" : "") : v === 1 ? c : n.say || (n.cells ? "今はすることなし" : "");
 }
 function hgt(i) {
-  if (NODES[i].floor) return 20; /* 床に置いた塊。孔が無いので、いつも同じ高さ */
+  if (NODES[i].floor) return 20;
   if (i === "tt") return 8 * ttShort();
   return [0, 15, 40][level(i)];
 }
-/* 壁：dir=1 は手前を向く面（箱の側面）、-1 は奥の面（孔の内側） */
 function wall(g, p, h0, h1, dir, paint) {
   p.forEach(function (q, j) {
     var w = p[(j + 1) % p.length],
@@ -1662,12 +1558,9 @@ function wall(g, p, h0, h1, dir, paint) {
 function gap(id) {
   return off[id] || NODES[id].out || NODES[id].paste || (hgt(id) > 0 && CT > 0) ? GAPH : 0.8;
 }
-/* 配置を変える時の、空いている置き場の孔。hot＝いま持っている物を入れられる */
-/* 孔から抜いた時だけ見える、駒の胴の長さ（立方体に近い塊）。はまっている間は、盤の中に隠れている */
 function body(n) {
   return n.w * 0.9;
 }
-/* 配置を変える間の孔と盤の深さ。塊が入っていたと分かるだけ深くする */
 function deep() {
   return arr ? 48 : DEEP;
 }
@@ -1738,7 +1631,6 @@ function block(g, id, lift, small) {
       return shade(fill, 0.44 + 0.24 * v);
     };
     if (!lift && moving) {
-      /* 孔のすきまの奥は、動いている間は描かない */
     } else if (!lift) {
       g.save();
       shape(g, round(n, n.w + gap(id) * 2, n.w * 0.2 + gap(id) * 0.8), 0);
@@ -1835,8 +1727,6 @@ function block(g, id, lift, small) {
   if (sunk) g.restore();
   g.globalAlpha = 1;
 }
-/* ===== ノードの顔 =====
-   面の上に、そのアプリの画面を小さく描く（光っている数＝残りの数）。下の帯は押せる部品。座標は、どのノードも一辺150に直して使う */
 function c0(x, y, q) {
   return "M" + (x - q) + " " + y + "a" + q + " " + q + " 0 1 0 " + 2 * q + " 0a" + q + " " + q + " 0 1 0 " + -2 * q + " 0";
 }
@@ -1863,7 +1753,6 @@ var GLYPH = {
 Object.keys(GLYPH).forEach(function (i) {
   GLYPH[i] = new Path2D(GLYPH[i]);
 });
-/* 本物のアイコンがあるアプリは、それを色を変えずに使う（design/app-icons・homework-scan・learning-base・school-timetable から） */
 var PIC = {};
 Object.keys(REAL).forEach(function (i) {
   var m = new Image();
@@ -1873,7 +1762,6 @@ Object.keys(REAL).forEach(function (i) {
   };
   m.src = REAL[i];
 });
-/* アイコンの元絵（SVG など）を毎コマ描き直すと重い。画面での大きさに合う絵を一度だけ焼いて、使い回す */
 function baked(g, pic, z) {
   var m = g.getTransform(),
     need = z * Math.max(Math.hypot(m.a, m.b), Math.hypot(m.c, m.d)),
@@ -1929,7 +1817,6 @@ function box(g, x, y, w, h, q) {
   g.beginPath();
   g.roundRect(x, y, w, h, q);
 }
-/* 現状を読めないアプリは、ミニ画面にしてもアイコンのまま（作り物の様子を出さない） */
 function shown(id) {
   var n = NODES[id];
   return face === "screen" && !n.cells && n.screen !== "clock" ? "icon" : face;
@@ -1946,7 +1833,6 @@ function waiting(i) {
     return !dead(l) && (l.st === "wait" || l.st === "fail");
   });
 }
-/* 押せる部品。「いま取り込む」「自動」は、受け取るアプリがその画面を持っていると「ハブ連携」に書いている時だけ出す */
 function slots(i, big) {
   var n = NODES[i];
   if (off[i] || n.out || n.paste) return [];
@@ -1958,7 +1844,6 @@ function slots(i, big) {
   o.push("open");
   return o;
 }
-/* ミニ画面：読んだマスの並び（光っている数＝残りの数）。時計だけは、いまの時刻 */
 function screen(g, id, t) {
   var n = NODES[id],
     s = n.cells;
@@ -2003,7 +1888,6 @@ function screen(g, id, t) {
     }
   }
 }
-/* 光らせるのは「届いていない物がある」時だけ。開くは輪郭だけで、主役になった時に塗る */
 function controls(g, id, t, q, y, h) {
   var W = (132 - (q.length - 1) * 7) / q.length,
     z = Math.min(h, W * 0.62),
@@ -2101,7 +1985,7 @@ function faceOn(g, id, h, small) {
     if (n.paste) {
       var ink = has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
       glyph(g, id, 0, arr ? 0 : -19, arr ? 104 : 86, ink, 1.7);
-      if (arr) return; /* 配置を変える間は、名前を孔の下に出す */
+      if (arr) return;
       g.fillStyle = ink;
       g.textAlign = "center";
       g.textBaseline = "middle";
@@ -2137,7 +2021,7 @@ function faceOn(g, id, h, small) {
       glyph(g, id, 0, 0, 84, t.ink, 1.3);
       return;
     }
-    if (n.floor && id !== sel) { /* 床の道具：小さなノードと同じく、絵の下に名前。名前の帯を押すと、そのまま開く */
+    if (n.floor && id !== sel) {
       if (n.screen === "clock") screen(g, id, t); else glyph(g, id, 0, -20, 80, t.acc, 1.6);
       if (hot && hot.n === id && hot.c === "open") { box(g, -68, 25, 136, 43, 14); g.fillStyle = t.dim; g.fill(); }
       var nm = n.short || n.name, fw;
@@ -2169,7 +2053,6 @@ function pip(g, v, t) {
   g.textBaseline = "middle";
   g.fillText(v, 52, -53);
 }
-/* 重なる板：下＝アプリ、中＝いまの様子、上＝押せる部品 */
 function gapL(id) {
   return id === sel ? 30 : 40;
 }
@@ -2230,7 +2113,6 @@ function topH(id) {
   var h = hgt(id) + (id === sel ? hubLift() || 0 : 0);
   return spread(id) ? h + (2 * gapL(id) * rise * NODES[id].w) / 150 : h;
 }
-/* 何に触れているか：部品 → 面 → 線 */
 function probe(X, Y) {
   var c;
   if (sel) {
@@ -2261,7 +2143,6 @@ var SAY = {
     return "自動で取り込む：" + (NODES[i].auto ? "入" : "切") + "（変えるのはアプリの中）";
   },
 };
-/* 押した部品の仕事は、どれもアプリを開くこと。ハブは、ほかのアプリの記録を書きかえない */
 function act(i, c) {
   if (c === "sync") {
     var w = waiting(i);
@@ -2280,10 +2161,8 @@ function visit(i, what, from) {
   try {
     w.opener = null;
   } catch (e) {
-    /* 別の場所のページなら、もともと触れない */
   }
 }
-/* 名前の札：文字は傾けず、面の外に引き出す */
 function tag(g, id, extra) {
   var n = NODES[id],
     a = P.apply(
@@ -2362,7 +2241,6 @@ function at(l, s) {
   var t = (s - l.len[j - 1]) / (l.len[j] - l.len[j - 1]);
   return [l.p[j - 1][0] + (l.p[j][0] - l.p[j - 1][0]) * t, l.p[j - 1][1] + (l.p[j][1] - l.p[j - 1][1]) * t, j];
 }
-/* 線の質感：hot＝太いガラス管（中を光が通る）／cool＝細いつや消し／bad＝赤いつや消し（届いていない） */
 function cable(g, a, tone, w, drop) {
   var pp = pal.paper,
     st = function (dx, dy, c, wd) {
@@ -2402,8 +2280,6 @@ function cable(g, a, tone, w, drop) {
   }
   g.restore();
 }
-/* 光の粒：尾を引いて送り先へ流れる。pt(u) は送り元0〜送り先1、L は長さ、see(u) は隠れていない所 */
-/* 光：線の上を滑る小さな部品。描き直しはしない */
 var fresh = 0,
   asleep = false,
   napT;
@@ -2418,7 +2294,6 @@ function light(pt, l, see, w) {
     if (i) px += Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
   }
   if (px < 12) return;
-  /* 陰に入る所と両端では、大きさ0にして消す（動かすのは transform だけ） */
   var dur = Math.max(1300, Math.min(3000, (px / 170) * 1000)),
     now = performance.now(),
     make = function (size, cls, lag) {
@@ -2456,7 +2331,6 @@ function light(pt, l, see, w) {
     });
     return;
   }
-  /* 管のふくらみの上に水の芯を通し、水のふくらみを重ねる。輪郭は管の両わきにだけ残り、進む向きには閉じない */
   var gap = (w / px) * dur,
     seg = "",
     on = false;
@@ -2480,9 +2354,6 @@ function light(pt, l, see, w) {
     });
   });
 }
-/* ▲ src/draw.js ここまで ▲ */
-/* ▼ src/figure.js から。直すのは src のほう ▼ */
-/* 図の動き：視点・主役の画面・線の並び・さわった所の判定 */
 function lights() {
   [].forEach.call($("lights").children, function (e) {
     e.getAnimations().forEach(function (a) {
@@ -2520,7 +2391,6 @@ function lights() {
         );
     });
 }
-/* 15秒さわらなければ光を止める（尾の形で向きは読める） */
 function awake() {
   clearTimeout(napT);
   napT = setTimeout(function () {
@@ -2546,7 +2416,6 @@ function hush() {
 ["pointermove", "pointerdown", "keydown"].forEach(function (v) {
   addEventListener(v, awake, { passive: true });
 });
-/* 箱の陰に入る所を、止まっている時に一度だけ調べる */
 function hidden(l) {
   var o = [],
     ids = Object.keys(NODES).filter(function (i) {
@@ -2582,12 +2451,9 @@ function trace(l, s0, s1) {
 function thick() {
   return Math.max(2.6, Math.min(8 * Math.max(1, view.z || 1), k * 6.2));
 }
-/* 差し込み口：箱の側面から孔をまたいで床へ出る、小さな金具 */
-/* 同じアプリの2画面は、2本の細い線で結ぶ。道は layout.js が決める */
 function bonds() {
   return (MODEL && MODEL.ties) || [];
 }
-/* 直角の道を、横へ o だけずらした道 */
 function beside(raw, o) {
   function way(i) {
     var a = raw[i],
@@ -2664,7 +2530,7 @@ function lineOn(g, l, time) {
   var d = dead(l),
     al = g.globalAlpha,
     hot = l.amp > 0.02,
-    w = thick() * (hot && l.pack ? 0.6 : 1); /* 束の中では、隣の線にかぶらない太さ */
+    w = thick() * (hot && l.pack ? 0.6 : 1);
   if (thin(l)) {
     g.globalAlpha = al * (d ? 0.45 : 1);
     g.setLineDash([6, 7]);
@@ -2688,7 +2554,6 @@ function lineOn(g, l, time) {
   } else cable(g, trace(l, 0, l.L, time), hot ? "hot" : "cool", w, 3 * k);
   g.globalAlpha = al;
 }
-/* ちぎれた端：床から、丸く上へ反る。[進んだ長さ, 上がった高さ]（反りの半径を1とする） */
 var CURL = [0, 15, 30, 45, 60, 75].map(function (d) {
   return [Math.sin(d * RAD), 1 - Math.cos(d * RAD)];
 });
@@ -2699,21 +2564,17 @@ function torn(l, side) {
     return P(p[0], p[1], 2 + l.curl * c[1]);
   });
 }
-/* 切れ目の印：盤に垂直に立つ、細い「!」。切れ目の少し上に浮かせ、真下に影を落とす。
-   foot＝真下の床、x・y(h)＝画面の位置。真上から見る時は、つぶれて点にならないよう、手前へ起こす */
 function stand(l) {
   var m = P(l.mark[0], l.mark[1], 2),
     n = P(l.next[0], l.next[1], 2),
     s = Math.max(k, 0.62) /* 小さい画面でも読める大きさ */,
     lift = 30;
-  /* 画面で縦に走る所では、反った端に重なるので、脇に立てる */
   if (Math.abs(n[1] - m[1]) > Math.abs(n[0] - m[0])) {
     lift = 8;
     m[0] -= l.wide * k + 18;
   }
   return rod(m[0], m[1] - lift * k * Math.max(CT, 0.35), s, Math.max(CT, 0.7));
 }
-/* x・底の高さ・大きさ・立ち方から、棒の寸法を出す */
 function rod(x, y, s, up) {
   return { x: x, y: y, s: s, up: up, mid: [x, y - 28 * s * up] };
 }
@@ -2751,7 +2612,6 @@ function bang(g, r, foot) {
   g.fill();
   g.restore();
 }
-/* 印の真ん中（画面の位置） */
 function seamAt(l) {
   return stand(l).mid;
 }
@@ -2775,7 +2635,6 @@ function byDepth(a, b) {
   return a.x * SN + a.y * C - b.x * SN - b.y * C;
 }
 var moving = false;
-/* 床にじかに置く道具 */
 function floorTools(g, ids) {
   ids.forEach(function (i) {
     var n = NODES[i]; if (!n.floor || AIR[i] || (i === sel && cam.f > 0.01 && !off[i])) return;
@@ -2816,12 +2675,11 @@ function drawBack(time) {
       bd.push([(c[0] > 0 ? X1 - 40 : X0 + 40) + Math.cos(t) * 40, (c[1] > 0 ? Y1 - 40 : Y0 + 40) + Math.sin(t) * 40]);
     }
   });
-  /* 床の影 → 厚い側面（面の向きで明るさを変える） → 上の面 → 手前の角の光。厚みが見えないと、はまっている駒まで薄く見える */
   ground(g);
   if (!moving) { shape(g, bd.map(function (p) { return [p[0] + 14, p[1] + 14]; }), -THICK); g.fillStyle = pal.paper ? "rgba(40,60,90,.2)" : "rgba(0,6,18,.45)"; g.fill(); }
   var ahead = !arr && dockFront();
   if (!arr && !ahead) drawDock(g);
-  if (SN <= 0) floorTools(g, ids); /* 盤の右の外。盤の右の側面が見えない向きでは、盤の向こう */
+  if (SN <= 0) floorTools(g, ids);
   slabSide(g, bd);
   shape(g, bd, 0);
   g.fillStyle = pal.board;
@@ -2865,7 +2723,6 @@ function drawBack(time) {
       );
     });
   });
-  /* 名簿の線は幹が重なるので、太い線・光る線を後から描いて上にする */
   function rank(i) {
     return thin(LINKS[i]) ? 0 : LINKS[i].amp > 0.02 ? 2 : broken(LINKS[i]) ? 3 : 1;
   }
@@ -2895,7 +2752,7 @@ function drawBack(time) {
     pit(g, s);
   });
   ids.forEach(function (i) {
-    if (!NODES[i].floor && (!NODES[i].isle || off[i])) hole(g, i); /* 島では、台の上にじかに乗る */
+    if (!NODES[i].floor && (!NODES[i].isle || off[i])) hole(g, i);
   });
   ids.forEach(function (i) {
     if (NODES[i].floor || (i === sel && cam.f > 0.01 && !off[i]) || AIR[i]) return;
@@ -2907,17 +2764,16 @@ function drawBack(time) {
   g.globalAlpha = 1;
   if (tags === "1" && !arr && !sel && !moving)
     ids.forEach(function (i) {
-      if (!NODES[i].paste && !NODES[i].floor) tag(g, i); /* 小さなノードは、面に名前がある */
+      if (!NODES[i].paste && !NODES[i].floor) tag(g, i);
     });
   if (!moving) {
     Object.keys(LINKS).forEach(function (i) {
-      if (!LINKS[i].quiet && !bridge(LINKS[i]) && LINKS[i].amp > 0) hidden(LINKS[i]); /* 光の粒が通る線だけ */
+      if (!LINKS[i].quiet && !bridge(LINKS[i]) && LINKS[i].amp > 0) hidden(LINKS[i]);
     });
     if (sel && mode === "near" && !leaving) soften();
   }
 }
 var tiny = [document.createElement("canvas"), document.createElement("canvas")];
-/* ぼかし：半分ずつ縮めて、広げるだけ。ぼかしの計算をしないので軽い */
 function soften() {
   var from = B,
     c;
@@ -3043,7 +2899,6 @@ function hint(g, t) {
     x = P(n.x, n.y, 0)[0];
   label(g, t, x, Math.max(4, y));
 }
-/* 主役と選択肢をつなぐ弦（画面の座標） */
 function wirePt(w, raw) {
   var a = w.path,
     L = w.len,
@@ -3130,7 +2985,6 @@ function drawWire(g, w) {
     else bang(g, rod(m[0], m[1] - R - 2, 0.8, 0.8));
   } else cable(g, part(w, f, 1), v === 3 ? "hot" : "cool", 7, 4);
 }
-/* 差し込み口。幹は1本なので、主役の側は1つだけ */
 function mouths(g, q) {
   var hot = Math.max.apply(0, q.map(toneOf)),
     face = function (n, sg, v, mid, half, r) {
@@ -3179,7 +3033,6 @@ function bundle(g, q) {
     } else cable(g, part(top, 0, top.fork + 2 / top.len[top.len.length - 1]), v === 3 ? "hot" : "cool", 7, 4);
   }
 }
-/* 主役の側の付け根に、向きの矢印を1つずつ：受け取る線は主役へ、送る線は外へ。線に重ねず、すぐ上に添える（縦の線は外の横） */
 function aims() {
   return [false, true].map(function (o) {
     var w = wires.filter(function (w) {
@@ -3192,7 +3045,7 @@ function aims() {
       n = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1,
       x = (q[0] - p[0]) / n,
       y = (q[1] - p[1]) / n,
-      up = Math.abs(y) > Math.abs(x) ? (o ? 1 : -1) * (y > 0 ? -1 : 1) : x > 0 ? -1 : 1, /* 線のどちら側に添えるか */
+      up = Math.abs(y) > Math.abs(x) ? (o ? 1 : -1) * (y > 0 ? -1 : 1) : x > 0 ? -1 : 1,
       c = function (d, h) {
         return [p[0] + x * d - y * h * up, p[1] + y * d + x * h * up];
       },
@@ -3214,7 +3067,6 @@ function drawAims(g) {
     g.stroke();
   });
 }
-/* 奥を向いた面につながる線は先に、手前を向いた面の線は後に描く */
 function drawSide(g, front) {
   ["in", "out"].forEach(function (d) {
     var q = wires.filter(function (w) {
@@ -3275,7 +3127,6 @@ function tick(t) {
   }
 }
 var hubOn = true;
-/* 触れた所が変わった時は、上の1枚だけ描く（図は描き直さない） */
 function hubOnly() {
   if (raf || tw < 1) {
     go();
@@ -3288,7 +3139,7 @@ function hubOnly() {
 }
 var leaving = false,
   hover = null,
-  seam = null; /* 指している、途切れた線 */
+  seam = null;
 function go() {
   if (!raf) {
     last = 0;
@@ -3351,11 +3202,10 @@ function note(j) {
     n.innerHTML = "";
     return;
   }
-  var o = l.a === "ros" && l.how === "hand" ? NODES.ros.beside || l.a : l.a === sel ? l.b : l.a, /* 名簿からの手で貼る物は、出どころ（CSS）を開く */
+  var o = l.a === "ros" && l.how === "hand" ? NODES.ros.beside || l.a : l.a === sel ? l.b : l.a,
     lost = [l.a, l.b].filter(function (i) {
       return off[i];
     })[0];
-  /* 真上の見方では、絵だけの札の代わりに、何がどこへ行くかをここに書く。わけとボタンは、どちらの見方でも同じ */
   var head = mode === "plan" ? "<p><b>" + esc(name(l.a) + " → " + name(l.b) + "　" + l.what) + "</b></p>" : "";
   var pull = l.how === "auto" && !l.seat && NODES[l.b].pull && !lost,
     b = lost
@@ -3485,7 +3335,6 @@ function render() {
   if (open) note(open);
   place();
 }
-/* 選択肢を主役の左右（狭い画面では下の左右）へ置き、弦の端を決める */
 function place() {
   wires = [];
   if (!sel || leaving || !$("mid") || (BESIDE && PANE.top)) return;
@@ -3536,7 +3385,6 @@ function place() {
     m.style.top = y1 + 18 + "px";
     nt.style.top = y1 + 18 + m.offsetHeight + 10 + "px";
   }
-  /* 線も相手の並びも、床のマス目の2方向（u＝外向き、v＝手前向き）だけで組む */
   var dl = Math.hypot(tc, ts * ST),
     dv = Math.hypot(ts, tc * ST),
     vx = -ts / dv,
@@ -3623,7 +3471,6 @@ function place() {
         B = c.B,
         J = [A[0] + ux * JOG, A[1] + uy * JOG],
         S = s ? [A[0] + vx * c.t, A[1] + vy * c.t] : [J[0] + vx * c.t, J[1] + vy * c.t],
-        /* 言葉の幅は、画面の端までに収まる分だけ */
         bw = plan ? M + 12 + (s ? VW * 0.22 : 120) : Math.min(cap + 4, (inn ? x : VW - x) - M / 2 - 18) + M + 20;
       b.style.width = bw + "px";
       b.style.height = pit - 6 + "px";
@@ -3714,7 +3561,6 @@ function focusOn(i, o) {
   var b = $("ui").querySelector("#mid button:not(.sr)");
   if (b) b.focus({ preventScroll: true });
 }
-/* 小さなノードの画面を開く（i）・閉じる（""）。開くと、ほかのノードと同じく主役が左で大きくなり、閉じると全体図へ戻る */
 function aside(i) {
   if (!i) { if (!BESIDE) return; BESIDE = ""; paneSize(); if (sel && !leaving) home(); else go(); return; }
   BESIDE = i; paneSize(); if (!NODES[i] || arr) return;
@@ -3770,7 +3616,6 @@ function toast(t) {
   }, 2600);
 }
 function find(X, Y) {
-  /* 切れ目の印の真上なら、すぐ脇の小さなノードより先に取る */
   var top = Object.keys(LINKS).filter(function (i) {
     var l = LINKS[i];
     return !l.quiet && broken(l) && Math.hypot(seamAt(l)[0] - X, seamAt(l)[1] - Y) < 12;
@@ -3789,11 +3634,9 @@ function find(X, Y) {
       if (h <= 0) break;
     }
   }
-  /* 切れ目は、押せる大きさ（44px）で先に取る */
   var cut = Object.keys(LINKS).filter(function (i) {
     var l = LINKS[i];
     if (l.quiet || !broken(l)) return false;
-    /* 「!」と、切れ目の、どちらを押してもよい */
     return [seamAt(l), P(l.mark[0], l.mark[1], 2)].some(function (s) {
       return Math.hypot(s[0] - X, s[1] - Y) < 22;
     });
@@ -3820,7 +3663,6 @@ var drag = null,
   pinch = null,
   touch = {},
   zoomT = 0;
-/* 回している間は粗く描き、手が止まったら細かく描き直す */
 B.addEventListener(
   "wheel",
   function (e) {
@@ -3842,7 +3684,6 @@ B.addEventListener(
   },
   { passive: false },
 );
-/* 2本の指の間と、真ん中 */
 function fingers() {
   var a = Object.keys(touch).map(function (i) {
       return touch[i];
@@ -3856,7 +3697,7 @@ function lifted(e) {
   if (!Object.keys(touch).length) {
     pinch = null;
     go();
-  } else pinch.end = true; /* 残った1本では、もう動かさない */
+  } else pinch.end = true;
   return true;
 }
 B.addEventListener("pointerdown", function (e) {
@@ -3934,14 +3775,14 @@ B.addEventListener("pointerup", function (e) {
   var r = B.getBoundingClientRect(),
     X = e.clientX - r.left,
     Y = e.clientY - r.top;
-  if (BESIDE) return sideOff(); /* 画面と選択肢のほかは、どこを押しても全体図へ */
+  if (BESIDE) return sideOff();
   var u = dockHit(X, Y);
   if (u) {
     todo(u);
     return;
   }
   var f = probe(X, Y);
-  if (!sel && !f && !$("panel").hidden) return panel(false); /* 設定は、盤の外を押しても閉じる */
+  if (!sel && !f && !$("panel").hidden) return panel(false);
   if (f && f.c && f.c !== "face") {
     act(f.n, f.c);
     return;
@@ -3970,9 +3811,6 @@ addEventListener("resize", function () {
   fly(true);
   if (arr) grid();
 });
-/* ▲ src/figure.js ここまで ▲ */
-/* ▼ src/feed.js から。直すのは src のほう ▼ */
-/* 名簿の線：CSS → 名簿のノード → 受け取るアプリ。届き方は、校務盤が覚えている「どの版の名簿を配ったか」で決まる */
 function filled() {
   return !!BOOT.roster && !BOOT.roster.old;
 }
@@ -3980,11 +3818,9 @@ function rosSay() {
   var r = BOOT.roster;
   return !r ? "名簿はまだ貼っていません" : r.old ? "昨年度のままです。今年度の名簿を貼ってください" : r.grade + "年" + r.cls + "組　" + r.n + "人";
 }
-/* 貼るノードに中身があるか */
 function has(id) {
   return id === "abs" ? !!(NODES.hw && NODES.hw.sheet) : id === "tt" ? !!BOOT.tt : !!BOOT.roster;
 }
-/* 名簿の線の状態。登録していないアプリへは、ほかの線と同じく「未接続」 */
 function feedState(l) {
   var n = NODES[l.b];
   if (!filled() || (n.give ? !n.sheet : !n.inner)) return "none";
@@ -3995,7 +3831,6 @@ function feedSay(l) {
   if (!n.give) return !n.inner ? "登録したURLのアプリへは配れません" : filled() ? "開くたびに同じ名簿" : "名簿がまだ";
   return !n.sheet ? "シートが未登録" : !filled() ? "名簿がまだ" : n.ros ? "まだ届いていません" : l.did ? "届きました" : "届いている";
 }
-/* 席の線：校務盤が持つ「いまの席」が、届いているか。BOOT.seat は apiSeatSync の返事 */
 function seatState(l) {
   var lost = [l.a, l.b].filter(function (i) { return !NODES[i].sheet; })[0],
     s = BOOT.seat && BOOT.seat.to[l.b];
@@ -4006,14 +3841,9 @@ function seatSay(l) {
   var day = BOOT.seat && BOOT.seat.at.slice(5, 10).split("/").map(Number).join("/");
   return !NODES[l.a].sheet || !NODES[l.b].sheet ? "シートが未登録" : l.st === "fail" ? "止まっています" : l.st === "done" ? (l.did ? "届きました" : "届いている") + (day ? "（" + day + "の席）" : "") : "まだ届けていません";
 }
-/* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
 function thin(l) {
   return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.day) && l.st === "none"));
 }
-/* ▲ src/feed.js ここまで ▲ */
-/* ▼ src/dock.js から。直すのは src のほう ▼ */
-/* ToDo の離れ小島：本島の、画面の手前の側に、盤とは別の台を1つ置き、児童（水色）と教師（橙）の2つのノードを載せる。押すと ToDo の画面（todo.js）が開く。
-   本島とは自動でつながるので、本島の側面から小島の側面へ、盤の線と同じコードを1つの束で渡す。手で写す島（isle.js）の緑の平たいコードとは、意味も形も別 */
 var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
   lit = null /* 指しているノード */,
@@ -4025,14 +3855,12 @@ var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
 GLYPH.k = "M8 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.500 2-5 5-5s5 1.500 5 5M14.500 15.200c3.500-.8 6.500 1 6.500 4.800M5 5l3-1.500L11 5";
 GLYPH.t = "M7 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.500 20c0-3.500 1.500-5.500 4.500-5.500 2 0 3.300.9 4 2.500M12 5h9.500v10H14M15 9h4M15 12h3";
 ["k", "t"].forEach(function (i) { GLYPH[i] = new Path2D(GLYPH[i]); });
-/* 盤の面に張り付いた座標（z＝1目の画素）で描く */
 function onto(g, x, y, h, z, f) {
   var q = P(x, y, h);
   g.save(); g.setTransform(Q, 0, 0, Q, 0, 0);
   g.transform(tc * z, ts * ST * z, -ts * z, tc * ST * z, q[0], q[1]);
   f(); g.restore();
 }
-/* 床：盤と島が載っている、透ける1枚の平面 */
 function ground(g) {
   var x = (BOARD.x0 + BOARD.x1) / 2, y = (BOARD.y0 + BOARD.y1) / 2, R = Math.hypot(BOARD.x1 - BOARD.x0, BOARD.y1 - BOARD.y0) * 1.15;
   function fade(c, a) { var r = g.createRadialGradient(0, 0, 0, 0, 0, R); r.addColorStop(0, "rgba(" + c + "," + a + ")"); r.addColorStop(0.45, "rgba(" + c + "," + a * 0.75 + ")"); r.addColorStop(1, "rgba(" + c + ",0)"); return r; }
@@ -4044,8 +3872,6 @@ function ground(g) {
     g.strokeStyle = fade(c, 0.13); g.lineWidth = 1.4 / k; g.stroke();
   });
 }
-/* 小島の場所。at(右へ, 手前へ)＝小島の中の座標を、盤の座標に直す。横長の画面では盤の下の辺、縦長の画面では道具の側の辺（どちらも画面の手前）。
-   画面の角の空いている方へ寄せ、手で写すアプリの島・床の道具がいれば、よける。よける所が無ければ、その外に置く */
 function dock() {
   var up = homeYaw() > 45, B0 = BOARD, r = DOCK.w / 2, a = up ? B0.y0 : B0.x0, b = up ? B0.y1 : B0.x1, line = (up ? B0.x1 : B0.y1) + DOCK.far + DOCK.d / 2, m = a + r + 12,
     busy = Object.keys(NODES).map(function (i) { return NODES[i]; }).filter(function (n) { return (n.isle || n.floor) && (up ? n.x > B0.x1 : n.y > B0.y1); }), ok = !busy.length;
@@ -4058,14 +3884,10 @@ function two() {
   TWO.forEach(function (n) { var p = o.at(n.side * (DOCK.node / 2 + 22), 0); n.w = DOCK.node; n.x = p[0]; n.y = p[1]; });
   return TWO;
 }
-/* 小島の四隅（画面に収める時に使う） */
 function dockBox() { var o = dock(); return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (s) { return o.at((s[0] * DOCK.w) / 2, (s[1] * DOCK.d) / 2); }); }
-/* 小島が、本島より手前に見えるか */
 function dockFront() { var p = dock().at(0, 0), x = (BOARD.x0 + BOARD.x1) / 2, y = (BOARD.y0 + BOARD.y1) / 2; return (p[0] - x) * SN + (p[1] - y) * C > 0; }
-/* ノードの面に描く。中の座標は、ノードの幅を150とした時の物 */
 function flat(g, n, h, f) { onto(g, n.x, n.y, h, (k * n.w) / 150, f); }
 function neon(g, p, h, c, on) {
-  /* ぼかしを使わず、太さを変えて重ねる（軽い） */
   [[16, 0.1], [9, 0.22], [3, 1]].forEach(function (x) {
     shape(g, p, h);
     g.globalAlpha = x[1] * (x[0] === 3 || on ? 1 : 0.6);
@@ -4075,9 +3897,7 @@ function neon(g, p, h, c, on) {
   });
   g.globalAlpha = 1;
 }
-/* 台からの出っ張り：残り0は平ら。今日までの物があると、ひときわ高い */
 function rise2(id) { return LEFT && LEFT[id] === 0 ? 0 : pressing(id) ? 48 : URG[id].n1 ? 32 : 22; }
-/* 小島へのコード：太い3本が本島の側面から出て、床の上へたるみ、小島の長い辺の真ん中へ入る。盤の線と同じ青だけで描き、端子は付け根の帯だけにする */
 var CORD = { w: 13, gap: 19, sag: [0.38, 0.44, 0.38] };
 function cords(g) {
   var o = dock(), z0 = -DOCK.d / 2, w = CORD.w, n = moving ? 6 : 18;
@@ -4095,14 +3915,12 @@ function cords(g) {
   });
   g.restore();
 }
-/* 4つの側面のそれぞれに、白いネオンの字。見る人の方を向いている面だけを描く。児童も教師も残りが無い時は、消えて管だけがうすく残る */
 function sign(g) {
   [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(function (d) { signOn(g, d[0], d[1]); });
 }
-/* (u, v)＝面の外向き。字は、外から見て左から右へ */
 function signOn(g, u, v) {
   var o = dock(), x = (u * DOCK.w) / 2 + (v < 0 ? 125 : 0) /* コードの刺さる面では、字をコードの横へ */, y = (v * DOCK.d) / 2, a = o.at(x, y), b = o.at(x + v, y - u), c = o.at(x + u, y + v), out = LEFT && !(LEFT.k + LEFT.t), q, e;
-  if ((c[0] - a[0]) * SN + (c[1] - a[1]) * C < 0.15) return; /* その面が、見る人の方を向いていない */
+  if ((c[0] - a[0]) * SN + (c[1] - a[1]) * C < 0.15) return;
   q = P(a[0], a[1], -THICK / 2); e = P(b[0], b[1], -THICK / 2);
   g.save(); g.setTransform(Q, 0, 0, Q, 0, 0); g.transform(e[0] - q[0], e[1] - q[1], 0, CT * k, q[0], q[1]);
   g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round"; g.font = "700 46px " + FONT; g.strokeStyle = g.fillStyle = pal.paper ? pal.ink : "#fff";
@@ -4126,7 +3944,7 @@ function drawDock(g) {
 function drawTwo(g, n) {
   var on = lit === n.id, left = LEFT ? LEFT[n.id] : null, hot = pressing(n.id), h = rise2(n.id) + (on && left !== 0 ? 8 : 0), p = round(n, n.w, n.w * 0.16);
   shape(g, round(n, n.w + 8, n.w * 0.17), 0); g.fillStyle = "#070c17"; g.fill();
-  if (left === 0) { /* 残りなし：孔にぴったり収まって平らになり、ネオンは消える */
+  if (left === 0) {
     shape(g, p, 0); g.fillStyle = on ? "#1a2438" : "#101828"; g.fill(); g.strokeStyle = on ? "#7f8da8" : shade(n.c, 0.3); g.lineWidth = on ? 2 : 1.3; g.stroke();
     flat(g, n, 0, function () {
       g.globalAlpha = 0.75; glyph(g, n.id, 0, -16, 50, shade(n.c, 0.42), 1.5); g.globalAlpha = 1;
@@ -4142,9 +3960,7 @@ function drawTwo(g, n) {
     g.fillStyle = "#f2f6ff"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "700 " + (left > 99 ? 34 : 46) + "px " + FONT; g.fillText(left === null ? "－" : left, 32, -4);
     g.font = "700 18px " + FONT; g.fillText(n.name, 0, 37);
-    /* 残りの数だけ光る粒。超過の分は赤、本日の分は黄 */
     for (var i = 0; i < Math.min(LEDS, left || 0); i++) { g.beginPath(); g.arc((i - (Math.min(LEDS, left) - 1) / 2) * 9, 58, 2.8, 0, 7); g.fillStyle = i < (URG[n.id].n3 || 0) ? "#ff5a52" : i < hot ? "#ffd166" : n.c; g.fill(); }
-    /* 〆切の札：超過は赤、本日は黄の塗り、3日以内は枠だけ。2つある時は横に並べる */
     g.font = "700 15px " + FONT;
     var tags = urgs(n.id), ws = tags.map(function (u) { return Math.min(tags.length > 1 ? 66 : 136, g.measureText(u[0]).width + 14); }), x = -(ws.reduce(function (a, b) { return a + b; }, 0) + 4 * (tags.length - 1)) / 2;
     tags.forEach(function (u, i) {
@@ -4155,7 +3971,6 @@ function drawTwo(g, n) {
     });
   });
 }
-/* 指している・押したノード */
 function dockHit(X, Y) {
   if (tw < 1 || arr || sel) return null;
   return (two().filter(function (n) {
@@ -4163,14 +3978,8 @@ function dockHit(X, Y) {
     return Math.abs(x - n.x) <= n.w / 2 + 10 && Math.abs(y - n.y) <= n.w / 2 + 10;
   })[0] || { id: null }).id;
 }
-/* ▲ src/dock.js ここまで ▲ */
-/* ▼ src/isle.js から。直すのは src のほう ▼ */
-/* コードの波：両端は床に付き、一度だけふくらむ。山は真ん中より島の側（t＝0 が縁の小さなノード、1 が島） */
 function wave(t) { var s = Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, t)), 1.6)); return 15 * s * s; }
-/* 離れ島：手で写すアプリは、盤とつながっていないので、盤の外の、盤と同じ高さの台に1つずつ乗せる。
-   島から縁の小さなノードへ渡す平たいコードが、手で写す仕事1つ。写してあれば矢印の入った緑、まだなら矢印の無い灰色で縁が点線 */
 function bridge(l) { return NODES[l.a].isle && NODES[l.b].beside === l.a; }
-/* 角の丸い板 b の輪郭（盤の座標）。r＝角の丸み、o＝外へ広げる幅 */
 function slab(b, r, o) {
   var a = [], e = moving ? 45 : 15;
   [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].forEach(function (c) {
@@ -4178,9 +3987,7 @@ function slab(b, r, o) {
   });
   return a;
 }
-/* 板の側面。背景に溶けない明るさにし（溶けると、厚みが見えない）、向きによって明るさを変える */
 function slabSide(g, p) { wall(g, p, -THICK, 0, 1, function (v) { return pal.paper ? shade(pal.board, 0.6 + 0.22 * v) : shade("#2a5688", 0.5 + 0.36 * v); }); }
-/* 上の面の、手前を向く縁にだけ入る細い光 */
 function rim(g, p) {
   g.strokeStyle = pal.paper ? "#ffffff" : "#5b8fc9"; g.lineWidth = Math.max(1, 1.6 * k); g.beginPath();
   p.forEach(function (q, j) { var w = p[(j + 1) % p.length]; if ((w[1] - q[1]) * SN + (q[0] - w[0]) * C <= 0) return; var a = P(q[0], q[1]), b = P(w[0], w[1]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); });
@@ -4193,39 +4000,29 @@ function drawIsles(g) {
     slabSide(g, p); shape(g, p, 0); g.fillStyle = pal.board; g.fill(); rim(g, p);
     Object.keys(NODES).forEach(function (j) {
       var n = NODES[j]; if (n.beside !== i) return;
-      /* コードの上の点：t＝縁の小さなノードから島への割合、v＝横のずれ */
       var on = has(j), d = n.outward, s0 = n.w / 2 + 5, s1 = Math.abs(x - n.x) + Math.abs(y - n.y) - r, on1 = function (t, v, e, e2) { var u = s0 + (s1 - s0) * t + (e || 0); return P(x * Math.abs(d[1]) + n.x * Math.abs(d[0]) + d[0] * u + d[1] * v, y * Math.abs(d[0]) + n.y * Math.abs(d[1]) + d[1] * u + d[0] * v, e2 === undefined ? 5 + wave(t + (e || 0) / (s1 - s0)) : e2); }, V = 17, N = moving ? 8 : 18, run = function (v, z) { var a = []; for (var q = 0; q <= N; q++) a.push(on1(q / N, v, 0, z === undefined ? undefined : z < 0 ? 5 + wave(q / N) + z : z)); return a; }, area = function (a, b, c) { poly(g, a.concat(b.reverse())); g.closePath(); g.fillStyle = c; g.fill(); }, line = function (v, c, w) { poly(g, run(v)); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
       var c = on ? (pp ? "#6f9a7c" : "#4c7558") : pp ? "#c3ccd2" : "#33454f", low = on ? (pp ? "#4d7359" : "#2f4c39") : pp ? "#9aa7b2" : "#22313b";
-      /* 線の太さも盤の拡大に合わせる。k＝盤の1が、画面の何点か（はじめの大きさでは、およそ1） */
       var e0 = on1(0.5, -V), e1 = on1(0.5, V), k = Math.max(0.6, Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) / (2 * V));
-      /* 影（床に平ら）→ 厚みのある縁 → 面 → 平たいコードの筋。島の側が一度だけ持ち上がる */
       area(run(-V + 3, 0), run(V + 3, 0), pp ? "rgba(40,60,90,.22)" : "rgba(0,8,24,.42)");
       [-V, V].forEach(function (v) { area(run(v, -5), run(v), low); });
       area(run(-V), run(V), c);
       if (!moving) [-10.5, -3.5, 3.5, 10.5].forEach(function (v) { line(v, low, k); });
       if (!on) { g.setLineDash([5 * k, 5 * k]); line(-V, pal.sub, 1.4 * k); line(V, pal.sub, 1.4 * k); g.setLineDash([]); }
-      /* 矢印は線でなく、盤の上の面として描く（拡大すると、そのまま大きくなる） */
       if (on) [0.22, 0.5, 0.78].forEach(function (t) { poly(g, [on1(t, -11, 4), on1(t, 0, -7), on1(t, 11, 4), on1(t, 11, 9), on1(t, 0, -1.5), on1(t, -11, 9)]); g.closePath(); g.fillStyle = pp ? "#fff" : "#e6f4e2"; g.fill(); });
     });
   });
 }
-/* ▲ src/isle.js ここまで ▲ */
-/* ▼ src/arrange.js から。直すのは src のほう ▼ */
-/* 配置を変える：アプリを押すと孔から抜け、移す先の孔を押すと、そこへ運ばれてはまる（引きずってもよい）。盤の端の＋と－で広さを変える。
-   盤の縁の小さなノード（名簿・時間割）は、四方の縁のどこへでも動かせる。相手の島は、真横に付いて来る。
-   線は、動かすたびに layout.js が引き直す。保存するまでは、この画面の中だけの変更 */
-function inset() { /* 端の＋－と、下の帯のために空ける幅。[上, 右, 下, 左] */
+function inset() {
   return [56, 56, ($("bar") ? $("bar").offsetHeight : 64) + 76, 56];
 }
-function seats() { /* いま図にある全部の置き場。しまってあるアプリの分も、覚えたまま残す */
+function seats() {
   var at = {}, old = (HubLayout.fresh(arr.board) || {}).at || {};
   Object.keys(old).forEach(function (i) { at[i] = old[i]; });
-  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; }); /* 縁の小さなノードと島のアプリは、置き場を持たない */
+  Object.keys(NODES).forEach(function (i) { if (NODES[i].cell) at[NODES[i].spot] = NODES[i].cell; });
   return at;
 }
-/* 宙に浮いているノード { id: { dx, dy, h いまの置き場からのずれと高さ, q 残りの動き, t0 } } */
 var AIR = {}, RISE = 170, CARRY = 200, DROP = 130;
-function high(i) { return body(NODES[i]) + 24; } /* 胴が全部、孔の外へ出る高さ */
+function high(i) { return body(NODES[i]) + 24; }
 function air(i, q) {
   var a = AIR[i] = AIR[i] || { dx: 0, dy: 0, h: 0 };
   a.q = q; a.t0 = 0; a.s = null;
@@ -4250,19 +4047,16 @@ function drawAir(g) {
     var n = NODES[i], a = AIR[i]; if (!n) return; n.x += a.dx; n.y += a.dy; onLow(i, function () { block(g, i, n.floor ? 0 : Math.max(0.01, a.h)); }); n.x -= a.dx; n.y -= a.dy;
   });
 }
-/* 作り直す前と後で場所の変わったノードを、前の場所から抜いて、運んで、はめる */
 function spots() { var o = {}; Object.keys(NODES).forEach(function (i) { var n = NODES[i], a = AIR[i] || { dx: 0, dy: 0, h: 0 }; o[i] = [n.x + a.dx, n.y + a.dy, a.h, n.x, n.y]; }); return o; }
 function carry(was) {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], w = was[i]; if (!w || (n.x === w[3] && n.y === w[4])) return;
     AIR[i] = { dx: w[0] - n.x, dy: w[1] - n.y, h: w[2] };
-    /* 島は、同じ縁の中なら抜かずに台ごとすべる。ほかの縁へは、アプリだけを抜いて、移った先の台へ運ぶ（台が盤の上を横切らないように） */
     if (n.floor || (n.isle && (n.x === w[3] || n.y === w[4]))) { air(i, [{ dx: 0, dy: 0, ms: CARRY + DROP }]); return; }
     if (n.isle) AIR[i].fly = 1;
     air(i, (w[2] < high(i) - 1 ? [{ h: high(i), ms: RISE }] : []).concat([{ dx: 0, dy: 0, ms: CARRY }, { h: 0, ms: DROP, fall: 1 }]));
   });
 }
-/* 選んだ物を抜き、選ぶのをやめた物を元の孔へ戻す */
 function hand() {
   if (arr.up === arr.pick) return;
   var a = arr.up && AIR[arr.up]; if (a && (!a.q || !a.q.some(function (s) { return s.h === 0; }))) air(arr.up, [{ dx: 0, dy: 0, h: 0, ms: 160, fall: 1 }]);
@@ -4277,7 +4071,7 @@ function changes() {
   Object.keys(NODES).forEach(function (i) { if (NODES[i].edge !== arr.was[i]) n++; });
   return n + (String(arr.board.area) !== String(w.area) ? 1 : 0);
 }
-function heads(v) { document.querySelector("header").hidden = v; } /* 配置を変えている間は、角の三角もしまう */
+function heads(v) { document.querySelector("header").hidden = v; }
 
 function arrangeOn() {
   sel = open = hover = hot = null; leaving = false;
@@ -4295,7 +4089,6 @@ function arrangeOff(say) {
 }
 function arrangeEsc() { if (arr.busy) return; if (arr.pick) { arr.pick = null; grid(); } else if (!changes()) arrangeOff(); else { arr.say = "変更を保存するか、やめるかを選んでください"; bar(); } }
 
-/* 変えた配置で、図と線を作り直す */
 function relay(board) {
   var was = spots();
   arr.board = board; arr.say = ""; rebuild();
@@ -4303,7 +4096,6 @@ function relay(board) {
 }
 function same(a, b) { return a[0] === b[0] && a[1] === b[1]; }
 function sitting(c) { return Object.keys(NODES).filter(function (i) { return NODES[i].cell && same(NODES[i].cell, c); })[0] || ""; }
-/* id を c へ移せるか。先にほかのアプリがいれば入れ替えるので、相手が元の場所に入るかも見る */
 function canGo(id, c) {
   var o = sitting(c), a = arr.board.area;
   return !NODES[id].paste && HubLayout.fits(c, a) && (!o || HubLayout.fits(NODES[id].cell, a));
@@ -4317,23 +4109,19 @@ function moveTo(id, c) {
   relay({ area: arr.board.area, at: at, edge: edges(), flat: 1 });
   var b = $("lay").querySelector('[data-app="' + id + '"]'); if (b) b.focus({ preventScroll: true });
 }
-/* 縁の置き場 r の、画面で見た呼び名（盤は回るので、見えている向きで言う） */
 function edgeSay(e) {
   var d = HubLayout.OUT[e.s], x = d[0] * C - d[1] * SN, y = d[0] * SN + d[1] * C, side = Math.abs(x) > Math.abs(y), p = function (z) { return P(z.x, z.y, 0)[side ? 1 : 0]; };
   return (side ? (x < 0 ? "左" : "右") : y < 0 ? "上" : "下") + "の縁の、" + (side ? "上" : "左") + "から" + (BOARD.edges.filter(function (z) { return z.s === e.s && p(z) < p(e) - 1; }).length + 1) + "番目";
 }
-/* 小さなノードを、縁の置き場 r へ移す。先にほかがいれば入れ替わる */
 function rowTo(id, r) {
   var s = edges(), o = Object.keys(s).filter(function (i) { return s[i] === r; })[0]; arr.pick = null; if (o === id) { grid(); return; }
   if (o) s[o] = s[id]; s[id] = r; relay({ area: arr.board.area, at: seats(), edge: s, flat: 1 }); var b = $("lay").querySelector('[data-pet="' + id + '"]'); if (b) b.focus({ preventScroll: true });
 }
-/* 端 e（0左 1右 2上 3下）を、by だけ外へ動かした広さ。できない時は null */
 function widened(e, by) {
   var a = arr.board.area.slice(); a[e] += (e % 2 ? 1 : -1) * by;
   return HubLayout.goodArea(a) && Object.keys(NODES).every(function (i) { return !NODES[i].cell || HubLayout.fits(NODES[i].cell, a); }) ? a : null;
 }
 
-/* 保存の返事を待つ間は、盤を触れなくする。待つ間に動かした分が、保存されないまま消えるため */
 function hold(v) { arr.busy = v; $("lay").inert = v; if (v) grab1 = null; }
 function bar() {
   if (arr.busy) return;
@@ -4345,28 +4133,25 @@ function bar() {
   }
   b.querySelector("p").textContent = t; b.querySelector("[data-do=save]").disabled = !n;
 }
-/* 盤の上の間隔 [横, 縦] を、画面の間隔に直す（盤は、画面に対して0度か90度） */
 function onScreen(x, y) { return Math.abs(C) > 0.5 ? [x * k, y * k * ST] : [y * k, x * k * ST]; }
-/* 盤の上に、押せる場所を並べる。絵（孔・駒）は図の側が描き、ここは押す所と名前だけ */
 function grid() {
   if (!arr || tw < 1) return;
   setCam(); hand(); bar();
   var lay = $("lay"), a = arr.board.area, h = "", f = document.activeElement, small = arr.pick && NODES[arr.pick].paste, key = f && lay.contains(f) && (f.dataset.app ? '[data-app="' + f.dataset.app + '"]' : f.dataset.pet ? '[data-pet="' + f.dataset.pet + '"]' : f.dataset.edge ? '[data-edge="' + f.dataset.edge + '"]' : "");
   [].slice.call(lay.children).forEach(function (e) { if (e.id !== "bar") e.remove(); });
   arr.pits = [];
-  var all = []; /* 押す所 { q 画面の点, w, h, html(style) } */
+  var all = [];
   function spot(p, n, html, off) { var s = onScreen(n, n), q = P(p[0], p[1], 0); all.push({ q: q, w: Math.max(44, s[0]), h: Math.max(44, s[1]), html: html, off: off }); }
   HubLayout.slots(a).forEach(function (c) {
-    if (small && !sitting(c)) return; /* 小さなノードを持っている間は、アプリの空きの孔を閉じ、縁の孔だけを見せる */
+    if (small && !sitting(c)) return;
     var i = sitting(c), p = HubLayout.pos(c), n = 164, on = arr.pick === i && i,
       no = arr.pick && !on && !canGo(arr.pick, c), where = "左から" + (c[0] - a[0] + 1) + "列目、上から" + (HubLayout.slots(a).filter(function (z) { return z[0] === c[0] && z[1] < c[1]; }).length + 1) + "段目";
     if (!i || on) arr.pits.push({ x: p[0], y: p[1], w: 150, hot: arr.pick && !on && !no });
     spot(p, n, function (st, w) { return '<button type="button" class="cell' + (i ? " has" : "") + (w < 62 ? " tight" : "") + '" data-cell="' + c + '"' + (i ? ' data-app="' + i + '" aria-pressed="' + !!on + '"' : "") + (no ? " disabled" : "") + ' aria-label="' + (i ? esc(name(i)) + "（" + where + "）" : where + "の空きの孔") + '"' + st + (i ? "<span>" + esc(name(i)) + "</span>" : "") + "</button>"; }, no);
   });
-  /* 縁の小さなノードと、それを持っている時の、四方の縁の空いた孔。島のアプリは名前だけ */
   var kept = [], who = function (e) { return Object.keys(NODES).filter(function (j) { return NODES[j].edge === e.k; })[0]; };
   BOARD.edges.slice().sort(function (x, y) { return (who(x) ? 0 : 1) - (who(y) ? 0 : 1); }).forEach(function (e) {
-    var q = P(e.x, e.y, 0), i = who(e); /* 狭い窓で孔どうしが25pxより近い時は、空きの孔を間引いて、押せる大きさを残す */
+    var q = P(e.x, e.y, 0), i = who(e);
     if (!i && kept.some(function (z) { return Math.hypot(z[0] - q[0], z[1] - q[1]) < 25; })) return; kept.push(q);
     var on = i && arr.pick === i, say = edgeSay(e); if (!i && !small) return;
     if (!i || on) arr.pits.push({ x: e.x, y: e.y, w: 84, hot: !on });
@@ -4374,12 +4159,11 @@ function grid() {
   });
   Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.isle) spot([n.x, n.y], n.w, function (st, w) { return '<div class="cell isl' + (w < 62 ? " tight" : "") + (P(n.x, n.y, 0)[1] < P(n.x, BOARD.y0, 0)[1] && Math.abs(C) > 0.5 || (Math.abs(C) <= 0.5 && P(n.x, n.y, 0)[1] < Math.min(P(BOARD.x0, n.y, 0)[1], P(BOARD.x1, n.y, 0)[1])) ? " up" : "") + '"' + st + "<span>" + esc(name(i)) + "</span></div>"; }, true);
     if (n.floor) onLow(i, function () { spot([n.x, n.y], n.w, function (st) { return '<div class="cell isl tight"' + st + "<span>" + esc(n.short || name(i)) + "</span></div>"; }, true); }); });
-  /* 狭い窓では44pxが取れない。重なる分だけ、間の広い向きに両方を縮める */
   all.forEach(function (u, x) {
-    if (!u.off) all.slice(x + 1).forEach(function (v) { /* 押せない物とは、重なってよい（小さなノードが上に来る） */
+    if (!u.off) all.slice(x + 1).forEach(function (v) {
       if (v.off) return;
       var dx = Math.abs(u.q[0] - v.q[0]), dy = Math.abs(u.q[1] - v.q[1]), sx = (u.w + v.w) / 2 + 1, sy = (u.h + v.h) / 2 + 1; if (dx >= sx || dy >= sy) return;
-      var g = dx / sx > dy / sy ? "w" : "h", d = g === "w" ? dx : dy, r = 2 * (d - 1); /* 大きい方から先に縮める */
+      var g = dx / sx > dy / sy ? "w" : "h", d = g === "w" ? dx : dy, r = 2 * (d - 1);
       if (u[g] <= r / 2) v[g] = r - u[g]; else if (v[g] <= r / 2) u[g] = r - v[g]; else u[g] = v[g] = r / 2;
     });
   });
@@ -4394,8 +4178,7 @@ function grid() {
   if (key) { var z = lay.querySelector(key); if (z && !z.disabled) z.focus({ preventScroll: true }); }
 }
 
-/* 引きずる：8px 動いたら、つかんだことにする。離した場所の下にある置き場へ移す */
-var grab1 = null, dropped = false; /* dropped：引きずって離した時に続けて届く click だけを無視する印。次に押したら消す（時間では消さない。速く押した分を捨てるため） */
+var grab1 = null, dropped = false;
 ["pointerdown", "keydown"].forEach(function (v) { addEventListener(v, function () { dropped = false; }, true); });
 $("lay").addEventListener("pointerdown", function (e) {
   var b = e.target.closest("[data-app],[data-pet]"); if (!b || b.disabled || e.button || grab1) return;
@@ -4409,7 +4192,7 @@ addEventListener("pointermove", function (e) {
     g.on = true; arr.pick = g.id; arr.say = ""; grid(); g.b = $("lay").querySelector('[data-app="' + g.id + '"],[data-pet="' + g.id + '"]'); g.b.classList.add("held");
   }
   g.b.style.transform = "translate(" + x + "px," + y + "px)";
-  var a = AIR[g.id], u = x / k, v = y / k / ST; if (a) { a.dx = u * C + v * SN; a.dy = -u * SN + v * C; go(); } /* 抜いた駒が、指について来る */
+  var a = AIR[g.id], u = x / k, v = y / k / ST; if (a) { a.dx = u * C + v * SN; a.dy = -u * SN + v * C; go(); }
   var t = under(e); if (t !== g.t) { if (g.t) g.t.classList.remove("into"); if (t) t.classList.add("into"); g.t = t; }
 });
 function under(e) { var x = document.elementFromPoint(e.clientX, e.clientY), c = x && x.closest("#lay [data-cell],#lay [data-row]"); return c && !c.disabled && !c.classList.contains("held") ? c : null; }
@@ -4441,9 +4224,6 @@ $("lay").addEventListener("click", function (e) {
     call("apiSaveBoard", [arr.reset === sum(arr.board) ? null : arr.board], function (r) { hold(false); BOOT = r; arrangeOff("配置を保存しました"); }, function (t) { hold(false); arr.say = "保存できませんでした：" + t; bar(); b.focus({ preventScroll: true }); });
   }
 });
-/* ▲ src/arrange.js ここまで ▲ */
-/* ▼ src/manage.js から。直すのは src のほう ▼ */
-/* アプリの管理：URLの登録・しまう・ほかのアプリにまとめる・足す・消す */
 var KINDS = [["send", "提出・連絡"], ["tie", "人間関係・座席"], ["learn", "学習・評価"], ["tool", "道具（右の列）"]], editing = null, draft = null, readable = 0;
 
 function manage(v, id) {
@@ -4454,7 +4234,7 @@ function manage(v, id) {
   var f = editing && $("rows").querySelector("form"); if (f) { f.scrollIntoView({ block: "center" }); var i = f.querySelector("input"); if (i) i.focus({ preventScroll: true }); } else $("appsx").focus({ preventScroll: true });
 }
 function copy(id) { return JSON.parse(JSON.stringify(BOOT.apps[id] || {})); }
-function every() { /* 台帳のアプリと、先生が足したアプリ */
+function every() {
   var a = HUB_CATALOG.apps.filter(function (x) { return !x.gone && x.kind !== "paste"; }), has = {};
   HUB_CATALOG.apps.forEach(function (x) { has[x.id] = 1; });
   return a.concat(Object.keys(BOOT.apps).filter(function (i) { return !has[i] && BOOT.apps[i].name; }).sort().map(function (i) { return { id: i, name: BOOT.apps[i].name, kind: BOOT.apps[i].kind, custom: 1 }; }));
@@ -4464,7 +4244,7 @@ function stateOf(a) {
   var s = BOOT.apps[a.id] || {};
   return s.st === "rest" ? "しまってある" : s.st === "into" ? called(s.into) + "にまとめた" : a.kind === "out" ? "手で貼る" : NODES[a.id] && NODES[a.id].url ? (NODES[a.id].inner ? "" : "") : "未接続";
 }
-function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); } /* 待ちの表示 */
+function busy(el, t) { el.textContent = t; el.insertAdjacentHTML("beforeend", '<span class="ldots" aria-hidden="true"></span>'); }
 function opt(v, t, now) { return '<option value="' + esc(v) + '"' + (v === now ? " selected" : "") + ">" + esc(t) + "</option>"; }
 function seg(key, now, all) { return '<div class="seg">' + all.map(function (x) { return '<button type="button" data-' + key + '="' + x[0] + '" aria-pressed="' + (x[0] === now) + '">' + x[1] + "</button>"; }).join("") + "</div>"; }
 
@@ -4489,7 +4269,7 @@ function form(a) {
   if (a.id !== "new") h += '<div class="fld"><span>図の中で</span>' + seg("st", st, [["", "使う"], ["rest", "しまう"], ["into", "まとめる"]]) + "</div>" + (st === "into" ? '<label>まとめる先<select name="into">' + opt("", "選ぶ", d.into || "") + others.map(function (x) { return opt(x.id, x.name, d.into); }).join("") + '</select></label><p class="sub">つながりの線は、まとめた先へ付け替わります。もとのアプリの記録は消えません</p>' : st === "rest" ? '<p class="sub">図から消えます。URLは覚えたままなので、いつでも戻せます</p>' : "");
   return h + '<p class="fld"><button class="main" type="submit">保存</button><button type="button" data-row="' + a.id + '">やめる</button>' + (a.custom && a.id !== "new" ? '<button type="button" data-del="' + a.id + '">一覧から消す</button>' : "") + '<span id="err" role="alert"></span></p></form>';
 }
-function grab() { /* 入力中の文字を draft に写す */
+function grab() {
   var f = $("rows").querySelector("form"); if (!f) return;
   ["name", "kind", "url", "sheet", "into"].forEach(function (k) { if (f.elements[k]) draft[k] = f.elements[k].value.trim(); });
   (draft.links || []).forEach(function (l, i) { if (f.elements["to" + i]) { l.to = f.elements["to" + i].value; l.dir = f.elements["dir" + i].value; l.what = f.elements["what" + i].value.trim(); } });
@@ -4499,14 +4279,13 @@ function took(boot, say) { BOOT = boot; STATUS = {}; rebuild(); fly(true); refre
 function save() {
   grab();
   var id = editing === "new" ? "x" + Date.now().toString(36) : editing, map = {}, was = BOOT.apps[id] || {};
-  if (/^x/.test(id)) { /* 置き場は足した時に決めて覚える。種類を道具に（道具から）変えた時だけ決め直す。床に置く道具は、置き場を持たない */
+  if (/^x/.test(id)) {
     draft.kind = draft.kind || "tool"; if (was.kind && (was.kind === "tool") !== (draft.kind === "tool")) delete draft.at;
     delete draft.cell; if (!draft.at && draft.name) { var all = JSON.parse(JSON.stringify(BOOT.apps)); all[id] = draft; var m = HubModel.build(HUB_CATALOG, all, BOOT.board); HubLayout.arrange(m, BOOT.board); if (m.nodes[id] && m.nodes[id].cell) draft.at = m.nodes[id].cell; }
   }
   map[id] = draft; busy($("err"), "保存しています");
   call("apiSaveApps", [map], function (b) { editing = draft = null; took(b, "保存しました"); list(); }, function (t) { if ($("err")) $("err").textContent = t; });
 }
-/* 控え：いま動いている版を1つの文にして、コピーする。サーバーから届く頃には「押した直後」ではなくなり、コピーを断られることがあるので、その時は、もう一度押してもらう */
 var PACK = null;
 function pack() {
   var t = $("packt"), day = function (s) { return s ? new Date(s).toLocaleDateString("ja-JP", { month: "long", day: "numeric" }) + "の版" : "いまの版"; };
@@ -4514,7 +4293,6 @@ function pack() {
   t.hidden = false; t.value = PACK.text; t.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (x) { ok = false; }
   $("packsay").textContent = ok ? "コピーしました（" + day(PACK.day) + "・" + Math.round(PACK.text.length / 10000) + "万字）" : "できました。もう一度「控えをコピーする」を押してください";
 }
-/* 「名前 URL」の行をまとめて読む。一覧に無い名前は入れずに知らせる */
 function bulk() {
   var map = {}, lost = [], n = 0, norm = function (s) { return s.normalize("NFKC").replace(/\s/g, "").toLowerCase(); };
   $("paste").value.split(/\r?\n/).forEach(function (l) {
@@ -4554,16 +4332,12 @@ $("apps").addEventListener("click", function (e) {
     else { b.dataset.sure = 1; b.textContent = "もう一度押すと消えます"; }
   }
 });
-/* ▲ src/manage.js ここまで ▲ */
-/* ▼ src/roster.js から。直すのは src のほう ▼ */
-/* 名簿：1回貼って、登録してある全部のアプリへ配る画面。貼った文はこの場で読み、要る列（番号・氏名・よみ・性別・メール）だけを残して捨てる */
 var ROS = { draft: null, sets: null, res: null, busy: false, turn: 0 };
 var HubPaste = (function () {
   function half(s) { return String(s == null ? "" : s).normalize("NFKC").trim(); }
   function bare(s) { return half(s).replace(/\s/g, ""); }
   function two(s) { var m = /^(\d{1,2})[組年番]?$/.exec(bare(s)); return m ? +m[1] : 0; }
   var COL = [["skip", /^正式(?!名前$)|保護者|緊急|兄弟/], ["full", /^正式名前$/], ["mail", /メール|mail|アドレス/i], ["code", /^(生徒コード|児童コード|児童ID|児童番号|学籍番号)$/i], ["sk", /^(せい|姓(ふりがな|よみ))$/], ["mk", /^(めい|名(ふりがな|よみ))$/], ["kana", /ふりがな|フリガナ|よみ|ヨミ|^(氏名)?かな$|^(氏名)?カナ$/], ["sei", /^姓$/], ["mei", /^名$/], ["name", /^(児童)?氏名$|^名前$|^児童名$|^なまえ$/], ["sex", /^性別?$|^男女$/], ["grade", /^学年$|^年$/], ["cls", /^(組|学級|クラス)$/], ["no", /^(出席|名簿)?番号?$|^no\.?$/i]];
-  /* タブ区切り。セルの中の改行（Excel は "…" で囲む）で行を割らない */
   function cells(text) { var rows = [], row = [], cell = "", q = false, head = true, t = String(text).replace(/\r\n?/g, "\n");
     for (var i = 0; i < t.length; i++) { var ch = t[i];
       if (q) { if (ch !== '"') cell += ch === "\n" ? " " : ch; else if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; }
@@ -4571,8 +4345,6 @@ var HubPaste = (function () {
       else if (ch === "\t" || ch === "\n") { row.push(cell.trim()); cell = ""; head = true; if (ch === "\n") { rows.push(row); row = []; } }
       else { cell += ch; head = false; } }
     row.push(cell.trim()); rows.push(row); return rows; }
-  /* 返す：{ school:[[学年,組,番号,氏名,よみ,メール,児童コード]]（2つ以上の学年が入った表の時だけ）, sets:[{ grade, cls, rows:[[番号,氏名,よみ,性別,メール]] }], err } */
-  /* CSS の「名簿をコピー」の終わりに付く行：転出入の予約／（空）／転出・転入／日付／番号／名前／性別 */
   var MARK = "転出入の予約";
   function read(text) {
     var all = cells(text).filter(function (r) { return r.some(Boolean); }), mv = all.filter(function (r) { return r[0] === MARK; }), v = all.filter(function (r) { return r[0] !== MARK; }), out = parse(v);
@@ -4586,13 +4358,13 @@ var HubPaste = (function () {
       if ((t.name !== undefined || t.sei !== undefined) && !v[i].some(function (x) { return /^\d+$/.test(half(x)); })) { c = t; at = i; }
       else { var m = /(\d{1,2})年\s*(\d{1,2})組/.exec(half(v[i].join(" "))); if (m) { g0 = +m[1]; c0 = +m[2]; } }
     }
-    if (!c) { /* 見出しが無い時：値の形から決める */
+    if (!c) {
       c = {}; at = -1; var w = Math.max.apply(null, [0].concat(v.map(function (r) { return r.length; })));
       var most = function (j, f) { var a = v.map(function (r) { return half(r[j]); }).filter(Boolean); return a.length && a.filter(f).length / a.length > 0.8; };
       for (var j = 0; j < w; j++) {
         if (c.mail === undefined && most(j, function (x) { return x.indexOf("@") > 0; })) c.mail = j;
         else if (c.sex === undefined && most(j, function (x) { return /^(男|女)子?$/.test(x); })) c.sex = j;
-        else if (most(j, function (x) { return /^\d{1,2}$/.test(x); })) c.no = j; /* 学年・組・番号と並ぶ時は、最後の数字の列が番号 */
+        else if (most(j, function (x) { return /^\d{1,2}$/.test(x); })) c.no = j;
         else if (most(j, function (x) { return /^[ぁ-んァ-ヶー\s]+$/.test(x); })) { if (c.kana === undefined) c.kana = j; }
         else if (c.name === undefined && most(j, function (x) { return /[^\d\s.\-@A-Za-z_]/.test(x); })) c.name = j;
       }
@@ -4604,7 +4376,7 @@ var HubPaste = (function () {
     many = Object.keys(many).length > 1;
     v.slice(at + 1).forEach(function (r) {
       var q = function (k) { return c[k] === undefined ? "" : half(r[c[k]]); }, name = ((q("sei") + " " + q("mei")).trim() || q("name") || q("full")).replace(/\s+/g, " ").trim(); if (!name) return;
-      if (many) { school.push([two(q("grade")), q("cls"), two(q("no")) || "", name, kana(q), q("mail").indexOf("@") > 0 ? q("mail") : "", q("code").split("@")[0]]); if (!two(q("cls")) || !two(q("no"))) return; } /* 特別支援学級など、組が数字でない児童は全校の表にだけ入れる */
+      if (many) { school.push([two(q("grade")), q("cls"), two(q("no")) || "", name, kana(q), q("mail").indexOf("@") > 0 ? q("mail") : "", q("code").split("@")[0]]); if (!two(q("cls")) || !two(q("no"))) return; }
       var g = two(q("grade")) || g0, k = two(q("cls")) || c0, id = g + "-" + k, s = by[id]; if (!s) { s = by[id] = { grade: g, cls: k, rows: [], seen: {} }; order.push(s); }
       var no = c.no === undefined ? s.rows.length + 1 : two(q("no")); if (!no) { err = err || name + "の番号が読めません"; return; }
       if (s.seen[no]) { err = err || (k ? k + "組の" : "") + no + "番が2回あります"; return; } s.seen[no] = 1;
@@ -4618,7 +4390,7 @@ var HubPaste = (function () {
   return { read: read };
 })();
 
-var HELD = null; /* 画面の外を押して閉じた時の、まだ反映していない名簿と、書きかけの転入・転出。画面を閉じるまで、この場にだけ持つ */
+var HELD = null;
 function roster(v, kept) {
   if (!v) { if ($("ros").hidden) return; HELD = kept && !ROS.busy && !ONE.busy ? { draft: ROS.draft && ROS.draft.rows ? ROS.draft : null, kind: ONE.kind, x: ONE.res || !$("onef") ? ONE.x : oneForm() } : null; $("ros").hidden = true; aside(""); ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" }; ROS = { draft: null, sets: null, res: null, busy: false, turn: ROS.turn + 1 }; $("rospaste").value = ""; return; }
   panel(false); manage(false); table(false); todo(""); $("ros").hidden = false; $("rosx").focus({ preventScroll: true });
@@ -4626,7 +4398,6 @@ function roster(v, kept) {
   var h = HELD; HELD = null; if (h) { ONE.kind = h.kind; ONE.x = h.x; }
   if (h && h.draft) took2(h.draft); else if (BOOT.roster) ask(null, null); else show();
 }
-/* 見せる（go が null）・書く。答えが遅れて来ても、いちばん新しい問い合わせの分だけを使う */
 function ask(draft, want) {
   var my = ++ROS.turn; ROS.busy = true; ROS.err = ""; ROS.draft = draft; show(want ? "反映しています" : "いまの名簿とくらべています");
   call("apiRosterRun", [draft, want], function (r) {
@@ -4636,9 +4407,7 @@ function ask(draft, want) {
   }, function (t) { if (my !== ROS.turn) return; ROS.busy = false; ROS.err = t; if (draft === "hw") ROS.draft = null; show(); });
 }
 function took2(o) { ROS.res = null; ROS.draft = o; ROS.sets = null; if (o.grade && o.cls) ask(o, null); else show(); }
-/* アプリごとの結果の行。見せる時・書いた後のどちらにも使う */
 function told(apps) {
-  /* 手を打つ物だけを1行ずつ出す。同じ物は名前だけ、シートの無い物は畳む */
   var same = apps.filter(function (a) { return !a.none && !a.stop && !a.moved && !a.did && !a.n && !a.left.length; }), none = apps.filter(function (a) { return a.none; });
   return apps.filter(function (a) { return same.indexOf(a) < 0 && !a.none; }).map(function (a) {
     var s = a.stop ? a.stop : a.moved ? "見せた後に名簿が変わったので、まだ書いていません：" + a.say.join("、") : a.did ? "反映しました" : a.n ? a.say.join("、") : "同じです";
@@ -4649,7 +4418,7 @@ function told(apps) {
 function show(wait, done) {
   var b = BOOT.roster, r = ROS.res, me = ROS.draft && ROS.draft !== "hw" ? ROS.draft : r && r.me, h = "", todo = r ? r.apps.filter(function (a) { return a.n && !a.stop; }) : [];
   $("rosnow").textContent = b ? (b.old ? "昨年度の名簿（" + b.grade + "年" + b.cls + "組）のままです。今年度の名簿を貼ってください" : b.grade + "年" + b.cls + "組　" + b.n + "人（" + b.at.slice(5).split("-").map(Number).join("/") + " に貼った名簿）") : ROS.draft ? "まだ反映していません" : "まだ貼っていません";
-  lifts(); if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false; /* 先生が開いた欄は、読み込みが終わっても閉じない */
+  lifts(); if (ROS.err || !b || b.old || (ROS.draft && !r)) $("rosin").open = true; else if (done) $("rosin").open = false;
   if (ROS.err) h += '<p class="bad" role="alert">' + esc(ROS.err) + "</p>";
   if (b && b.old && r && !ROS.draft && !ROS.sets) h += '<h3>今年度の名簿に替える</h3><ul class="ros"><li class="todo"><b>校務盤</b><span>校務システムの全校の名簿を、下の枠に貼る<small>これ1回で、前の年度の控えを作ってから、全部のアプリが今年度に替わります。何をするかは、反映する前に出ます</small></span></li></ul>';
   if (ROS.sets) h += '<p>何組の名簿を使いますか</p><p class="fld">' + ROS.sets.map(function (s, i) { return '<button type="button" data-set="' + i + '">' + (s.grade ? s.grade + "年" : "") + (s.cls ? s.cls + "組" : "組なし") + "（" + s.rows.length + "人）</button>"; }).join("") + "</p>";
@@ -4671,7 +4440,7 @@ function show(wait, done) {
   $("rosdel").hidden = !b; $("rosone").hidden = !(b && !b.old && r && r.me && !ROS.draft); if (!$("rosone").hidden && !ONE.busy) one();
 }
 $("rospaste").addEventListener("input", function () {
-  var t = this.value; this.value = ""; if (!t.trim()) return; /* 配慮の程度など、要らない列を画面に残さない */
+  var t = this.value; this.value = ""; if (!t.trim()) return;
   var r = HubPaste.read(t); ROS.turn++; ROS.busy = false; ROS.res = null; ROS.draft = null; ROS.sets = null; ROS.err = r.err;
   if (r.sets.length > 1) ROS.sets = r.sets; else if (r.sets.length) return took2(r.sets[0]);
   show();
@@ -4695,7 +4464,6 @@ $("ros").addEventListener("click", function (e) {
   }
 });
 
-/* 転入・転出を1人だけ入れる。児童と日付を選ぶ → アプリごとに何が変わるかを見る → 入れる。取り消しも同じ道を通る */
 var ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" };
 var ONESAY = { out: "転出を入れました", in: "転入を入れました", unout: "転出を取り消しました", unin: "転入を取り消しました" };
 function md(d) { return d.slice(5).split("-").map(Number).join("/"); }
@@ -4719,7 +4487,7 @@ function oneAsk(x, sig) {
   call("apiRosterMove", [x, sig], function (r) {
     ONE.busy = false; if (r.boot) BOOT = r.boot; if (my !== ROS.turn || !ROS.res) return;
     ONE.res = r;
-    if (sig) { ONE.x = null; ONE.done = r.apps.some(function (a) { return a.stop || a.moved; }) ? "入れられなかったアプリがあります。わけを上に出しています" : ONESAY[x.kind]; rebuild(); fly(true); ask(null, null); return; } /* 名簿の側も、いまの中身とくらべ直す */
+    if (sig) { ONE.x = null; ONE.done = r.apps.some(function (a) { return a.stop || a.moved; }) ? "入れられなかったアプリがあります。わけを上に出しています" : ONESAY[x.kind]; rebuild(); fly(true); ask(null, null); return; }
     one();
   }, function (t) { ONE.busy = false; ONE.err = t; if (my === ROS.turn && ROS.res) one(); });
 }
@@ -4730,7 +4498,7 @@ function oneForm() {
 $("oneout").addEventListener("submit", function (e) {
   e.preventDefault(); e.stopPropagation(); oneAsk(oneForm(), null);
 });
-$("oneout").addEventListener("input", function (e) { if (e.target.form && ONE.res) { ONE.res = null; ONE.done = ""; var a = $("oneout").querySelector("[data-onego]"); if (a) a.disabled = true; } }); /* 直したら、確かめ直すまで入れられない */
+$("oneout").addEventListener("input", function (e) { if (e.target.form && ONE.res) { ONE.res = null; ONE.done = ""; var a = $("oneout").querySelector("[data-onego]"); if (a) a.disabled = true; } });
 $("oneout").addEventListener("click", function (e) {
   var b = e.target.closest("button"), d = b && b.dataset; if (!b || ONE.busy) return;
   if (d.one) { ONE.kind = d.one; ONE.x = ONE.res = null; ONE.err = ONE.done = ""; one(); }
@@ -4738,7 +4506,6 @@ $("oneout").addEventListener("click", function (e) {
   else if (d.oneno) { ONE.res = ONE.x = null; one(); }
   else if (d.onego && ONE.res) { var sig = {}; ONE.res.apps.forEach(function (a) { if (a.n && !a.stop) sig[a.id] = a.sig; }); oneAsk(ONE.x, sig); }
 });
-/* 年度替わりの前の点検（見るだけ） */
 $("yeargo").addEventListener("click", function () {
   var b = this; b.disabled = true; $("yearout").innerHTML = ""; busy($("yearsay"), "点検しています");
   call("apiYearCheck", [], function (r) {
@@ -4749,10 +4516,6 @@ $("yeargo").addEventListener("click", function () {
     }).join("") + '</ul><p class="sub">ここでは確かめられないこと：CSSでクラス替えを決定したか。ノート評価と人間関係分析のアプリに、新しい版を貼ったか</p>';
   }, function (t) { b.disabled = false; $("yearsay").textContent = t; });
 });
-/* ▲ src/roster.js ここまで ▲ */
-/* ▼ src/todo.js から。直すのは src のほう ▼ */
-/* ToDo：児童と教師の2ページ。本島の手前の小島から開く。ページの見出しは左右の背にあり、奥のページの背を押すと、さっと入れ替わる（児童はいつも左、教師は右）。
-   児童のページは、宿題チェックから自動で出る物と、手で足した物。教師のページは、手で足した物だけ */
 var DAY = null /* apiDay の返事 */, LEFT = null /* 残りの数 */, PAGE = "k", KIDS = null, WHEN = { k: "", t: "" }, readingDay = false,
   LATER = 0 /* 先の欠席を入れている番号 */, WEEKS = 4;
 var DOW = "日月火水木金土";
@@ -4761,7 +4524,6 @@ function mdw(d) { return md(d) + "（" + DOW[dayOf(d)] + "）"; }
 function dayOf(d) { return new Date(d + "T00:00:00Z").getUTCDay(); }
 function plus(d, n) { var t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 function bans(a) { return a.map(function (n) { return n + "番"; }).join("・"); }
-/* 〆切：[文, 急ぎ方（3＝過ぎた 2＝今日 1＝3日以内 0＝まだ先）, 並べる順] */
 function due(v) {
   if (!v) return ["", 0, "9"];
   var t = DAY.today, d = v[0] === "w" ? plus(t, +v[1] - (dayOf(t) || 7)) : v, n = Math.round((Date.parse(d) - Date.parse(t)) / 864e5);
@@ -4769,7 +4531,6 @@ function due(v) {
   return [n < 0 ? md(v) + " 超過" : !n ? "今日まで" : n === 1 ? "あすまで" : n <= 3 ? "あと" + n + "日" : mdw(v), n < 0 ? 3 : !n ? 2 : n <= 3 ? 1 : 0, v];
 }
 function away(n) { return (DAY.abs || []).indexOf(n) >= 0; }
-/* 1ページ分の行。c＝残りに数えるか */
 function lines(w) {
   var out = [], dated = [], t = DAY.todo;
   if (w === "k") {
@@ -4790,13 +4551,10 @@ function lines(w) {
     var d = due(x.due), rest = x.no && away(x.no);
     dated.push({ at: 'data-todo="' + x.id + '"', id: x.id, box: 1, done: !!x.done, off: rest, t: (x.no ? x.no + "番　" : "") + x.t, s: rest && !x.done ? "休みのため、登校した日に上がります" : "", e: d[0], now: rest ? 0 : d[1], by: d[2], c: 1 });
   });
-  /* 〆切の近い順。同じ日・〆切なしは、入れた順 */
   return out.concat(dated.map(function (x, i) { x.i = i; return x; }).sort(function (a, b) { return a.by < b.by ? -1 : a.by > b.by ? 1 : a.i - b.i; }));
 }
 function few(a) { return a.length > 5 ? a.length + "人" : a.join("・") + "番"; }
-/* 欠席を入れる画面。宿題チェックが未登録の時は、わけの書いてある児童のページ */
 function absent() { todo("k", !!(DAY && DAY.sheet)); aside("abs"); }
-/* 残りの数と、急ぎの数 { n3 過ぎた, n2 今日, n1 3日以内 } */
 var URG = { k: {}, t: {} };
 function counts() {
   if (!DAY) return;
@@ -4806,11 +4564,9 @@ function counts() {
     LEFT[w] = v.length; URG[w] = { n3: n(3), n2: n(2), n1: n(1) };
   });
 }
-function pressing(w) { return (URG[w].n3 || 0) + (URG[w].n2 || 0); } /* 今日までに要る物 */
-/* 急ぎの札 [文, 急ぎ方]。超過と本日は別々の札にする */
+function pressing(w) { return (URG[w].n3 || 0) + (URG[w].n2 || 0); }
 function urgs(w) { var u = URG[w]; return pressing(w) ? [u.n3 ? ["超過 " + u.n3, 3] : 0, u.n2 ? ["本日 " + u.n2, 2] : 0].filter(Boolean) : u.n1 ? [["3日以内 " + u.n1, 1]] : []; }
 function urgSay(w) { return urgs(w).map(function (x) { return x[0]; }).join("・"); }
-/* 様子を取り込んで、描き直す */
 function dayTook(d) {
   DAY = d; counts(); lifts();
   Object.keys(LINKS).forEach(function (i) { if (LINKS[i].day) LINKS[i].st = dayState(LINKS[i]).st; });
@@ -4822,7 +4578,7 @@ function dayRead() {
   call("apiDay", [], function (d) { readingDay = false; dayTook(d); }, function (t) { readingDay = false; if (!$("todo").hidden) say(t); });
 }
 function dayState(l) {
-  var src = l.a === "abs" || l.a === "tt" ? "hw" : l.a; /* 欠席と登校日は、宿題チェックのシートに置く */
+  var src = l.a === "abs" || l.a === "tt" ? "hw" : l.a;
   if (!(BOOT.apps[src] || {}).sheet && !(NODES[src] || {}).sheet) return { how: "auto", st: "none", why: (NODES[src] ? name(src) : "宿題チェック") + "の、記録のスプレッドシートのURLが未登録です" };
   if (l.b === "tt") return { how: "auto", st: BOOT.tt ? "done" : "none", why: BOOT.tt ? "" : "時間割がまだです" };
   if (l.b === "hw") return { how: "auto", st: DAY && !DAY.err ? "done" : "none", why: "" };
@@ -4855,13 +4611,11 @@ function absDraw() {
   if (LATER) { laterDraw(); return; }
   if (KIDS && !$("pick").hidden) [].forEach.call($("kids").children, function (b) { var on = away(+b.dataset.kid); b.setAttribute("aria-pressed", on); b.querySelector("i").textContent = on ? "休" : ""; b.querySelector("small").textContent = l[b.dataset.kid] ? spans(l[b.dataset.kid]).replace(/・.*/, " ほか") : ""; });
 }
-/* 続いた日をまとめる（土日はとばす）：5/13〜5/15・5/20 */
 function spans(a) {
   var out = [];
   a.forEach(function (d) { var s = out[out.length - 1], n = s && plus(s[1], dayOf(s[1]) === 5 ? 3 : 1); if (s && n === d) s[1] = d; else out.push([d, d]); });
   return out.map(function (s) { return md(s[0]) + (s[0] === s[1] ? "" : "〜" + md(s[1])); }).join("・");
 }
-/* 先の欠席：番号を長押しすると、その児童の先の日が週ごとに並ぶ。押した日が休みになる */
 function later(n) { LATER = n; mark($("pick"), $("pickT"), ""); WEEKS = 4; $("pickT").textContent = n + "番 " + (KIDS.filter(function (x) { return x[0] === n; })[0] || ["", ""])[1] + "　先の欠席"; $("pickx").textContent = "番号へ戻る"; $("pickS").textContent = "押した日が欠席。左の「週」で、その週をまとめて"; laterDraw(); $("pickx").focus({ preventScroll: true }); }
 function laterDraw() {
   var t = DAY.today, m = plus(t, -((dayOf(t) + 6) % 7)), h = "", has = DAY.later[LATER] || [], a = document.activeElement, key = a && a.dataset.plan;
@@ -4876,8 +4630,7 @@ function laterDraw() {
 }
 function laterEnd() { LATER = 0; pickHead(); $("kids").className = ""; kidsDraw(); }
 function pickHead() { $("pickT").textContent = (DAY ? mdw(DAY.today) : "きょう") + "の欠席"; $("pickx").textContent = "閉じる"; $("pickS").textContent = "押すと欠席。長押しで、先の日の欠席"; mark($("pick"), $("pickT"), ABSUP ? "きょうの分を確かめる" : ""); }
-/* 小さなノードが持ち上がった原因の操作を、開いた画面でも目立たせる。box＝色を付ける所、at＝わけの文を足す所、say＝わけ（無ければ消す） */
-var ABSUP = false; /* 欠席の格子を、持ち上がっている時に開いた */
+var ABSUP = false;
 function mark(box, at, say) {
   box.classList.toggle("lifts", !!say); var b = at.querySelector(".why");
   if (!say) { if (b) b.remove(); return; }
@@ -4888,12 +4641,10 @@ function lifts() {
   mark($("rosin"), $("rosin").firstChild, BOOT.roster && BOOT.roster.old ? "昨年度のまま" : "");
 }
 function kidsDraw() { $("kids").innerHTML = KIDS.map(function (x) { return '<button type="button" data-kid="' + x[0] + '"><b>' + x[0] + "</b><span>" + esc(x[1]) + "<small></small></span><i></i></button>"; }).join(""); absDraw(); }
-/* 入力欄。児童のページでは、番号で始めるとその児童に付く */
 function typed(w) {
   var v = $("tx" + w).value.replace(/^\s+/, ""), m = w === "k" && /^([0-9０-９]{1,2})(?:\s*番\s*|[\s　]+)(\S.*)$/.exec(v), n = m ? +m[1].normalize("NFKC") : 0;
   return n ? { no: n, t: m[2].trim() } : { no: 0, t: v.trim() };
 }
-/* 〆切の欄。足す欄の下にいつも見えている。行の〆切の札を押すと、同じ欄がその行のすぐ下に開き、押すとすぐ変わる（EDIT）。欄の名前：k・t＝足す欄、e＝行の下 */
 var EDIT = null, WIDE = { k: "", t: "", e: "" } /* 日・曜日を選んでいる途中 */;
 function item(id) { return DAY && DAY.todo.list.filter(function (x) { return String(x.id) === String(id); })[0]; }
 function editing2(id) { return !!EDIT && !!id && String(EDIT.id) === String(id); }
@@ -4912,24 +4663,21 @@ function formDraw(w) {
   box.innerHTML = "<b>" + CAL + "〆切</b>" + whenHtml(w, WHEN[w]);
   if (key !== false && key != null) { var b = box.querySelector('[data-when="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
 }
-/* 行の下の欄を開く・閉じる */
 function dueEdit(x) {
   var was = EDIT; EDIT = x; WIDE.e = ""; if (was && (!x || was.w !== x.w)) pageDraw(was.w); if (x) pageDraw(x.w);
   var b = x ? whenBox("e").querySelector("[aria-pressed=true]") : was && document.querySelector('[data-due="' + was.id + '"]'); if (b) b.focus({ preventScroll: true });
   if (x) whenBox("e").scrollIntoView({ block: "nearest" });
 }
-/* 〆切を決める。行の下の欄なら、その ToDo へすぐ保存する。足す欄なら、次に足す ToDo に付ける */
 function setDue(p, v) {
   WIDE[p] = ""; if (p !== "e") { WHEN[p] = v; formDraw(p); return; }
   var o = EDIT && item(EDIT.id); if (!o) { EDIT = null; return; }
   var had = o.due || "", id = o.id; o.due = v; dueEdit(null); dayTook(DAY);
-  var b = document.querySelector('[data-due="' + id + '"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); } /* 並びが変わっても、見失わない */
+  var b = document.querySelector('[data-due="' + id + '"]'); if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); }
   if (had !== v) send("apiTodo", [{ id: id, due: v }], function () { var x = item(id); if (x) x.due = had; });
 }
 var sayT;
 function say(t) { $("tsay").textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(function () { $("tsay").textContent = ""; }, 6000); }
 
-/* 奥のページを前へ出す。前へ出る方が、自分の側から滑り込む */
 function turn(w, quiet) {
   var was = PAGE; PAGE = w;
   ["k", "t"].forEach(function (x) { var on = x === w; $("pg" + x).classList.toggle("on", on); $("pg" + x).querySelector(".bd").inert = !on; $("sp" + x).setAttribute("aria-selected", on); $("sp" + x).tabIndex = on ? 0 : -1; });
@@ -4937,7 +4685,7 @@ function turn(w, quiet) {
   $("pg" + w).animate([{ transform: w === "k" ? "translate(-56px,-24px)" : "translate(56px,24px)", opacity: 0.35 }, { transform: "none", opacity: 1 }], { duration: 190, easing: "cubic-bezier(.2,.8,.3,1)" });
   $("pg" + was).animate([{ transform: "none", opacity: 1 }, { transform: "scale(.985)", opacity: 0.75 }, { transform: "none", opacity: 1 }], { duration: 190 });
 }
-var QUICK = false; /* 盤の「欠席」から番号の格子だけを開いた時。閉じたら、そのまま盤へ戻る */
+var QUICK = false;
 function todo(w, abs) {
   EDIT = null; WIDE = { k: "", t: "", e: "" };
   if (!w) { QUICK = false; if ($("todo").hidden) return; $("todo").hidden = true; pick(false); lit = null; aside(""); render(); go(); $("cfg").focus({ preventScroll: true }); return; }
@@ -4948,8 +4696,7 @@ function todo(w, abs) {
   QUICK = !!abs; if (abs) pick(true); else $("sp" + w).focus({ preventScroll: true });
   if (!DAY || Date.now() - readAt > 20000) dayRead();
 }
-/* 欠席を入れる格子。名字は、開いている間だけ画面に置く */
-var SEEN = ""; /* 番号の格子を開いた日 */
+var SEEN = "";
 function pick(v) {
   $("pick").hidden = !v; $("todo").classList.toggle("picking", v);
   LATER = 0; $("kids").className = "";
@@ -4959,10 +4706,9 @@ function pick(v) {
   call("apiKids", [], function (r) {
     if ($("pick").hidden) return; KIDS = r;
     kidsDraw();
-    if (DAY && SEEN !== DAY.today) { SEEN = DAY.today; if (!DAY.seen) { DAY.seen = true; go(); call("apiSeen", [], function () {}, function () {}); } } /* 覚えられなくても、次に開いた時にまた上がるだけ */
+    if (DAY && SEEN !== DAY.today) { SEEN = DAY.today; if (!DAY.seen) { DAY.seen = true; go(); call("apiSeen", [], function () {}, function () {}); } }
   }, function (t) { if ($("pick").hidden) return; $("kids").innerHTML = "<p></p>"; $("kids").firstChild.textContent = t; });
 }
-/* 先に画面を変え、書けなかった時は戻して、わけを出す。つづけて押した分は順に送る */
 var LINE = [];
 function send(fn, args, undo) { LINE.push([fn, args, undo]); if (LINE.length === 1) next(); }
 function next() {
@@ -4978,7 +4724,7 @@ function sendAdd(w) {
   var v = typed(w), at = WHEN[w]; if (!v.t || !DAY) return;
   var tmp = { id: "tmp" + Date.now(), w: w, no: v.no, t: v.t, due: at }; DAY.todo.list.push(tmp);
   $("tx" + w).value = ""; WHEN[w] = WIDE[w] = ""; dayTook(DAY); formDraw(w); $("tx" + w).focus();
-  var nw = $("pg" + w).querySelector('[data-todo="' + tmp.id + '"]'); if (nw) nw.scrollIntoView({ block: "nearest" }); /* 〆切の順の所に入る */
+  var nw = $("pg" + w).querySelector('[data-todo="' + tmp.id + '"]'); if (nw) nw.scrollIntoView({ block: "nearest" });
   send("apiTodo", [{ add: { w: w, no: v.no, t: v.t, due: at } }], function () { DAY.todo.list = DAY.todo.list.filter(function (o) { return o !== tmp; }); if (!$("tx" + w).value) $("tx" + w).value = (v.no ? v.no + "番 " : "") + v.t; formDraw(w); });
 }
 $("todo").addEventListener("click", function (e) {
@@ -4999,7 +4745,7 @@ $("todo").addEventListener("click", function (e) {
   else if (d.edit) { todo(""); manage(true, d.edit); }
   else if (d.jump) visit(d.jump, "");
   else if (d.kid) {
-    if (held) { held = false; return; } /* 長押しで開いた後の、指を離した分 */
+    if (held) { held = false; return; }
     if (!DAY || !DAY.abs) return;
     var n = +d.kid, on = !away(n);
     DAY.abs = on ? DAY.abs.concat(n).sort(function (x, y) { return x - y; }) : DAY.abs.filter(function (x) { return x !== n; });
@@ -5011,7 +4757,7 @@ $("todo").addEventListener("click", function (e) {
     send("apiTodo", [{ ret: +d.ret, done: !was }], function () { if (was) DAY.todo.ret[k] = 1; else delete DAY.todo.ret[k]; });
   }
   else if (d.todo || d.drop) {
-    var id = d.todo || d.drop, o = DAY.todo.list.filter(function (x) { return String(x.id) === id; })[0], all = DAY.todo.list; if (!o || /^tmp/.test(id)) return; /* まだ保存中の物 */
+    var id = d.todo || d.drop, o = DAY.todo.list.filter(function (x) { return String(x.id) === id; })[0], all = DAY.todo.list; if (!o || /^tmp/.test(id)) return;
     if (d.drop) { DAY.todo.list = all.filter(function (x) { return x !== o; }); dayTook(DAY); send("apiTodo", [{ id: o.id, drop: 1 }], function () { DAY.todo.list = all; }); }
     else { var had = o.done; if (had) delete o.done; else o.done = DAY.today; dayTook(DAY); send("apiTodo", [{ id: o.id, done: !had }], function () { if (had) o.done = had; else delete o.done; }); }
   }
@@ -5028,7 +4774,6 @@ $("todo").addEventListener("submit", function (e) { e.preventDefault(); sendAdd(
 $("todo").addEventListener("keydown", function (e) {
   if (/^Arrow(Left|Right)$/.test(e.key) && e.target.dataset && e.target.dataset.sp) { var w = e.key === "ArrowLeft" ? "k" : "t"; turn(w); $("sp" + w).focus({ preventScroll: true }); }
 });
-/* 番号の長押し（0.5秒）・右クリック・Shift＋F10 で、先の欠席 */
 var holdT = 0, held = false;
 function holdOff() { clearTimeout(holdT); [].forEach.call(document.querySelectorAll("#kids .hold"), function (x) { x.classList.remove("hold"); }); }
 $("kids").addEventListener("pointerdown", function (e) { var b = e.target.closest("[data-kid]"); held = false; if (!b || e.button || !DAY || !DAY.later) return; b.classList.add("hold"); holdT = setTimeout(function () { holdOff(); held = true; later(+b.dataset.kid); }, 500); });
@@ -5036,23 +4781,15 @@ $("kids").addEventListener("pointerdown", function (e) { var b = e.target.closes
 $("kids").addEventListener("pointermove", function (e) { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 12) holdOff(); });
 $("kids").addEventListener("contextmenu", function (e) { var b = e.target.closest("[data-kid]"); if (b || held || LATER) e.preventDefault(); if (!b || !DAY || !DAY.later) return; holdOff(); if (!LATER) later(+b.dataset.kid); });
 document.addEventListener("pointerdown", function () { held = false; }, true);
-document.addEventListener("click", function (e) { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true); /* 長押しで画面が替わった後、離した所の物を押さない */
-/* 指で横に払っても入れ替わる */
+document.addEventListener("click", function (e) { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 var swipe = null;
 $("deck").addEventListener("pointerdown", function (e) { swipe = e.pointerType === "touch" ? [e.clientX, e.clientY] : null; });
 $("deck").addEventListener("pointerup", function (e) { if (!swipe || !$("pick").hidden) return; var x = e.clientX - swipe[0], y = e.clientY - swipe[1]; swipe = null; if (Math.abs(x) > 70 && Math.abs(x) > 2 * Math.abs(y)) turn(x > 0 ? "k" : "t"); });
-/* ▲ src/todo.js ここまで ▲ */
-/* ▼ src/table.js から。直すのは src のほう ▼ */
-/* 時間割と、次の登校日の連絡帳。時間割は、週案の「時数集計表へコピー」→「5日まとめてコピー」を貼って覚える。
-   連絡帳は、時間割・宿題チェックの宿題と範囲・提出物の締切・書き足しから作る。紙の形と読みがなは、週案の「連絡帳用（A4横）」にそろえる */
 var HubTable = (function () {
-  /* 「5日まとめてコピー」の列（週案 src/js/store.js の tally.cols）。朝・1〜6校時。中休みと昼休みは使わない */
   var COLS = [0, 2, 4, 7, 9, 12, 14], DAYS = "月火水木金";
   function half(s) { return String(s == null ? "" : s).normalize("NFKC").trim(); }
-  /* 返す：{ sets:[ 5日×7コマ ], row, err }。sets は貼った表の上からの組の順 */
   function read(text) {
     var v = String(text).replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n").map(function (l) { return l.split("\t").map(half); });
-    /* 曜日が見出しに並ぶ表（表計算に作った時間割など） */
     for (var i = 0; i < Math.min(6, v.length); i++) {
       var at = {}; v[i].forEach(function (c, j) { var m = /^([月火水木金])(曜日?)?$/.exec(c) || /[（(]([月火水木金])[）)]$/.exec(c); if (m && at[m[1]] === undefined) at[m[1]] = j; });
       if (Object.keys(at).length < 4) continue;
@@ -5072,37 +4809,29 @@ var HubTable = (function () {
   }
   return { read: read };
 })();
-/* 1文字コマの読み（週案 src/js/renraku.js の REN_CHAR と同じ。無い字にはふらない） */
 var YOMI = { 国: "こく", 社: "しゃ", 算: "さん", 理: "り", 生: "せい", 音: "おん", 図: "ず", 家: "か", 体: "たい", 道: "どう", 外: "がい", 英: "えい", 総: "そう", 学: "がっ", 特: "とく", 漢: "かん", 書: "しょ", 読: "どく", 行: "ぎょう", 委: "い" },
   WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 体操服: "たいそうふく", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
   YOBI = { 月: "げつ", 火: "か", 水: "すい", 木: "もく", 金: "きん", 土: "ど", 日: "にち" },
-  /* 読みをふる字が、何年で習う字か（学年別漢字配当表。7＝小学校では習わない）。ここに無い字は、いつもふる */
   NEN = {}, NENS = ["", "生音学字日金月火水木土", "国社算理図家体外道書読行計語数科会記自番回時間", "漢委談集服宿題持物", "英特希望", "総", "割操", "懇"];
 NENS.forEach(function (s, n) { s.split("").forEach(function (c) { NEN[c] = n; }); });
 function nearWeek(t, w) { var a = Object.keys(t.weeks).sort(); return a.filter(function (k) { return k <= w; }).pop() || a[0]; }
 var NOTE = null, TT = { sets: null, row: 0, week: "", err: "" }, noteTurn = 0, moreT = 0;
 function monOf(d) { return plus(d, -((dayOf(d) + 6) % 7)); }
-/* その日の時間割。無い週は、その前のいちばん近い週（無ければ、後のいちばん近い週）の同じ曜日で代える */
 function ttOn(d, n) {
   n = n || NOTE; var t = n && n.tt, i = (dayOf(d) + 6) % 7, w = monOf(d); if (!t || i > 4) return null;
   var k = t.weeks[w] ? w : nearWeek(t, w); return k ? { at: k, same: k === w, row: t.weeks[k][i] } : null;
 }
-/* 読みがなは、担当の学年でまだ習い終えていない字（その学年で習う字から上）を含む語にだけ付ける。学年が分からない時は、全部に付ける */
 function hard(t) { var g = NOTE && NOTE.grade; return !g || t.split("").some(function (c) { return !(NEN[c] < g); }); }
 function rb(t, y) { return y && hard(t) ? "<ruby>" + esc(t) + "<rt>" + esc(y) + "</rt></ruby>" : esc(t); }
-/* 「下じき（したじき）」と書いた読みと、よく出る語の読みをふる。数字は縦に起こす */
-/* ページは語を書かず、数字を正方形で囲む：「24〜25ページ」→ 〔24〕〜〔25〕（ruby が四角にする） */
 function boxed(s) { return s.replace(/(\d+)(?:〜(\d+))?ページ/g, function (m, a, b) { return "〔" + a + "〕" + (b ? "〜〔" + b + "〕" : ""); }); }
-/* 宿題の問題番号は丸数字：「1〜10番」→ ①〜⑩。丸数字の無い51からは、そのまま */
 function circ(n) { return n < 1 || n > 50 ? "" : String.fromCharCode(n <= 20 ? 0x245f + +n : n <= 35 ? 0x3250 + n - 20 : 0x32b0 + n - 35); }
 function rounded(s) { return s.replace(/(\d+)(?:\s*[〜～~－-]\s*(\d+))?番/g, function (m, a, b) { a = circ(+a); b = b && circ(+b); return !a || b === "" ? m : a + (b ? "〜" + b : ""); }); }
 function ruby(s) {
   return String(s).split(/([一-龠々]+（[ぁ-んー]+）)/).map(function (p) {
-    var m = /^([一-龠々]+)（([ぁ-んー]+)）$/.exec(p); if (m) return "<ruby>" + esc(m[1]) + "<rt>" + esc(m[2]) + "</rt></ruby>"; /* 先生が書いた読みは、学年によらず付ける */
+    var m = /^([一-龠々]+)（([ぁ-んー]+)）$/.exec(p); if (m) return "<ruby>" + esc(m[1]) + "<rt>" + esc(m[2]) + "</rt></ruby>";
     return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq"><span class="tcy">' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
-/* その日に体育があれば、持ち物に体操服を出す。その日だけ消せる（more.gym === 0）。書き足しに体操服があれば、二重に出さない */
 function gymDay(n) { n = n || NOTE; var t = ttOn(n.date, n); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
 function noteLines(n) {
   n = n || NOTE;
@@ -5116,7 +4845,6 @@ function noteHtml() {
     box(rb("時間割", "じかんわり"), t ? [t.row.slice(1).join("").length ? t.row.slice(1).map(function (c) { return "<span>" + (c ? (c.length === 1 ? rb(c, YOMI[c]) : ruby(c)) : "　") + "</span>"; }).join("") : "　"] : [], "tt") +
     box(rb("宿題", "しゅくだい"), l.hw.map(ruby)) + box(rb("持", "も") + "ち" + rb("物", "もの"), l.it.map(ruby)) + "</div></div>";
 }
-/* 字の大きさは --z で決め、入りきらない時だけ縮める（fit） */
 var SHEET_CSS = '.paper{container-type:inline-size}.sheet{--z:1;--e:calc(1cqw*var(--z));width:100%;aspect-ratio:297/210;background:#fff;color:#1a1a1a;writing-mode:vertical-rl;display:flex;flex-direction:column;gap:calc(2.4*var(--e));padding:4cqw;overflow:hidden;box-sizing:border-box;font-family:"BIZ UDPGothic","Yu Gothic","Hiragino Sans","IPAGothic","Noto Sans CJK JP",sans-serif}' +
   ".sheet *{margin:0;font-weight:400}.sheet .date{font-size:calc(5.6*var(--e));line-height:1.6}.sheet section{display:flex;flex-direction:column}.sheet h3{font-size:calc(3.2*var(--e));line-height:1.7;font-weight:700}.sheet p{font-size:calc(4*var(--e));line-height:1.75;white-space:nowrap}.sheet .tt p{font-size:calc(5.4*var(--e))}.sheet .tt span{display:inline-block;margin-inline-end:.4em}.sheet rt{font-size:.42em}.tcy{text-combine-upright:all}.sq{display:inline-block;inline-size:1.36em;block-size:1.36em;line-height:1.28em;box-sizing:border-box;border:.07em solid;text-align:center;margin-block:0;margin-inline:.12em;vertical-align:middle}.md{display:inline-block;writing-mode:horizontal-tb;font-size:.8em;line-height:1.2}";
 function fit(box) { var s = box.querySelector(".sheet"), z = 1; while (z > 0.3 && (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1)) { z -= 0.04; s.style.setProperty("--z", z); } }
@@ -5147,14 +4875,13 @@ function noteKeep(now) {
   moreT = setTimeout(function () { moreT = 0; call("apiNoteSave", [d, m], function () { $("ntsay").textContent = "保存しました"; dayRead(); }, function (t) { $("ntsay").textContent = "保存できませんでした：" + t; }); }, now ? 0 : 700);
 }
 function noteMove(n) { if (!NOTE) return; if (moreT) noteKeep(true); var d = plus(NOTE.date, n); if (d >= NOTE.today) noteAsk(d, n); }
-function table(v, kept) { /* kept＝画面の外を押して閉じた。まだ覚えていない時間割は、次に開くまで残す */
+function table(v, kept) {
   if (!v) { if ($("tt").hidden) return; if (moreT) noteKeep(true); $("tt").hidden = true; aside(""); if (kept) return; TTU = null; TT = { sets: null, row: 0, week: "", err: "" }; $("ttpaste").value = ""; $("ttpre").textContent = ""; return; }
   panel(false); manage(false); roster(false); if (!$("todo").hidden) todo("");
   $("tt").hidden = false; $("ntsay").textContent = ""; $("ttx").focus({ preventScroll: true }); aside("tt"); noteAsk("");
 }
-/* 登校日の暦。日を押すと、登校と休みが替わる。覚えるのは、土日・祝日・長い休みとちがう日だけ（on・off） */
 var CALM = "", calT = 0, calWas = null;
-function calWhy(d, ex) { /* 休みのわけ。登校日なら ""。ex が真なら、その日だけの例外を見ない */
+function calWhy(d, ex) {
   var c = NOTE.cal, m = d.slice(5), w = dayOf(d);
   if (!ex) { if (c.on.indexOf(d) >= 0) return ""; if (c.off.indexOf(d) >= 0) return "休み"; }
   if (w % 6 === 0) return "休み";
@@ -5172,7 +4899,6 @@ function calDraw() {
   $("calg").innerHTML = h; $("calym").textContent = +CALM.slice(0, 4) + "年" + +CALM.slice(5) + "月"; $("calprev").disabled = CALM <= NOTE.today.slice(0, 7); $("calnext").disabled = CALM >= plus(NOTE.today, 365).slice(0, 7);
   if (key) { var b = $("calg").querySelector('[data-cal="' + key + '"]'); if (b) b.focus({ preventScroll: true }); }
   if (!a || !$("calbrk").contains(a)) $("calbrk").innerHTML = NOTE.cal.breaks.map(function (b, i) {
-    /* 毎年くり返す月日。欄の年は、次に来る休みの年 */
     var y = +NOTE.today.slice(0, 4), t = NOTE.today.slice(5), e = b[1] && b[2] ? (b[1] <= b[2] ? (b[2] < t ? y + 1 : y) : b[2] < t ? y + 1 : y) : 0, s = e && b[1] > b[2] ? e - 1 : e;
     return '<div class="brk"><b>' + b[0] + '</b><input type="date" data-brk="' + i + '" data-e="1" aria-label="' + b[0] + 'のはじめ" value="' + (e ? s + "-" + b[1] : "") + '"><span>〜</span><input type="date" data-brk="' + i + '" data-e="2" aria-label="' + b[0] + 'のおわり" value="' + (e ? e + "-" + b[2] : "") + '"></div>';
   }).join("");
@@ -5183,7 +4909,7 @@ function calKeep() {
     calT = 0; var sent = JSON.stringify(NOTE.cal);
     call("apiCalSave", [NOTE.cal], function (d) {
       dayTook(d); if (calT || JSON.stringify(NOTE.cal) !== sent) return; calWas = null; $("calsay").textContent = "保存しました";
-      if (!$("tt").hidden) { if (moreT) noteKeep(true); noteAsk(""); } /* 休みになった日の連絡帳を出したままにしない */
+      if (!$("tt").hidden) { if (moreT) noteKeep(true); noteAsk(""); }
     }, function (t) { if (calT) return; if (calWas) NOTE.cal = JSON.parse(calWas); calWas = null; calDraw(); $("calsay").textContent = "保存できませんでした：" + t; });
   }, 700);
 }
@@ -5191,7 +4917,7 @@ function calEdit(f) { if (!calWas) calWas = JSON.stringify(NOTE.cal); f(NOTE.cal
 function calTap(d) {
   calEdit(function (c) {
     var open = !calWhy(d), no = function (x) { return x !== d; }; c.on = c.on.filter(no); c.off = c.off.filter(no);
-    if (open === !calWhy(d)) (open ? c.off : c.on).push(d); /* 例外を外すだけで替われば、足さない */
+    if (open === !calWhy(d)) (open ? c.off : c.on).push(d);
   });
 }
 $("calbrk").addEventListener("change", function (e) {
@@ -5199,22 +4925,18 @@ $("calbrk").addEventListener("change", function (e) {
   if (!v[0] !== !v[1]) { $("calsay").textContent = "はじめとおわりの両方を入れてください"; return; }
   calEdit(function (c) { c.breaks[i] = [c.breaks[i][0], v[0], v[1]]; });
 });
-/* 5日×校時の表 */
 function grid5(rows, mon) {
   return '<table><thead><tr><th></th>' + [0, 1, 2, 3, 4].map(function (i) { return "<th>" + (mon ? md(plus(mon, i)) : "") + "<br>" + "月火水木金"[i] + "</th>"; }).join("") + "</tr></thead><tbody>" + ["朝", 1, 2, 3, 4, 5, 6].map(function (h, j) { return "<tr><th>" + h + "</th>" + rows.map(function (r) { return "<td>" + esc(r[j]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
 }
-/* 時間割を貼れる週：今週から半年先まで。登校日の無い週はとばす */
 function ttWeeks() {
   var a = [], m = monOf(NOTE.today);
   for (var i = 0; i < 27; i++, m = plus(m, 7)) if ([0, 1, 2, 3, 4].some(function (d) { return !calWhy(plus(m, d)); })) a.push(m);
   return a.length ? a : [monOf(NOTE.today)];
 }
-/* 週を1つずつ送る。端では、その向きを押せない */
 function stepper(a, w, say) {
   var i = a.indexOf(w), b = function (k, t, n) { return '<button type="button" id="' + (k < i ? "ttwp" : "ttwn") + '" data-ttw="' + (a[k] || "") + '" aria-label="' + n + '"' + (a[k] ? "" : " disabled") + ">" + t + "</button>"; }, s = say(w);
   return '<div class="days wks">' + b(i - 1, "◀", "前の週") + '<b role="status">' + md(w) + "〜" + md(plus(w, 4)) + (s ? "<small>" + s + "</small>" : "") + "</b>" + b(i + 1, "▶", "次の週") + "</div>";
 }
-/* 時間割の週を、覚える・消す。直前の1回だけ、押す前の中身に戻せる（TTU。画面を閉じるまで） */
 var TTU = null;
 function ttPut(b, w, rows, row, say, undo) {
   var was = NOTE.tt && NOTE.tt.weeks[w] || null; if (b.disabled) return; b.disabled = true; busy(b, "保存中");
@@ -5223,12 +4945,10 @@ function ttPut(b, w, rows, row, say, undo) {
     noteDraw(true); $("ntsay").textContent = say; rebuild(); dayRead();
   }, function (t) { TT = { sets: null, row: 0, week: w, err: t }; ttDraw(); TT.err = ""; });
 }
-/* 次に貼る週：まだ貼っていない、いちばん近い週（木・金と週末は、次の週から） */
 function ttNext() {
   var t = NOTE.tt, ws = ttWeeks(), from = plus(monOf(NOTE.today), dayOf(NOTE.today) >= 4 || dayOf(NOTE.today) === 0 ? 7 : 0), can = ws.filter(function (w) { return w >= from; });
   return can.filter(function (w) { return !t || !t.weeks[w]; })[0] || can[0] || ws[0];
 }
-/* ◀▶ は貼る前から、貼ってある週も、まだの週も送れる。出ている週＝貼ると入る週 */
 function ttDraw() {
   if (!NOTE) return;
   var t = NOTE.tt, h = "", ws = ttWeeks(), has = function (w) { return !!(t && t.weeks[w]); };
@@ -5248,7 +4968,6 @@ function ttDraw() {
 }
 $("ttpaste").addEventListener("input", function () {
   var text = this.value; this.value = ""; if (!text.trim() || !NOTE) return; var r = HubTable.read(text), t = NOTE.tt, c = BOOT.roster ? BOOT.roster.cls - 1 : 0;
-  /* 覚えた直後に続けて貼る時は、次の週へ進む。ほかは、出ている週に入れる（過ぎた週には貼れない） */
   var w = TT.week && TT.week !== TT.saved && ttWeeks().indexOf(TT.week) >= 0 ? TT.week : ttNext();
   TT = { sets: r.err ? null : r.sets, err: r.err, row: 0, week: w };
   if (TT.sets) { var want = t ? t.row : c; TT.row = TT.sets[want] ? want : TT.sets.indexOf(TT.sets.filter(Boolean)[0]); }
@@ -5276,39 +4995,32 @@ $("tt").addEventListener("click", function (e) {
   else if (d.ttdel) ttPut(b, d.ttdel, null, 0, md(d.ttdel) + "の週の時間割を消しました");
   else if (b.id === "ttundo") ttPut(b, TTU.week, TTU.rows, TTU.row, md(TTU.week) + "の週を元に戻しました", true);
 });
-/* ▲ src/table.js ここまで ▲ */
-/* ▼ src/main.js から。直すのは src のほう ▼ */
-/* つなぎ役：サーバーとのやりとり・登録から図を作り直す・見た目の設定・押した時 */
-var HUB_WANT = 6; /* サーバー側（Code.gs の HUB_VER）と同じ数 */
+var HUB_WANT = 6;
 var BOOT = window.HUB_BOOT && typeof window.HUB_BOOT === "object" ? window.HUB_BOOT : { ver: 0, apps: {}, look: {} };
-/* 中に入っているアプリは、この校務盤のURLに ?app=記号 を付けて開く */
 HUB_CATALOG.apps.forEach(function (a) { if (a.page && BOOT.self) a.url = BOOT.self + "?app=" + a.page; });
-var MODEL = null, STATUS = {}, readAt = 0, reading = false, seen = ""; /* seen＝前に読んだ様子を出している間、その時刻 */
+var MODEL = null, STATUS = {}, readAt = 0, reading = false, seen = "";
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
 
-/* サーバーの関数を呼ぶ。名前の打ち間違いは、黙って止まらず画面に出す（読み込み係が、無い名前を断る） */
 function call(name, args, ok, ng) {
   var run = window.google && google.script && google.script.run;
   function bad(e) { var t = String((e && e.message) || e).replace(/^(Error|Exception):\s*/, ""); if (ng) ng(t); else toast(t); }
   if (!run) return bad("この画面は、Apps Scriptのウェブアプリとして開いてください");
   run = run.withSuccessHandler(ok).withFailureHandler(bad);
-  run.hubCall(BOOT.rel || "", name, args); /* 画面と同じ版のサーバー側で動かす（src/server/Loader.gs） */
+  run.hubCall(BOOT.rel || "", name, args);
 }
 
 function measure(l) {
   l.p = bend(l.raw, l.lane); l.len = [0]; l.L = 0;
   for (var j = 1; j < l.p.length; j++) { l.L += Math.hypot(l.p[j][0] - l.p[j - 1][0], l.p[j][1] - l.p[j - 1][1]); l.len.push(l.L); }
 }
-/* 名簿の線は、受け取るアプリの数だけの細い線を、すき間なく束ねて出し、1本ずつ分かれていく。
-   どの線が切れているかが、束の中でも分かる。曲がる側の線ほど外に並べるので、分かれる時に交わらない */
 var STRAND = 5.4, BANDS = [];
 function snap() {
   var all = Object.keys(LINKS).map(function (i) { return LINKS[i]; }).filter(function (l) { return !l.quiet; }), set;
   all.forEach(function (l) { l.lane = l.cut = l.gap = l.curl = 0; l.mark = null; l.lead = false; measure(l); });
   BANDS = []; var packs = {}; all.forEach(function (l) { if (l.pack && l.st !== "none") (packs[l.pack] = packs[l.pack] || []).push(l); });
   Object.keys(packs).forEach(function (k) {
-    var g = packs[k], back = k[0] === ">"; /* 行き先が同じ束は、行き先の側から見て並べ、最後に向きを戻す */
+    var g = packs[k], back = k[0] === ">";
     g.forEach(function (l) { l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; if (back) { l.raw = l.raw.slice().reverse(); measure(l); l.base = { p: l.p, len: l.len, L: l.L, raw: l.raw }; } });
     g.sort(function (a, b) { return turnAt(a.base, b.base) - turnAt(b.base, a.base) || (a.b + a.a < b.b + b.a ? -1 : 1); });
     g.forEach(function (l, i) { l.lane = (i - (g.length - 1) / 2) * STRAND; if (l.lane) { l.raw = strand(l, g); measure(l); } });
@@ -5319,18 +5031,16 @@ function snap() {
   var late = set.filter(broken), one = late.reduce(function (s, l) { return Math.min(s, together(late[0].base, l.base)); }, late.length ? late[0].base.L : 0);
   late.concat(all.filter(function (l) { return !l.feed && broken(l); })).forEach(function (l) {
     var b = l.feed ? l.base : l, from = 0, to = b.L, o = late[0];
-    if (l.feed && one >= 60) { /* 切れた線が一緒に通る所で、まとめて切る。印は1つ */
+    if (l.feed && one >= 60) {
       if (l !== o) { l.gap = o.gap; l.curl = o.curl; l.mark = o.mark; l.next = o.next; l.wide = o.wide; l.cut = nearest(l, l.mark); return; }
       to = one;
     } else if (l.feed) late.forEach(function (x) { if (x !== l) from = Math.max(from, together(b, x.base)); });
-    /* 曲がり角を避けて、いちばん長い真っすぐな所の真ん中で切る */
     var run = [from, from]; for (var j = 1; j < b.p.length; j++) { var u = Math.max(from, b.len[j - 1]), v = Math.min(to, b.len[j]); if (v - u > run[1] - run[0]) run = [u, v]; }
-    /* ノードのすぐ脇では、印が隠れて押しにくい。離れた所があれば、そこで切る */
     var far = function (s) { var q = at(b, s); return Object.keys(NODES).every(function (i) { var n = NODES[i]; return Math.max(Math.abs(q[0] - n.x), Math.abs(q[1] - n.y)) >= n.w / 2 + 42; }); };
     if (!far((run[0] + run[1]) / 2)) {
       var most = 15; for (j = 1; j < b.p.length; j++) { u = Math.max(from, b.len[j - 1]); v = Math.min(to, b.len[j]); for (var s = u + 16; s <= v - 16; s += 4) { var m = Math.min(s - u, v - s); if (m > most && far(s)) { most = m; run = [s - m, s + m]; } } }
     }
-    var f = Math.min(1, (run[1] - run[0]) / 118); l.gap = 20 * f; l.curl = 36 * f; /* curl＝ちぎれた端の反りの大きさ */
+    var f = Math.min(1, (run[1] - run[0]) / 118); l.gap = 20 * f; l.curl = 36 * f;
     l.mark = at(b, (run[0] + run[1]) / 2); l.next = at(b, (run[0] + run[1]) / 2 + 4); l.wide = l.feed ? (set.length * STRAND) / 2 : 3; l.cut = nearest(l, l.mark); l.lead = true;
   });
 }
@@ -5338,28 +5048,24 @@ function nearest(l, m) {
   for (var s = 0, d = 1e9, best = 0; s <= l.L; s += 2) { var p = at(l, s), e = Math.hypot(p[0] - m[0], p[1] - m[1]); if (e < d) { d = e; best = s; } }
   return best;
 }
-/* 2本の線が、始まりから一緒に通る長さ */
 function together(a, b) {
   if (a === b) return a.L;
   for (var s = 0; s < Math.min(a.L, b.L); s += 4) { var p = at(a, s), q = at(b, s); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 5) return s; }
   return s;
 }
-/* b と分かれる所で、a がどちらへ曲がるか（左 -1、真っすぐ 0、右 1） */
 function turnAt(a, b) {
   if (a === b) return 0;
   function way(p, s) { var u = at(p, Math.max(0, s - 1)), v = at(p, Math.min(p.L, s + 1)), d = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1; return [(v[0] - u[0]) / d, (v[1] - u[1]) / d]; }
   var s = together(a, b), u = way(a, Math.max(1, s - 30)), v = way(a, Math.min(a.L - 1, s + 24)), c = u[0] * v[1] - u[1] * v[0];
   return Math.abs(c) < 0.3 ? 0 : Math.sign(c);
 }
-/* 束の中の1本の道。アプリに入る所は、辺の中央に戻す */
 function strand(l, set) {
   var a = l.base.raw, n = a.length - 1, q = beside(a, l.lane), c = Math.abs(a[n][0] - a[n - 1][0]) < 1 ? 0 : 1, r = 1 - c, tail = Math.abs(a[n][r] - a[n - 1][r]);
   var alone = n > 1 && set.every(function (x) { return x === l || together(l.base, x.base) < l.base.L - tail + 24; });
   if (alone) q[n - 1][c] = a[n][c];
-  else { var e = Math.sign(a[n][r] - a[n - 1][r]), u = [], v = []; u[c] = q[n][c]; v[c] = a[n][c]; u[r] = a[n][r] - e * Math.min(44, tail * 0.76); v[r] = a[n][r] - e * Math.min(12, tail * 0.2); q.splice(n, 0, u, v); } /* なだらかに寄せる */
+  else { var e = Math.sign(a[n][r] - a[n - 1][r]), u = [], v = []; u[c] = q[n][c]; v[c] = a[n][c]; u[r] = a[n][r] - e * Math.min(44, tail * 0.76); v[r] = a[n][r] - e * Math.min(12, tail * 0.2); q.splice(n, 0, u, v); }
   q[q.length - 1] = a[n]; return q;
 }
-/* 束を留める帯：分かれ目から次の分かれ目までの、真っすぐな所に置く */
 function bands(set) {
   var seen = {};
   set.forEach(function (l) {
@@ -5380,13 +5086,11 @@ function bands(set) {
     });
   });
 }
-/* 届いた時の光は、図が見えてから少しの間だけ流して、静かな線に戻す */
 var settleT;
 function settle() {
   clearTimeout(settleT); if (!Object.keys(LINKS).some(function (i) { return LINKS[i].amp; })) return;
   settleT = setTimeout(function () { if (!$("ros").hidden || document.hidden) return settle(); Object.keys(LINKS).forEach(function (i) { LINKS[i].amp = 0; }); go(); }, 5000);
 }
-/* 台帳と登録から、図を作り直す。よみがえった様子（STATUS）もあて直す */
 function rebuild() {
   var was = {};
   Object.keys(LINKS).forEach(function (i) { was[i] = LINKS[i].st; });
@@ -5397,12 +5101,12 @@ function rebuild() {
   Object.keys(NODES).forEach(function (i) {
     var n = NODES[i], s = STATUS[i] || {};
     if (!n.out && !n.paste && !n.url) off[i] = 1;
-    n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0; /* 校務盤の名簿が、まだ届いていない */
+    n.ros = n.give && n.sheet && BOOT.roster && !BOOT.roster.old && BOOT.roster.sent[i] !== BOOT.roster.v ? 1 : 0;
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.halt = s.err && !s.none ? 1 : 0; /* 止まって読めない */ n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
     var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.day) x = dayState(l);
-    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0; /* 光は、いま届いた時だけ */
+    l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0;
   });
   drawnAs = asText(STATUS); snap(); joints(); settle();
   if (sel && !NODES[sel]) { sel = null; view.yaw = homeYaw(); }
@@ -5412,18 +5116,15 @@ function rebuild() {
   render();
 }
 
-/* 様子を、届いた順によらない文にする。変わっていない時に、描き直さないため */
 var drawnAs = "";
 function asText(o) { return JSON.stringify(Object.keys(o).sort().map(function (i) { return [i, o[i]]; })); }
-/* 前に読んだ様子（きょうの分）を、読み終わる前に出す。1冊でも欠けていたら使わない（読んだ物とまだの物が混ざると、「することなし」と見まちがえる）。返すのは、いちばん古い時刻 */
 function recall() {
   var n = HubModel.build(HUB_CATALOG, BOOT.apps, BOOT.board).nodes, got = {}, at = "", min = function (t) { return t.split(":").reduce(function (h, m) { return h * 60 + +m; }, 0); };
   var ok = Object.keys(n).every(function (i) { if (!n[i].sheet) return true; var l = (BOOT.last || {})[n[i].sheet], s = l && l.apps[i]; if (!s) return false; got[i] = s; if (!at || min(l.at) < min(at)) at = l.at; return true; });
   if (ok && at) STATUS = got; return ok ? at : "";
 }
-/* 前の様子を出している間だけ、盤の上に1行、いつの物かを出す。読み終わったら消す。say＝"" で消す */
 function old(say) {
-  if (!seen) return; var s = $("spare"); if (BOOT.by || BOOT.bad) return; /* 手元の版のお知らせを出している時は、ゆずる */
+  if (!seen) return; var s = $("spare"); if (BOOT.by || BOOT.bad) return;
   s.hidden = !say; s.textContent = say ? seen + " の様子　" + say : ""; if (!say) seen = "";
 }
 function redraw() {
@@ -5431,8 +5132,6 @@ function redraw() {
   rebuild(); fly(true); if (arr) grid();
   var n = k && $("ui").querySelector('[data-l="' + k + '"]'); if (n) n.focus({ preventScroll: true });
 }
-/* 新しい席があれば届ける。様子を読むのと同時に頼み、変わった時だけ描き直す。
-   描き直すのは、様子がそろった後（先に描くと、後の描き直しで「届きました」の光が消える） */
 var seatGot = null;
 function seatSync() {
   if (!Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; })) return;
@@ -5443,16 +5142,15 @@ function seatTook() {
   var r = seatGot[0]; seatGot = null;
   if (JSON.stringify(r) === JSON.stringify(BOOT.seat)) return;
   BOOT.seat = r; redraw();
-  if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; }); /* 光は、届いた時の1回だけ */
+  if (r) Object.keys(r.to).forEach(function (i) { delete r.to[i].did; });
 }
-/* いまの様子を読む。開いた時・ほかのタブから戻った時・5分ごと。
-   スプレッドシート1冊ずつを同時に頼む（1回にまとめると、冊数の分だけ順に待つ）。
-   はじめは、届いた冊から出す。読み直しは、全部そろってから替える（新しい冊と前の冊が混ざると、届いている線が一瞬「まだ」になる） */
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
   var books = {}, next = {}, first = !Object.keys(STATUS).length, at = "", bad = "", left;
   Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give ? "quiet" : ""), sheet: n.sheet }); });
-  var hw = (BOOT.apps.hw || {}).sheet, both = books[hw] && !readingDay; if (both) readingDay = true; else dayRead(); /* 1日の仕事は、宿題チェックの様子と一緒に頼む */
+  var hw = (BOOT.apps.hw || {}).sheet, both = books[hw] && !readingDay; if (both) readingDay = true; else dayRead();
+  var soc = (BOOT.apps.soc || {}).sheet, wantSeat = Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; });
+  var withSeat = wantSeat && soc && books[soc];
   left = Object.keys(books).length; if (!left) { $("now").hidden = true; return; }
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます"); old("読み直しています");
   Object.keys(books).forEach(function (k) {
@@ -5464,13 +5162,12 @@ function refresh(force) {
       seatTook();
       $("now").textContent = at ? at + " の様子" : "読めません"; if (bad) toast(bad);
     }
-    var day = both && k === hw;
-    call("apiStatus", day ? [books[k], 1] : [books[k]], function (r) { at = r.at; if (day) { readingDay = false; dayTook(r.day); } took(r.apps || {}); }, function (t) { if (day) { readingDay = false; if (!$("todo").hidden) say(t); } var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
+    var day = both && k === hw, seat = withSeat && k === soc, args = seat ? [books[k], day ? 1 : 0, 1] : day ? [books[k], 1] : [books[k]];
+    call("apiStatus", args, function (r) { at = r.at; if (day) { readingDay = false; dayTook(r.day); } if (seat && r.seat) seatGot = [r.seat]; took(r.apps || {}); }, function (t) { if (day) { readingDay = false; if (!$("todo").hidden) say(t); } var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
   });
-  seatSync();
+  if (wantSeat && !withSeat) seatSync();
 }
 
-/* 見た目の設定：先生ごとに、アカウントの側で覚える */
 var LOOK = { face: ["screen", "icon"], btn: ["icon", "layer"], tags: ["0", "1"], mode: ["plan", "near"], skin: ["black", "neon", "clay"], flow: ["pump", "dot"], paper: ["0", "1"] }, keepT;
 function look(o) {
   var v = function (x) { return LOOK[x].indexOf(o[x]) >= 0 ? o[x] : LOOK[x][0]; };
@@ -5530,21 +5227,17 @@ $("keys").addEventListener("focusin", function (e) { hover = e.target.dataset.n 
 $("keys").addEventListener("focusout", function () { hover = null; go(); });
 document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
 setInterval(function () { if (!document.hidden) refresh(); }, 300000);
-/* 時計：分が変わった時だけ描き直す */
 var minute = new Date().getMinutes();
 setInterval(function () { var m = new Date().getMinutes(); if (m === minute || document.hidden) return; minute = m; if (face === "screen" && Object.keys(NODES).some(function (i) { return NODES[i].screen === "clock" && !off[i]; })) go(); }, 5000);
 
-/* 試験から中を見るための窓口 */
 window.HUB_TEST = { gradeOf: function (g) { NOTE.grade = g; noteDraw(false); }, rounded: rounded, seam: function (i) { return seamAt(LINKS[i]); }, font: function () { var g = document.createElement("canvas").getContext("2d"); g.font = "16px " + FONT; return g.font; }, get NODES() { return NODES; }, get BOARD() { return BOARD; }, get AIR() { return AIR; }, get arr() { return arr; }, get LINKS() { return LINKS; }, two: function () { return two().map(function (n) { return P(n.x, n.y, rise2(n.id)); }); }, dock: function () { return dockBox().map(function (p) { return P(p[0], p[1], 0); }); }, why: why, get ROS() { return ROS; }, P: P, probe: probe, hgt: hgt, get view() { return view; }, setView: function (y, t) { view.yaw = y; view.tilt = t; fly(true); setCam(); }, at: function (i, u, v) { var n = NODES[i], z = n.w / 150; return local(n, u * z, v * z, topH(i) + lowOf(i)); }, slots: slots, wires: function () { return wires; }, aims: aims };
 
 $("brand").firstChild.src = REAL.hub;
 document.head.insertAdjacentHTML("beforeend", "<style>" + SHEET_CSS + "</style>"); look(BOOT.look || {}); awake(); bars(); size(); paneSize(); seen = recall(); rebuild(); view.yaw = homeYaw(); fly(true);
 if (window.google && (BOOT.old || BOOT.ver !== HUB_WANT)) { $("stop").hidden = false; $("stop").textContent = BOOT.old ? "読み込み係が古い版です。配る人が、Loader.gs と appsscript.json を貼り直してください" : "画面とサーバーの版がそろっていません（画面 " + HUB_WANT + "・サーバー " + BOOT.ver + "）。少し待って、画面を開き直してください"; }
-/* 手元の版で動いている間だけ、上に1行。直すのは配る人なので、押す物は出さない */
 if (BOOT.by || BOOT.bad) { $("spare").hidden = false; $("spare").textContent = (BOOT.bad ? "新しい版が動かないので、" : "GitHubにつながらないので、") + (BOOT.day ? new Date(BOOT.day).toLocaleDateString("ja-JP", { month: "long", day: "numeric" }) + "の版で動いています" : "手元の版で動いています"); }
-if (BOOT.fresh) call("apiAlive", [], function () {}, function () {}); /* 描き終わって動き出した印。これが来ない版は、前の版に戻る（Loader.gs の hubFresh_） */
+if (BOOT.fresh) call("apiAlive", [], function () {}, function () {});
 refresh(true);
-/* ▲ src/main.js ここまで ▲ */
 })();
 </script>
 </body>

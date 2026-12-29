@@ -211,6 +211,7 @@ const Final = (function(){
      **1回読んで引ける形にする。** 書き込みは索引も一緒に直し、
      行の削除（番号がずれる）のときだけ索引ごと捨てる。 */
   let IDX_ = null, IDX_LAST_ = 0;   // 索引を作った・当て直した時点の最終行
+  const KEY = "final_all", TTL = 300;
   const keyOf_ = (subject, studentId, kind, target) =>
     subject + "|" + studentId + "|" + kind + "|" + target;
 
@@ -227,17 +228,28 @@ const Final = (function(){
     return IDX_;
   }
 
+  /* 読むだけ（unitValue / termRank）は一時保存から引く。29人が一斉に開いても確定シートを読まない。
+     書く時（set / setMany）はロックの中でシートの行番号を確かめる（idx） */
+  function vals_(){ return kept_(KEY, loadVals_); }
+  function loadVals_(){
+    const m = {};
+    all().forEach(r => { m[keyOf_(r[COL.subject], r[COL.id], r[COL.kind], r[COL.target])] = String(r[COL.value]); });
+    try { cache_().put(KEY, JSON.stringify(m), TTL); } catch(e) {}
+    return m;
+  }
+  function clearCache(){ IDX_ = null; dropKept_(KEY); }
+
   function find(subject, studentId, kind, target){
     return idx()[keyOf_(subject, studentId, kind, target)] || null;
   }
 
   function unitValue(subject, studentId, unitName){
-    const f = find(subject, studentId, "単元", unitName);
-    return f ? f.value : null;
+    const v = vals_()[keyOf_(subject, studentId, "単元", unitName)];
+    return v !== undefined ? v : null;
   }
   function termRank(subject, studentId, term){
-    const f = find(subject, studentId, "学期", term);
-    return f ? f.value : null;
+    const v = vals_()[keyOf_(subject, studentId, "学期", term)];
+    return v !== undefined ? v : null;
   }
 
   function set(subject, studentId, kind, target, value){
@@ -268,7 +280,7 @@ const Final = (function(){
         : (!!IDX_ && last !== IDX_LAST_);
       if(stale){ IDX_ = null; hit = find(subject, studentId, kind, target); }
       if(value === null || value === ""){
-        if(hit){ deleteRowsSafe_(sh, hit.row, 1); IDX_ = null; }   // 行番号がずれる
+        if(hit){ deleteRowsSafe_(sh, hit.row, 1); clearCache(); }   // 行番号がずれる
         return {ok:true, value:null};
       }
       const row = [subject, studentId, kind, target, value, new Date()];
@@ -282,6 +294,7 @@ const Final = (function(){
         IDX_LAST_ = targetRow;
         idx()[k] = {row: IDX_LAST_, value: String(value)};
       }
+      dropKept_(KEY);
       return {ok:true, value:value};
     } finally { lock.releaseLock(); }
   }
@@ -337,11 +350,12 @@ const Final = (function(){
         });
         IDX_LAST_ = startRow + addRows.length - 1;
       }
+      if(put) dropKept_(KEY);
       return {ok:true, put:put};
     } finally { lock.releaseLock(); }
   }
 
-  return {unitValue, termRank, set, setMany, find};
+  return {unitValue, termRank, set, setMany, find, clearCache};
 })();
 
 /* ==================================================================

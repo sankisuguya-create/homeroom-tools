@@ -278,13 +278,44 @@ const Store = (function(){
      29人ぶんを1人ずつ読むとシート全体を29回なめることになる。 */
   function readAll(subject, useCache){
     const raw = useCache ? rawAllCached(subject) : loadAll_(subject);
-    const by  = {};
+    return symMap_(raw);
+  }
+  function symMap_(raw){
+    const by = {};
     Object.keys(raw).forEach(id => {
       const m = {};
       Object.keys(raw[id]).forEach(no => { m[no] = raw[id][no][0]; });
       by[id] = m;
     });
     return by;
+  }
+  /* 複数教科の全員ぶんを1回の getAll でまとめて取る（今週の気づき用）。欠けた教科だけシートから読み直す */
+  function readAllMany(subjects){
+    const cs = cache_(), ids = Roster.every().map(st => String(st.id)), keys = [];
+    subjects.forEach(sn => ids.forEach(id => keys.push(keyOf(sn, id))));
+    const got = keys.length ? (cs.getAll(keys) || {}) : {}, out = {};
+    subjects.forEach(sn => {
+      const raw = {}; let miss = false;
+      for(let i = 0; i < ids.length; i++){
+        const v = got[keyOf(sn, ids[i])];
+        if(v === undefined || v === null){ miss = true; break; }
+        raw[ids[i]] = JSON.parse(v);
+      }
+      out[sn] = symMap_(miss ? loadAll_(sn) : raw);
+    });
+    return out;
+  }
+  /* 児童1人・複数教科ぶんを1回の getAll でまとめて取る（個人カルテ用）。ほかの28人ぶんを取らない */
+  function recOfMany(subjects, studentId){
+    const sid = String(studentId), keys = subjects.map(sn => keyOf(sn, sid));
+    const got = keys.length ? (cache_().getAll(keys) || {}) : {}, out = {};
+    subjects.forEach((sn, i) => {
+      const v = got[keys[i]];
+      const raw = (v !== undefined && v !== null) ? JSON.parse(v) : (loadAll_(sn)[sid] || {});
+      const m = {}; Object.keys(raw).forEach(no => { m[no] = raw[no][0]; });
+      out[sn] = m;
+    });
+    return out;
   }
 
   /* ------------------------------------------------------------------
@@ -530,5 +561,5 @@ const Store = (function(){
      教師画面で「どのマスが貫通で直されたか」を出すために、削らない形も返す。 */
   function rawAll(subject, useCache){ return useCache ? rawAllCached(subject) : loadAll_(subject); }
 
-  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
+  return {read, readAll, readAllMany, recOfMany, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
 })();

@@ -5,19 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>教室の時計</title>
 <style id="viewCss">
-/* ▼ src/view.css から。直すのは src のほう ▼ */
-/* モニターに映す面。操作の部品は置かない。
-   ui-layout の S（4pxの刻み）の注意は、この面が cq 単位で縮むために出る。画面の大きさに比例させるのが目的なので残す。
-   寸法は cq 単位（この面自身の大きさに対する割合）で書く：
-   手元の小さな見本でも、モニターの全画面でも、同じ見た目で縮む。 */
-/* 配色は2つ（docs/preview/luxury.html の A・B）。
-   A 象牙：明るい教室。色は紺1色＋赤い三角。B 夜：まぶしい時。色は琥珀1色＋珊瑚の三角。
-   遠くから読むもの（数字・針・5分目盛り・残りの面）はコントラストを保ち、高級感は線の強弱・余白・地色で出す。 */
 .cv{
   --bg:#F3F0EA;--dial:#FBFAF7;--ink:#22262B;--sub:#5E636A;--hair:#B9B3A8;--line:#E2DDD3;
-  --fill:#D2D9E1;--edge:#2D4A6B;                       /* 残り時間の面（ふつう） */
-  --wfill:#F1D7B4;--wedge:#B4600A;--wtext:#9A5208;     /* 残り1分 */
-  --alert:#A63B25;                                     /* 終了・赤い三角・秒針 */
+  --fill:#D2D9E1;--edge:#2D4A6B;
+  --wfill:#F1D7B4;--wedge:#B4600A;--wtext:#9A5208;
+  --alert:#A63B25;
   --shadow:0 .8cqmin 2.4cqmin rgba(60,50,30,.14);
   --num:"Segoe UI Variable Display","Segoe UI","Roboto","Helvetica Neue","Inter","Yu Gothic UI","Noto Sans CJK JP",sans-serif;
   --wnum:300;
@@ -31,7 +23,6 @@
   --fill:#4A3A22;--edge:#D9A55B;--wfill:#5A2E22;--wedge:#EE8A6A;--wtext:#EE8A6A;--alert:#EE8A6A;
   --shadow:0 .8cqmin 2.4cqmin rgba(0,0,0,.5);
 }
-/* 「数字を太く」：後ろの席から細い数字が読みにくい時 */
 .cv[data-bold="1"]{--wnum:600}
 .cv *{box-sizing:border-box}
 .cv-in{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);padding:3cqmin 4cqmin}
@@ -45,24 +36,20 @@
 .cv-b2{font-size:.42em;color:var(--sub);margin-left:.08em}
 .cv-gauge{display:none;width:88cqw}
 .cv-bar{position:relative;height:22cqh;border-radius:2cqh;background:var(--line);overflow:hidden;box-shadow:inset 0 0 0 .3cqmin var(--hair)}
-/* 目盛りの数字（分）。棒の下に、位置を合わせて置く */
 .cv-scale{position:relative;height:7cqmin;margin-top:1.6cqh;font-family:var(--num);font-size:5cqmin;font-weight:500;color:var(--sub)}
 .cv-scale span{position:absolute;top:0;white-space:nowrap;transform:translateX(-50%);line-height:1}
 .cv-scale span::before{content:"";position:absolute;left:50%;top:-1.4cqh;height:1cqh;border-left:.25cqmin solid var(--hair)}
 .cv-bar i{display:block;height:100%;background:var(--edge)}
 .cv-bar b{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100% / var(--n) - .25cqw),var(--bg) calc(100% / var(--n) - .25cqw) calc(100% / var(--n)))}
-/* 横棒：残りを長さで見せる。数字は棒の上に小さく */
 .cv[data-face=bar][data-bar="1"] .cv-gauge{display:block}
 .cv[data-face=bar][data-bar="1"] .cv-big{font-size:min(15cqw,30cqh)}
 .cv-sub{font-size:7cqmin;font-weight:700;line-height:1.25;text-align:center}
 .cv-laps{list-style:none;margin:0;padding:0;font-size:5.5cqmin;font-weight:700;color:var(--sub);display:flex;flex-wrap:wrap;justify-content:center;gap:1cqh 4cqw}
 .cv-laps:empty{display:none}
-/* 数字の枠。幅は 0〜9 で最も広い字に合わせる（字形は中央寄せ） */
 .cv i{font-style:normal}
 .cv-d{display:inline-block;width:.64em;text-align:center}
 .cv-p{display:inline-block;width:.34em;text-align:center}
 
-/* アナログ：時計を左、読み取りを右。時計だけのときは時計を中央に置き、下に1行。 */
 .cv[data-face=analog] .cv-analog{display:block}
 .cv[data-face=analog] .cv-main{grid-template-columns:auto minmax(30cqw,1fr)}
 .cv[data-face=analog] .cv-analog{width:auto;max-height:64cqw;max-width:none}
@@ -73,10 +60,8 @@
 .cv[data-mode=clock] .cv-now{display:none}
 .cv[data-face=analog] .cv-now{display:none}
 
-/* 残り1分・おわり：色に加えて、言葉（もうすぐ おわり／おわり）と面の大きさで伝える。 */
 .cv[data-phase=warn] .cv-big,.cv[data-phase=warn] .cv-label{color:var(--wtext)}
 .cv[data-phase=warn] .cv-bar i{background:var(--wedge)}
-/* 一時停止中は文字で書かず、数字を薄くして示す */
 .cv[data-phase=paused] .cv-big{opacity:.4}
 .cv[data-phase=over] .cv-big,.cv[data-phase=over] .cv-label{color:var(--alert)}
 
@@ -89,13 +74,11 @@
 .cv-tri{fill:var(--alert)}
 .cv[data-phase=warn] .cv-sector{fill:var(--wfill)}
 .cv[data-phase=warn] .cv-goal{stroke:var(--wedge)}
-/* 針は先細りの面で描く（根元が太く、先が細い）。中心に座金 */
 .cv-hh,.cv-mh{fill:var(--ink)}
 .cv-sh{stroke:var(--alert);stroke-width:1.2;stroke-linecap:round}
 .cv-pin{fill:var(--ink)}
 .cv-pin2{fill:var(--dial)}
 
-/* 合図は音と同時に画面でも出す（消音・聞こえにくい児童への保険）。点滅は1秒に1回（3Hz未満）。 */
 .cv.flash::after{content:"";position:absolute;inset:0;border:2cqmin solid var(--alert);pointer-events:none;animation:cvflash 1s steps(2,jump-none) infinite}
 @keyframes cvflash{from{opacity:1}to{opacity:0}}
 .cv-banner{position:absolute;left:50%;top:4cqh;transform:translateX(-50%);max-width:92cqw;padding:2cqh 5cqw;border-radius:3cqh;
@@ -104,13 +87,9 @@
 .cv-hint{position:absolute;left:50%;bottom:2cqh;transform:translateX(-50%);padding:1cqh 3cqw;border-radius:2cqh;
   background:var(--ink);color:var(--bg);font-size:4cqmin;font-weight:700;white-space:nowrap;opacity:.9}
 .cv-hint:empty{display:none}
-/* ▲ src/view.css ここまで ▲ */
 </style>
 <style>
 
-/* ---- 操作画面（教師の手元のPCだけに出す） ----
-   見た目は docs/preview/luxury.html の A（象牙）・B（夜）。枠線で区切らず面の明暗で区切る。
-   強い塗りはスタート（丸いボタン）1つだけ。選択は溝の中を滑る白い面で示す。 */
 :root{
   --paper:#EAE6DE;--surf:#FBFAF7;--track:#DED9CF;--ink:#22262B;--sub:#565B62;--rule:#D3CDC2;
   --accent:#22262B;--on:#FBFAF7;--alert:#A63B25;--focus:#2D4A6B;
@@ -148,7 +127,6 @@ button,select,input{font:inherit;color:inherit}
 #goMonitor{background:transparent;box-shadow:inset 0 0 0 1px var(--rule)}
 #goMonitor:hover{background:var(--surf)}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2)}
-/* 再生の列：−1・丸いスタート・＋1、その下にリセット等 */
 .ctl{display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;gap:var(--s3)}
 .ctl .btn{width:48px;justify-self:center;background:transparent;font-family:var(--num);font-size:15px;color:var(--sub)}
 .ctl .btn:hover{background:var(--surf)}
@@ -159,7 +137,6 @@ button,select,input{font:inherit;color:inherit}
 .sub2{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2)}
 .sub2 .btn{background:transparent;height:48px}
 .sub2 .btn:hover{background:var(--surf)}
-/* 切り替え：溝の中を白い面が滑る（design/ui-patterns のセグメントの高級版） */
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;padding:3px;border-radius:14px;background:var(--track)}
 .seg button{height:52px;padding:0 2px;min-width:0;border:0;border-radius:11px;background:transparent;color:var(--sub);cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:background .2s,color .2s}
@@ -290,10 +267,6 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
 </div>
 
 <script>
-/* ▼ src/core.js から。直すのは src のほう ▼ */
-/* 時間の計算の正本。画面にも音にも触れない（node のテストからそのまま読む）。
-   決まり：残り時間・経過時間は「数えた回数」ではなく時刻の差から出す。
-   タブが裏に回って処理が間引かれても、読み込み直しても、ずれない。 */
 var ClockCore = (function () {
   'use strict';
   var SEC = 1000, MIN = 60000, HOUR = 3600000;
@@ -313,14 +286,11 @@ var ClockCore = (function () {
   function fmtClock(ts) { var d = new Date(ts); return { h: String(d.getHours()), m: pad(d.getMinutes()), s: pad(d.getSeconds()) }; }
   function fmtDate(ts) { var d = new Date(ts); return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + '日月火水木金土'.charAt(d.getDay()) + '）'; }
   function fmtHmJa(ts) { var d = new Date(ts); return d.getHours() + '時' + (d.getMinutes() ? d.getMinutes() + '分' : ''); }
-  /* 残りは切り上げる：0:00 が出るのは終わった瞬間だけ（「0:00 なのにまだ鳴らない」1秒を作らない） */
   function fmtRemain(ms) { var s = Math.max(0, Math.ceil(ms / SEC)); return Math.floor(s / 60) + ':' + pad(s % 60); }
   function fmtOver(ms) { var s = Math.max(0, Math.floor(ms / SEC)); return '+' + Math.floor(s / 60) + ':' + pad(s % 60); }
   function fmtSw(ms) { var t = Math.floor(Math.max(0, ms) / 100), s = Math.floor(t / 10); return { main: Math.floor(s / 60) + ':' + pad(s % 60), tenth: '.' + (t % 10) }; }
   function ceilMin(ms) { return Math.max(1, Math.ceil(ms / MIN)); }
 
-  /* ---- タイマー ---- { dur, left, running, endAt, started }
-     不変条件：running のとき残りは endAt - now、止まっているとき残りは left。 */
   function newTimer(dur) { return { dur: dur, left: dur, running: false, endAt: 0, started: false }; }
   function timerLeft(t, now) { return t.running ? t.endAt - now : t.left; }
   function timerStart(t, now) {
@@ -330,7 +300,6 @@ var ClockCore = (function () {
   }
   function timerPause(t, now) { if (!t.running) return; t.left = t.endAt - now; t.running = false; }
   function timerReset(t) { t.running = false; t.started = false; t.left = t.dur; t.endAt = 0; }
-  /* 時間を選ぶだけで、始めない（スタートは別の操作） */
   function timerPreset(t, dur) { t.dur = dur; t.left = dur; t.running = false; t.started = false; t.endAt = 0; }
   function timerAdd(t, ms, now) {
     var left = timerLeft(t, now);
@@ -340,7 +309,6 @@ var ClockCore = (function () {
     if (t.running) t.endAt = now + next; else { t.left = next; if (!t.started && next > 0) t.dur = next; }
   }
 
-  /* ---- ストップウォッチ ---- { running, startAt, acc, laps[] } */
   function newSw() { return { running: false, startAt: 0, acc: 0, laps: [] }; }
   function swElapsed(w, now) { return w.acc + (w.running ? now - w.startAt : 0); }
   function swStart(w, now) { if (!w.running) { w.running = true; w.startAt = now; } }
@@ -348,9 +316,6 @@ var ClockCore = (function () {
   function swLap(w, now) { var e = swElapsed(w, now); if (e > 0) w.laps.push(e); }
   function swReset(w) { w.running = false; w.acc = 0; w.startAt = 0; w.laps = []; }
 
-  /* ---- 時間割 ---- rows: [{name, s:'08:45', e:'09:30'}]
-     今が授業中なら {kind:'in'}、次の授業まで60分以内なら {kind:'before'}、どちらでもなければ null。
-     60分で切るのは、アナログ盤の扇形（長針1周）で表せる範囲に合わせるため。 */
   function schedNow(rows, now) {
     var next = null;
     for (var i = 0; i < rows.length; i++) {
@@ -362,7 +327,6 @@ var ClockCore = (function () {
     return next && next.startAt - now <= HOUR ? next : null;
   }
 
-  /* ---- 合図 ---- (prev, now] の間に通りすぎた合図を返す。状態は書きかえない。 */
   function events(state, prev, now) {
     var out = [];
     if (!(prev < now)) return out;
@@ -406,10 +370,6 @@ var ClockCore = (function () {
   };
 })();
 if (typeof module !== 'undefined') module.exports = ClockCore;
-/* ▲ src/core.js ここまで ▲ */
-/* ▼ src/voices.js から。直すのは src のほう ▼ */
-/* 録音した声。scripts/ の生成手順が作る。直接直さない。
-   声: VOICEVOX:冥鳴ひまり / VOICEVOX:青山龍星 / VOICEVOX:玄野武宏 */
 var CLOCK_VOICES = {
   "female-c1": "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",
   "female-c2": "T2dnUwACAAAAAAAAAACooTsRAAAAAGSIF5MBE09wdXNIZWFkAQE4AcBdAAAAAABPZ2dTAAAAAAAAAAAAAKihOxEBAAAAJ0TwggE+T3B1c1RhZ3MNAAAATGF2ZjYwLjE2LjEwMAEAAAAdAAAAZW5jb2Rlcj1MYXZjNjAuMzEuMTAyIGxpYm9wdXNPZ2dTAARePQAAAAAAAKihOxECAAAACrb68hE7PUc+SjxFR0JKQztELzIyJ2iACk4riOecGYvydDqoeuR4vBDcNLCq7bY0+ZM9G7+vddUxy03VFYKLLULwPl4sx3DzmXKVeZ6PAe9maImn3Lx5amZuKDETReDjPqYrLCwl4iZquF563SGRb0HWN96eJRSymYNhsJ5Dugi59KtxPkgC+t672lmqnWihxaqrfo8l77Iv1rNTB+1GrVpfGj3AL3MKkJWBzdKLNTiCaekzx4j/VUidLoIdUNxSbqBSbUiUzTzkbcuqTahLeH/adJ/0aKhwzLmgWQOisgMss4E9dkWnHoC4iY42COQ1QhiuyZgjZfQu4X3J9/wKsgqoqNDEysIGsorG8lStyLpvA0dosjIWTD/FTjGXJ9unMNH8fPOinYdTlZjnJdtVTVZY8HWPwu0WThamt3vlC0wTWDOvD+EKQb/K5DBfcwtN7WEchd2D9fKyjNC17mi1Ce4RGzT7xf7LKkQSXkmsSakIbYj26fG+vsLCD17DhfoQsBs9hWDOAkU4Xah1gtNHqYG4VWxknvpWQmi1O7XbBMCqIcfJsPn6Z1Gkrls8oEaPmMzkF7GvOz3S8Ji760f+9A1R6zKlDomBK1IjUu7gpyweAUuK8nS1hyVihCbpw2i2wXalQlm8Thf1QMa78vqZtpi/3NiuxlV0EhluBZ8Sy7s1gt2AXyhMHgweZ025aplbFEV8PhCm2oMMFt8W0TnpAjZQOrGhaLYATU5QeUpJiuoTljSJdqkZqXPyP2C3Z+hYKfFMLi7F3fJrUrk0ToTRxeVTnTH3ChXZpFL//EUtl7aZBN+AONTxaLT+Ne5+hShpyy4xpfd/B6YmBFkBWEZCE1wFOvMmIfSIaalaqnnY6kEYHVneJsLeDDEzam+MMfK6kVInxF1Twdaxdkt/tkMyH6pos6iyAitJMSP96qFevV7umlNjIg0GR2xsGmjXEAHPocyS9wZro1LZNalTQU8/BhR9a/bdKa+JIpPlrX+hIZtAkapnaLMusQO+vv/e2BsHoye1es+9T5yfZiuAOCLw+ilTLF1cbl7SiYIDUB+VGYTm/DP6KNdXBG04Qr5TvGtorg8dA/GER0ULRJuKpruW7sNAWqWZHZAMA2OfNkiNtxmSdNH+RM7o1H+Kj0Pv/Iyhhtr0qWxQoQb7opoHF2f7GZRiZmg8+9o7CE1QSv0tAjc2XX3ykpglsEXRuF/5OuzSLjHNX6AMej6BH2SET0FiASYraDpEpUzhuB5UwxINjlu/K8OJ6TuuNA43p7kWcag3i0FzkJKkpamh0Acga8WvLGmVx0FoN8g+oRUTwe5wDJP/HObu9SrAsS5u7YlPcsNUg0T4w93wdS7YfYgXg7VPJN2mKqYkhWgEUB/MpBm6CmbiImVc1AhV4GSVaaa1GZaLUJjpKBOPgLXH4K1pUw==",
@@ -436,12 +396,6 @@ var CLOCK_VOICES = {
   "robot-m1": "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",
   "robot-s30": "T2dnUwACAAAAAAAAAAAaDYt8AAAAAF3Q3+YBE09wdXNIZWFkAQE4AcBdAAAAAABPZ2dTAAAAAAAAAAAAABoNi3wBAAAAJ9so3gE+T3B1c1RhZ3MNAAAATGF2ZjYwLjE2LjEwMAEAAAAdAAAAZW5jb2Rlcj1MYXZjNjAuMzEuMTAyIGxpYm9wdXNPZ2dTAACAuwAAAAAAABoNi3wCAAAAN6275TInNDkwNkA8KB4zNzo+QkNAP0BHOjc7OD88RUNDQTk/PEJAPj09PDw+RUQ8QTw2QjtCSmiACQhcsAqrhWuGpboIgRKl2w8ykeYWr8lmu7j85+8Nig2m3fe+9GiDlwIw6YFsLyTW30XclcVKl5dfMGogQmdirhX2ypVYIUISF8Zf4xtzHsGbrKDuekZ7S9dog+i7cykTNxp2PNp621fkO2CUsJD6Hb2Dve0ODSHNyVHg75YHcJzWJeoV5yZ9xnW3lpeDRebEw+FohM5R4gPzIkdjTkXQQH8zQ0YQXoskWXxGvvwQSWlsLg2c3VifK5ur/SagfoX3d+FohMlymPGr7SONf3qJPr3lJOk3Kxb3X9NEWlLELkYO4Hme4Kkx2+f/8HDVDNC3G4ZeE+Jm7ABolGLTkyokFZd3fXj087ADv+r+TW/whmLNjKw8csnmbeekPSZchwHeeUD5fjMc6jeUDl2fMd1kZAEF94g/1Xi6aIQ3smYVuLvs3cCnWpVnN+x40QMOWx3pBbBRQpSUt+eG1z0W36onf4OsVbutDzQ6/gcTtv4WzryJrqvOaAYoQAENLOk69tdJn6s1hn8ka+T7k1KpoR53S776+ltVzVi4hy4fSGgowMCyrwAhzveag3KasLRBPB3zkSD/KUT/fG7wwGiCiGQREDrT7p37Aj1KsuiO6v/e0ygLZr8IYUdhWXKZIGzRkgtnbAkFgIBxRFT5fv5Ki2iDXgG74JcK8sa2s51tlysQkdL6a4Qvb8e/dQ2mMy7rETSxqgxhDPLTTDRx+8HOnl1STTDHLEJohGYjorvVh1xxtkNrotyRBhSnPdaHqJp/J5x4+gDa4XImlI08q5baxNtYzmPQezl7stJrkHpjuMPRaLa1eRvTZLeuEBdMlUoOSeuvt2ioYovuzDO8J8UP9ydXSwm1FSmRv1iriNbrLfOWZNI470OYidKkfwmiFTJot3ueM8u4/ZPqRHj2O58oSTrko9nCjDC2iBFQl4K/BOMt2j2fsFEfFIKs+ojbVq7Zr7ZG8JsERkHfbaOnh3XDK4JotLq7cqobCT3Sov/YAYhvHPR3vojlxylz+xlkU/cLK6+m9Gsm69QYOZHpba5t+HPMMqm/vKqRjYahZAHoZKnxm5VeaLd97UU9nV6ZhUxNFo9itnRksAqr2P97+1TOdcgb+Ox3EEOVpByZwMAjSekolpwdsXWku23ABDDa5ecpVFWbjGi4f16hZMTUuCtxKwjvJSuhcolTDpUfZ9zBQemU0SkEU99A3Z7tpk0SY9gDkeWipyKc2dm/ALUMViOOdTi4h2i2kvl4skin1mNLGprBc6yRMIEbw086XnkXmMeNuW2IEYA/6XCmN7OKOcunO+0zSlfJT8iH+JzqIu8nxjVGGvRov1FgS+etjDbbRe4stcCDRkmkjVoJdr6R1SkEtFxDRdjeTv8L1VJFBM8Vg9AGN11DM3VQGGBzUSWdvlF9pzNUlFexUyiRn2iTizRgQ4l6OYGIS9gZSA8GJJ6IdKfEJshBbV6q4yN/n6K73IFosxKLvs09u+92fz5ob50GJnra/JVohAll/uzYRSSv2tIeluVNFEJ3wHJNTP3jH4ZXpw+yGJjblNE1i3RJ+DzataIbJmygKvImgNnqaIPb8PoyEagNcJMPg6NVPalpMk1vcMt/26hMjVC5qRL5SKnkcw1kzFhZPfkvlShb1myqZsYRlARWpoFohAzjSx2j7Sg++l4ykW/vcyGP8VpXBLpldjqjzZmwS37V6kmZi/uYoX9LcdsQ8a+Yw/Va5Osi+Wi1r2cJFkVksTHpWY6xCSK2H13GMojVQpju0+IbAcNJhuyP/D+zFmyEWx6/nORvnoK3ElUGUubN0ZmQwp32q2i5PfZcfPGE7aPid3YaPtkiB4peCLYUzi2LvggIjGkQFErWg25Tm+yN/Ae2N+2O0XPPy4yQBzGmMAY3RWi5ZWptWv8Xx1YvUiVJ3MgJvFXCFCgLrKUYlNnFNjOA6Ox6qha8caJMtjYM32FH83qr8+Oaht9VXkHkGnm01f+DZKfPc2i3qENHkyUdIJIN802wFE3IBnxsja9ROk/Mbk8jeLH0IwP4YAMWaqGVDN/GbP27FKDTv3elVdQRvLWTMy2HBcri9bJotr2FRLsR6ot3E0LdXtv1kS2QxS2M8A9TCm/WPC/n5pCQb9f1d1oz7eyjQFID93yBn/GXafKHYXgJyK4Mbxup9Yj6aLXUBYDXwPYEBDRZzSpTjyid5jsEt6yDANO0GSb+h6arVoc428zQKLHUcU+PDt5a96bphMN5JoLW81lIEUTmyAVotPFvrZR4auWeDJvqfUtnEkwx+yqDzbTKrd8Bh/0d1xRz2g8J2e+V9s0rL+RNPkZ8snsrP3OzZTNotDo7buViLNtMR/ONB4h+hqC2YNlKwCnRRD1/bWgrSy8RpAi7O+7zGfLqo0Xy/8h+3iQvMQyBWXZ3VA5tN3hotObvwye9pkmvDTBPp3JQfBQVCN/WZ6+twNRQfEH0vYBNjGIw8s7tEH6MXfutAZwCsUNuimRXevvXXGpos2xvPdeIiED0N1DfnQffrxCxR+Ykb372+chT8R1gXRHPWt3qpbjPQhaAc8dExBhPR4OtXsZR7DE1u5SU4GLJ5alohAz8fZSHZCMAmFjMJeS0w47HLg/+MWq7OyVAVbSO1orjLlO5dIrlK/OjxEpLg/Tn9GHxF4PmxoTN9JlY9wWuaIRkf6pEW5R9J3g5mg3C71kGrWUvjBPEu7QYXl7l+ouYX0rDFgfC63xn2dD9SpdMqOctTNMSEm3xiyyabZZohGa4xOsLHPm0PR0bNBIAjagHw+rco2T6oqKyjf3CoOdwmJJFYmnn6y7WKD7WPl4KRXoRMq6q36CKtd9+aIStI+wYAGgoyVNLawpqkOUgm0KaGzq2CaoiIZylYws/2LpJwIsAF678oBjdEtO1Pywh9w6dbspFXJfbDmiE0ECbLq34WiRgbqwWAreDEFNFsQsGKWNSFII/9sZraV8Q7vUlO2J5Vt/M/b820btYrOoyLHg9SBBbfWi/jIc7ONXQJKRQaGqfUeWe1gQlyS9FlWQd6/O7JJdEbyFB4FqnaruVDgrXFaNWy7fJaK0KtheyoGSUEWi/e5xEE/Jic4kGVV/uR3HajW/Az3zWMUxxorVjICdg6MKj2bWGyVT+ucwVenkaU/H6Xdyo64GMvG1C3uD5aLZC+G+ERvSTjcydO5XgIeufq20yiwnpxkfx7XxigCGWI+xhG8DNq7yHVmQGhXNygSJZixaTjj75VnbWQXzGLdjIDgRNaLeY/scn1JmCeEYqUdbY0PwreS6zZuq91NY1z0JGjx54VYLxVwjh/KtQ0l8CFAqZti4q0cacZXVROIAgCfw1H0TYgftot5wxGab4WVJkAqaIn2yfVUJ5/FSzBO73nmsD1UqYybJ+WqrUZOudJeklN7xtcEEg/deyHPFNyCKGFWlotpQIe6Dzgz6mYGHTmu4+pBYzueiP9wkx2U6SvhA5v0NODLl4qMBTzXWDZtZ6+dmj+O6h1d2rVy68J9gCHMYScGiSc1xfyqNBtB4ZxHnFh41+nlp8n9KKGZfIogEqLiJzmxBqcGXfcrClsfpT4N3bjhUH8GZJAQkeFHIsz2iD3AI6albYa/8jfLaufnwOEHC+pIBueix4YY9RJII5m4EA4X9RiwBk6V6OuDsjeLoBVnmYKGiERn/dXZGMWkPU919vu4Qu98vGQXUfHOS+uh7sNEUnFx8btk00uyU5jHb5galOn9vjxTa9xed3dfl0NHIJelf6BGiEy1K4mwLvidEiNRrnGadUETpZGBprXT0YzERR9C2FHjE1Zp3jj0nTZQQkDyujMTtDzt+zj8jrB4jaaLfB0lUCakqCqslX5VP1yfz03HzUZ/sP22fsQXrimYE25A4Ejo9u9dLPfmXC3mvvdDyGqQldjhJ+tjwTU0/a35iZaLgRQXHnTkXrn2vD3yhk7gUlEzhb0joHvKkrgJ+/pFqHf85sE7ldzf/xEqkcof/hx6Hd9qlK7lj1cQBI2JDIXvJ24iieFDXXTa5PZ2dTAATa2wAAAAAAABoNi3wDAAAAdSIhPQlCREJDRjE0JR1ouA2mvSX9/PC/IUAd0uijOU0wyP77CRp7ATevqjbT2I/xnODYMmxssn54muMP5UKx14J92rc70MWbvTLhveBe0rdot5+t6zJRe7n1vTGZM7JcNnd49vR0uSGlwl22iA+3Vz4NkG+pFmi1DqVOPH88RVA8IGmONvhhuggBUdSvgpM+oXaLw2i1zFsPvpVozhoBfk0p4CFMFzeQ6L9iMx2f5imsW+qshRKmS9x909b29uQoktUQ1m2yM+T/B8ByG5TK6YiSSY8jcmi2iP0dB79mLMQw/Dqb/SipsWmw6t6qfxOjUk6Ycr4a/OF0tPdHJSJkJgijO/RvvH9gOsM0XdTxxEP/XWKW9RGyfARotMWO9qvKR/0NtEJTbJR/314YB+nMwNehq+1BXEkribbFXIVRxDymbA4w7F89ADq7VA0JhD/vKyIlIbmEm9J/usVKOsfgaAZIV6MfTwtXI6UfdvDzDU7FsEJmOTbDld+sLWZb5aPU6tAdey5gLp8M58yxx3yp0GgGPfwRJBPeMV5etWbTh9OimJHiY7C8u3XH72q39QHpp910dYs7WOCGRN2N+IRQiv3gbsJoNu5wkupyb1r7Aw+Y004dukSNamDJITHjvCmUPScKNS9GG5TAaBDVMoy+baNt3Ru9P+WxYle1cXyJFsZE8Kgx7vA="
 };
-/* ▲ src/voices.js ここまで ▲ */
-/* ▼ src/sound.js から。直すのは src のほう ▼ */
-/* 音。音源ファイルを持たず、ブラウザの中で合成する（通信なし・読み込み待ちなし）。
-   ブラウザは利用者が画面を押すまで音を止めるので、最初の操作で unlock() を呼ぶ。
-   音の型は既存のタイマーアプリ・キッチンタイマーに合わせる：
-     終了音は止めるまで繰り返す（最長30秒）／予告は短い「ピッ ピッ」／残り10秒は毎秒「ピッ」。 */
 var ClockSound = (function () {
   'use strict';
   var ctx = null, master = null, vol = 0.8, played = [], jaVoice = null;
@@ -458,7 +412,6 @@ var ClockSound = (function () {
   function ready() { return !!ctx && ctx.state === 'running'; }
   function setVol(v) { vol = v; if (master) master.gain.value = v; }
 
-  /* 1音。type が sine のときは倍音を足して鐘・木琴に近づける。 */
   function note(bus, freq, at, len, gain, type) {
     var t0 = ctx.currentTime + at, g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
@@ -473,24 +426,15 @@ var ClockSound = (function () {
     });
   }
   var E5 = 659.25, C5 = 523.25, D5 = 587.33, G4 = 392.0, G5 = 783.99, C6 = 1046.5, E6 = 1318.5;
-  /* 1回分の鳴り。ms はその長さ、loop は繰り返す間隔（終了音・アラームだけ）。 */
   var TUNES = {
-    /* 電子音：キッチンタイマーの「ピピピピッ」 */
     alarm: { ms: 1000, loop: 1000, f: function (b) { for (var i = 0; i < 4; i++) note(b, 2048, i * 0.12, 0.07, 0.16, 'square'); } },
-    /* ベル：目覚まし時計のように細かく打ち続ける */
     bell: { ms: 1500, loop: 1800, f: function (b) { for (var i = 0; i < 14; i++) note(b, i % 2 ? 2350 : 2500, i * 0.1, 0.35, 0.18); } },
-    /* マリンバ：上がる3音（スマートフォンのアラームに多い型） */
     marimba: { ms: 1400, loop: 1600, f: function (b) { [C6, E6, G5 * 2].forEach(function (f, i) { note(b, f / 2, i * 0.18, 0.6, 0.45); note(b, f / 2, 0.75 + i * 0.18, 0.6, 0.45); }); } },
-    /* 学校のチャイム（8音）。繰り返さない */
     school: { ms: 7000, f: function (b) { [E5, C5, D5, G4, G4, D5, E5, C5].forEach(function (f, i) { note(b, f, i * 0.6 + (i > 3 ? 0.6 : 0), (i % 4) === 3 ? 2.2 : 1.2, 0.5); }); } },
-    /* 予告：短い「ピッ ピッ」 */
     warn: { ms: 450, f: function (b) { note(b, 1568, 0, 0.12, 0.18, 'square'); note(b, 1568, 0.25, 0.12, 0.18, 'square'); } },
-    /* 残り10秒：毎秒「ピッ」 */
     tick: { ms: 100, f: function (b) { note(b, 1568, 0, 0.06, 0.12, 'square'); } }
   };
   function bus() { var g = ctx.createGain(); g.connect(master); buses.push(g); return g; }
-  /* 鳴らして、最初の1回が鳴り終わるまでのミリ秒を返す（声をその後ろに置くため）。
-     loop の音は stop() まで、最長30秒くり返す。声がある時は2回目までの間をあけ、声を音と重ねない。 */
   function play(name, opts) {
     if (opts && opts.delay) {   // 声のあとに鳴らす時
       var o = { voiceGap: opts.voiceGap };
@@ -514,7 +458,6 @@ var ClockSound = (function () {
     }
     return t.ms;
   }
-  /* 鳴っている音をすべて止める（画面や操作ボタンを押した時） */
   function stop() {
     timers.forEach(clearTimeout); timers = [];
     buses.forEach(function (g) { try { g.disconnect(); } catch (e) {} }); buses = [];
@@ -522,8 +465,6 @@ var ClockSound = (function () {
   }
   function ringing() { return timers.length > 0 && buses.length > 0; }
 
-  /* 録音した声（VOICEVOX で作った短い音声。voices.js に base64 で埋め込み）。
-     最初の操作で一度だけ AudioBuffer に変換し、以後は待ちなしで鳴らす。 */
   var clipSrc = (typeof CLOCK_VOICES !== 'undefined') ? CLOCK_VOICES : {}, clips = {}, decoding = false;
   function decodeClips() {
     if (decoding || !ctx) return; decoding = true;
@@ -534,7 +475,6 @@ var ClockSound = (function () {
     });
   }
   function hasClip(k) { return !!clipSrc[k]; }
-  /* 声を鳴らして長さ（ミリ秒）を返す。まだ変換が済んでいなければ 0 */
   function playClip(k, delayMs) {
     played.push('clip:' + k);
     unlock(); decodeClips();
@@ -557,7 +497,6 @@ var ClockSound = (function () {
     if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', pickVoice);
   }
   function canSpeak() { return !!jaVoice; }
-  /* 日本語の声が端末に無いときは読まない（外国語の声で日本語を読ませない）。 */
   function speak(text, delayMs) {
     played.push('voice:' + text);
     if (!jaVoice) return;
@@ -569,16 +508,11 @@ var ClockSound = (function () {
   }
   return { playClip: playClip, hasClip: hasClip, unlock: unlock, ready: ready, setVol: setVol, play: play, stop: stop, ringing: ringing, speak: speak, canSpeak: canSpeak, played: played };
 })();
-/* ▲ src/sound.js ここまで ▲ */
-/* ▼ src/view.js から。直すのは src のほう ▼ */
-/* モニターに映す面を作る。同じ関数で、手元の見本とモニター用の窓の両方を描く
-   （描き方が1つなので、見本とモニターが食い違わない）。 */
 var ClockView = (function () {
   'use strict';
   var C = ClockCore;
 
   function pt(deg, r) { var a = (deg - 90) * Math.PI / 180; return (100 + r * Math.cos(a)).toFixed(2) + ' ' + (100 + r * Math.sin(a)).toFixed(2); }
-  /* 12時の位置から時計回りに a0→a1 度の扇形 */
   function sectorPath(a0, a1, r) {
     var span = Math.min(a1 - a0, 359.9);
     return 'M100 100L' + pt(a0, r) + 'A' + r + ' ' + r + ' 0 ' + (span > 180 ? 1 : 0) + ' 1 ' + pt(a0 + span, r) + 'Z';
@@ -592,7 +526,6 @@ var ClockView = (function () {
     for (var n = 1; n <= 12; n++) { var p = pt(n * 30, 116).split(' '); s += '<text class="cv-num" x="' + p[0] + '" y="' + p[1] + '">' + n + '</text>'; }
     s += '<line class="cv-goal" x1="100" y1="100" x2="100" y2="100"/>'
       + '<path class="cv-tri" d=""/>'
-      /* 針は中心から先へだけ伸ばす（反対側へ突き出さない） */
       + '<path class="cv-hh" d="M95.5 100L98.6 48L101.4 48L104.5 100Z"/>'
       + '<path class="cv-mh" d="M97 100L99.2 12L100.8 12L103 100Z"/>'
       + '<line class="cv-sh" x1="100" y1="100" x2="100" y2="10"/>'
@@ -614,8 +547,6 @@ var ClockView = (function () {
       sector: q('.cv-sector'), tri: q('.cv-tri'), ticks: q('.cv-bar b'), scale: q('.cv-scale'), goal: q('.cv-goal'), hh: q('.cv-hh'), mh: q('.cv-mh'), sh: q('.cv-sh') };
     var last = {};
     function txt(k, v) { if (last[k] !== v) { last[k] = v; el[k].textContent = v; } }
-    /* 数字を1字ずつ同じ幅の枠に入れる。BIZ UDPゴシックなど字幅が数字ごとに違う書体でも、
-       桁の位置が動かない（1→2 で時刻が横にずれない）。tabular-nums は書体が対応していないと効かない。 */
     function dg(k, v) {
       if (last[k] === v) return; last[k] = v;
       var html = '';
@@ -641,7 +572,6 @@ var ClockView = (function () {
         }
       } else if (mode === 'timer') {
         var t = state.timer, left = C.timerLeft(t, now);
-        /* 終わったら 0:00 で止める（超過は数えない） */
         if (left <= 0) { phase = 'over'; b1 = '0:00'; bar = 0; total = t.dur; }
         else {
           var soon = left <= C.MIN && t.dur >= 2 * C.MIN;
@@ -662,10 +592,8 @@ var ClockView = (function () {
       txt('label', label); dg('b1', b1); dg('b2', b2); txt('sub', sub);
       attr('hasbar', root, 'data-bar', bar >= 0 ? '1' : '0');
       attr('bar', el.bar, 'style', 'width:' + (Math.max(0, bar) * 100).toFixed(2) + '%');
-      /* 横棒の1分ごとの目盛り（60分以下のときだけ。多いと線が詰まって読めない） */
       var nmin = Math.round(total / C.MIN);
       attr('ticks', el.ticks, 'style', nmin >= 2 && nmin <= 60 ? '--n:' + nmin : 'display:none');
-      /* 横棒の目盛りの数字：棒の位置＝その時点の残り分。10分以下は1分ごと、30分以下は5分ごと、それより長ければ10分ごと */
       var step = nmin <= 10 ? 1 : nmin <= 30 ? 5 : 10, sc = '';
       if (bar >= 0 && nmin >= 1 && nmin <= 60) for (var m = 0; m <= nmin; m += step) sc += '<span style="left:' + (m / nmin * 100).toFixed(2) + '%">' + m + '</span>';
       if (last.scale !== sc) { last.scale = sc; el.scale.innerHTML = sc; }
@@ -679,13 +607,10 @@ var ClockView = (function () {
         attr('hh', el.hh, 'transform', 'rotate(' + (hr * 30).toFixed(2) + ' 100 100)');
         attr('mh', el.mh, 'transform', 'rotate(' + am.toFixed(2) + ' 100 100)');
         attr('sh', el.sh, 'transform', 'rotate(' + (sec * 6) + ' 100 100)');
-        /* 残り時間を「今の長針から、終わりの位置まで」の面で塗る。長針1周（60分）以内だけ。 */
         var remain = goal === null ? 0 : goal - now, show = remain > 0 && remain <= C.HOUR;
         var a1 = am + remain / C.HOUR * 360;
-        /* 中心から円周（文字盤のふちの内側）まで塗り切る */
         attr('sector', el.sector, 'd', show ? sectorPath(am, a1, 95.5) : '');
         var g = show ? pt(a1, 95.5).split(' ') : ['100', '100'];
-        /* 終わりの位置を、円の外の赤い三角の角でも示す（角が中心を向く） */
         attr('tri', el.tri, 'd', show ? 'M' + pt(a1, 99) + 'L' + pt(a1 - 3.6, 108) + 'L' + pt(a1 + 3.6, 108) + 'Z' : '');
         attr('gx', el.goal, 'x2', g[0]); attr('gy', el.goal, 'y2', g[1]);
       }
@@ -698,7 +623,6 @@ var ClockView = (function () {
   }
   return { create: create, sectorPath: sectorPath };
 })();
-/* ▲ src/view.js ここまで ▲ */
 
 (function () {
   'use strict';
@@ -714,7 +638,6 @@ var ClockView = (function () {
   function rowsOf(list) { return list.map(function (r) { return { name: r[0], s: pad(r[1]), e: pad(r[2]) }; }); }
   function pad(hm) { var p = hm.split(':'); return (p[0].length < 2 ? '0' : '') + p[0] + ':' + p[1]; }
 
-  /* ---- 状態。設定とタイマーは端末に保存し、読み込み直しても続きから ---- */
   var state = {
     mode: 'clock', face: 'digital', theme: 'light',
     timer: C.newTimer(5 * C.MIN), sw: C.newSw(),
@@ -730,7 +653,6 @@ var ClockView = (function () {
 
   var $ = function (id) { return document.getElementById(id); };
 
-  /* ---- アイコン（線で描く 24×24。外部ファイルを読まない） ---- */
   var ICONS = {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     analog: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -756,7 +678,6 @@ var ClockView = (function () {
     x: '<path d="M6 6l12 12M18 6L6 18"/>'
   };
   function svg(name) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[name] + '</svg>'; }
-  /* ボタンの中身：アイコン＋小さな添え字。添え字はアイコンの意味を確かめるためだけに置く */
   function setBtn(el, name, cap) {
     if (el.dataset.k === name + cap) return; el.dataset.k = name + cap;
     el.innerHTML = svg(name) + (cap ? '<span class="cap">' + cap + '</span>' : '');
@@ -772,10 +693,8 @@ var ClockView = (function () {
   var fx = { flashUntil: 0, banner: null, hint: '' };
   var mon = null;  // モニター用の窓
 
-  /* ---- 合図：音・声・画面 ---- */
   function signal(ev, now) {
     var snd = state.sound, ms = 0, say = '', banner = '';
-    /* タイマーの合図は区切りごとに音を選ぶ（CUES）。声は録音（voices.js）、beep は合成音 */
     var cues = snd.cues || {};
     var cue = function (k, clipKey, beep) {
       var v = cues[k] || 'none';
@@ -802,7 +721,6 @@ var ClockView = (function () {
     if (banner) fx.banner = { text: banner, until: now + 15000 };
   }
 
-  /* ---- 1回の刻み。表示と合図は時刻から出す ---- */
   var prev = Date.now();
   function tick() {
     var now = Date.now();
@@ -818,9 +736,6 @@ var ClockView = (function () {
   }
   setInterval(tick, 100);
 
-  /* ---- モニターに出す ----
-     ミラーリング（複製）では手元とモニターが同じ画面なので、操作の部品を手元だけに出すことは原理的にできない。
-     「拡張」でつなぎ、時計だけの窓をモニター側に開く。Chrome の画面配置の許可があれば、窓をモニターへ自動で置く。 */
   async function openMonitor() {
     S.unlock();
     if (mon && !mon.win.closed) { mon.win.focus(); return; }
@@ -853,7 +768,6 @@ var ClockView = (function () {
     syncUi();
   }
 
-  /* 画面が暗くならないように（モニター表示中だけ） */
   var lock = null;
   async function keepAwake(on) {
     try {
@@ -863,7 +777,6 @@ var ClockView = (function () {
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && mon) keepAwake(true); });
 
-  /* ---- 操作 ---- */
   function seg(id, get, set) {
     var box = $(id);
     box.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; set(b.dataset.v); changed(); });
@@ -899,7 +812,6 @@ var ClockView = (function () {
   $('tPlus10').onclick = function () { C.timerAdd(state.timer, 10 * C.SEC, Date.now()); changed(); };
   $('tMinus10').onclick = function () { C.timerAdd(state.timer, -10 * C.SEC, Date.now()); changed(); };
   $('sToggle').onclick = function () { toggle(); };
-  /* スタート／一時停止。ボタン・見本やモニターの画面のクリック・スペースキーの3つから同じ動き */
   function toggle() {
     if (S.ringing()) { S.stop(); fx.flashUntil = 0; fx.banner = null; if (state.mode !== 'timer' || C.timerLeft(state.timer, Date.now()) > 0) { changed(); return; } }
     if (state.mode === 'timer') toggleTimer();
@@ -911,14 +823,12 @@ var ClockView = (function () {
     if (e.code !== 'Space' || /INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY/.test(e.target.tagName)) return;
     e.preventDefault(); toggle();
   });
-  /* 操作ボタンを押したら、鳴っている終了音・アラームは止める */
   document.querySelector('.panel').addEventListener('click', function (e) { if (e.target.closest('button') && !/^testSound$/.test(e.target.closest('button').id) && !e.target.closest('#cues')) S.stop(); }, true);
   $('sLap').onclick = function () { C.swLap(state.sw, Date.now()); changed(); };
   $('sReset').onclick = function () { C.swReset(state.sw); changed(); };
   $('goMonitor').onclick = function () { openMonitor(); };
 
   $('vol').oninput = function () { state.sound.vol = +this.value; S.setVol(state.sound.vol); save(); };
-  /* 区切りごとの音の選択。並びと既定はここ1か所 */
   var VOICE_OPTS = [['female', '女性の声'], ['male', '低い男性の声'], ['robot', 'ロボット']];
   var CUES = [
     { k: 'm1', label: '残り1分', beep: ['warn', 'ピッピッ'], clips: ['m1'] },
@@ -949,7 +859,6 @@ var ClockView = (function () {
   $('endTune').onchange = function () { state.sound.endTune = this.value; changed(); S.stop(); S.play(this.value); setTimeout(S.stop, 3000); };
   $('testSound').onclick = function () { S.stop(); S.unlock(); var ms = S.play(state.sound.endTune); if (state.sound.voice) S.speak('時間です', ms); setTimeout(S.stop, 4000); };
 
-  /* アラーム */
   function drawAlarms() {
     var box = $('alarms'); box.textContent = '';
     state.alarms.forEach(function (a, i) {
@@ -969,7 +878,6 @@ var ClockView = (function () {
     save(); drawAlarms();
   };
 
-  /* 時間割：1行1つの文字で編む（スプレッドシートの日課表から貼り付けられる形） */
   function schedToText(rows) { return rows.map(function (r) { return r.name + ' ' + r.s.replace(/^0/, '') + '-' + r.e.replace(/^0/, ''); }).join('\n'); }
   function parseSched(text) {
     var rows = [], bad = [];
@@ -997,7 +905,6 @@ var ClockView = (function () {
     save(); syncUi();
   };
 
-  /* ---- 画面の状態を合わせる ---- */
   function syncUi() {
     syncs.forEach(function (f) { f(); });
     document.body.dataset.theme = state.theme;

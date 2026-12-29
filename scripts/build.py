@@ -322,6 +322,13 @@ def socio_targets():
 
 HUB = ROOT / "apps" / "homeroom-hub"
 
+COMMENT = re.compile(r'^[ \t]*/\*(?:(?!\*/).)*\*/[ \t]*\n|[ \t]+/\*(?:(?!\*/).)*\*/[ \t]*$', re.M | re.S)
+
+def slim(text: str) -> str:
+    """配る物から、行の頭か行の終わりにあるコメントを除く。読み込み係は呼ばれるたびに server.js を読み直すので、小さいほど速い。
+    行の途中のコメントは残す（文字列の中の /* と見分けなくて済む）。"""
+    return COMMENT.sub("", text)
+
 def hub_targets():
     """homeroom-hub の GAS 一式。アイコンは src/icons/<アプリの記号>.svg・.png をそのまま文字にして持たせる
     （アイコンを足す時は、ファイルを置くだけでよい）。"""
@@ -333,14 +340,14 @@ def hub_targets():
     page = html_doc(render(src / "Index.html", [src]))
     if page.count("/* @icons */") != 1:
         raise SystemExit("homeroom-hub の Index.html に /* @icons */ が1つありません")
-    page = page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";")
+    page = slim(page.replace("/* @icons */", "var REAL = " + json.dumps(icons, indent=0) + ";"))
     parts = [(src / "server" / n).read_text(encoding="utf-8").rstrip("\n") for n in ("Code.gs", "read.gs", "roster.gs", "move.gs", "seat.gs", "day.gs", "mate.gs")]
-    yield HUB / "dist" / "auto" / "server.js", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs・move.gs・seat.gs・day.gs・mate.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n\n"
-                                     + "\n\n".join(parts) + "\n")
+    yield HUB / "dist" / "auto" / "server.js", ("/* apps/homeroom-hub/src/server/ の Code.gs・read.gs・roster.gs・move.gs・seat.gs・day.gs・mate.gs をつないで scripts/build.py が作る。正本を直すこと。 */\n"
+                                     + slim("\n\n".join(parts) + "\n"))
     yield HUB / "dist" / "auto" / "Index.html", page
     # 中に入れるアプリ。正本はそれぞれのアプリの src。ファイルで配る dist と同じ画面を持たせる
-    yield HUB / "dist" / "auto" / "Clock.html", html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC]))
-    yield HUB / "dist" / "auto" / "Group.html", html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC]))
+    yield HUB / "dist" / "auto" / "Clock.html", slim(html_doc(render(CLOCK_SRC / "Index.html", [CLOCK_SRC])))
+    yield HUB / "dist" / "auto" / "Group.html", slim(html_doc(render(GROUP_SRC / "Index.html", [GROUP_SRC])))
     for n in ("Loader.gs", "appsscript.json"):
         yield HUB / "gas" / n, (src / "server" / n).read_text(encoding="utf-8")
 

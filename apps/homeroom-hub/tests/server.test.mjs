@@ -32,7 +32,11 @@ test('速さ：宿題チェックの様子と1日の仕事は、1回開いて読
   g.ctx.SpreadsheetApp.openById = id => { open++; return spy(real(id)); };
   const both = plain(g.ctx.apiStatus([{ id: 'hw', read: 'homework', sheet: ID }, { id: 'once', read: 'forms', sheet: ID }], 1)); assert.equal(open, 1); assert.ok(trip <= 32, 'シートとの往復 ' + trip); // 直す前は、2つの呼び出しで75回
   assert.deepEqual(both.day, plain(g.ctx.apiDay()));
-  const w = seatWorld(four(R1)); w.sync(); const o2 = w.g.ctx.SpreadsheetApp.openById, ids = []; w.g.ctx.SpreadsheetApp.openById = id => { ids.push(id); return o2(id); }; assert.equal(w.sync().to.hw.st, 'done'); assert.equal(ids.length, 1);
+  const w = seatWorld(four(R1)); w.sync(); const o2 = w.g.ctx.SpreadsheetApp.openById, ids = []; let locks = 0;
+  w.g.ctx.SpreadsheetApp.openById = id => { ids.push(id); return o2(id); };
+  w.g.ctx.LockService.getUserLock = () => ({ tryLock: () => { locks++; return true; }, releaseLock: () => {} });
+  const r2 = plain(w.g.ctx.apiStatus([{ id: 'soc', read: 'survey', sheet: IDS.soc }], 0, 1));
+  assert.equal(r2.seat.to.hw.st, 'done'); assert.equal(ids.length, 1); assert.equal(locks, 0);
 });
 test('読み込み係が古い時は、画面に伝える材料を渡す', () => {
   const boot = loader => JSON.parse(makeGas(code, { html: 'var a="__HUB_BOOT__";', loader }).ctx.doGet().getContent().match(/a=(.*);/)[1]);

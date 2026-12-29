@@ -1211,16 +1211,16 @@ function seatSheet_(name, head, note) {
    取り込むたびに全部を置き換える（前の取り込みは残さない） */
 const SEAT_CSS_HEAD = ['児童番号', '照合', '性別', '学力しんどさ', '長欠・不登校傾向', '問題行動', '賢い', '離す（番号）'];
 function readSeatCss_() {
-  const sh = ss_().getSheetByName(SHEET_SEATCSS);
-  if (!sh || sh.getLastRow() < 2) return null;
-  const rows = [];
-  sh.getRange(2, 1, sh.getLastRow() - 1, SEAT_CSS_HEAD.length).getDisplayValues().forEach(r => {
-    const n = parseInt(r[0], 10); if (!(n > 0)) return;
-    const lv = i => Math.max(0, Math.min(2, parseInt(r[i], 10) || 0));
+  const sh = ss_().getSheetByName(SHEET_SEATCSS), last = sh ? sh.getLastRow() : 0;
+  if (last < 2) return null;
+  const all = sh.getRange(1, 1, last, 12).getDisplayValues(), rows = [];
+  for (let i = 1; i < all.length; i++) {
+    const r = all[i], n = parseInt(r[0], 10); if (!(n > 0)) continue;
+    const lv = k => Math.max(0, Math.min(2, parseInt(r[k], 10) || 0));
     rows.push({ n, key: String(r[1]).trim(), sex: sexOf_(r[2]), k1: lv(3), k2: lv(4), k3: lv(5), k7: lv(6), far: String(r[7]).split(/[^0-9]+/).map(Number).filter(x => x > 0) });
-  });
-  const meta = sh.getRange(1, 11, 1, 2).getDisplayValues()[0];
-  return rows.length ? { title: String(meta[0] || '').trim(), at: String(meta[1] || '').trim(), rows } : null;
+  }
+  const meta = all[0] || [];
+  return rows.length ? { title: String(meta[10] || '').trim(), at: String(meta[11] || '').trim(), rows } : null;
 }
 // 取り込みを丸ごと置き換える。d＝{ title, rows:[{n,key,sex,k1,k2,k3,k7,far:[番号]}] }。空なら消す
 function apiSetSeatCss(d) {
@@ -1244,10 +1244,10 @@ function apiSetSeatCss(d) {
 }
 function readSeats_() {
   const ss = ss_(), out = { rounds: [], front: [], out: [], traits: {}, tpls: [], weights: {}, css: readSeatCss_() };
-  const sh = ss.getSheetByName(SHEET_SEAT);
-  if (sh && sh.getLastRow() >= 2) {
+  const sh = ss.getSheetByName(SHEET_SEAT), shLast = sh ? sh.getLastRow() : 0;
+  if (shLast >= 2) {
     const by = {};
-    sh.getRange(2, 1, sh.getLastRow() - 1, 6).getDisplayValues().forEach(r => {
+    sh.getRange(2, 1, shLast - 1, 6).getDisplayValues().forEach(r => {
       const id = String(r[0] || '').trim(), n = parseInt(r[2], 10), b = parseInt(r[3], 10), x = parseFloat(r[4]), y = parseFloat(r[5]);
       if (!id || !(n > 0) || !(b >= 0) || !isFinite(x) || !isFinite(y)) return;
       if (!by[id]) { by[id] = { id, type: String(r[1] || '').trim(), cells: [] }; out.rounds.push(by[id]); }
@@ -1256,21 +1256,19 @@ function readSeats_() {
     out.rounds.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     out.rounds = out.rounds.slice(-SEAT_KEEP);
   }
-  const sc = ss.getSheetByName(SHEET_SEATCOND);
-  if (sc && sc.getLastRow() >= 2) sc.getRange(2, 1, sc.getLastRow() - 1, 2).getValues().forEach(r => {
+  const sc = ss.getSheetByName(SHEET_SEATCOND), scLast = sc ? sc.getLastRow() : 0;
+  if (scLast >= 2) sc.getRange(2, 1, scLast - 1, 5).getDisplayValues().forEach(r => {
     const n = parseInt(r[0], 10), c = String(r[1]).trim(), to = c === '前の方' ? out.front : c === '外す' ? out.out : null;
     if (n > 0 && to && to.indexOf(n) < 0) to.push(n);
     const eye = SEAT_EYE.indexOf(c), tall = c === SEAT_TALL['1'] ? 1 : c === SEAT_TALL['-1'] ? -1 : 0;
     if (n > 0 && (eye > 0 || tall)) { const t = out.traits[n] = out.traits[n] || { eye: 0, tall: 0 }; if (eye > 0) t.eye = eye; if (tall) t.tall = tall; }
-  });
-  out.front.sort((a, b) => a - b); out.out.sort((a, b) => a - b);
-  if (sc && sc.getLastRow() >= 2) sc.getRange(2, 4, sc.getLastRow() - 1, 2).getDisplayValues().forEach(r => {
-    const name = String(r[0] || '').trim(), v = String(r[1] || '').trim();
-    const k = Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0], lv = SEAT_LV.indexOf(v);
+    const name = String(r[3] || '').trim(), v = String(r[4] || '').trim();
+    const k = name ? Object.keys(SEAT_W).filter(x => SEAT_W[x] === name)[0] : null, lv = k ? SEAT_LV.indexOf(v) : -1;
     if (k && lv >= 0) out.weights[k] = lv;
   });
-  const st = ss.getSheetByName(SHEET_SEATTPL);
-  if (st && st.getLastRow() >= 2) st.getRange(2, 1, st.getLastRow() - 1, 3).getDisplayValues().forEach(r => {
+  out.front.sort((a, b) => a - b); out.out.sort((a, b) => a - b);
+  const st = ss.getSheetByName(SHEET_SEATTPL), stLast = st ? st.getLastRow() : 0;
+  if (stLast >= 2) st.getRange(2, 1, stLast - 1, 3).getDisplayValues().forEach(r => {
     const name = String(r[0] || '').trim();
     if (!name) return;
     try { const data = JSON.parse(r[1]); if (data && Array.isArray(data.blocks)) out.tpls.push({ name, data, at: r[2] }); } catch (e) { /* 壊れた行は渡さない */ }

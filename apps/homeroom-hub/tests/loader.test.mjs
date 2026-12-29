@@ -70,7 +70,7 @@ test('画面からの呼び出しは、サーバー側だけを取り出す（�
   const c = count(() => { try { w.run('hubCall', A, 'apiStatus', [[]]); } catch (e) { assert.match(String(e), /formatDate/); } }), o = count(() => w.run('doGet')), k = count(() => w.run('doGet', { parameter: { app: 'clock' } }));
   if (process.env.HUB_COUNT) console.log('往復・解凍・読む量', { 呼び出し: c, 開く: o, 時計: k, 全部: kept });
   assert.deepEqual(c.slice(0, 2), [1, 1]); assert.ok(c[2] < kept * 0.3, c[2] + '／' + kept);
-  assert.deepEqual(o.slice(0, 2), [2, 2]); assert.deepEqual(k.slice(0, 2), [3, 2]); assert.deepEqual(w.got, []);
+  assert.deepEqual(o.slice(0, 2), [2, 2]); assert.deepEqual(k.slice(0, 2), [2, 2]); assert.deepEqual(w.got, []);
 });
 test('一時保存から一部だけ消えても、足りない分だけを取り直して開ける', () => {
   const w = world(one()); w.run('doGet'); const key = n => 'hub:' + w.sets[A].rel.files[n];

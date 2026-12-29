@@ -173,6 +173,8 @@ function refresh(force) {
   var books = {}, next = {}, first = !Object.keys(STATUS).length, at = "", bad = "", left;
   Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give ? "quiet" : ""), sheet: n.sheet }); });
   var hw = (BOOT.apps.hw || {}).sheet, both = books[hw] && !readingDay; if (both) readingDay = true; else dayRead(); /* 1日の仕事は、宿題チェックの様子と一緒に頼む */
+  var soc = (BOOT.apps.soc || {}).sheet, wantSeat = Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; });
+  var withSeat = wantSeat && soc && books[soc]; /* 席の同期は、人間関係分析の様子と一緒に頼む */
   left = Object.keys(books).length; if (!left) { $("now").hidden = true; return; }
   reading = true; $("now").hidden = false; busy($("now"), "読んでいます"); old("読み直しています");
   Object.keys(books).forEach(function (k) {
@@ -184,10 +186,10 @@ function refresh(force) {
       seatTook();
       $("now").textContent = at ? at + " の様子" : "読めません"; if (bad) toast(bad);
     }
-    var day = both && k === hw;
-    call("apiStatus", day ? [books[k], 1] : [books[k]], function (r) { at = r.at; if (day) { readingDay = false; dayTook(r.day); } took(r.apps || {}); }, function (t) { if (day) { readingDay = false; if (!$("todo").hidden) say(t); } var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
+    var day = both && k === hw, seat = withSeat && k === soc, args = seat ? [books[k], day ? 1 : 0, 1] : day ? [books[k], 1] : [books[k]];
+    call("apiStatus", args, function (r) { at = r.at; if (day) { readingDay = false; dayTook(r.day); } if (seat && r.seat) seatGot = [r.seat]; took(r.apps || {}); }, function (t) { if (day) { readingDay = false; if (!$("todo").hidden) say(t); } var o = {}; bad = t; books[k].forEach(function (a) { o[a.id] = { err: t }; }); took(o); });
   });
-  seatSync();
+  if (wantSeat && !withSeat) seatSync();
 }
 
 /* 見た目の設定：先生ごとに、アカウントの側で覚える */

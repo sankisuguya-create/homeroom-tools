@@ -110,33 +110,37 @@ function checkSheets(){
    diagnose() — 児童の画面に何が出るか、出ないなら何が足りないかを見る。
    エディタから実行する。児童アカウントで開く前にこれで潰しておく。
 ================================================================== */
-function diagnoseLines(){
+function diagnoseLines(useCache){
   const out = [];
   const ss  = SpreadsheetApp.getActive();
-  const row = name => {
-    const sh = ss.getSheetByName(name);
-    return sh ? Math.max(0, sh.getLastRow() - 1) : -1;
-  };
 
   /* 1. シート。存在だけでなく、見出し行が SETUP_SHEETS と合うかも見る。
+     教師画面の起動（useCache=true）では問題が無い時だけ6時間覚え、毎回6シートを読みに行かない。
+     エディタからの diagnose() はいつも実物を見る。
      「開始No」だけは末尾が無くても動く設計（列Dを位置で読む）なので、
      教科マスタのその1列の欠落は △ 情報行に留める。 */
-  Object.keys(SETUP_SHEETS).forEach(n => {
-    const c = row(n);
-    if(c < 0){ out.push("× シート「" + n + "」が無い。setupSheets を実行する"); return; }
-    const sh   = ss.getSheetByName(n);
-    const want = SETUP_SHEETS[n];
-    const head = sh.getRange(1, 1, 1, want.length).getValues()[0]
-                   .map(x => String(x).trim());
-    const missing = want.filter((h, i) => head[i] !== h);
-    if(missing.length){
-      const tolerated = n === "教科マスタ" && missing.length === 1
-                        && missing[0] === "開始No" && !head[3];
-      out.push((tolerated ? "△ " : "× ") + "「" + n + "」の見出しが違う（"
-             + missing.join("、") + " が無いか別名。いま: " + head.join(" / ") + "）"
-             + (tolerated ? "。無くても列Dを位置で読むので動く" : ""));
-    }
-  });
+  const checkHeaders = () => {
+    const errs = [];
+    Object.keys(SETUP_SHEETS).forEach(n => {
+      const sh = ss.getSheetByName(n);
+      if(!sh){ errs.push("× シート「" + n + "」が無い。setupSheets を実行する"); return; }
+      const want = SETUP_SHEETS[n];
+      const head = sh.getRange(1, 1, 1, want.length).getValues()[0]
+                     .map(x => String(x).trim());
+      const missing = want.filter((h, i) => head[i] !== h);
+      if(missing.length){
+        const tolerated = n === "教科マスタ" && missing.length === 1
+                          && missing[0] === "開始No" && !head[3];
+        errs.push((tolerated ? "△ " : "× ") + "「" + n + "」の見出しが違う（"
+               + missing.join("、") + " が無いか別名。いま: " + head.join(" / ") + "）"
+               + (tolerated ? "。無くても列Dを位置で読むので動く" : ""));
+      }
+    });
+    if(!errs.length){ try{ cache_().put("diag_ok", "1", 21600); }catch(e){} return 1; }
+    return errs;
+  };
+  const headCheck = useCache ? kept_("diag_ok", checkHeaders) : checkHeaders();
+  if(Array.isArray(headCheck)) headCheck.forEach(line => out.push(line));
 
   /* 2. 教師メール */
   const te = Config.teacherEmails();

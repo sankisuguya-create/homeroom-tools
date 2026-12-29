@@ -140,8 +140,8 @@ function hubKeepLast_(books, out) {
 }
 
 /* いまの様子を読む。list = [{id, read, sheet}]。読めないアプリがあっても、ほかのアプリの分は返す。
-   day＝1 なら、1日の仕事（apiDay の返事）も付ける。宿題チェックの同じシートを、2つの呼び出しで2度読まないため */
-function apiStatus(list, day) {
+   day＝1 なら、1日の仕事（apiDay の返事）も付ける。seat＝1 なら、席の同期（apiSeatSync の返事）も付ける。同じシートを2つの呼び出しで2度読まないため */
+function apiStatus(list, day, seat) {
   var books = {}, ids = {}, out = {}, now = new Date(), today = Utilities.formatDate(now, "Asia/Tokyo", "yyyy-MM-dd");
   (Array.isArray(list) ? list : []).slice(0, HUB_MAX_APPS).forEach(function (a) {
     (ids[a.sheet] = ids[a.sheet] || []).push(a.id);
@@ -151,7 +151,7 @@ function apiStatus(list, day) {
     } catch (e) { out[a.id] = { err: String(e && e.message || e).slice(0, 160) }; }
   });
   var r = { ver: HUB_VER, at: Utilities.formatDate(now, "Asia/Tokyo", "H:mm"), today: today, apps: out };
-  hubKeepLast_(ids, r); if (day) r.day = hubDay_(books);
+  hubKeepLast_(ids, r); if (day) r.day = hubDay_(books); if (seat) r.seat = hubSeatSync_(books);
   return r;
 }
 
@@ -163,7 +163,7 @@ function hubWhy_(e, can) {
 }
 /* 1冊を開き、シートの中身を返す関数を作る。同じシートは1回しか読まない */
 function hubBook_(id) {
-  var ss, memo = {};
+  var ss, memo = {}, nm = null;
   try { ss = SpreadsheetApp.openById(id); } catch (e) { throw new Error(hubWhy_(e, "見る")); }
   function read(name, w) {
     var k = name + "/" + (w || ""); if (memo[k] !== undefined) return memo[k];
@@ -175,6 +175,6 @@ function hubBook_(id) {
     var from = name === "記録" && !w ? Math.max(1, last - 399) : 1, rows = sh.getRange(from, 1, last - from + 1, cols).getDisplayValues();
     return (memo[k] = from > 1 ? [[]].concat(rows) : rows);
   }
-  read.title = function () { return ss.getName(); }; /* 使う所だけが聞く */
+  read.title = function () { return nm !== null ? nm : (nm = ss.getName()); }; /* 使う所だけが聞き、同じ呼び出しでは1回だけ */
   return read;
 }

@@ -14,9 +14,10 @@ var HUB_NOW = null;  /* いま動いている一式：{ rel: { ver, at, files, b
 var HUB_SURE = "";   /* 動くことを確かめた版（一時保存から） */
 
 function doGet(e) {
-  var part = !!(e && e.parameter && e.parameter.app), ver = "";
+  var app = String((e && e.parameter && e.parameter.app) || ""), part = !!app, ver = "";
+  var want = app === "clock" ? ["server.js", "Clock.html"] : app === "grp" ? ["server.js", "Group.html"] : part ? ["server.js"] : ["server.js", "Index.html"];
   try {
-    hubStart_("", part ? ["server.js"] : ["server.js", "Index.html"]); ver = HUB_NOW.rel.ver;
+    hubStart_("", want); ver = HUB_NOW.rel.ver;
     if (!part && hubFresh_()) throw new Error("新しい版の画面が、開いても動き出しません");
     return hubOpen_(e);
   } catch (err) {

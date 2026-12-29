@@ -283,7 +283,7 @@ function apiTeacherBoot(){
     appUrl:   appUrl_(),
     releaseSyms: LEVELS.filter(isReleaseSym),
     syms: ALL_SYMS, off: OFF, skip: SKIP,
-    diagnose: PAST ? [] : diagnoseLines(),
+    diagnose: PAST ? [] : diagnoseLines(true),
     years: pastYears_(),
     build: SERVER_BUILD
   };
@@ -717,12 +717,13 @@ function apiDashboard(subject){
 
   let matrix = null;
   const taughtOf = Store.taughtAll(names);
+  const activeNames = names.filter(sn => taughtOf[sn] >= allSubj[sn].from);
+  const bySubj = Store.readAllMany(activeNames);
 
-  names.forEach(sn => {
+  activeNames.forEach(sn => {
     const subj = allSubj[sn];
     const taught = taughtOf[sn];
-    if(taught < subj.from) return;
-    const by = Store.readAll(sn, true);
+    const by = bySubj[sn] || {};
 
     /* 未転写マトリクス（選択教科の直近10時間） */
     if(sn === subject){
@@ -817,11 +818,11 @@ function apiStudentCarte(studentId){
   const R       = Config.rule();
   const at      = new Date();
   const taughtOf = Store.taughtAll(names);
+  const recOfSubj = Store.recOfMany(names, st.id);
 
   const subjects = names.map(sn => {
     const subj   = allSubj[sn];
-    const by     = Store.readAll(sn, true);
-    const rec    = by[st.id] || {};
+    const rec    = recOfSubj[sn] || {};
     const taught = taughtOf[sn];
     const refls  = Meta.reflectionsFor(sn, st.id);
     const unitReasons = Meta.reasonsFor(sn, "単元:");

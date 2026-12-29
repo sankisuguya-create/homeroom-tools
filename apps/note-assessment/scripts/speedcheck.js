@@ -51,11 +51,11 @@ function call(w, email, name, ...args){
 }
 const KID = i => "k" + i + "@example.ed.jp";
 const RUNS = [
-  ["児童：開く", w => call(w, KID(3), "apiBoot"), 8], ["児童：教科を替える", w => call(w, KID(3), "apiRead", "国語"), 6], ["児童：1マス入れる", w => call(w, KID(3), "apiSave", "算数", 41, "A"), 10],
-  ["児童：時計の確認", w => call(w, KID(3), "apiTick"), 2], ["先生：開く", w => call(w, T, "apiTeacherBoot"), 8], ["先生：単元の表", w => call(w, T, "apiUnitTable", "算数", "単元4"), 4],
-  ["先生：1マス直す", w => call(w, T, "apiSaveAsUnit", "算数", "単元4", "s5", 33, "A"), 12], ["先生：期末評定", w => call(w, T, "apiTermTable", "算数", 0), 4], ["先生：今週の気づき", w => call(w, T, "apiDashboard", "算数"), 12], ["先生：個人カルテ", w => call(w, T, "apiStudentCarte", "s5"), 12]
+  ["児童：開く", w => call(w, KID(3), "apiBoot"), 4, 0], ["児童：教科を替える", w => call(w, KID(3), "apiRead", "国語"), 4, 0], ["児童：1マス入れる", w => call(w, KID(3), "apiSave", "算数", 41, "A"), 10, 1],
+  ["児童：時計の確認", w => call(w, KID(3), "apiTick"), 2, 0], ["先生：開く", w => call(w, T, "apiTeacherBoot"), 8, 1], ["先生：単元の表", w => call(w, T, "apiUnitTable", "算数", "単元4"), 3, 0],
+  ["先生：1マス直す", w => call(w, T, "apiSaveAsUnit", "算数", "単元4", "s5", 33, "A"), 12, 2], ["先生：期末評定", w => call(w, T, "apiTermTable", "算数", 0), 3, 0], ["先生：今週の気づき", w => call(w, T, "apiDashboard", "算数"), 5, 0], ["先生：個人カルテ", w => call(w, T, "apiStudentCarte", "s5"), 5, 0]
 ];
-const warm = () => { const w = school(); call(w, T, "apiTeacherBoot"); call(w, T, "apiDashboard", "算数"); return w; };
+const warm = () => { const w = school(); call(w, T, "apiTeacherBoot"); call(w, T, "apiDashboard", "算数"); call(w, T, "apiUnitTable", "算数", "単元1"); return w; };
 if(process.argv.includes("--count")){
   RUNS.forEach(([label, f]) => { const w = warm(); const r = f(w); assert(r.ok, label + JSON.stringify(r).slice(0, 200)); console.log(label.padEnd(12, "　"), "一時保存の往復", String(w.c.cache).padStart(4), "／シートを読む", w.c.sheet, w.c.names.join(" ")); });
   process.exit(0);
@@ -63,13 +63,14 @@ if(process.argv.includes("--count")){
 
 let bad = 0;
 const t = (label, f) => { try { f(); console.log("  ○ " + label); } catch(e){ bad++; console.log("  × " + label + "  → " + e.message); } };
-RUNS.forEach(([label, f, max]) => t(label + "：一時保存の往復は" + max + "回まで", () => { const w = warm(), r = f(w); assert(r.ok, JSON.stringify(r)); assert(w.c.cache <= max, w.c.cache + "回"); }));
+RUNS.forEach(([label, f, max, maxSheet]) => t(label + "：一時保存" + max + "回・シート" + maxSheet + "回まで", () => { const w = warm(), r = f(w); assert(r.ok, JSON.stringify(r)); assert(w.c.cache <= max, "一時保存 " + w.c.cache + "回"); assert(w.c.sheet <= maxSheet, "シート " + w.c.sheet + "回 (" + w.c.names.join(" ") + ")"); }));
 t("一時保存が空でも、開く内容は同じ", () => { const w = warm(), a = call(w, KID(3), "apiBoot"); w.cache = {}; assert.deepStrictEqual(call(w, KID(3), "apiBoot"), a);
   const b = call(w, T, "apiTeacherBoot"); assert.strictEqual(b.latestUnits["算数"], "単元4"); w.cache = {}; assert.deepStrictEqual(call(w, T, "apiTeacherBoot"), b); });
-t("先生が変えた設定・マスタ・見出し・転出は、次の呼び出しから効く", () => { const w = warm();
+t("先生が変えた設定・マスタ・見出し・転出・採用は、次の呼び出しから効く", () => { const w = warm();
   const s = call(w, T, "apiSaveRule", {lock: "17:30", aFrom: "A++"}); assert.deepStrictEqual(s.lock, {h: 17, m: 30}); assert.deepStrictEqual(call(w, KID(3), "apiBoot").lock, {h: 17, m: 30});
   assert.strictEqual(call(w, T, "apiSaveSubject", "国語", 70, false, 1).subjects["国語"].open, false); assert(!call(w, KID(3), "apiBoot").subjects.includes("国語"));
   call(w, T, "apiSaveRule", {showLessonTitle: true}); call(w, T, "apiSaveLessonTitle", "算数", 5, "めあて"); assert.strictEqual(call(w, KID(3), "apiRead", "算数").lessonTitles["5"], "めあて");
+  assert(call(w, T, "apiAdopt", "算数", "単元1", "s3", "A+").ok); assert.strictEqual(call(w, T, "apiUnitTable", "算数", "単元1").rows.find(r => r.id === "s3").final, "A+");
   const m = call(w, T, "apiSaveMove", "s3", "out", "2026-10-31"); assert.strictEqual(m.moves[2].out, "2026-10-31"); assert.strictEqual(call(w, KID(3), "apiBoot").ok, false); });
 t("保存した記号は、次に開いた時に出る。学級の集計も新しくなる", () => { const w = warm(); assert(call(w, KID(3), "apiSave", "算数", 41, "A+").ok);
   assert.strictEqual(call(w, KID(3), "apiRead", "算数").rows[40].sym, "A+"); assert.strictEqual(call(w, T, "apiRead", "算数").avg["41"].n, 1); });

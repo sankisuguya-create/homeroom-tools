@@ -154,7 +154,7 @@ function cache_(){ return PAST ? PAST_FAKE : CacheService.getScriptCache(); }
    **児童の記録（rec| ridx| lsn|）はここに入れない。** ロックの中で最新を読み直す物なので。
    返した値は使い回すので、呼ぶ側は書き換えない。
 ------------------------------------------------------------------ */
-const KEEP_KEYS = ["cfg", "roster", "master", "meta_all"];
+const KEEP_KEYS = ["cfg", "roster", "master", "meta_all", "final_all", "diag_ok"];
 var KEPT = {}, KEPT_TEXT = null;       // 作った値と、まとめて取った文字（まだ解いていない分）
 function kept_(key, load){
   if(KEPT[key] !== undefined) return KEPT[key];
@@ -215,7 +215,7 @@ const Config = (function(){
     cs.put("cfgYear", now, 21600);
     if(was === null || was === undefined || was === now) return;
     try{
-      Roster.clearCache(); Master.clearCache(); Meta.clearCache();
+      Roster.clearCache(); Master.clearCache(); Meta.clearCache(); Final.clearCache(); dropKept_("diag_ok");
       Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
     }catch(e){ /* 捨てられなくても、30分で切れる */ }
   }
@@ -958,13 +958,44 @@ const Store = (function(){
      29人ぶんを1人ずつ読むとシート全体を29回なめることになる。 */
   function readAll(subject, useCache){
     const raw = useCache ? rawAllCached(subject) : loadAll_(subject);
-    const by  = {};
+    return symMap_(raw);
+  }
+  function symMap_(raw){
+    const by = {};
     Object.keys(raw).forEach(id => {
       const m = {};
       Object.keys(raw[id]).forEach(no => { m[no] = raw[id][no][0]; });
       by[id] = m;
     });
     return by;
+  }
+  /* 複数教科の全員ぶんを1回の getAll でまとめて取る（今週の気づき用）。欠けた教科だけシートから読み直す */
+  function readAllMany(subjects){
+    const cs = cache_(), ids = Roster.every().map(st => String(st.id)), keys = [];
+    subjects.forEach(sn => ids.forEach(id => keys.push(keyOf(sn, id))));
+    const got = keys.length ? (cs.getAll(keys) || {}) : {}, out = {};
+    subjects.forEach(sn => {
+      const raw = {}; let miss = false;
+      for(let i = 0; i < ids.length; i++){
+        const v = got[keyOf(sn, ids[i])];
+        if(v === undefined || v === null){ miss = true; break; }
+        raw[ids[i]] = JSON.parse(v);
+      }
+      out[sn] = symMap_(miss ? loadAll_(sn) : raw);
+    });
+    return out;
+  }
+  /* 児童1人・複数教科ぶんを1回の getAll でまとめて取る（個人カルテ用）。ほかの28人ぶんを取らない */
+  function recOfMany(subjects, studentId){
+    const sid = String(studentId), keys = subjects.map(sn => keyOf(sn, sid));
+    const got = keys.length ? (cache_().getAll(keys) || {}) : {}, out = {};
+    subjects.forEach((sn, i) => {
+      const v = got[keys[i]];
+      const raw = (v !== undefined && v !== null) ? JSON.parse(v) : (loadAll_(sn)[sid] || {});
+      const m = {}; Object.keys(raw).forEach(no => { m[no] = raw[no][0]; });
+      out[sn] = m;
+    });
+    return out;
   }
 
   /* ------------------------------------------------------------------
@@ -1210,7 +1241,7 @@ const Store = (function(){
      教師画面で「どのマスが貫通で直されたか」を出すために、削らない形も返す。 */
   function rawAll(subject, useCache){ return useCache ? rawAllCached(subject) : loadAll_(subject); }
 
-  return {read, readAll, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
+  return {read, readAll, readAllMany, recOfMany, rawAll, rawAllCached, save, saveAs, bulk, dropCache, lessonStats, taughtUpTo, taughtAll};
 })();
 
 /* ==================== Aggregate.gs ==================== */
@@ -1427,6 +1458,7 @@ const Final = (function(){
      **1回読んで引ける形にする。** 書き込みは索引も一緒に直し、
      行の削除（番号がずれる）のときだけ索引ごと捨てる。 */
   let IDX_ = null, IDX_LAST_ = 0;   // 索引を作った・当て直した時点の最終行
+  const KEY = "final_all", TTL = 300;
   const keyOf_ = (subject, studentId, kind, target) =>
     subject + "|" + studentId + "|" + kind + "|" + target;
 
@@ -1443,17 +1475,28 @@ const Final = (function(){
     return IDX_;
   }
 
+  /* 読むだけ（unitValue / termRank）は一時保存から引く。29人が一斉に開いても確定シートを読まない。
+     書く時（set / setMany）はロックの中でシートの行番号を確かめる（idx） */
+  function vals_(){ return kept_(KEY, loadVals_); }
+  function loadVals_(){
+    const m = {};
+    all().forEach(r => { m[keyOf_(r[COL.subject], r[COL.id], r[COL.kind], r[COL.target])] = String(r[COL.value]); });
+    try { cache_().put(KEY, JSON.stringify(m), TTL); } catch(e) {}
+    return m;
+  }
+  function clearCache(){ IDX_ = null; dropKept_(KEY); }
+
   function find(subject, studentId, kind, target){
     return idx()[keyOf_(subject, studentId, kind, target)] || null;
   }
 
   function unitValue(subject, studentId, unitName){
-    const f = find(subject, studentId, "単元", unitName);
-    return f ? f.value : null;
+    const v = vals_()[keyOf_(subject, studentId, "単元", unitName)];
+    return v !== undefined ? v : null;
   }
   function termRank(subject, studentId, term){
-    const f = find(subject, studentId, "学期", term);
-    return f ? f.value : null;
+    const v = vals_()[keyOf_(subject, studentId, "学期", term)];
+    return v !== undefined ? v : null;
   }
 
   function set(subject, studentId, kind, target, value){
@@ -1484,7 +1527,7 @@ const Final = (function(){
         : (!!IDX_ && last !== IDX_LAST_);
       if(stale){ IDX_ = null; hit = find(subject, studentId, kind, target); }
       if(value === null || value === ""){
-        if(hit){ deleteRowsSafe_(sh, hit.row, 1); IDX_ = null; }   // 行番号がずれる
+        if(hit){ deleteRowsSafe_(sh, hit.row, 1); clearCache(); }   // 行番号がずれる
         return {ok:true, value:null};
       }
       const row = [subject, studentId, kind, target, value, new Date()];
@@ -1498,6 +1541,7 @@ const Final = (function(){
         IDX_LAST_ = targetRow;
         idx()[k] = {row: IDX_LAST_, value: String(value)};
       }
+      dropKept_(KEY);
       return {ok:true, value:value};
     } finally { lock.releaseLock(); }
   }
@@ -1553,11 +1597,12 @@ const Final = (function(){
         });
         IDX_LAST_ = startRow + addRows.length - 1;
       }
+      if(put) dropKept_(KEY);
       return {ok:true, put:put};
     } finally { lock.releaseLock(); }
   }
 
-  return {unitValue, termRank, set, setMany, find};
+  return {unitValue, termRank, set, setMany, find, clearCache};
 })();
 
 /* ==================================================================
@@ -1992,7 +2037,7 @@ function apiTeacherBoot(){
     appUrl:   appUrl_(),
     releaseSyms: LEVELS.filter(isReleaseSym),
     syms: ALL_SYMS, off: OFF, skip: SKIP,
-    diagnose: PAST ? [] : diagnoseLines(),
+    diagnose: PAST ? [] : diagnoseLines(true),
     years: pastYears_(),
     build: SERVER_BUILD
   };
@@ -2426,12 +2471,13 @@ function apiDashboard(subject){
 
   let matrix = null;
   const taughtOf = Store.taughtAll(names);
+  const activeNames = names.filter(sn => taughtOf[sn] >= allSubj[sn].from);
+  const bySubj = Store.readAllMany(activeNames);
 
-  names.forEach(sn => {
+  activeNames.forEach(sn => {
     const subj = allSubj[sn];
     const taught = taughtOf[sn];
-    if(taught < subj.from) return;
-    const by = Store.readAll(sn, true);
+    const by = bySubj[sn] || {};
 
     /* 未転写マトリクス（選択教科の直近10時間） */
     if(sn === subject){
@@ -2526,11 +2572,11 @@ function apiStudentCarte(studentId){
   const R       = Config.rule();
   const at      = new Date();
   const taughtOf = Store.taughtAll(names);
+  const recOfSubj = Store.recOfMany(names, st.id);
 
   const subjects = names.map(sn => {
     const subj   = allSubj[sn];
-    const by     = Store.readAll(sn, true);
-    const rec    = by[st.id] || {};
+    const rec    = recOfSubj[sn] || {};
     const taught = taughtOf[sn];
     const refls  = Meta.reflectionsFor(sn, st.id);
     const unitReasons = Meta.reasonsFor(sn, "単元:");
@@ -2785,7 +2831,7 @@ function include(name){
    画面側（PAGE_BUILD）と照合して警告を出すための値。
    サーバと画面は別スコープなので名前を分ける（preview.js は1スコープに
    読むので、同名だと宣言が衝突する）。 */
-const SERVER_BUILD = "BUILD_366bf643eb24";
+const SERVER_BUILD = "BUILD_ef0ea56f7d62";
 
 /* ------------------------------------------------------------------
    役割の判定。ここが Step 3 の山場。
@@ -2829,7 +2875,7 @@ function bootData(who){
 
 /* 設定やマスタを直したあとに1回呼ぶ。5分待たずに反映される。 */
 function clearAllCache(){
-  Config.clearCache(); Roster.clearCache(); Master.clearCache(); Meta.clearCache();
+  Config.clearCache(); Roster.clearCache(); Master.clearCache(); Meta.clearCache(); Final.clearCache(); dropKept_("diag_ok");
   /* 記録は教科ごとに置いてあるので、全教科ぶん捨てる。
      教師がシートを手で直したときは、これを実行する。 */
   Object.keys(Master.load().subjects).forEach(n => Store.dropCache(n));
@@ -2948,33 +2994,37 @@ function checkSheets(){
    diagnose() — 児童の画面に何が出るか、出ないなら何が足りないかを見る。
    エディタから実行する。児童アカウントで開く前にこれで潰しておく。
 ================================================================== */
-function diagnoseLines(){
+function diagnoseLines(useCache){
   const out = [];
   const ss  = SpreadsheetApp.getActive();
-  const row = name => {
-    const sh = ss.getSheetByName(name);
-    return sh ? Math.max(0, sh.getLastRow() - 1) : -1;
-  };
 
   /* 1. シート。存在だけでなく、見出し行が SETUP_SHEETS と合うかも見る。
+     教師画面の起動（useCache=true）では問題が無い時だけ6時間覚え、毎回6シートを読みに行かない。
+     エディタからの diagnose() はいつも実物を見る。
      「開始No」だけは末尾が無くても動く設計（列Dを位置で読む）なので、
      教科マスタのその1列の欠落は △ 情報行に留める。 */
-  Object.keys(SETUP_SHEETS).forEach(n => {
-    const c = row(n);
-    if(c < 0){ out.push("× シート「" + n + "」が無い。setupSheets を実行する"); return; }
-    const sh   = ss.getSheetByName(n);
-    const want = SETUP_SHEETS[n];
-    const head = sh.getRange(1, 1, 1, want.length).getValues()[0]
-                   .map(x => String(x).trim());
-    const missing = want.filter((h, i) => head[i] !== h);
-    if(missing.length){
-      const tolerated = n === "教科マスタ" && missing.length === 1
-                        && missing[0] === "開始No" && !head[3];
-      out.push((tolerated ? "△ " : "× ") + "「" + n + "」の見出しが違う（"
-             + missing.join("、") + " が無いか別名。いま: " + head.join(" / ") + "）"
-             + (tolerated ? "。無くても列Dを位置で読むので動く" : ""));
-    }
-  });
+  const checkHeaders = () => {
+    const errs = [];
+    Object.keys(SETUP_SHEETS).forEach(n => {
+      const sh = ss.getSheetByName(n);
+      if(!sh){ errs.push("× シート「" + n + "」が無い。setupSheets を実行する"); return; }
+      const want = SETUP_SHEETS[n];
+      const head = sh.getRange(1, 1, 1, want.length).getValues()[0]
+                     .map(x => String(x).trim());
+      const missing = want.filter((h, i) => head[i] !== h);
+      if(missing.length){
+        const tolerated = n === "教科マスタ" && missing.length === 1
+                          && missing[0] === "開始No" && !head[3];
+        errs.push((tolerated ? "△ " : "× ") + "「" + n + "」の見出しが違う（"
+               + missing.join("、") + " が無いか別名。いま: " + head.join(" / ") + "）"
+               + (tolerated ? "。無くても列Dを位置で読むので動く" : ""));
+      }
+    });
+    if(!errs.length){ try{ cache_().put("diag_ok", "1", 21600); }catch(e){} return 1; }
+    return errs;
+  };
+  const headCheck = useCache ? kept_("diag_ok", checkHeaders) : checkHeaders();
+  if(Array.isArray(headCheck)) headCheck.forEach(line => out.push(line));
 
   /* 2. 教師メール */
   const te = Config.teacherEmails();
@@ -3259,7 +3309,7 @@ function archiveYear_(){
      キャッシュの寿命ぶん残り続ける。全教科ぶん捨てて、次の読み取りに
      作り直させる（名簿は消していないので Roster のキャッシュは残す）。 */
   try{ Master.subjectNames(true).forEach(name => Store.dropCache(name)); }catch(e){}
-  try{ Meta.clearCache(); }catch(e){}            /* 前年度のふりかえり・解除を画面に残さない */
+  try{ Meta.clearCache(); Final.clearCache(); dropKept_("diag_ok"); }catch(e){} /* 前年度のふりかえり・解除・確定を画面に残さない */
 
   msg.push("○ 年度を " + year + " → " + (year + 1) + " に進めた");
   msg.push("△ 名簿は前年のまま残っている。新しい児童の名簿に書き換えると新年度になる");
