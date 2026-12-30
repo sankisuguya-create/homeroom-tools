@@ -33,11 +33,11 @@ var ClockView = (function () {
     root.innerHTML = '<div class="cv-in"><div class="cv-top"><span class="cv-date"></span><span class="cv-now"></span></div>'
       + '<div class="cv-main"><svg class="cv-analog" viewBox="-36 -36 272 272" aria-hidden="true">' + faceSvg() + '</svg>'
       + '<div class="cv-read"><div class="cv-label"></div><div class="cv-big"><span class="cv-b1"></span><span class="cv-b2"></span></div>'
-      + '<div class="cv-gauge"><div class="cv-bar"><i></i><b></b></div><div class="cv-scale"></div></div><div class="cv-sub"></div><ol class="cv-laps"></ol></div></div></div>'
+      + '<div class="cv-gauge"><div class="cv-bar"><i></i><b></b></div><div class="cv-scale"></div></div><div class="cv-next"><span class="cv-sub"></span><span class="cv-start"></span></div><ol class="cv-laps"></ol></div></div></div>'
       + '<div class="cv-banner"></div><div class="cv-hint"></div>';
     var q = function (s) { return root.querySelector(s); };
     var el = { date: q('.cv-date'), now: q('.cv-now'), label: q('.cv-label'), b1: q('.cv-b1'), b2: q('.cv-b2'), bar: q('.cv-bar i'),
-      sub: q('.cv-sub'), laps: q('.cv-laps'), banner: q('.cv-banner'), hint: q('.cv-hint'),
+      sub: q('.cv-sub'), start: q('.cv-start'), laps: q('.cv-laps'), banner: q('.cv-banner'), hint: q('.cv-hint'),
       sector: q('.cv-sector'), tri: q('.cv-tri'), ticks: q('.cv-bar b'), scale: q('.cv-scale'), goal: q('.cv-goal'), hh: q('.cv-hh'), mh: q('.cv-mh'), sh: q('.cv-sh') };
     var last = {};
     function txt(k, v) { if (last[k] !== v) { last[k] = v; el[k].textContent = v; } }
@@ -57,13 +57,18 @@ var ClockView = (function () {
     function update(state, now, fx) {
       fx = fx || {};
       var mode = state.mode, d = new Date(now), c = C.fmtClock(now);
-      var label = '', b1 = '', b2 = '', sub = '', phase = 'idle', bar = -1, total = 0, goal = null, laps = '';
+      var label = '', b1 = '', b2 = '', sub = '', phase = 'idle', bar = -1, total = 0, goal = null, laps = '', start = '', brk = '';
       if (mode === 'clock') {
         b1 = c.h + ':' + c.m; b2 = ':' + c.s;
         if (state.sched.on) {
           var sn = C.schedNow((state.sched.patterns[state.sched.pattern] || { rows: [] }).rows, now);
           if (sn && sn.kind === 'in') { sub = sn.name; goal = sn.endAt; total = sn.endAt - sn.startAt; }
-          else if (sn) { sub = '→ ' + sn.name; goal = sn.startAt; total = C.HOUR; }
+          else if (sn && C.breakOn(state.sched, state.face)) {
+            /* 休み時間（日課のどれにも入らない時間）。デジタルは次の開始時刻、アナログはタイマーと同じ見せ方 */
+            sub = '→ ' + sn.name; goal = sn.startAt; total = C.HOUR;
+            if (state.face === 'digital') { brk = 'start'; var st = C.fmtClock(sn.startAt); start = st.h + ':' + st.m; }
+            else if (state.face === 'analog') { brk = 'left'; b1 = C.fmtRemain(goal - now); b2 = ''; if (goal - now <= C.MIN) phase = 'warn'; }
+          }
           if (goal !== null) bar = Math.min(1, (goal - now) / total);
         }
       } else if (mode === 'timer') {
@@ -86,7 +91,7 @@ var ClockView = (function () {
       attr('mode', root, 'data-mode', mode); attr('face', root, 'data-face', state.face);
       attr('theme', root, 'data-theme', state.theme); attr('bold', root, 'data-bold', state.bold ? '1' : '0'); attr('phase', root, 'data-phase', phase);
       txt('date', C.fmtDate(now)); dg('now', c.h + ':' + c.m);
-      txt('label', label); dg('b1', b1); dg('b2', b2); txt('sub', sub);
+      txt('label', label); dg('b1', b1); dg('b2', b2); txt('sub', sub); dg('start', start); attr('brk', root, 'data-brk', brk);
       attr('hasbar', root, 'data-bar', bar >= 0 ? '1' : '0');
       attr('bar', el.bar, 'style', 'width:' + (Math.max(0, bar) * 100).toFixed(2) + '%');
       /* 横棒の1分ごとの目盛り（60分以下のときだけ。多いと線が詰まって読めない） */

@@ -69,6 +69,11 @@ var ClockCore = (function () {
     return next && next.startAt - now <= HOUR ? next : null;
   }
 
+  /* 休み時間の見せ方の入／切。デジタルとアナログで別々に持つ。保存に無ければ入。横棒は切り替えなし（いつも出す） */
+  function breakOn(sched, face) {
+    return face === 'digital' ? sched.breakStart !== false : face === 'analog' ? sched.breakLeft !== false : true;
+  }
+
   /* ---- 合図 ---- (prev, now] の間に通りすぎた合図を返す。状態は書きかえない。 */
   function events(state, prev, now) {
     var out = [];
@@ -109,7 +114,7 @@ var ClockCore = (function () {
     newTimer: newTimer, timerLeft: timerLeft, timerStart: timerStart, timerPause: timerPause,
     timerReset: timerReset, timerPreset: timerPreset, timerAdd: timerAdd,
     newSw: newSw, swElapsed: swElapsed, swStart: swStart, swStop: swStop, swLap: swLap, swReset: swReset,
-    schedNow: schedNow, events: events
+    schedNow: schedNow, breakOn: breakOn, events: events
   };
 })();
 if (typeof module !== 'undefined') module.exports = ClockCore;

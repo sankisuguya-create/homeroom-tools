@@ -171,7 +171,7 @@ function seatTook() {
 function refresh(force) {
   if (reading || !MODEL || (!force && Date.now() - readAt < 20000)) return;
   var books = {}, next = {}, first = !Object.keys(STATUS).length, at = "", bad = "", left;
-  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give ? "quiet" : ""), sheet: n.sheet }); });
+  Object.keys(NODES).forEach(function (i) { var n = NODES[i]; if (n.sheet) (books[n.sheet] = books[n.sheet] || []).push({ id: i, read: n.read || (n.give || n.same ? "quiet" : ""), sheet: n.sheet }); });
   var hw = (BOOT.apps.hw || {}).sheet, both = books[hw] && !readingDay; if (both) readingDay = true; else dayRead(); /* 1日の仕事は、宿題チェックの様子と一緒に頼む */
   var soc = (BOOT.apps.soc || {}).sheet, wantSeat = Object.keys(LINKS).some(function (i) { var l = LINKS[i]; return l.seat && NODES[l.a].sheet && NODES[l.b].sheet; });
   var withSeat = wantSeat && soc && books[soc]; /* 席の同期は、人間関係分析の様子と一緒に頼む */
@@ -239,7 +239,7 @@ document.addEventListener("click", function (e) {
   else if (d.go) visit(d.go, "");
   else if (d.pull) visit(LINKS[d.pull].b, "import", LINKS[d.pull].a);
   else if (d.n) focusOn(d.n);
-  else if (d.l) { open = d.l; note(open); }
+  else if (d.l) tapLink(e, d.l);
   else if ("back" in d) home();
 });
 document.addEventListener("keydown", function (e) {

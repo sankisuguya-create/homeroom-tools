@@ -47,6 +47,11 @@
 .cv[data-face=bar][data-bar="1"] .cv-gauge{display:block}
 .cv[data-face=bar][data-bar="1"] .cv-big{font-size:min(15cqw,30cqh)}
 .cv-sub{font-size:7cqmin;font-weight:700;line-height:1.25;text-align:center}
+.cv-next{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 3cqw;max-width:100%}
+.cv-next:not(:has(>:not(:empty))){display:none}
+/* 休み時間のデジタル：今の時刻の下に、次の開始時刻を赤で。行が増えた分だけ今の時刻は上へ寄る */
+.cv-start{font-family:var(--num);font-size:min(14cqw,26cqh);font-weight:var(--wnum);line-height:1;white-space:nowrap;letter-spacing:-.02em;color:var(--alert)}
+.cv-start:empty{display:none}
 .cv-laps{list-style:none;margin:0;padding:0;font-size:5.5cqmin;font-weight:700;color:var(--sub);display:flex;flex-wrap:wrap;justify-content:center;gap:1cqh 4cqw}
 .cv-laps:empty{display:none}
 /* 数字の枠。幅は 0〜9 で最も広い字に合わせる（字形は中央寄せ） */
@@ -54,14 +59,15 @@
 .cv-d{display:inline-block;width:.64em;text-align:center}
 .cv-p{display:inline-block;width:.34em;text-align:center}
 
-/* アナログ：時計を左、読み取りを右。時計だけのときは時計を中央に置き、下に1行。 */
+/* アナログ：時計を左、読み取りを右。時計だけのときは時計を中央に置き、下に1行。
+   休み時間（data-brk=left）は時計のときもタイマーと同じ並びにする。 */
 .cv[data-face=analog] .cv-analog{display:block}
 .cv[data-face=analog] .cv-main{grid-template-columns:auto minmax(30cqw,1fr)}
 .cv[data-face=analog] .cv-analog{width:auto;max-height:64cqw;max-width:none}
 .cv[data-face=analog] .cv-big{font-size:min(10cqw,30cqh)}
 .cv[data-face=analog] .cv-sub{font-size:6cqmin;white-space:nowrap}
-.cv[data-face=analog][data-mode=clock] .cv-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-.cv[data-face=analog][data-mode=clock] .cv-big{display:none}
+.cv[data-face=analog][data-mode=clock]:not([data-brk=left]) .cv-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.cv[data-face=analog][data-mode=clock]:not([data-brk=left]) .cv-big{display:none}
 .cv[data-mode=clock] .cv-now{display:none}
 .cv[data-face=analog] .cv-now{display:none}
 

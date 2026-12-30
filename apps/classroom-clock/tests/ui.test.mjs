@@ -80,6 +80,27 @@ ok((await p.textContent('#pv .cv-label')) === '' , 'モニターの表示に文�
 await p.evaluate(() => window.__cc.sound.unlock());
 await p.waitForTimeout(1500);
 ok(await p.evaluate(() => window.__cc.sound.playClip('robot-c3') > 0), '録音した声を変換して鳴らせる（24本）');
+// 休み時間（10:20〜10:40 は日課に無い）
+await ctx.clock.setFixedTime(new Date(2026, 10, 13, 10, 25, 0));
+await p.click('#segMode [data-v=clock]'); await p.click('#segFace [data-v=digital]');
+const y0 = (await p.locator('#pv .cv-big').boundingBox()).y;
+ok(!(await p.locator('#swBreakStart').isVisible()), '時間割が切なら休み時間のスイッチは出ない');
+await p.click('#swSched');
+ok((await p.textContent('#pv .cv-start')) === '10:40' && (await p.textContent('#pv .cv-b1')) === '10:25', '休み時間・デジタル：今の時刻と次の開始時刻');
+ok((await p.locator('#pv .cv-big').boundingBox()).y < y0 - 5, '今の時刻が上へ寄る');
+if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/clock-digital.png' });
+await p.click('#swBreakStart');
+ok(!(await p.locator('#pv .cv-start').isVisible()) && !(await p.locator('#pv .cv-sub').isVisible()), 'デジタルを切ると時計だけ');
+await p.click('#segFace [data-v=analog]');
+ok((await p.textContent('#pv .cv-b1')) === '15:00' && await p.locator('#pv .cv-big').isVisible() && !!(await p.getAttribute('#pv .cv-sector', 'd')), '休み時間・アナログ：残り15分を面と数字で（デジタルの切に影響されない）');
+if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + '/clock-analog.png' });
+await p.click('#swBreakLeft');
+ok(!(await p.locator('#pv .cv-big').isVisible()) && !(await p.getAttribute('#pv .cv-sector', 'd')), 'アナログを切ると時計だけ');
+await p.click('#swBreakLeft');
+await ctx.clock.setFixedTime(new Date(2026, 10, 13, 10, 39, 30)); await p.click('#segFace [data-v=analog]');
+ok((await p.getAttribute('#pv', 'data-phase')) === 'warn', '休み時間の残り1分で色が変わる');
+await ctx.clock.setFixedTime(new Date(2026, 10, 13, 10, 40, 0)); await p.click('#segFace [data-v=analog]');
+ok((await p.getAttribute('#pv', 'data-brk')) === '' && !(await p.locator('#pv .cv-big').isVisible()), '授業が始まるといつもの時計に戻る');
 ok(errs.length === 0, 'エラーなし ' + errs.join(' / '));
 await browser.close();
 process.exit(fails ? 1 : 0);

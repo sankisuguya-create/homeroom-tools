@@ -54,7 +54,7 @@ function rounded(s) { return s.replace(/(\d+)(?:\s*[〜～~－-]\s*(\d+))?番/g,
 function ruby(s) {
   return String(s).split(/([一-龠々]+（[ぁ-んー]+）)/).map(function (p) {
     var m = /^([一-龠々]+)（([ぁ-んー]+)）$/.exec(p); if (m) return "<ruby>" + esc(m[1]) + "<rt>" + esc(m[2]) + "</rt></ruby>"; /* 先生が書いた読みは、学年によらず付ける */
-    return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq"><span class="tcy">' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : rb(q, WORD[q]); }).join("");
+    return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+|[A-Za-z]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq' + (q.length > 4 ? " w3" : "") + '"><span>' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : /^[A-Za-z]+$/.test(q) ? '<span class="up">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
 /* その日に体育があれば、持ち物に体操服を出す。その日だけ消せる（more.gym === 0）。書き足しに体操服があれば、二重に出さない */
@@ -66,14 +66,15 @@ function noteLines(n) {
 }
 function noteHtml() {
   var d = NOTE.date, t = ttOn(d), l = noteLines(), w = DOW[dayOf(d)];
-  function box(h, a, c) { return '<section class="' + (c || "") + '"><h3>' + h + "</h3>" + (a.length ? a.map(function (x) { return "<p>" + x + "</p>"; }).join("") : "<p>　</p>") + "</section>"; }
+  function box(h, a, c) { return '<section class="' + (c || "") + '"><h3><b>' + h + "</b></h3>" + (a.length ? a.map(function (x) { return "<p>" + x + "</p>"; }).join("") : "<p>　</p>") + "</section>"; }
   return '<div class="paper"><div class="sheet"><p class="date"><span class="tcy">' + +d.slice(5, 7) + '</span>月<span class="tcy">' + +d.slice(8, 10) + "</span>日（" + rb(w, YOBI[w]) + "）</p>" +
-    box(rb("時間割", "じかんわり"), t ? [t.row.slice(1).join("").length ? t.row.slice(1).map(function (c) { return "<span>" + (c ? (c.length === 1 ? rb(c, YOMI[c]) : ruby(c)) : "　") + "</span>"; }).join("") : "　"] : [], "tt") +
+    box(rb("時間割", "じかんわり"), t ? [t.row.slice(1).join("").length ? t.row.slice(1).map(function (c) { return "<span>" + (c ? (/^[^A-Za-z]$/.test(c) ? rb(c, YOMI[c]) : ruby(c)) : "　") + "</span>"; }).join("") : "　"] : [], "tt") +
     box(rb("宿題", "しゅくだい"), l.hw.map(ruby)) + box(rb("持", "も") + "ち" + rb("物", "もの"), l.it.map(ruby)) + "</div></div>";
 }
+/* 見出し（時間割・宿題・持ち物）は、字数やよみがなによらず同じ大きさのピル型の枠で囲み、よみがなまで含めて真ん中に置く。枠と左の列の間は、左の列のよみがなの分だけ空ける */
 /* 字の大きさは --z で決め、入りきらない時だけ縮める（fit） */
 var SHEET_CSS = '.paper{container-type:inline-size}.sheet{--z:1;--e:calc(1cqw*var(--z));width:100%;aspect-ratio:297/210;background:#fff;color:#1a1a1a;writing-mode:vertical-rl;display:flex;flex-direction:column;gap:calc(2.4*var(--e));padding:4cqw;overflow:hidden;box-sizing:border-box;font-family:"BIZ UDPGothic","Yu Gothic","Hiragino Sans","IPAGothic","Noto Sans CJK JP",sans-serif}' +
-  ".sheet *{margin:0;font-weight:400}.sheet .date{font-size:calc(5.6*var(--e));line-height:1.6}.sheet section{display:flex;flex-direction:column}.sheet h3{font-size:calc(3.2*var(--e));line-height:1.7;font-weight:700}.sheet p{font-size:calc(4*var(--e));line-height:1.75;white-space:nowrap}.sheet .tt p{font-size:calc(5.4*var(--e))}.sheet .tt span{display:inline-block;margin-inline-end:.4em}.sheet rt{font-size:.42em}.tcy{text-combine-upright:all}.sq{display:inline-block;inline-size:1.36em;block-size:1.36em;line-height:1.28em;box-sizing:border-box;border:.07em solid;text-align:center;margin-block:0;margin-inline:.12em;vertical-align:middle}.md{display:inline-block;writing-mode:horizontal-tb;font-size:.8em;line-height:1.2}";
+  ".sheet *{margin:0;font-weight:400}.sheet .date{font-size:calc(5.6*var(--e));line-height:1.6}.sheet section{display:flex;flex-direction:column}.sheet h3{font-size:calc(3.2*var(--e));font-weight:700;box-sizing:border-box;align-self:flex-start;inline-size:4.8em;block-size:1.75em;border:.1em solid;border-radius:1em;display:grid;place-content:center;line-height:1;white-space:nowrap;margin-block-end:.8em}.sheet h3 *{font-weight:inherit}.sheet p{font-size:calc(4*var(--e));line-height:1.75;white-space:nowrap}.sheet .tt p{font-size:calc(5.4*var(--e))}.sheet .tt span{display:inline-block;margin-inline-end:.4em}.sheet rt{font-size:.42em}.tcy{text-combine-upright:all}.up{text-orientation:upright}.sq{display:inline-grid;place-content:center;writing-mode:horizontal-tb;width:1.36em;height:1.36em;line-height:1;box-sizing:border-box;border:.07em solid;margin-block:.12em;margin-inline:0}.sq.w3 span{font-size:.7em}.md{display:inline-block;writing-mode:horizontal-tb;font-size:.8em;line-height:1.2}";
 function fit(box) { var s = box.querySelector(".sheet"), z = 1; while (z > 0.3 && (s.scrollHeight > s.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1)) { z -= 0.04; s.style.setProperty("--z", z); } }
 function noteText() {
   var t = ttOn(NOTE.date), l = noteLines(); function y(s) { return s.replace(/（[ぁ-んー]+）/g, "").replace(/〔(\d+)〕/g, "□$1"); }
@@ -154,9 +155,10 @@ $("calbrk").addEventListener("change", function (e) {
   if (!v[0] !== !v[1]) { $("calsay").textContent = "はじめとおわりの両方を入れてください"; return; }
   calEdit(function (c) { c.breaks[i] = [c.breaks[i][0], v[0], v[1]]; });
 });
-/* 5日×校時の表 */
+/* 5日×校時の表。休みの日（登校日の暦）は列の全部に、授業の無いコマはそのコマに斜線を引く。休みの日に教科が入っていれば、薄く残す（貼り間違いに気づけるように） */
 function grid5(rows, mon) {
-  return '<table><thead><tr><th></th>' + [0, 1, 2, 3, 4].map(function (i) { return "<th>" + (mon ? md(plus(mon, i)) : "") + "<br>" + "月火水木金"[i] + "</th>"; }).join("") + "</tr></thead><tbody>" + ["朝", 1, 2, 3, 4, 5, 6].map(function (h, j) { return "<tr><th>" + h + "</th>" + rows.map(function (r) { return "<td>" + esc(r[j]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
+  var shut = rows.map(function (r, i) { return calWhy(plus(mon, i)); });
+  return '<table><thead><tr><th></th>' + shut.map(function (y, i) { return "<th>" + md(plus(mon, i)) + "<br>" + "月火水木金"[i] + (y ? "<br><b>" + esc(y) + "</b>" : "") + "</th>"; }).join("") + "</tr></thead><tbody>" + ["朝", 1, 2, 3, 4, 5, 6].map(function (h, j) { return "<tr><th>" + h + "</th>" + rows.map(function (r, i) { return "<td" + (shut[i] || !r[j] ? ' class="no" aria-label="' + (shut[i] || "授業なし") + '"' : "") + ">" + esc(r[j]) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
 }
 /* 時間割を貼れる週：今週から半年先まで。登校日の無い週はとばす */
 function ttWeeks() {

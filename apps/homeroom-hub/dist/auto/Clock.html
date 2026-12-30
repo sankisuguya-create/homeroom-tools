@@ -44,6 +44,10 @@
 .cv[data-face=bar][data-bar="1"] .cv-gauge{display:block}
 .cv[data-face=bar][data-bar="1"] .cv-big{font-size:min(15cqw,30cqh)}
 .cv-sub{font-size:7cqmin;font-weight:700;line-height:1.25;text-align:center}
+.cv-next{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 3cqw;max-width:100%}
+.cv-next:not(:has(>:not(:empty))){display:none}
+.cv-start{font-family:var(--num);font-size:min(14cqw,26cqh);font-weight:var(--wnum);line-height:1;white-space:nowrap;letter-spacing:-.02em;color:var(--alert)}
+.cv-start:empty{display:none}
 .cv-laps{list-style:none;margin:0;padding:0;font-size:5.5cqmin;font-weight:700;color:var(--sub);display:flex;flex-wrap:wrap;justify-content:center;gap:1cqh 4cqw}
 .cv-laps:empty{display:none}
 .cv i{font-style:normal}
@@ -55,8 +59,8 @@
 .cv[data-face=analog] .cv-analog{width:auto;max-height:64cqw;max-width:none}
 .cv[data-face=analog] .cv-big{font-size:min(10cqw,30cqh)}
 .cv[data-face=analog] .cv-sub{font-size:6cqmin;white-space:nowrap}
-.cv[data-face=analog][data-mode=clock] .cv-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
-.cv[data-face=analog][data-mode=clock] .cv-big{display:none}
+.cv[data-face=analog][data-mode=clock]:not([data-brk=left]) .cv-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+.cv[data-face=analog][data-mode=clock]:not([data-brk=left]) .cv-big{display:none}
 .cv[data-mode=clock] .cv-now{display:none}
 .cv[data-face=analog] .cv-now{display:none}
 
@@ -226,6 +230,8 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
     <div class="card">
       <button class="sw" role="switch" id="swSched" data-ic="calendar">時間割</button>
       <p class="note" id="schedNote"></p>
+      <button class="sw" role="switch" id="swBreakStart" data-ic="digital" title="休み時間に、次の時間が始まる時刻を赤で出します">デジタルに次の開始時刻</button>
+      <button class="sw" role="switch" id="swBreakLeft" data-ic="analog" title="休み時間に、次の時間が始まるまでの残りをタイマーのように出します">アナログに休みの残り</button>
       <button class="sw" role="switch" id="swDark" data-ic="moon">ダーク</button>
       <button class="sw" role="switch" id="swBold" data-ic="bold">数字を太く</button>
     </div>
@@ -327,6 +333,10 @@ var ClockCore = (function () {
     return next && next.startAt - now <= HOUR ? next : null;
   }
 
+  function breakOn(sched, face) {
+    return face === 'digital' ? sched.breakStart !== false : face === 'analog' ? sched.breakLeft !== false : true;
+  }
+
   function events(state, prev, now) {
     var out = [];
     if (!(prev < now)) return out;
@@ -366,7 +376,7 @@ var ClockCore = (function () {
     newTimer: newTimer, timerLeft: timerLeft, timerStart: timerStart, timerPause: timerPause,
     timerReset: timerReset, timerPreset: timerPreset, timerAdd: timerAdd,
     newSw: newSw, swElapsed: swElapsed, swStart: swStart, swStop: swStop, swLap: swLap, swReset: swReset,
-    schedNow: schedNow, events: events
+    schedNow: schedNow, breakOn: breakOn, events: events
   };
 })();
 if (typeof module !== 'undefined') module.exports = ClockCore;
@@ -539,11 +549,11 @@ var ClockView = (function () {
     root.innerHTML = '<div class="cv-in"><div class="cv-top"><span class="cv-date"></span><span class="cv-now"></span></div>'
       + '<div class="cv-main"><svg class="cv-analog" viewBox="-36 -36 272 272" aria-hidden="true">' + faceSvg() + '</svg>'
       + '<div class="cv-read"><div class="cv-label"></div><div class="cv-big"><span class="cv-b1"></span><span class="cv-b2"></span></div>'
-      + '<div class="cv-gauge"><div class="cv-bar"><i></i><b></b></div><div class="cv-scale"></div></div><div class="cv-sub"></div><ol class="cv-laps"></ol></div></div></div>'
+      + '<div class="cv-gauge"><div class="cv-bar"><i></i><b></b></div><div class="cv-scale"></div></div><div class="cv-next"><span class="cv-sub"></span><span class="cv-start"></span></div><ol class="cv-laps"></ol></div></div></div>'
       + '<div class="cv-banner"></div><div class="cv-hint"></div>';
     var q = function (s) { return root.querySelector(s); };
     var el = { date: q('.cv-date'), now: q('.cv-now'), label: q('.cv-label'), b1: q('.cv-b1'), b2: q('.cv-b2'), bar: q('.cv-bar i'),
-      sub: q('.cv-sub'), laps: q('.cv-laps'), banner: q('.cv-banner'), hint: q('.cv-hint'),
+      sub: q('.cv-sub'), start: q('.cv-start'), laps: q('.cv-laps'), banner: q('.cv-banner'), hint: q('.cv-hint'),
       sector: q('.cv-sector'), tri: q('.cv-tri'), ticks: q('.cv-bar b'), scale: q('.cv-scale'), goal: q('.cv-goal'), hh: q('.cv-hh'), mh: q('.cv-mh'), sh: q('.cv-sh') };
     var last = {};
     function txt(k, v) { if (last[k] !== v) { last[k] = v; el[k].textContent = v; } }
@@ -561,13 +571,17 @@ var ClockView = (function () {
     function update(state, now, fx) {
       fx = fx || {};
       var mode = state.mode, d = new Date(now), c = C.fmtClock(now);
-      var label = '', b1 = '', b2 = '', sub = '', phase = 'idle', bar = -1, total = 0, goal = null, laps = '';
+      var label = '', b1 = '', b2 = '', sub = '', phase = 'idle', bar = -1, total = 0, goal = null, laps = '', start = '', brk = '';
       if (mode === 'clock') {
         b1 = c.h + ':' + c.m; b2 = ':' + c.s;
         if (state.sched.on) {
           var sn = C.schedNow((state.sched.patterns[state.sched.pattern] || { rows: [] }).rows, now);
           if (sn && sn.kind === 'in') { sub = sn.name; goal = sn.endAt; total = sn.endAt - sn.startAt; }
-          else if (sn) { sub = '→ ' + sn.name; goal = sn.startAt; total = C.HOUR; }
+          else if (sn && C.breakOn(state.sched, state.face)) {
+            sub = '→ ' + sn.name; goal = sn.startAt; total = C.HOUR;
+            if (state.face === 'digital') { brk = 'start'; var st = C.fmtClock(sn.startAt); start = st.h + ':' + st.m; }
+            else if (state.face === 'analog') { brk = 'left'; b1 = C.fmtRemain(goal - now); b2 = ''; if (goal - now <= C.MIN) phase = 'warn'; }
+          }
           if (goal !== null) bar = Math.min(1, (goal - now) / total);
         }
       } else if (mode === 'timer') {
@@ -589,7 +603,7 @@ var ClockView = (function () {
       attr('mode', root, 'data-mode', mode); attr('face', root, 'data-face', state.face);
       attr('theme', root, 'data-theme', state.theme); attr('bold', root, 'data-bold', state.bold ? '1' : '0'); attr('phase', root, 'data-phase', phase);
       txt('date', C.fmtDate(now)); dg('now', c.h + ':' + c.m);
-      txt('label', label); dg('b1', b1); dg('b2', b2); txt('sub', sub);
+      txt('label', label); dg('b1', b1); dg('b2', b2); txt('sub', sub); dg('start', start); attr('brk', root, 'data-brk', brk);
       attr('hasbar', root, 'data-bar', bar >= 0 ? '1' : '0');
       attr('bar', el.bar, 'style', 'width:' + (Math.max(0, bar) * 100).toFixed(2) + '%');
       var nmin = Math.round(total / C.MIN);
@@ -794,6 +808,8 @@ var ClockView = (function () {
     sw('swBold', function () { return !!state.bold; }, function (v) { state.bold = v; }),
     sw('swDark', function () { return state.theme === 'dark'; }, function (v) { state.theme = v ? 'dark' : 'light'; }),
     sw('swSched', function () { return state.sched.on; }, function (v) { state.sched.on = v; }),
+    sw('swBreakStart', function () { return C.breakOn(state.sched, 'digital'); }, function (v) { state.sched.breakStart = v; }),
+    sw('swBreakLeft', function () { return C.breakOn(state.sched, 'analog'); }, function (v) { state.sched.breakLeft = v; }),
     sw('swChime', function () { return state.sched.chime; }, function (v) { state.sched.chime = v; if (v) state.sched.on = true; }),
     sw('swFlash', function () { return state.sound.flash; }, function (v) { state.sound.flash = v; })
   ];
@@ -910,6 +926,7 @@ var ClockView = (function () {
     document.body.dataset.theme = state.theme;
     document.querySelectorAll('#presets .btn').forEach(function (b, k) { b.classList.toggle('sel', PRESETS[k] * C.MIN === state.timer.dur); });
     $('ctlTimer').hidden = state.mode !== 'timer';
+    $('swBreakStart').hidden = $('swBreakLeft').hidden = !state.sched.on;  // 時間割を使う時だけ効く
     $('ctlSw').hidden = state.mode !== 'sw';
     var live = !!(mon && !mon.win.closed);
     $('stageHead').classList.toggle('live', live);

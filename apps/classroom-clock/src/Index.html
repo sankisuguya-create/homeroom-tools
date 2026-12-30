@@ -145,6 +145,8 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
     <div class="card">
       <button class="sw" role="switch" id="swSched" data-ic="calendar">時間割</button>
       <p class="note" id="schedNote"></p>
+      <button class="sw" role="switch" id="swBreakStart" data-ic="digital" title="休み時間に、次の時間が始まる時刻を赤で出します">デジタルに次の開始時刻</button>
+      <button class="sw" role="switch" id="swBreakLeft" data-ic="analog" title="休み時間に、次の時間が始まるまでの残りをタイマーのように出します">アナログに休みの残り</button>
       <button class="sw" role="switch" id="swDark" data-ic="moon">ダーク</button>
       <button class="sw" role="switch" id="swBold" data-ic="bold">数字を太く</button>
     </div>
@@ -372,6 +374,8 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
     sw('swBold', function () { return !!state.bold; }, function (v) { state.bold = v; }),
     sw('swDark', function () { return state.theme === 'dark'; }, function (v) { state.theme = v ? 'dark' : 'light'; }),
     sw('swSched', function () { return state.sched.on; }, function (v) { state.sched.on = v; }),
+    sw('swBreakStart', function () { return C.breakOn(state.sched, 'digital'); }, function (v) { state.sched.breakStart = v; }),
+    sw('swBreakLeft', function () { return C.breakOn(state.sched, 'analog'); }, function (v) { state.sched.breakLeft = v; }),
     sw('swChime', function () { return state.sched.chime; }, function (v) { state.sched.chime = v; if (v) state.sched.on = true; }),
     sw('swFlash', function () { return state.sound.flash; }, function (v) { state.sound.flash = v; })
   ];
@@ -494,6 +498,7 @@ textarea{font:13px/1.6 var(--font);width:100%;min-height:200px;border:0;border-r
     document.body.dataset.theme = state.theme;
     document.querySelectorAll('#presets .btn').forEach(function (b, k) { b.classList.toggle('sel', PRESETS[k] * C.MIN === state.timer.dur); });
     $('ctlTimer').hidden = state.mode !== 'timer';
+    $('swBreakStart').hidden = $('swBreakLeft').hidden = !state.sched.on;  // 時間割を使う時だけ効く
     $('ctlSw').hidden = state.mode !== 'sw';
     var live = !!(mon && !mon.win.closed);
     $('stageHead').classList.toggle('live', live);

@@ -176,6 +176,13 @@ function setDue(p, v) {
 var sayT;
 function say(t) { $("tsay").textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(function () { $("tsay").textContent = ""; }, 6000); }
 
+/* 前のページの、奥のページと重ならない所（奥のページを出した時に押した所）を、もう一度押したか。押せば元のページへ戻る。足す欄の周りと番号の格子は除く */
+function other(w) { return w === "k" ? "t" : "k"; }
+function edge(e) {
+  var p = $("pg" + PAGE), o = $("pg" + other(PAGE)), r = $("deck").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  function has(q) { return x >= q.offsetLeft && x < q.offsetLeft + q.offsetWidth && y >= q.offsetTop && y < q.offsetTop + q.offsetHeight; }
+  return p.contains(e.target) && !e.target.closest("form,input") && has(p) && !has(o);
+}
 /* 奥のページを前へ出す。前へ出る方が、自分の側から滑り込む */
 function turn(w, quiet) {
   var was = PAGE; PAGE = w;
@@ -229,9 +236,9 @@ function sendAdd(w) {
   send("apiTodo", [{ add: { w: w, no: v.no, t: v.t, due: at } }], function () { DAY.todo.list = DAY.todo.list.filter(function (o) { return o !== tmp; }); if (!$("tx" + w).value) $("tx" + w).value = (v.no ? v.no + "番 " : "") + v.t; formDraw(w); });
 }
 $("todo").addEventListener("click", function (e) {
-  var b = e.target.closest("button"); if (!b) { if (e.target.id === "todo") todo(""); return; }
+  var b = e.target.closest("button"); if (!b) { if (e.target.id === "todo") todo(""); else if (edge(e)) turn(other(PAGE)); return; }
   var d = b.dataset; e.stopPropagation();
-  if (d.sp) { turn(d.sp); b.focus({ preventScroll: true }); }
+  if (d.sp) { turn(d.sp === PAGE ? other(PAGE) : d.sp); $("sp" + PAGE).focus({ preventScroll: true }); }
   else if (b.id === "todox") todo("");
   else if (b.id === "absgo") pick(true);
   else if (b.id === "pickx" && LATER) { var back = LATER; laterEnd(); $("kids").querySelector('[data-kid="' + back + '"]').focus({ preventScroll: true }); }

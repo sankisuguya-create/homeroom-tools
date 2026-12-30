@@ -1050,7 +1050,7 @@ function place() {
     nt.style.bottom = "64px";
   } else {
     m.style.top = y1 + 18 + "px";
-    nt.style.top = y1 + 18 + m.offsetHeight + 10 + "px";
+    nt.style.top = Math.min(y1 + 18 + m.offsetHeight + 10, H - 136) + "px";
   }
   /* 線も相手の並びも、床のマス目の2方向（u＝外向き、v＝手前向き）だけで組む */
   var dl = Math.hypot(tc, ts * ST),
@@ -1209,9 +1209,27 @@ function place() {
     if (b && b.dataset.l !== open) {
       open = b.dataset.l;
       note(open);
+      if (e.pointerType === "touch") firstTap = open;
     }
   });
 });
+/* 線の相手を押した時：相手のノードの絵なら、そのノードの詳細へ。線の上のアイコン（言葉）なら、説明の窓のボタンと同じ操作。
+   指では重ねて見ることができないので、1回目は説明だけを出し、同じ所の2回目で動く */
+var firstTap = "";
+function tapLink(e, j) {
+  var l = LINKS[j],
+    w = wires.filter(function (x) {
+      return x.id === j;
+    })[0],
+    r = $("stage").getBoundingClientRect(),
+    first = firstTap === j;
+  firstTap = "";
+  open = j;
+  note(j);
+  if (e.detail && w && Math.abs(e.clientX - r.left - w.mx) <= w.m / 2 + 4 && Math.abs(e.clientY - r.top - w.my) <= w.m / 2 + 6) return focusOn(w.o);
+  var b = $("note").querySelector("button");
+  if (b && !first) b.click();
+}
 function focusOn(i, o) {
   if (NODES[i].paste) {
     if (i === "tt") table(true);
