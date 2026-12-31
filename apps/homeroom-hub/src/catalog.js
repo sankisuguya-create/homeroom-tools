@@ -110,5 +110,15 @@ var HUB_CATALOG = {
       note: "次の登校日の連絡帳に入ります",
       quiet: true,
     },
+    {
+      /* 学習BASE が、宿題チェックのシートを読むだけ（learning-base の src/server/Submit.gs）。書き戻さない */
+      a: "hw",
+      b: "base",
+      what: "提出の様子",
+      icons: ["paste"],
+      how: "auto",
+      note: "学習BASEの児童の画面「提出物を見る」に、本人の分だけが出ます。学習BASEの app_sheets に、アプリ homework と宿題チェックのURLを入れると動きます",
+      quiet: true,
+    },
   ],
 };
