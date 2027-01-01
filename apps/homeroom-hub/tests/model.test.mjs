@@ -51,8 +51,8 @@ const app = (name, kind, ...links) => ({ name, kind, links: links.map(([to, dir]
 test('はじめの一覧：決めた置き場と通り道をそのまま使う', () => {
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
-  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt' || l.seat), '名簿・欠席・時間割・席の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
-  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 1 && mess.bends <= 6, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -533.8, x1: 381, y0: -391, y1: 391, area: [-1, 1, -1, 1], o: { x0: -767.8, x1: 501, y0: -391, y1: 391 } }); }
+  assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt' || l.seat || l.pull), '名簿・欠席・時間割・席・提出の様子の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['hw>base'].raw && !base.links['hw>base'].quiet, '宿題チェックから学習BASEへ、提出の様子の線が見える'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
+  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 2 && mess.bends <= 9 /* 提出の様子の線が、名簿の幹を1回またぐ */, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -533.8, x1: 381, y0: -391, y1: 391, area: [-1, 1, -1, 1], o: { x0: -767.8, x1: 501, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
@@ -155,7 +155,7 @@ function ends(m) {
 }
 const middle = v => Math.abs(v.reduce((a, b) => a + b, 0)) < 3;
 test('線は辺の中央にそろう：1本なら中点、2本なら中点をはさむ。混んだ配置でも、ほとんどがそろう', () => {
-  assert.ok(ends(base).every(middle), JSON.stringify(ends(base))); assert.ok(ends(base).filter(v => v.length > 1).length <= 1);
+  assert.ok(ends(base).every(middle), JSON.stringify(ends(base))); assert.ok(ends(base).filter(v => v.length > 1).length <= 2);
   const r = dice(7), areas = [[-2, 2, -1, 1], [-3, 3, -1, 1], [-2, 2, -2, 2], [-2, 1, -2, 1], [-4, 4, -2, 2]]; let all = 0, ok = 0;
   for (let i = 0; i < 60; i++) for (const v of ends(make({}, CAT, shuffled(areas[i % 5], r)))) { all++; if (middle(v)) ok++; }
   assert.ok(ok / all > .97, `${ok}/${all}`);

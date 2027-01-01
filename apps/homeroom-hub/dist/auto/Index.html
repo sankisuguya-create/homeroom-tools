@@ -146,7 +146,7 @@ var HUB_CATALOG = {
     { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-1, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [0, 1], read: "notes" },
-    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
+    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1], read: "stores" },
     { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [1, 0], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 1], page: "grp", feed: true },
@@ -234,8 +234,8 @@ var HUB_CATALOG = {
       what: "提出の様子",
       icons: ["paste"],
       how: "auto",
-      note: "学習BASEの児童の画面「提出物を見る」に、本人の分だけが出ます。学習BASEの app_sheets に、アプリ homework と宿題チェックのURLを入れると動きます",
-      quiet: true,
+      pull: true,
+      note: "学習BASEの児童の画面「提出物を見る」に、本人の分だけが出ます",
     },
   ],
 };
@@ -374,6 +374,7 @@ var HubModel = (function () {
         });
         if (!l.quiet) old.quiet = false;
         if (l.seat) old.seat = true;
+        if (l.pull) old.pull = true;
         if (l.day) old.day = true;
         if (l.how === "auto" || old.how === "plan") old.how = l.how;
         if (l.note && old.note.indexOf(l.note) < 0) old.note += (old.note ? "。" : "") + l.note;
@@ -389,6 +390,7 @@ var HubModel = (function () {
         quiet: !!l.quiet,
         feed: !!l.feed,
         seat: !!l.seat,
+        pull: !!l.pull,
         day: !!l.day,
         path: a === l.a && b === l.b && !all[a].moved && !all[b].moved ? l.path || null : null,
       };
@@ -3175,6 +3177,8 @@ function stat(l) {
       ? feedSay(l)
     : l.seat
       ? seatSay(l)
+    : l.pull
+      ? (l.st === "done" ? "つながっている" : "まだつないでいません")
     : l.a === "abs" && l.st === "done"
       ? (unseen() ? "まだ確かめていません" : DAY.abs && DAY.abs.length ? DAY.abs.length + "人" : "なし")
     : l.a === "tt" && l.st === "done"
@@ -3239,6 +3243,8 @@ function note(j) {
         ? "<p>" + esc(feedSay(l)) + "</p>"
       : l.seat && l.st !== "fail"
         ? "<p>" + esc(seatSay(l)) + "</p>" + line(l.why || l.note)
+      : l.pull
+        ? "<p>" + esc(stat(l)) + "</p>" + line(l.why || l.note)
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"
@@ -3866,8 +3872,15 @@ function seatSay(l) {
   var day = BOOT.seat && BOOT.seat.at.slice(5, 10).split("/").map(Number).join("/");
   return !NODES[l.a].sheet || !NODES[l.b].sheet ? "シートが未登録" : l.st === "fail" ? "止まっています" : l.st === "done" ? (l.did ? "届きました" : "届いている") + (day ? "（" + day + "の席）" : "") : "まだ届けていません";
 }
+function pullState(l) {
+  var lost = [l.a, l.b].filter(function (i) { return !NODES[i].sheet; })[0], s = STATUS[l.b] || {};
+  if (lost) return { how: "auto", st: "none", why: name(lost) + "の、記録のスプレッドシートのURLが未登録です" };
+  if (!s.stores) return { how: "auto", st: "none", why: s.err ? name(l.b) + "のシートが読めないので、つながっているか分かりません" : "" };
+  if (s.stores.indexOf(NODES[l.a].sheet) >= 0) return { how: "auto", st: "done" };
+  return { how: "auto", st: "none", why: s.stores.length ? name(l.b) + "の app_sheets にあるのは、ここに登録したものと別の宿題チェックです" : name(l.b) + "の app_sheets に、アプリ homework と宿題チェックのURLを1行入れると、つながります" };
+}
 function thin(l) {
-  return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.day) && l.st === "none"));
+  return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.pull || l.day) && l.st === "none"));
 }
 var THICK = 64 /* 板の厚み。盤・離れ島・小島で同じ */,
   LEDS = 12 /* 残りの数だけ光る粒の、並べる上限 */,
@@ -5152,7 +5165,7 @@ function rebuild() {
     n.left = s.left || 0; n.unit = s.unit || ""; n.say = s.say || ""; n.rest = s.rest || ""; n.cells = s.cells || null; n.err = s.err || ""; n.halt = s.err && !s.none ? 1 : 0; /* 止まって読めない */ n.pull = !!s.pull; n.auto = s.auto;
   });
   Object.keys(LINKS).forEach(function (i) {
-    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.day) x = dayState(l);
+    var l = LINKS[i], x = HubModel.linkState(l, STATUS[l.a], STATUS[l.b], MODEL.real); if (l.feed) x = { how: "auto", st: feedState(l) }; if (l.seat) x = seatState(l); if (l.pull) x = pullState(l); if (l.day) x = dayState(l);
     l.how = x.how; l.st = x.st; l.why = x.why || ""; l.did = (was[i] === "wait" || (l.feed && was[i] === "none")) && x.st === "done" ? 1 : 0; if (l.seat) l.did = BOOT.seat && BOOT.seat.to[l.b] && BOOT.seat.to[l.b].did && x.st === "done" ? 1 : 0; l.amp = l.did && !dead(l) ? 1 : 0;
   });
   drawnAs = asText(STATUS); snap(); joints(); settle();

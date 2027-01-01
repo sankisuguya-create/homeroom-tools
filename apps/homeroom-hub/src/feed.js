@@ -32,7 +32,15 @@ function seatSay(l) {
   var day = BOOT.seat && BOOT.seat.at.slice(5, 10).split("/").map(Number).join("/");
   return !NODES[l.a].sheet || !NODES[l.b].sheet ? "シートが未登録" : l.st === "fail" ? "止まっています" : l.st === "done" ? (l.did ? "届きました" : "届いている") + (day ? "（" + day + "の席）" : "") : "まだ届けていません";
 }
+/* 相手が読みに行く線：学習BASE の台帳（app_sheets）に、校務盤に登録した宿題チェックと同じシートがあるか */
+function pullState(l) {
+  var lost = [l.a, l.b].filter(function (i) { return !NODES[i].sheet; })[0], s = STATUS[l.b] || {};
+  if (lost) return { how: "auto", st: "none", why: name(lost) + "の、記録のスプレッドシートのURLが未登録です" };
+  if (!s.stores) return { how: "auto", st: "none", why: s.err ? name(l.b) + "のシートが読めないので、つながっているか分かりません" : "" };
+  if (s.stores.indexOf(NODES[l.a].sheet) >= 0) return { how: "auto", st: "done" };
+  return { how: "auto", st: "none", why: s.stores.length ? name(l.b) + "の app_sheets にあるのは、ここに登録したものと別の宿題チェックです" : name(l.b) + "の app_sheets に、アプリ homework と宿題チェックのURLを1行入れると、つながります" };
+}
 /* 細い点線で描く線：手で貼る・未接続・まだ作っていない・名簿がまだ */
 function thin(l) {
-  return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.day) && l.st === "none"));
+  return dead(l) || (l.b === "ros" ? !filled() : l.b === "tt" ? !BOOT.tt : l.how === "hand" || ((l.feed || l.seat || l.pull || l.day) && l.st === "none"));
 }

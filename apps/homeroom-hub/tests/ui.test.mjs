@@ -83,6 +83,14 @@ console.log('自動でつながった時（「ハブ連携」シート）');
   books[ID3]['ハブ連携'].push(['止めた', 'css', '12番が<b>違います']); await p.evaluate(() => document.querySelector('#now').click()); await wait(p); await p.hover('.mini[data-l="css>x1"]'); ok('止まった時は、理由が見える', /1件も書かずに止まっています.*12番が<b>違います/.test(await p.textContent('#note')), await p.textContent('#note'));
   ok('ハブは1件も書いていない', !g.wrote.length); ok('エラーなし', !errors.length, errors); await close(); }
 
+console.log('宿題チェック→学習BASE：学習BASEの台帳を見て、つながっているかを出す');
+{ const pr = urls(ALL); pr.app_base = JSON.stringify({ url: 'https://example.com/base', sheet: ID2 }); const H = ['アプリ', '単元', 'スプレッドシート', '状態', '作成'], books = { [ID2]: { app_sheets: [H] } }, { p, errors, close } = await open(browser, gas(pr, books));
+  const st = () => p.evaluate(() => { const l = HUB_TEST.LINKS['hw>base']; return [l.quiet, l.raw.length > 1, l.st].join(); }), again = async () => { await p.evaluate(() => document.querySelector('#now').click()); await wait(p); }, say = async () => { await p.hover('.mini[data-l="hw>base"]'); return p.textContent('#note'); };
+  await focus(p, 'base'); ok('行が無い時は点線で、入れ方を出す', (await st()) === 'false,true,none' && /まだつないでいません.*app_sheets.*homework/.test(await say()), [await st(), await say()]);
+  books[ID2].app_sheets.push(['homework', '', 'https://docs.google.com/spreadsheets/d/' + ID3 + '/edit', '', '']); await again(); ok('別の宿題チェックの行だけなら、そう伝える', /別の宿題チェック/.test(await say()), await say());
+  books[ID2].app_sheets.push(['homework', '', 'https://docs.google.com/spreadsheets/d/' + ID + '/edit', '', '']); await again(); ok('行を入れると実線になる', (await st()) === 'false,true,done' && /つながっている/.test(await say()), [await st(), await say()]);
+  ok('エラーなし', !errors.length, errors); await close(); }
+
 console.log('様子を読む速さ：スプレッドシート1冊ずつを、同時に頼む');
 { const pr = urls(ALL); pr.app_css = JSON.stringify({ url: 'https://example.com/css', sheet: ID2 }); pr.app_x1 = JSON.stringify({ name: '学年だより', kind: 'send', url: 'https://example.com/x', sheet: ID3, links: [{ to: 'css', dir: 'from', what: '名簿' }] });
   const books = structuredClone(linked), g = gas(pr, books), { p, errors, close } = await open(browser, g);

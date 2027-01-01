@@ -831,6 +831,8 @@ function stat(l) {
       ? feedSay(l)
     : l.seat
       ? seatSay(l)
+    : l.pull
+      ? (l.st === "done" ? "つながっている" : "まだつないでいません")
     : l.a === "abs" && l.st === "done"
       ? (unseen() ? "まだ確かめていません" : DAY.abs && DAY.abs.length ? DAY.abs.length + "人" : "なし")
     : l.a === "tt" && l.st === "done"
@@ -896,6 +898,8 @@ function note(j) {
         ? "<p>" + esc(feedSay(l)) + "</p>"
       : l.seat && l.st !== "fail"
         ? "<p>" + esc(seatSay(l)) + "</p>" + line(l.why || l.note)
+      : l.pull
+        ? "<p>" + esc(stat(l)) + "</p>" + line(l.why || l.note)
       : l.how === "plan"
         ? "<p>自動の受け渡しは、まだ作っていません</p>" + line(l.note)
         : l.how === "hand"

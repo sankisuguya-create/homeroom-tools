@@ -131,7 +131,14 @@ var HubRead = (function () {
     return o;
   }
 
-  var READERS = { homework: homework, forms: forms, notes: notes, survey: survey };
+  /* 学習BASE の台帳：宿題チェックを読む行（状態が「止める」の行は除く）のシートの ID。列の並びは learning-base の src/server/Stores.gs が正本 */
+  function stores(sheet) {
+    return { stores: body(sheet("app_sheets")).filter(function (r) { return str(r[0]) === "homework" && str(r[3]) !== "止める"; }).map(function (r) {
+      var m = /\/d\/([\w-]{20,})/.exec(str(r[2])) || /^([\w-]{20,})$/.exec(str(r[2])); return m ? m[1] : "";
+    }).filter(Boolean).slice(0, 20) };
+  }
+
+  var READERS = { stores: stores, homework: homework, forms: forms, notes: notes, survey: survey };
   function one(kind, sheet, today) {
     var own = sheet("ハブ連携"), o = own ? contract(own, today) : { send: [], take: [], stop: [] }, r = READERS[kind];
     if (r && o.left === undefined && !o.cells) { var got = r(sheet, today); for (var k in got) o[k] = got[k]; }

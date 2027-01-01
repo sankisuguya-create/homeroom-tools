@@ -113,6 +113,11 @@ test('「ハブ連携」シートを読む。きょうの物でなければ、�
   const r = ask(); assert.equal(r.left, 4); assert.deepEqual(r.cells.on, [1, 3]); assert.deepEqual(r.send, [{ id: 'seat', v: '7' }]); assert.equal(r.pull, true); assert.equal(r.auto, 1); assert.equal(r.stop[0].v, '12番の氏名が違います');
   rows[1][2] = '2026-05-08 16:00'; const o = ask(); assert.equal(o.left, undefined); assert.match(o.say, /2026-05-08/); assert.deepEqual(o.cells.on, []);
 });
+test('学習BASEの台帳：宿題チェックを読む行のシートだけを返す。止めた行・ほかのアプリ・URLの無い行は返さない', () => {
+  const H = ['アプリ', '単元', 'スプレッドシート', '状態', '作成'], url = id => `https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`, ask = b => plain(makeGas(code, { books: { [ID]: b }, now: NOW }).ctx.apiStatus([{ id: 'base', read: 'stores', sheet: ID }])).apps.base;
+  assert.deepEqual(ask({ app_sheets: [H, ['tamath', 'kuku', url('T'.repeat(44)), '', ''], ['homework', '', url(ID2), '', ''], ['homework', '4-1', 'D'.repeat(44), '', ''], ['homework', '3-2', url('C'.repeat(44)), '止める', ''], ['homework', '', '', '', '']] }).stores, [ID2, 'D'.repeat(44)]);
+  const none = ask({ roster: [['メール']] }); assert.deepEqual(none.stores, []); assert.equal(none.err, undefined);
+});
 test('登録：URLとシートを確かめ、1件でも読めなければ1件も書かない', () => {
   const g = makeGas(code);
   g.ctx.apiSaveApps({ hw: { url: 'https://script.google.com/x', sheet: `https://docs.google.com/spreadsheets/d/${ID}/edit#gid=0`, name: '勝手な名前', bad: 1 } });

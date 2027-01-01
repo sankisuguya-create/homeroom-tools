@@ -17,6 +17,7 @@
      link  how … hand=先生が手で貼る / plan=まだ作っていない / auto=アプリどうしが自動で受け渡す
            「ハブ連携」シートに両方のアプリの記録があれば、how に関わらず auto として扱う
            seat … 校務盤が「いまの席」を届ける線（src/server/seat.gs の HUB_SEAT_TO と同じ相手）
+           pull … b が a のシートを自分で読みに行く線。b の台帳（app_sheets）に a のシートがあれば「届いている」（src/feed.js の pullState）
            quiet … 盤に線を引かない（アプリを押した時の画面にだけ出す）
            path … 線の通り道。書かなければ自動で引く。片方でも置き場が変われば使わない */
 var HUB_CATALOG = {
@@ -27,7 +28,7 @@ var HUB_CATALOG = {
     { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [-1, 0], read: "homework" },
     { id: "once", name: "提出物", kind: "send", cell: [-1, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
     { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [0, 1], read: "notes" },
-    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1] },
+    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1], read: "stores" },
     { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [1, 0], read: "survey", memo: "席替えと同じアプリです" },
     { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
     { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 1], page: "grp", feed: true },
@@ -117,8 +118,8 @@ var HUB_CATALOG = {
       what: "提出の様子",
       icons: ["paste"],
       how: "auto",
-      note: "学習BASEの児童の画面「提出物を見る」に、本人の分だけが出ます。学習BASEの app_sheets に、アプリ homework と宿題チェックのURLを入れると動きます",
-      quiet: true,
+      pull: true,
+      note: "学習BASEの児童の画面「提出物を見る」に、本人の分だけが出ます",
     },
   ],
 };
