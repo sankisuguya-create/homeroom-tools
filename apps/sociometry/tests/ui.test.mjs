@@ -488,9 +488,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'NG   ') + m); 
   ok(/どの回から在籍するか/.test(await p.textContent('#roIn')) && /学期ごと/.test(await p.textContent('#stUnit')), '月ごとの時は「学期」の語を「回」に読み替える（区切りを選ぶ所は替えない）');
   ok(await p.locator('#stAdd button').count() === 11 && await p.$eval('#stAdd', e => getComputedStyle(e).gridTemplateColumns.split(' ').length) === 6, '回を足す：残りの11か月を6列で選ぶ');
   const months = ['4月', '5月', '6月', '7月', '9月', '10月', '11月', '12月', '1月', '2月'].filter(m => m !== mo);
-  for (const m of months.slice(0, 2)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  // 数字の前も見る：今が1月の時は「12月」の次が「2月」になり、「12月を足しました」を「2月」と取り違えて先へ進んでしまう
+  for (const m of months.slice(0, 2)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp('(^|[^0-9])' + m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
   ok(await p.$$eval('#apTerm button', b => b.length) === 3 && !(await p.$eval('#apTerm', e => e.classList.contains('many'))), '3回までは回を並べたピル');
-  for (const m of months.slice(2, 9)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp(m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
+  for (const m of months.slice(2, 9)) { await p.click(`#stAdd [data-v="${m}"]`); await p.click('#stAddBtn'); await p.waitForFunction((m) => new RegExp('(^|[^0-9])' + m + 'を足しました').test(document.getElementById('ntTxt').textContent), m); }
   const terms = await p.$$eval('#tmSel option', o => o.map(x => x.value));
   ok(terms.length === 10 && await p.$eval('#apTerm', e => e.classList.contains('many')), '4回以上は ◀ 今の回 ▾ ▶（10回）');
   const order = ['4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月', '1月', '2月', '3月'];
