@@ -6,7 +6,6 @@
   apps/note-assessment/web/src/   （scale.js・material.css のみ。画面の正本は src）
   apps/note-assessment/src/
   apps/dance-count/src/
-  apps/collection-check/src/
   apps/child-support/src/
   apps/classroom-clock/src/
   apps/group-maker/src/
@@ -17,7 +16,6 @@
   apps/note-assessment/generated/
   apps/note-assessment/gas/
   apps/dance-count/dist/
-  apps/collection-check/dist/
   apps/child-support/dist/demo.html   （見本。貼らない）
   apps/classroom-clock/dist/
   apps/group-maker/dist/
@@ -41,9 +39,6 @@ NOTE_GAS = NOTE / "gas"
 DANCE = ROOT / "apps" / "dance-count"
 DANCE_SRC = DANCE / "src"
 DANCE_DIST = DANCE / "dist"
-COLLECT = ROOT / "apps" / "collection-check"
-COLLECT_SRC = COLLECT / "src"
-COLLECT_DIST = COLLECT / "dist"
 CLOCK = ROOT / "apps" / "classroom-clock"
 CLOCK_SRC = CLOCK / "src"
 CLOCK_DIST = CLOCK / "dist"
@@ -58,11 +53,10 @@ SHARED_UI = ROOT / "shared" / "ui"
 
 # PAGES の4列目は「外部通信なし」の宣言。True のページは dist から
 # 外部参照（フォント・fetch・画像など）が見つかった時点で生成を止める。
-# 個人情報を扱う collection-check と child-support が対象。dance-count は Google Fonts を
+# 個人情報を扱う child-support や単体ツールが対象。dance-count は Google Fonts を
 # 意図的に遅延読み込みする設計（src/Index.html のフォント節を見よ）なので対象外。
 PAGES = [
     (DANCE_SRC / "Index.html", DANCE_DIST / "Index.html", [DANCE_SRC, SHARED_UI], False),
-    (COLLECT_SRC / "Index.html", COLLECT_DIST / "Index.html", [COLLECT_SRC, SHARED_UI], True),
     (CLASS_SRC / "html" / "Index.html", CLASS_DIST / "demo.html", [CLASS_SRC], True),
     (CLOCK_SRC / "Index.html", CLOCK_DIST / "Index.html", [CLOCK_SRC], True),
     (CLOCK_SRC / "sounds.html", CLOCK_DIST / "sounds.html", [CLOCK_SRC], True),
