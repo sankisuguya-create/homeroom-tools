@@ -140,7 +140,6 @@ $("ros").addEventListener("click", function (e) {
 /* 転入・転出を1人だけ入れる。児童と日付を選ぶ → アプリごとに何が変わるかを見る → 入れる。取り消しも同じ道を通る */
 var ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" };
 var ONESAY = { out: "転出を入れました", in: "転入を入れました", unout: "転出を取り消しました", unin: "転入を取り消しました" };
-function md(d) { return d.slice(5).split("-").map(Number).join("/"); }
 function ymd() { var d = new Date(), p = function (n) { return ("0" + n).slice(-2); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
 function one(wait) {
   var r = ROS.res, k = ONE.kind, x = ONE.x || {}, h = "", res = ONE.res, mv = r.mv || [], gone = {}, n = res ? res.apps.filter(function (a) { return a.n && !a.stop; }).length : 0;

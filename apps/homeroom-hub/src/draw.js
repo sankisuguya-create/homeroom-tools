@@ -805,14 +805,15 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      var ink = has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
-      glyph(g, id, 0, arr ? 0 : -19, arr ? 104 : 86, ink, 1.7);
+      var pit = !has(id) && !arr /* まだ貼っていない＝孔の底に描く。下へずれて見えるので、その分だけ上げて、名前が孔の縁と線に重ならないようにする */,
+        ink = !pit ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
+      glyph(g, id, 0, arr ? 0 : pit ? -34 : -19, arr ? 104 : pit ? 72 : 86, ink, 1.7);
       if (arr) return; /* 配置を変える間は、名前を孔の下に出す */
       g.fillStyle = ink;
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = "700 30px " + FONT;
-      g.fillText(n.short || n.name, 0, 45);
+      g.fillText(n.short || n.name, 0, pit ? 20 : 45);
       return;
     }
     if (arr) {

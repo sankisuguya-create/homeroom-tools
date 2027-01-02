@@ -142,16 +142,16 @@ var HUB_CATALOG = {
   apps: [
     { id: "css", name: "CSS", kind: "core" },
     { id: "ros", name: "名簿", kind: "paste", beside: "css", edge: "w3", hue: "#dcc692" },
-    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "w4", short: "欠席", mate: "ros", hue: "#ecab78" },
-    { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [-1, 0], read: "homework" },
-    { id: "once", name: "提出物", kind: "send", cell: [-1, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
-    { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [0, 1], read: "notes" },
-    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 1], read: "stores" },
-    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [1, 0], read: "survey", memo: "席替えと同じアプリです" },
-    { id: "seat", name: "席替え", kind: "tie", cell: [0, 0], same: "soc" },
-    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 1], page: "grp", feed: true },
-    { id: "plan", name: "週案", kind: "tool", cell: [0, -1] },
-    { id: "tt", name: "時間割", kind: "paste", edge: "n1", hue: "#bdb6f2", memo: "次の登校日の連絡帳を作ります" },
+    { id: "abs", name: "欠席を入れる", kind: "paste", edge: "w2", short: "欠席", mate: "ros", hue: "#ecab78" },
+    { id: "hw", name: "宿題チェック", solo: true, give: true, kind: "send", cell: [0, 0], read: "homework" },
+    { id: "once", name: "提出物", kind: "send", cell: [0, -1], same: "hw", read: "forms", memo: "名簿は、宿題チェックと共通です" },
+    { id: "note", name: "ノート評価", solo: true, give: true, kind: "learn", cell: [1, 1], read: "notes" },
+    { id: "base", name: "学習BASE", give: true, kind: "learn", cell: [1, 0], read: "stores" },
+    { id: "soc", name: "人間関係分析", give: true, kind: "tie", cell: [-1, 1], read: "survey", memo: "席替えと同じアプリです" },
+    { id: "seat", name: "席替え", kind: "tie", cell: [0, 1], same: "soc" },
+    { id: "grp", name: "グループ分け", kind: "tie", cell: [-1, 0], page: "grp", feed: true },
+    { id: "plan", name: "週案", kind: "tool", shine: true, cell: [-1, -1] },
+    { id: "tt", name: "時間割", kind: "paste", edge: "w0", hue: "#bdb6f2", memo: "次の登校日の連絡帳を作ります" },
     { id: "clock", name: "時計", kind: "tool", screen: "clock", page: "clock" },
     { id: "map", name: "配置図", kind: "tool" },
     { id: "print", name: "スライド印刷", kind: "tool", short: "印刷" },
@@ -416,7 +416,7 @@ var HubModel = (function () {
 var HubLayout = (function () {
   var D = 285,
     G = D / 10,
-    ROW = 150 /* 縁の置き場の間 */,
+    ROW = D / 2 /* 縁の置き場の間。段と列のちょうど半分なので、小さなノードはアプリの真横か、アプリの間の真ん中に来て、線が折れない */,
     MID = 2 /* 縁の、まん中の番号 */,
     LANE = 2.8 * G /* 縁の小さなノードと、内側のアプリとの間。線が2本は通れる幅 */,
     GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
@@ -466,7 +466,7 @@ var HubLayout = (function () {
     if (goodArea(b.area) && b.area[1] === 2 && b.area[0] < 2) o.area = [b.area[0], 1, b.area[2], b.area[3]];
     Object.keys(b.at || {}).forEach(function (i) {
       var c = b.at[i];
-      o.at[i] = c[0] === 2 ? [2, Math.max(-4, Math.min(4, Math.round(((c[1] - MID) * ROW) / D)))] : c;
+      o.at[i] = c[0] === 2 ? [2, Math.max(-4, Math.min(4, Math.round(((c[1] - MID) * 150) / D)))] : c;
     });
     return o;
   }
@@ -661,8 +661,9 @@ var HubLayout = (function () {
       [0, -1],
     ].forEach(function (d, side) {
       var mid = d[0] ? n.y : n.x,
-        i0 = Math.ceil((mid - h + 18) / G),
-        i1 = Math.floor((mid + h - 18) / G);
+        edge = n.w === SMALL ? 13 : 18 /* 辺の端から口まで。小さなノードは、中央と両脇の3つの口が取れる幅 */,
+        i0 = Math.ceil((mid - h + edge) / G),
+        i1 = Math.floor((mid + h - edge) / G);
       for (var i = i0; i <= i1; i++) {
         var c = d[0] ? n.x : n.y,
           s = d[0] || d[1],
@@ -926,12 +927,19 @@ var HubLayout = (function () {
     ties.forEach(function (t) {
       var a = nodes[t.a],
         b = nodes[t.b],
-        s = Math.sign(b.x - a.x);
-      t.raw = [
-        [a.x + s * (a.w / 2 + 9), a.y],
-        [b.x - s * (b.w / 2 + 9), b.y],
-      ];
-      if (a.y !== b.y || Math.abs(a.x - b.x) !== D || !clear(t.raw, a, b)) t.raw = search(a, b);
+        c = a.x === b.x ? 1 : 0 /* 並ぶ向き。1＝縦 */,
+        far = c ? b.y - a.y : b.x - a.x,
+        s = Math.sign(far);
+      t.raw = c
+        ? [
+            [a.x, a.y + s * (a.w / 2 + 9)],
+            [b.x, b.y - s * (b.w / 2 + 9)],
+          ]
+        : [
+            [a.x + s * (a.w / 2 + 9), a.y],
+            [b.x - s * (b.w / 2 + 9), b.y],
+          ];
+      if ((!c && a.y !== b.y) || Math.abs(far) > D || !clear(t.raw, a, b)) t.raw = search(a, b);
       lay(t.raw);
       plug(a, t.raw[0]);
       plug(b, t.raw[t.raw.length - 1]);
@@ -1994,14 +2002,15 @@ function faceOn(g, id, h, small) {
     o = off[id];
   plane(g, id, h, function (t) {
     if (n.paste) {
-      var ink = has(id) || arr ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
-      glyph(g, id, 0, arr ? 0 : -19, arr ? 104 : 86, ink, 1.7);
+      var pit = !has(id) && !arr /* まだ貼っていない＝孔の底に描く。下へずれて見えるので、その分だけ上げて、名前が孔の縁と線に重ならないようにする */,
+        ink = !pit ? "#071426" : pal.paper ? "#1f3048" : "#dfe8f6";
+      glyph(g, id, 0, arr ? 0 : pit ? -34 : -19, arr ? 104 : pit ? 72 : 86, ink, 1.7);
       if (arr) return;
       g.fillStyle = ink;
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = "700 30px " + FONT;
-      g.fillText(n.short || n.name, 0, 45);
+      g.fillText(n.short || n.name, 0, pit ? 20 : 45);
       return;
     }
     if (arr) {
@@ -4519,7 +4528,6 @@ $("ros").addEventListener("click", function (e) {
 
 var ONE = { kind: "out", x: null, res: null, busy: false, err: "", done: "" };
 var ONESAY = { out: "転出を入れました", in: "転入を入れました", unout: "転出を取り消しました", unin: "転入を取り消しました" };
-function md(d) { return d.slice(5).split("-").map(Number).join("/"); }
 function ymd() { var d = new Date(), p = function (n) { return ("0" + n).slice(-2); }; return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()); }
 function one(wait) {
   var r = ROS.res, k = ONE.kind, x = ONE.x || {}, h = "", res = ONE.res, mv = r.mv || [], gone = {}, n = res ? res.apps.filter(function (a) { return a.n && !a.stop; }).length : 0;
@@ -4891,14 +4899,14 @@ function ruby(s) {
     return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+|[A-Za-z]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq' + (q.length > 4 ? " w3" : "") + '"><span>' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : /^[A-Za-z]+$/.test(q) ? '<span class="up">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
-var CARRY = [
+var BRING = [
   { key: "art", sub: /^図/, label: "図工の用意", dup: /図工|絵の具|えのぐ|粘土|ねんど|彫刻|ちょうこく|のこぎり|工作/ },
   { key: "mus", sub: /^音/, label: "音楽の用意", dup: /音楽|リコーダー|鍵盤|けんばん/ },
   { key: "cal", sub: /^書/, label: "習字道具", dup: /習字|しゅうじ|書写|しょしゃ|毛筆/ },
   { key: "hom", sub: /^家/, label: "家庭科の用意", dup: /家庭科|エプロン|裁縫|さいほう/ },
 ];
 function gymDay(n) { n = n || NOTE; var t = ttOn(n.date, n); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
-function carryDays(n) { n = n || NOTE; var t = ttOn(n.date, n); return !t ? [] : CARRY.filter(function (x) { return t.row.some(function (c) { return x.sub.test(c); }); }); }
+function carryDays(n) { n = n || NOTE; var t = ttOn(n.date, n); return !t ? [] : BRING.filter(function (x) { return t.row.some(function (c) { return x.sub.test(c); }); }); }
 function noteLines(n) {
   n = n || NOTE;
   var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = n.more, off = m.off || [];

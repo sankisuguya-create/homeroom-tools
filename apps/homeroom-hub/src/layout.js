@@ -4,7 +4,7 @@
 var HubLayout = (function () {
   var D = 285,
     G = D / 10,
-    ROW = 150 /* 縁の置き場の間 */,
+    ROW = D / 2 /* 縁の置き場の間。段と列のちょうど半分なので、小さなノードはアプリの真横か、アプリの間の真ん中に来て、線が折れない */,
     MID = 2 /* 縁の、まん中の番号 */,
     LANE = 2.8 * G /* 縁の小さなノードと、内側のアプリとの間。線が2本は通れる幅 */,
     GAP = 58 /* 盤と、横に並ぶ離れ島との間。橋が渡り、ほかの線も2本は通れる */,
@@ -61,7 +61,7 @@ var HubLayout = (function () {
     if (goodArea(b.area) && b.area[1] === 2 && b.area[0] < 2) o.area = [b.area[0], 1, b.area[2], b.area[3]];
     Object.keys(b.at || {}).forEach(function (i) {
       var c = b.at[i];
-      o.at[i] = c[0] === 2 ? [2, Math.max(-4, Math.min(4, Math.round(((c[1] - MID) * ROW) / D)))] : c;
+      o.at[i] = c[0] === 2 ? [2, Math.max(-4, Math.min(4, Math.round(((c[1] - MID) * 150) / D)))] : c;
     });
     return o;
   }
@@ -268,8 +268,9 @@ var HubLayout = (function () {
       [0, -1],
     ].forEach(function (d, side) {
       var mid = d[0] ? n.y : n.x,
-        i0 = Math.ceil((mid - h + 18) / G),
-        i1 = Math.floor((mid + h - 18) / G);
+        edge = n.w === SMALL ? 13 : 18 /* 辺の端から口まで。小さなノードは、中央と両脇の3つの口が取れる幅 */,
+        i0 = Math.ceil((mid - h + edge) / G),
+        i1 = Math.floor((mid + h - edge) / G);
       for (var i = i0; i <= i1; i++) {
         var c = d[0] ? n.x : n.y,
           s = d[0] || d[1],
@@ -538,16 +539,23 @@ var HubLayout = (function () {
         plug(b, l.raw[l.raw.length - 1]);
       } else rest.push(j);
     });
-    /* 同じアプリの2画面を結ぶ線。横に並んでいれば真っすぐ、離れていれば、ほかの線と同じように道を探す */
+    /* 同じアプリの2画面・名簿と欠席を結ぶ線。隣に並んでいれば真っすぐ、離れていれば、ほかの線と同じように道を探す */
     ties.forEach(function (t) {
       var a = nodes[t.a],
         b = nodes[t.b],
-        s = Math.sign(b.x - a.x);
-      t.raw = [
-        [a.x + s * (a.w / 2 + 9), a.y],
-        [b.x - s * (b.w / 2 + 9), b.y],
-      ];
-      if (a.y !== b.y || Math.abs(a.x - b.x) !== D || !clear(t.raw, a, b)) t.raw = search(a, b);
+        c = a.x === b.x ? 1 : 0 /* 並ぶ向き。1＝縦 */,
+        far = c ? b.y - a.y : b.x - a.x,
+        s = Math.sign(far);
+      t.raw = c
+        ? [
+            [a.x, a.y + s * (a.w / 2 + 9)],
+            [b.x, b.y - s * (b.w / 2 + 9)],
+          ]
+        : [
+            [a.x + s * (a.w / 2 + 9), a.y],
+            [b.x - s * (b.w / 2 + 9), b.y],
+          ];
+      if ((!c && a.y !== b.y) || Math.abs(far) > D || !clear(t.raw, a, b)) t.raw = search(a, b);
       lay(t.raw);
       plug(a, t.raw[0]);
       plug(b, t.raw[t.raw.length - 1]);

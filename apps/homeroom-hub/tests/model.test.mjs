@@ -52,7 +52,7 @@ test('はじめの一覧：決めた置き場と通り道をそのまま使う',
   sound(base, 'はじめ');
   assert.equal(Object.keys(base.nodes).length, 15);
   assert.ok(Object.values(base.links).every(l => !l.auto || l.feed || l.a === 'abs' || l.a === 'tt' || l.a === 'plan' || l.seat || l.pull), '名簿・欠席・時間割・週案・席・提出の様子の線のほかに、道を自動で決める線は無い'); assert.ok(base.links['hw>base'].raw && !base.links['hw>base'].quiet, '宿題チェックから学習BASEへ、提出の様子の線が見える'); assert.ok(base.links['tt>hw'].day && !base.links['tt>hw'].quiet, '登校日の線が、時間割から宿題チェックへ伸びる'); assert.ok(base.links['abs>hw'].day && base.links['abs>grp'].day && !base.links['hw>grp']); assert.ok(Object.values(base.links).every(l => (l.a !== 'css' && l.b !== 'css') || l.b === 'ros'), 'CSS とつながるのは名簿だけ');
-  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 2 && mess.bends <= 10 /* 週案を本島内へ移し、提出の様子の線が名簿の幹を1回またぐ */, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -533.8, x1: 381, y0: -533.8, y1: 391, area: [-1, 1, -1, 1], o: { x0: -767.8, x1: 501, y0: -533.8, y1: 391 } }); }
+  { const { edges, mess, ...b } = JSON.parse(JSON.stringify(base.board)); assert.ok(mess.cross <= 1 && mess.bends <= 6, '線の交差と曲がり角が増えた：' + JSON.stringify(mess)); assert.ok(base.links['abs>hw'].pack && base.links['abs>hw'].pack === base.links['tt>hw'].pack, '欠席と時間割の線は、1本の束で宿題チェックへ入る'); assert.deepEqual(b, { x0: -533.8, x1: 381, y0: -391, y1: 391, area: [-1, 1, -1, 1], o: { x0: -767.8, x1: 501, y0: -391, y1: 391 } }); }
   for (const l of CAT.links) for (const i of [l.a, l.b]) assert.ok(CAT.apps.some(a => a.id === i));
 });
 test('アプリを1つずつ15個まで足しても、前からあるアプリは動かない', () => {
@@ -129,7 +129,7 @@ test('小さなノード：四方の縁のどこにでも付き、相手の島�
   const put = (edge, wide) => make({}, CAT, { flat: 1, area: [-1, 1, -1, 1], at: {}, edge }, wide), rows = edge => { const m = put(edge); sound(m, JSON.stringify(edge), 60); assert.equal(new Set(['ros', 'abs', 'tt'].map(i => m.nodes[i].edge)).size, 3); return m.nodes.ros.edge + m.nodes.tt.edge; };
   const all = base.board.edges.map(e => e.k); assert.equal(all.length, 20);
   for (const k of all) for (const t of ['e2', 'w2', 'n0', 's0']) if (k !== t) assert.equal(rows({ ros: k, tt: t }), k + t);
-  assert.equal(rows({}), 'w3n1'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0n1');
+  assert.equal(rows({}), 'w3w0'); assert.equal(rows({ ros: 'n2', tt: 'n2' }), 'n2e0'); assert.equal(rows({ ros: 'w9' }), 'e0w0');
   { const m = put({}, true); assert.ok(m.board.edges.every(e => e.x - 42 > m.board.x0 && e.x + 42 < m.board.x1 && e.y - 42 > m.board.y0 && e.y + 42 < m.board.y1), '配置を変える間は、四方の縁が盤に載る'); assert.deepEqual([m.nodes.hw.x, m.nodes.ros.x], [base.nodes.hw.x, base.nodes.ros.x]); }
   for (const area of [[-2, 1, -1, 1], [-3, 4, -2, 2], [-2, 2, 0, 0]]) sound(make({}, CAT, { flat: 1, area, at: {}, edge: {} }), String(area), 60);
 });
@@ -155,7 +155,7 @@ function ends(m) {
 }
 const middle = v => Math.abs(v.reduce((a, b) => a + b, 0)) < 3;
 test('線は辺の中央にそろう：1本なら中点、2本なら中点をはさむ。混んだ配置でも、ほとんどがそろう', () => {
-  assert.ok(ends(base).every(middle), JSON.stringify(ends(base))); assert.ok(ends(base).filter(v => v.length > 1).length <= 2);
+  assert.ok(ends(base).filter(v => !middle(v)).every(v => v.includes(0)) && ends(base).filter(v => !middle(v)).length <= 1 /* 提出物と宿題チェックの真っすぐな二重線は折らないので、脇に入る束だけが中央をはさまない */, JSON.stringify(ends(base))); assert.ok(ends(base).filter(v => v.length > 1).length <= 2);
   const r = dice(7), areas = [[-2, 2, -1, 1], [-3, 3, -1, 1], [-2, 2, -2, 2], [-2, 1, -2, 1], [-4, 4, -2, 2]]; let all = 0, ok = 0;
   for (let i = 0; i < 60; i++) for (const v of ends(make({}, CAT, shuffled(areas[i % 5], r)))) { all++; if (middle(v)) ok++; }
   assert.ok(ok / all > .97, `${ok}/${all}`);
@@ -171,4 +171,22 @@ test('しまったアプリの席に別のアプリを置いてから戻して�
 });
 test('名簿と欠席は、線で結ぶ。どの縁に置いても、線はアプリの上を通らない', () => {
   for (const abs of ['e2', 'e4', 'w2', 'n0', 's3']) { const m = make({}, CAT, { flat: 1, area: [-2, 2, -1, 1], at: {}, edge: { abs } }), t = m.ties.find(x => x.a === 'abs'); assert.equal(t.b, 'ros'); assert.ok(t.raw.length > 1, abs); sound(m, abs, 60); }
+});
+/* 画面のファイルは1枚につながるので、外側の名前が同じだと、後のファイルが前を黙って上書きする（2027-01、CARRY が重なり、配置を変える動きが壊れた） */
+function globals(text) {
+  const out = new Set([...text.matchAll(/^(?:var|let|const|function)\s+([\w$]+)/gm)].map(m => m[1]));
+  for (const m of text.matchAll(/^var /gm)) { // 「var a = 1, b = 2;」の2つ目から
+    let depth = 0, quote = '';
+    for (let i = m.index + 4; i < text.length; i++) { const c = text[i];
+      if (quote) { if (c === '\\') i++; else if (c === quote) quote = ''; }
+      else if (text.startsWith('/*', i)) i = text.indexOf('*/', i) + 1;
+      else if ('"\'`'.includes(c)) quote = c; else if ('([{'.includes(c)) depth++; else if (')]}'.includes(c)) depth--;
+      else if (!depth && c === ';') break; else if (!depth && c === ',') { const n = text.slice(i + 1).replace(/^\s*(?:\/\*[\s\S]*?\*\/\s*)*/, '').match(/^[\w$]+/); if (n) out.add(n[0]); } }
+  }
+  return out;
+}
+test('画面のファイルどうしで、外側の名前が重ならない', () => {
+  assert.deepEqual([...globals('var a = { x: 1, y: 2 }, /* い, う */ b = ",c", d;\nfunction e() {}')].sort(), ['a', 'b', 'd', 'e']);
+  const where = {}; for (const f of fs.readdirSync(new URL('../src/', import.meta.url)).filter(f => f.endsWith('.js'))) for (const n of globals(src(f))) (where[n] ??= []).push(f);
+  assert.ok(where.CARRY && where.RISE && where.AIR, '名前を拾えている'); assert.deepEqual(Object.entries(where).filter(([, f]) => f.length > 1), []);
 });
