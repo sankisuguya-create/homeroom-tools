@@ -353,7 +353,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [820, 1180]]) { const { p, errors
     await p.click('[data-cal="2026-05-16"]'); await p.click('[data-cal="2026-05-13"]'); await wait(p, 1200); ok('　もう一度押すと、例外が消える', row('臨時の登校日') === '' && row('臨時の休み') === '', b['設定']);
     await p.fill('[data-brk="2"][data-e="1"]', '2027-03-25'); await wait(p, 100); ok('　長い休みは、片方だけでは保存しない', /両方/.test(await p.textContent('#calsay'))); await p.fill('[data-brk="2"][data-e="2"]', '2027-04-07'); await wait(p, 1200); ok('　両方入れると、毎年の休みになる', row('係の画面を閉じる：春休み') === '3/25〜4/7', b['設定']);
     { const real = g.ctx.apiCalSave; g.ctx.apiCalSave = () => { throw new Error('混み合っています'); }; await p.click('[data-cal="2026-05-14"]'); await wait(p, 1200); ok('　保存できない時は、元に戻して、わけを出す', /混み合って/.test(await p.textContent('#calsay')) && /登校日/.test(await cls('2026-05-14'))); g.ctx.apiCalSave = real; } }
-  await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#tt'))); ok('時間割のノードは、週案の島の真横にある', await p.evaluate(() => { const T = HUB_TEST.NODES; return T.tt.y === T.plan.y && T.plan.isle && T.plan.x < T.tt.x; }));
+  await p.keyboard.press('Escape'); ok('Escape で閉じる', !(await p.isVisible('#tt'))); ok('週案は本島内にあり、時間割のノードの下にある', await p.evaluate(() => { const T = HUB_TEST.NODES; return !T.plan.isle && T.tt.y < T.plan.y; }));
   ok('エラーなし', !errors.length, errors); await close(); }
 for (const [w, h] of [[1366, 768], [390, 844]]) { const pr = urls(ALL); pr.app_hw = JSON.stringify({ url: 'https://example.com/hw', sheet: ID3 }); const { p, errors, close } = await open(browser, gas(pr), { width: w, height: h });
   ok(`${w}×${h}：はじめは、真上・ポンプ`, await p.evaluate(() => ['[data-mode=plan]', '[data-flow=pump]'].every(q => document.querySelector(q).getAttribute('aria-pressed') === 'true')));

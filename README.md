@@ -9,7 +9,6 @@
 | [ノート評価](apps/note-assessment/) | 児童の自己転写から単元評価・期末評定を組み立てる | [概要](apps/note-assessment/README.md) | GAS：`gas/` の5つ |
 | [ダンスカウント表](apps/dance-count/) | 集団演技を8カウント単位で作成・印刷する | [概要](apps/dance-count/README.md) | `dist/Index.html` を開く |
 | [アイコンメーカー](apps/icon-maker/) | 校務資料用の統一アイコンを作る | [概要](apps/icon-maker/README.md) | GAS：`gas/` の `Code.gs`・`Index.html` |
-| [回収チェック表](apps/collection-check/) | 同意書・集金などの回収を名簿×品目の表で追う | [概要](apps/collection-check/README.md) | `dist/Index.html` を開く |
 | [教室の時計](apps/classroom-clock/) | 教室のモニターに時計・タイマー・ストップウォッチを映す。操作は手元のPCだけ | [概要](apps/classroom-clock/README.md) | `dist/Index.html` を開く |
 | [グループ分け](apps/group-maker/) | 名簿からランダムに2〜30人組を作り、モニターに枠で大きく映す。欠席・離す組合せ・前回の相手を避ける | [概要](apps/group-maker/README.md) | `dist/Index.html` を開く |
 | [校務盤](apps/homeroom-hub/) | 校務のアプリを1枚の図に並べ、つながりと「いまの様子」（残りの人数など）を見て、押すとそのアプリが開くホームページ。アプリの追加・統廃合は画面で行う。教室の時計とグループ分けは中に入っている | [概要](apps/homeroom-hub/README.md) | GAS：`gas/` の2つ（ほかは自動） |

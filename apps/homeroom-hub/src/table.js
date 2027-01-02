@@ -29,7 +29,7 @@ var HubTable = (function () {
 })();
 /* 1文字コマの読み（週案 src/js/renraku.js の REN_CHAR と同じ。無い字にはふらない） */
 var YOMI = { 国: "こく", 社: "しゃ", 算: "さん", 理: "り", 生: "せい", 音: "おん", 図: "ず", 家: "か", 体: "たい", 道: "どう", 外: "がい", 英: "えい", 総: "そう", 学: "がっ", 特: "とく", 漢: "かん", 書: "しょ", 読: "どく", 行: "ぎょう", 委: "い" },
-  WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 体操服: "たいそうふく", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
+  WORD = { 漢字: "かんじ", 計算: "けいさん", 音読: "おんどく", 体操服: "たいそうふく", 図工: "ずこう", 用意: "ようい", 音楽: "おんがく", 習字: "しゅうじ", 道具: "どうぐ", 家庭科: "かていか", 国語: "こくご", 算数: "さんすう", 理科: "りか", 社会: "しゃかい", 日記: "にっき", 自学: "じがく", 番: "ばん", 回: "かい", 懇談: "こんだん", 希望: "きぼう", 集金: "しゅうきん" },
   YOBI = { 月: "げつ", 火: "か", 水: "すい", 木: "もく", 金: "きん", 土: "ど", 日: "にち" },
   /* 読みをふる字が、何年で習う字か（学年別漢字配当表。7＝小学校では習わない）。ここに無い字は、いつもふる */
   NEN = {}, NENS = ["", "生音学字日金月火水木土", "国社算理図家体外道書読行計語数科会記自番回時間", "漢委談集服宿題持物", "英特希望", "総", "割操", "懇"];
@@ -57,12 +57,22 @@ function ruby(s) {
     return p.split(new RegExp("(" + Object.keys(WORD).join("|") + "|〔[0-9]+〕|[0-9]+/[0-9]+|[0-9]+|[A-Za-z]+)")).map(function (q) { return /^〔/.test(q) ? '<span class="sq' + (q.length > 4 ? " w3" : "") + '"><span>' + q.slice(1, -1) + "</span></span>" : /^\d+\/\d/.test(q) ? '<span class="md">' + q + "</span>" : /^\d+$/.test(q) ? '<span class="tcy">' + q + "</span>" : /^[A-Za-z]+$/.test(q) ? '<span class="up">' + q + "</span>" : rb(q, WORD[q]); }).join("");
   }).join("");
 }
-/* その日に体育があれば、持ち物に体操服を出す。その日だけ消せる（more.gym === 0）。書き足しに体操服があれば、二重に出さない */
+/* その日に体育があれば体操服、図工・音楽・書写・家庭があれば各用意を持ち物に出す。その日だけ消せる（more.gym === 0 / more.off）。書き足しに同じ語があれば二重に出さない */
+var CARRY = [
+  { key: "art", sub: /^図/, label: "図工の用意", dup: /図工|絵の具|えのぐ|粘土|ねんど|彫刻|ちょうこく|のこぎり|工作/ },
+  { key: "mus", sub: /^音/, label: "音楽の用意", dup: /音楽|リコーダー|鍵盤|けんばん/ },
+  { key: "cal", sub: /^書/, label: "習字道具", dup: /習字|しゅうじ|書写|しょしゃ|毛筆/ },
+  { key: "hom", sub: /^家/, label: "家庭科の用意", dup: /家庭科|エプロン|裁縫|さいほう/ },
+];
 function gymDay(n) { n = n || NOTE; var t = ttOn(n.date, n); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
+function carryDays(n) { n = n || NOTE; var t = ttOn(n.date, n); return !t ? [] : CARRY.filter(function (x) { return t.row.some(function (c) { return x.sub.test(c); }); }); }
 function noteLines(n) {
   n = n || NOTE;
-  var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = n.more;
-  return { hw: n.hw.concat(cut(m.hw)).map(boxed).map(rounded), it: n.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(gymDay(n) && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : [], cut(m.it)).map(boxed) };
+  var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = n.more, off = m.off || [];
+  var auto = (gymDay(n) && m.gym !== 0 && !/体操(服|着)/.test(m.it) ? ["体操服"] : []).concat(
+    carryDays(n).filter(function (x) { return off.indexOf(x.key) < 0 && !x.dup.test(m.it); }).map(function (x) { return x.label; })
+  );
+  return { hw: n.hw.concat(cut(m.hw)).map(boxed).map(rounded), it: n.forms.map(function (f) { return f.name + "　" + md(f.due) + "まで"; }).concat(auto, cut(m.it)).map(boxed) };
 }
 function noteHtml() {
   var d = NOTE.date, t = ttOn(d), l = noteLines(), w = DOW[dayOf(d)];
@@ -92,6 +102,8 @@ function noteWarn() {
 function noteDraw(all) {
   $("ntpaper").innerHTML = noteHtml(); fit($("ntpaper")); $("ntwarn").innerHTML = noteWarn(); $("ntday").textContent = mdw(NOTE.date); $("ntttl").textContent = (NOTE.date === NOTE.next ? "次の登校日" : NOTE.date === NOTE.today ? "きょう" : mdw(NOTE.date)) + "の連絡帳"; $("ntprev").disabled = NOTE.date <= NOTE.today;
   $("ntgym").style.visibility = gymDay() ? "" : "hidden"; $("ntgym").setAttribute("aria-checked", String(NOTE.more.gym !== 0));
+  var off = NOTE.more.off || [];
+  $("ntauto").innerHTML = carryDays().map(function (x) { return '<button type="button" role="switch" data-carry="' + x.key + '" aria-checked="' + (off.indexOf(x.key) < 0) + '"><span>' + esc(x.label) + '</span><i aria-hidden="true"></i></button>'; }).join("");
   if (all) { $("nthw").value = NOTE.more.hw; $("ntit").value = NOTE.more.it; ttDraw(); calDraw(); }
 }
 function noteAsk(d, step) {
@@ -225,6 +237,7 @@ $("tt").addEventListener("click", function (e) {
   else if (d.cal) calTap(d.cal);
   else if (b.id === "calprev" || b.id === "calnext") { CALM = plus(b.id === "calprev" ? plus(CALM + "-01", -1) : plus(CALM + "-01", 31), 0).slice(0, 7); calDraw(); }
   else if (b.id === "ntgym") { if (NOTE.more.gym === 0) delete NOTE.more.gym; else NOTE.more.gym = 0; noteDraw(false); noteKeep(); }
+  else if (d.carry) { var off = (NOTE.more.off || []).slice(), idx = off.indexOf(d.carry); if (idx >= 0) off.splice(idx, 1); else off.push(d.carry); if (off.length) NOTE.more.off = off; else delete NOTE.more.off; noteDraw(false); noteKeep(); }
   else if (b.id === "ntwin") noteWin(false); else if (b.id === "ntprint") noteWin(true);
   else if (b.id === "ntcopy") { var a = document.createElement("textarea"); a.value = noteText(); a.style.cssText = "position:fixed;opacity:0"; $("tt").appendChild(a); a.select(); var ok = document.execCommand("copy"); a.remove(); b.focus({ preventScroll: true }); $("ntsay").textContent = ok ? "文をコピーしました" : "コピーできませんでした"; }
   else if (d.ttw) { TT.week = d.ttw; TT.saved = ""; ttDraw(); var wb = $(b.id); if (wb && !wb.disabled) wb.focus({ preventScroll: true }); } else if (d.ttr) { TT.row = +d.ttr; ttDraw(); }

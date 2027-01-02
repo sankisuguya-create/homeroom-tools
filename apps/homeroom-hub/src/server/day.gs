@@ -299,8 +299,9 @@ function apiNoteSave(date, more) {
   function text(v) { return String(v || "").replace(/\r/g, "").slice(0, 300); }
   return hubLocked_(function () {
     var ren = hubSaved_(PropertiesService.getUserProperties().getProperties(), "ren", {}), today = hubToday_();
-    ren[d] = { hw: text(more && more.hw), it: text(more && more.it) }; if (more && more.gym === 0) ren[d].gym = 0; /* 体操服を出さない日 */
-    Object.keys(ren).forEach(function (k) { if (k < today || (!ren[k].hw && !ren[k].it && ren[k].gym !== 0)) delete ren[k]; });
+    var off = Array.isArray(more && more.off) ? more.off.map(function (x) { return String(x || "").slice(0, 12); }).filter(Boolean).slice(0, 10) : [];
+    ren[d] = { hw: text(more && more.hw), it: text(more && more.it) }; if (more && more.gym === 0) ren[d].gym = 0; /* 体操服を出さない日 */ if (off.length) ren[d].off = off;
+    Object.keys(ren).forEach(function (k) { if (k < today || (!ren[k].hw && !ren[k].it && ren[k].gym !== 0 && !(ren[k].off && ren[k].off.length))) delete ren[k]; });
     hubPut_("ren", ren, "連絡帳の書き足し"); return true;
   });
 }
