@@ -216,22 +216,25 @@ var HubRead = (function () {
     return { left: on.length, unit: "件", rest: on.length ? "全員そろっていない提出物が" + on.length + "件（" + on.slice(0, 3).map(function (i) { return list[i].name || "名前なし"; }).join("、") + (on.length > 3 ? " ほか" : "") + "）" : "", say: on.length ? "" : list.length ? "集めている提出物は、全員そろいました" : "集めている提出物はありません", cells: { n: Math.min(24, Math.max(8, list.length)), cols: list.length > 12 ? 6 : 4, on: on.filter(function (i) { return i < 24; }) } };
   }
 
+  function termOf(d) { var m = +d.slice(5, 7); return m >= 4 && m <= 7 ? 1 : m >= 8 ? 2 : 3; }
   function notes(sheet, today) {
     need(sheet("単元マスタ"), "単元マスタ"); need(sheet("名簿"), "名簿");
-    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, far = {}, wait = [], done = 0;
+    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, wrote = {}, wait = [], done = 0, lo = yearStart(today), now = termOf(today);
     (sheet("設定") || []).forEach(function (r) { if (str(r[0]) === "年度") y = num(r[1]) || 0; });
     if (y && y < fy) return { say: "ノート評価が" + y + "年度のままです" };
     body(sheet("名簿")).forEach(function (r) { var id = str(r[0]); if (id) kid[id] = true; });
-    body(need(sheet("記録", 4), "記録")).forEach(function (r) {
-      var s = str(r[0]), id = str(r[1]), n = num(r[2]); if (!s || !kid[id] || !n || !str(r[3])) return;
-      far[s] = Math.max(far[s] || 0, n);
+    body(need(sheet("記録", 5), "記録")).forEach(function (r) {
+      var s = str(r[0]), id = str(r[1]), n = num(r[2]), d = day(r[4]); if (!s || !kid[id] || !n || !str(r[3]) || (d && d < lo)) return;
+      (wrote[s] = wrote[s] || []).push([n, d]);
     });
     body(sheet("単元マスタ")).forEach(function (r) {
-      var to = num(r[3]); if (!to || !str(r[1]) || !(far[str(r[0])] >= to)) return;
+      var to = num(r[3]), term = num(r[5]), last = to && str(r[1]) ? (wrote[str(r[0])] || []).filter(function (x) { return x[0] >= to; }) : []; if (!last.length) return;
+      if (!term) { var at = last.map(function (x) { return x[1]; }).filter(Boolean).sort()[0]; term = at ? termOf(at) : now; }
+      if (term !== now) return;
       if (str(r[6]).toUpperCase() === "TRUE") done++; else wait.push((str(r[0]) + "「" + str(r[1]) + "」").replace(/\s+/g, " ").slice(0, 20));
     });
     var n = wait.length, all = Math.min(24, n + done), on = []; for (var i = 0; i < Math.min(n, 24); i++) on.push(i);
-    return { left: n, unit: "つ", rest: n ? "評価がまだの単元が" + n + "つ（" + wait.slice(0, 3).join("、") + (n > 3 ? " ほか" : "") + "）" : "", say: n ? "" : done ? "終わった単元は、全部評価しました" : "まだ、終わった単元はありません", cells: all ? { n: all, cols: all > 12 ? 6 : all > 4 ? 3 : 2, on: on } : null };
+    return { left: n, unit: "つ", rest: n ? "評価がまだの単元が" + n + "つ（" + wait.slice(0, 3).join("、") + (n > 3 ? " ほか" : "") + "）" : "", say: n ? "" : done ? "今学期の終わった単元は、全部評価しました" : "今学期は、まだ終わった単元がありません", cells: all ? { n: all, cols: all > 12 ? 6 : all > 4 ? 3 : 2, on: on } : null };
   }
 
   var TERMS = [["1学期", "2学期", "3学期"], ["4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月", "1月", "2月", "3月"]];
