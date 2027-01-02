@@ -58,14 +58,14 @@ function ruby(s) {
   }).join("");
 }
 /* その日に体育があれば体操服、図工・音楽・書写・家庭があれば各用意を持ち物に出す。その日だけ消せる（more.gym === 0 / more.off）。書き足しに同じ語があれば二重に出さない */
-var CARRY = [
+var BRING = [
   { key: "art", sub: /^図/, label: "図工の用意", dup: /図工|絵の具|えのぐ|粘土|ねんど|彫刻|ちょうこく|のこぎり|工作/ },
   { key: "mus", sub: /^音/, label: "音楽の用意", dup: /音楽|リコーダー|鍵盤|けんばん/ },
   { key: "cal", sub: /^書/, label: "習字道具", dup: /習字|しゅうじ|書写|しょしゃ|毛筆/ },
   { key: "hom", sub: /^家/, label: "家庭科の用意", dup: /家庭科|エプロン|裁縫|さいほう/ },
 ];
 function gymDay(n) { n = n || NOTE; var t = ttOn(n.date, n); return !!t && t.row.some(function (c) { return /^体/.test(c); }); }
-function carryDays(n) { n = n || NOTE; var t = ttOn(n.date, n); return !t ? [] : CARRY.filter(function (x) { return t.row.some(function (c) { return x.sub.test(c); }); }); }
+function carryDays(n) { n = n || NOTE; var t = ttOn(n.date, n); return !t ? [] : BRING.filter(function (x) { return t.row.some(function (c) { return x.sub.test(c); }); }); }
 function noteLines(n) {
   n = n || NOTE;
   var cut = function (s) { return s.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }, m = n.more, off = m.off || [];

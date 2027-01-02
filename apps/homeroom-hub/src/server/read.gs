@@ -62,23 +62,28 @@ var HubRead = (function () {
   }
 
   /* ノート評価：終わったのに、まだ「単元の評価をする」を押していない単元。列の並びは note-assessment/src/Setup.gs の SETUP_SHEETS が正本。
-     終わった＝名簿の児童が1人でも、その単元の終了No（かその後）まで書いている（利用者の決定 2026-12）。記号の中身・平均は返さない */
+     終わった＝名簿の児童が1人でも、その単元の終了No（かその後）まで書いている（利用者の決定 2026-12）。記号の中身・平均は返さない。
+     数えるのは、今年度の、今の学期の単元だけ（利用者の決定 2027-01）。学期の区切りは note-assessment/src/Api.gs の latestUnitOf_ と同じ。
+     「学期」が空の単元は、書き終えた日の学期で見る。その日も読めなければ、見落とさないように数える */
+  function termOf(d) { var m = +d.slice(5, 7); return m >= 4 && m <= 7 ? 1 : m >= 8 ? 2 : 3; }
   function notes(sheet, today) {
     need(sheet("単元マスタ"), "単元マスタ"); need(sheet("名簿"), "名簿");
-    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, far = {}, wait = [], done = 0;
+    var fy = +yearStart(today).slice(0, 4), y = 0, kid = {}, wrote = {}, wait = [], done = 0, lo = yearStart(today), now = termOf(today);
     (sheet("設定") || []).forEach(function (r) { if (str(r[0]) === "年度") y = num(r[1]) || 0; });
     if (y && y < fy) return { say: "ノート評価が" + y + "年度のままです" };
     body(sheet("名簿")).forEach(function (r) { var id = str(r[0]); if (id) kid[id] = true; });
-    body(need(sheet("記録", 4), "記録")).forEach(function (r) {
-      var s = str(r[0]), id = str(r[1]), n = num(r[2]); if (!s || !kid[id] || !n || !str(r[3])) return;
-      far[s] = Math.max(far[s] || 0, n);
+    body(need(sheet("記録", 5), "記録")).forEach(function (r) {
+      var s = str(r[0]), id = str(r[1]), n = num(r[2]), d = day(r[4]); if (!s || !kid[id] || !n || !str(r[3]) || (d && d < lo)) return;
+      (wrote[s] = wrote[s] || []).push([n, d]);
     });
     body(sheet("単元マスタ")).forEach(function (r) {
-      var to = num(r[3]); if (!to || !str(r[1]) || !(far[str(r[0])] >= to)) return;
+      var to = num(r[3]), term = num(r[5]), last = to && str(r[1]) ? (wrote[str(r[0])] || []).filter(function (x) { return x[0] >= to; }) : []; if (!last.length) return;
+      if (!term) { var at = last.map(function (x) { return x[1]; }).filter(Boolean).sort()[0]; term = at ? termOf(at) : now; }
+      if (term !== now) return;
       if (str(r[6]).toUpperCase() === "TRUE") done++; else wait.push((str(r[0]) + "「" + str(r[1]) + "」").replace(/\s+/g, " ").slice(0, 20));
     });
     var n = wait.length, all = Math.min(24, n + done), on = []; for (var i = 0; i < Math.min(n, 24); i++) on.push(i);
-    return { left: n, unit: "つ", rest: n ? "評価がまだの単元が" + n + "つ（" + wait.slice(0, 3).join("、") + (n > 3 ? " ほか" : "") + "）" : "", say: n ? "" : done ? "終わった単元は、全部評価しました" : "まだ、終わった単元はありません", cells: all ? { n: all, cols: all > 12 ? 6 : all > 4 ? 3 : 2, on: on } : null };
+    return { left: n, unit: "つ", rest: n ? "評価がまだの単元が" + n + "つ（" + wait.slice(0, 3).join("、") + (n > 3 ? " ほか" : "") + "）" : "", say: n ? "" : done ? "今学期の終わった単元は、全部評価しました" : "今学期は、まだ終わった単元がありません", cells: all ? { n: all, cols: all > 12 ? 6 : all > 4 ? 3 : 2, on: on } : null };
   }
 
   /* 人間関係分析：いちばん新しい調査で、入力がまだの人数。在籍・転出入・未回答の扱いは sociometry/src/Code.gs の readConfig_・applyTransfers_ に合わせる。

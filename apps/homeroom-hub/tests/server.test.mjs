@@ -85,9 +85,19 @@ test('ノート評価：1人でも終わりまで書いた単元だけを数え�
   assert.equal(r.left, 1); assert.equal(r.rest, '評価がまだの単元が1つ（算数「わり算」）'); assert.deepEqual(r.cells, { n: 2, cols: 2, on: [0] });
   assert.ok(!/児童|@/.test(JSON.stringify(r))); assert.deepEqual(g.wrote, []);
   b['単元マスタ'][1][6] = 'TRUE'; assert.equal(ask().left, 0); assert.match(ask().say, /全部評価/);
-  b['記録'].length = 1; assert.match(ask().say, /まだ、終わった/); assert.equal(ask().cells, null);
+  b['記録'].length = 1; assert.match(ask().say, /まだ終わった/); assert.equal(ask().cells, null);
   b['設定'][1][1] = '2025'; assert.equal(ask().left, undefined); assert.match(ask().say, /2025年度のまま/);
   delete b['単元マスタ']; assert.match(ask().err, /ちがうスプレッドシート/);
+});
+test('ノート評価：数えるのは、今年度の、今の学期の単元だけ', () => {
+  const unit = (name, to, term) => ['算数', name, '1', String(to), '', term, 'FALSE'], rec = (no, at) => ['算数', 'k1', String(no), 'A', at, ''];
+  const ask = (now, units, recs, year = '2026') => plain(makeGas(code, { now, books: { [ID]: { '設定': [['キー', '値'], ['年度', year]], '名簿': [['児童ID', '出席番号', '氏名', 'メール'], ['k1', '1', '甲', '']],
+    '単元マスタ': [['教科', '単元名', '開始No', '終了No', '色', '学期', '評価公開'], ...units], '記録': [['教科', '児童ID', 'No', '記号', '保存時刻', '更新者'], ...recs] } } }).ctx.apiStatus([{ id: 'n', read: 'notes', sheet: ID }])).apps.n;
+  const all = [unit('一', 1, '1'), unit('二', 2, '2'), unit('三', 3, '3')], done = [rec(3, '2026/05/01 9:00:00')];
+  for (const [now, name] of [['2026-04-06', '一'], ['2026-07-31', '一'], ['2026-08-01', '二'], ['2026-12-31', '二'], ['2027-01-01', '三'], ['2027-03-31', '三']]) assert.equal(ask(now + 'T00:30:00Z', all, done).rest, `評価がまだの単元が1つ（算数「${name}」）`, now);
+  const jan = '2027-01-08T00:30:00Z'; { const r = ask(jan, all.slice(0, 2), done); assert.equal(r.left, 0); assert.equal(r.cells, null); assert.match(r.say, /今学期は、まだ/); }
+  assert.equal(ask(jan, [unit('空', 2, '')], [rec(2, '2026/11/20 9:00:00'), rec(2, '2027/01/07 9:00:00')]).left, 0, '学期が空なら、書き終えた日で見る'); assert.equal(ask(jan, [unit('空', 2, '')], [rec(2, '2027/01/07 9:00:00')]).left, 1); assert.equal(ask(jan, [unit('空', 2, '')], [rec(2, '')]).left, 1, '判定できない時は、見落とさない');
+  assert.equal(ask(jan, all, [rec(3, '2026/02/10 9:00:00')]).left, 0, '前の年度の記録は数えない'); assert.equal(ask(jan, all, [rec(3, '2026/02/10 9:00:00'), rec(3, '2027/01/07 9:00:00')]).left, 1);
 });
 test('人間関係分析：いちばん新しい調査の、入力がまだの人数。だれを挙げたかは返さない', () => {
   const row = (n, tin = '', tout = '') => [String(n), '児童' + n, '', '', '', '', '', '', '', '', tin, tout];
